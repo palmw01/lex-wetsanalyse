@@ -33,7 +33,7 @@ from .http_beleid import STANDAARD, met_herhaling
 
 logger = logging.getLogger(__name__)
 
-USER_AGENT = "wetsanalyse-graph-qa (connector kennisgroepen; https://github.com/palmw01/wetsanalyse-ai)"
+USER_AGENT = "wetsanalyse-graph-qa (connector kennisgroepen; https://github.com/palmw01/lex-wetsanalyse)"
 #: Zo lang geldt een gelezen publicatie als vers.
 VERS_S = 600.0
 MAX_CACHE = 64

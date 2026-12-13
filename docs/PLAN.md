@@ -1,4 +1,4 @@
-# Plan — wetsanalyse-ai
+# Plan — lex-wetsanalyse
 
 Soort: *plan* (zie [`README.md`](README.md)) · Bijgewerkt: 12 december 2026
 

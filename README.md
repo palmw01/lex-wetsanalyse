@@ -9,11 +9,11 @@
 Lex duidt Nederlandse wet- en regelgeving volgens de methode Wetsanalyse en het Juridisch Analyseschema (JAS):
 van analysevraag tot annotatie, begrip en afleidingsregel, elk voorstel herleidbaar naar artikel en lid.
 
-[![poort](https://github.com/palmw01/wetsanalyse-ai/actions/workflows/poort.yml/badge.svg)](https://github.com/palmw01/wetsanalyse-ai/actions/workflows/poort.yml)
-[![codeql](https://github.com/palmw01/wetsanalyse-ai/actions/workflows/codeql.yml/badge.svg)](https://github.com/palmw01/wetsanalyse-ai/actions/workflows/codeql.yml)
+[![poort](https://github.com/palmw01/lex-wetsanalyse/actions/workflows/poort.yml/badge.svg)](https://github.com/palmw01/lex-wetsanalyse/actions/workflows/poort.yml)
+[![codeql](https://github.com/palmw01/lex-wetsanalyse/actions/workflows/codeql.yml/badge.svg)](https://github.com/palmw01/lex-wetsanalyse/actions/workflows/codeql.yml)
 [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=palmw01_wetsanalyse-ai&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=palmw01_wetsanalyse-ai)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=palmw01_wetsanalyse-ai&metric=coverage)](https://sonarcloud.io/summary/new_code?id=palmw01_wetsanalyse-ai)
-[![Release](https://img.shields.io/github/v/tag/palmw01/wetsanalyse-ai?label=release&sort=semver)](https://github.com/palmw01/wetsanalyse-ai/tags)
+[![Release](https://img.shields.io/github/v/tag/palmw01/lex-wetsanalyse?label=release&sort=semver)](https://github.com/palmw01/lex-wetsanalyse/tags)
 [![Licentie: EUPL-1.2](https://img.shields.io/badge/licentie-EUPL--1.2-154273)](LICENSE)
 
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
@@ -42,7 +42,7 @@ van analysevraag tot annotatie, begrip en afleidingsregel, elk voorstel herleidb
 > [!NOTE]
 > **Status: werkend prototype in actieve ontwikkeling.** Acceptatie en productie draaien met proefdata.
 > Dit is een persoonlijk project, geen officiële dienst of product van een overheidsorganisatie.
-> **Lex** is de agent waarmee de jurist werkt; de repository heet `wetsanalyse-ai`.
+> **Lex** is de agent waarmee de jurist werkt; de repository heet `lex-wetsanalyse`.
 
 ## Waarom
 
@@ -337,11 +337,11 @@ blijft handmatig via `azure-infra.yml`. Het runbook staat in
 ## Hulp en bijdragen
 
 Vragen en fouten kun je melden via
-[GitHub Issues](https://github.com/palmw01/wetsanalyse-ai/issues); bijdragen graag eerst in overleg.
+[GitHub Issues](https://github.com/palmw01/lex-wetsanalyse/issues); bijdragen graag eerst in overleg.
 
 > [!IMPORTANT]
 > Meld een beveiligingsprobleem niet in een openbare issue, maar via
-> [private vulnerability reporting](https://github.com/palmw01/wetsanalyse-ai/security/advisories/new).
+> [private vulnerability reporting](https://github.com/palmw01/lex-wetsanalyse/security/advisories/new).
 
 ## Licentie en herkomst
 

@@ -29,7 +29,7 @@ from typing import Any
 from eval.bronselectie_eval import ROUTES, buiten_van, kandidaten_route, meet_intake, model_kiest_route
 from eval.wortel import WORTEL as WORTEL_REPO
 
-REPO = "palmw01/wetsanalyse-ai"
+REPO = "palmw01/lex-wetsanalyse"
 WORTEL = WORTEL_REPO
 REFERENTIE = "docs/wetsanalyse/referentieset-bronselectie"
 PILOT = "docs/lex-bench/bronselectie/pilot"

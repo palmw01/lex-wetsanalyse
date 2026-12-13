@@ -13,6 +13,13 @@
 #
 # Buiten de analyse, zoals in sonar-project.properties: tests (ruis voor de beveiligingsregels) en de meetbestanden in
 # docs/architectuur/metingen/, die bewijs zijn en achteraf niet gewijzigd worden.
+#
+# Eén regel staat uit: `py/log-injection` (besluit 13 dec 2026). Hij ziet niet dat de logvorm de injectie al onmogelijk
+# maakt: de JSON-vorm (`JsonFormatter` in api en graph-qa) schrijft elk veld met `json.dumps`, en de tekstvorm
+# (`bronmodel.logvorm.TekstFormatter`) maakt van elk regeleinde `\n`. Invoer van buiten levert zo nooit een nagemaakte
+# logregel op. Toch meldde CodeQL elke logregel met een userid of een id uit de URL (23 meldingen, allemaal onterecht).
+# `api/tests/test_observability.py::test_een_regeleinde_in_de_invoer_maakt_geen_eigen_logregel` bewaakt dat beide vormen
+# blijven escapen. Wie een derde logvorm toevoegt, breidt die test uit of zet deze regel weer aan.
 name: codeql
 
 on:
@@ -60,6 +67,9 @@ jobs:
           build-mode: none
           queries: security-extended
           config: |
+            query-filters:
+              - exclude:
+                  id: py/log-injection
             paths-ignore:
               - docs/architectuur/metingen
               - "**/tests/**"

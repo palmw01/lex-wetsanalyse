@@ -1528,7 +1528,7 @@ searchBox.addEventListener('input',()=>{
   if(!words.length){searchResults.hidden=true;return;}
   const hits=searchData.filter(x=>words.every(w=>x.normalized.includes(w))).sort((a,b)=>words.filter(w=>b.normalizedTitle.includes(w)).length-words.filter(w=>a.normalizedTitle.includes(w)).length);
   resultCount.textContent=hits.length+' resultaten'+(hits.length>60?' · eerste 60 getoond; verfijn de zoekopdracht.':'.');
-  hits.slice(0,60).forEach(x=>{const li=document.createElement('li'),a=document.createElement('a'),small=document.createElement('small');a.href='#'+x.id;a.textContent=x.title;small.textContent=x.kind;li.append(a,small);resultList.append(li);});
+  hits.slice(0,60).forEach(x=>{const li=document.createElement('li'),a=document.createElement('a'),small=document.createElement('small');a.href='#'+encodeURIComponent(x.id);a.textContent=x.title;small.textContent=x.kind;li.append(a,small);resultList.append(li);});
   if(!hits.length){const li=document.createElement('li');li.textContent='Geen resultaten. Probeer een andere term, bijvoorbeeld brondefinitie of TermWerk.';resultList.append(li);}
   searchResults.hidden=false;
 });

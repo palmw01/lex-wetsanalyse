@@ -9,6 +9,9 @@ import type { LayoutBericht, LayoutVerzoek } from "./rekenaar";
 const zend = (bericht: LayoutBericht, overdracht: Transferable[] = []) => self.postMessage(bericht, overdracht);
 
 self.onmessage = (e: MessageEvent<LayoutVerzoek>) => {
+  // Een gewone worker krijgt alleen berichten van de pagina die hem startte, met een lege `origin`. Een bericht met een
+  // andere herkomst is dus niet van ons (CodeQL js/missing-origin-check).
+  if (e.origin && e.origin !== self.location.origin) return;
   try {
     const { structuur, vast } = e.data;
     let laatst = -1;

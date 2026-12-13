@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 
 KGO = Namespace(kg.NS)
 GRAAF = URIRef(kg.GRAAF)
-USER_AGENT = "wetsanalyse-bwb-import (kennisgroepen-index; https://github.com/palmw01/wetsanalyse-ai)"
+USER_AGENT = "wetsanalyse-bwb-import (kennisgroepen-index; https://github.com/palmw01/lex-wetsanalyse)"
 PAUZE_S = 1.0
 #: Hoeveel kleiner de index mag worden dan wat er staat (een ingetrokken standpunt blijft bij de bron staan, dus de
 #: verzameling krimpt normaal niet).

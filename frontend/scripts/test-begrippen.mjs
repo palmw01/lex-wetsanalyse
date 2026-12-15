@@ -235,7 +235,7 @@ try {
   // 1. Uit Nog zonder begrip (A4): drie termen uit twee regelingen samen één begrip. Wat geen begrip kreeg, haal je terug.
   await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen`);
   const nogZonder = page.locator("[data-nog-zonder-begrip]");
-  for (const t of ["de belastingschuldige", "degene die de belasting verschuldigd is", "de belastingplichtige"])
+  for (const t of ["belastingschuldige", "degene die de belasting verschuldigd is", "belastingplichtige"])
     await nogZonder.getByRole("checkbox", { name: `Kies de term “${t}” voor samen één begrip` }).check();
   const samen = nogZonder.locator("[data-samen-een-begrip]");
   await samen.getByText("3 termen gekozen, samen 3 markeringen.").waitFor();

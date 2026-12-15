@@ -220,6 +220,7 @@ async def als_rij(ctx: Context, werkgebied_id: str, begrip_id: str) -> dict[str,
             "werkgebied_naam": wg_naam, "status": b.get("status", ""), "definitie": inhoud.get("definitie") or "",
             "uitleg": inhoud.get("uitleg") or "", "context": inhoud.get("context") or "",
             "alternatieve_termen": inhoud.get("alternatieve_termen") or [],
+            "voorbeelden": inhoud.get("voorbeelden") or [],
             "vervangen_door": b.get("vervangen_door") or {}}
 
 

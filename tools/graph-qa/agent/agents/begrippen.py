@@ -5,7 +5,7 @@
 | `voorstellen` | begrippenrun + keten (ADR-004), `begrippen_beurt.begrippen_kern` | nee |
 | `meedenken` | de verdieping (`begrippen_verdieping.verdieping_kern`); zonder `bevestigd` het voorstel | ja, na bevestiging |
 | `brondefinitie` | kaart-run, graafquery op `bwb:definieertBegrip` | nee |
-| `scherper`, `uitleg`, `voorbeelden`, `betekenisverschil` | kaart-run, één strict tool + `toetsen` (`kaart_beurt.kaart_kern`) | ja, één stap |
+| `scherper`, `uitleg`, `voorbeelden`, `betekenisverschil` | kaart-run, één strict tool + `toetsen` (`kaart_beurt.kaart_kern`); na een definitievoorstel van `scherper` meteen de voorbeelden erop (besluit gebruiker 15 dec 2026) | ja, één stap (scherper: twee) |
 | `uitwerken` | in één beurt (B-6): brondefinitie → zonder definitie scherper → uitleg in B1, toelichting en voorbeelden, op de overgenomen definitie of anders op de voorgestelde (die hun basis is) | waar de deelstap het heeft |
 | `relaties` | de relaties en de voorstellen van de keten (`GET …/relaties`) | nee |
 
@@ -83,6 +83,8 @@ async def voer_uit(invoer: Invoer, ctx: Context) -> Uitkomst:
     begrip, ander = keuze.begrip, keuze.ander
     if begrip is None:
         return geweigerd(taak, keuze.zin)
+    if taak is Taak.SCHERPER:
+        return await scherper_met_voorbeelden(ctx, begrip)
     if taak in KAARTACTIES:
         return await kaart_kern(ctx, str(taak), begrip, ander)
     if taak is Taak.RELATIES:
@@ -213,6 +215,30 @@ async def uitwerken(ctx: Context, b: dict[str, Any]) -> Uitkomst:
                     meting={"stappen": [{"taak": s.taak, "status": s.status, **s.meting} for s in stappen],
                             "model": any(s.meting.get("model") for s in stappen),
                             "op_voorgestelde_definitie": bool(op)})
+
+
+async def scherper_met_voorbeelden(ctx: Context, b: dict[str, Any]) -> Uitkomst:
+    """Een definitievoorstel, en meteen de voorbeelden die het toetsen (besluit gebruiker 15 dec 2026: zonder voorbeeld
+    is een begrip niet af, en een voorbeeld toetst de afbakening van juist deze definitie). De voorbeelden rusten op het
+    voorstel (B-6): neemt de analist de definitie niet of anders over, dan vervallen ze. Heeft het begrip al
+    voorbeelden, of kwam er geen voorstel, dan blijft het bij de definitie."""
+    eerst = await kaart_kern(ctx, "scherper", b, volgende=False)
+    b = (await als_rij(ctx, b["werkgebied_id"], b["id"])) or b
+    if ctx.gestopt() or not eerst.voorstellen or b.get("voorbeelden"):
+        return eerst
+    basis = await _voorgestelde_definitie(ctx, b, list(eerst.voorstellen))
+    if basis is None:
+        return eerst
+    tweede = await kaart_kern(ctx, "voorbeelden", b, volgende=False, op_voorstel=basis["id"])
+    stappen = [eerst, tweede]
+    zinnen = [s.gesprekstekst for s in stappen if s.gesprekstekst]
+    zinnen.append("De voorbeelden rusten op de voorgestelde definitie: neem je haar niet of anders over, dan vervallen "
+                  "ze. Zonder voorbeeld kun je het begrip niet accorderen.")
+    return Uitkomst(taak=Taak.SCHERPER, status=eerst.status, tekst="\n\n".join(zinnen),
+                    voorstellen=[v for s in stappen for v in s.voorstellen],
+                    artefact=tweede.artefact or eerst.artefact,
+                    meting={"stappen": [{"taak": s.taak, "status": s.status, **s.meting} for s in stappen],
+                            "model": True, "op_voorgestelde_definitie": True})
 
 
 async def _voorgestelde_definitie(ctx: Context, b: dict[str, Any], runs: list[str]) -> dict[str, Any] | None:

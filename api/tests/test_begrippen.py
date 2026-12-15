@@ -15,7 +15,9 @@ from gedeelde_bron import ART, ONE, TWO, element, request, snapshot
 from gedeelde_bron import ART2, _bron, _nieuw, client, database, graaf, snapshot2  # noqa: F401
 
 DEFINITIE = {"definitie": "Degene die de belasting verschuldigd is.",
-             "context": "Invordering van rijksbelastingen."}
+             "context": "Invordering van rijksbelastingen.",
+             # Zonder voorbeeld is een begrip niet te accorderen (besluit gebruiker 15 dec 2026).
+             "voorbeelden": [{"tekst": "Jan is belastingschuldige voor zijn aanslag 2026.", "oordeel": "wel"}]}
 
 
 async def _annoteer() -> dict[str, str]:

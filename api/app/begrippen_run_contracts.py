@@ -10,6 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from .begrip_contracts import Voorbeeld
 from .grenzen import INT4_MAX
 
 
@@ -107,6 +108,9 @@ class Aanpassing(BaseModel):
     definitie: str | None = Field(default=None, max_length=8000)
     context: str | None = Field(default=None, max_length=4000)
     alternatieve_termen: list[str] | None = Field(default=None, max_length=50)
+    # Zonder voorbeeld is een begrip niet te accorderen (besluit gebruiker 15 dec 2026): wie in één keer accordeert,
+    # geeft ze hier mee.
+    voorbeelden: list[Voorbeeld] | None = Field(default=None, max_length=50)
 
 
 class Akkoord(Overname):

@@ -531,6 +531,24 @@ def test_uitwerken_zonder_brondefinitie_rust_op_de_scherpere(monkeypatch):
     assert {c[5] for c in starts[2:]} == {"vs"}
 
 
+def test_een_definitievoorstel_komt_met_voorbeelden_erop():
+    """Besluit gebruiker 15 dec 2026: zonder voorbeeld is een begrip niet af. Na *scherper* stelt Lex in dezelfde beurt
+    voorbeelden voor, op het nieuwe definitievoorstel (B-6); heeft het begrip al voorbeelden, dan niet."""
+    api = KaartApi([], begrip={"status": "concept", "inhoud": {"naam": "Termijn", "definitie": ""}},
+                   kaartvoorstellen=[_definitievoorstel("v1")])
+    uit = _taak(api, "scherper", begrip_id="b1")
+    starts = [c for c in api.calls if c[0] == "start"]
+    assert [c[3] for c in starts] == ["scherper", "voorbeelden"]
+    assert starts[1][5] == "v1"
+    assert "Zonder voorbeeld kun je het begrip niet accorderen" in uit.tekst
+    assert uit.meting["op_voorgestelde_definitie"] is True
+    api = KaartApi([], begrip={"status": "concept", "inhoud": {
+        "naam": "Termijn", "definitie": "", "voorbeelden": [{"tekst": "x", "oordeel": "wel"}]}},
+        kaartvoorstellen=[_definitievoorstel("v1")])
+    _taak(api, "scherper", begrip_id="b1")
+    assert [c[3] for c in api.calls if c[0] == "start"] == ["scherper"]
+
+
 def test_uitwerken_zonder_brondefinitie(monkeypatch):
     """Geen brondefinitie gevonden (0 voorstellen): dan een definitievoorstel met het model."""
     async def leeg(wid, bid, rid, run, **_):

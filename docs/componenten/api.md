@@ -640,8 +640,8 @@ spoor D (*Werkgebied als node*).
 - **De poort** (`begrip_store.poort`) staat bij elke GET als `accorderen: {mag, redenen}`; accorderen
   zonder geeft 409 `{fout: "poort", redenen}`. Voorwaarden: definitie, toelichting (`context`; de gegenereerde
   vindplaatsregel "Komt voor in …" telt niet, `eigen_toelichting`, S6), minstens één aanduidende passage, en elke dragende koppeling (`duiding`/`definitie`, niet
-  afgewezen) beoordeeld, actueel en op een door een jurist beoordeelde annotatie. Een voorbeeld is
-  geen voorwaarde. Elke analist mag accorderen; de revisie en de audit leggen vast wie (en waarom, als er een reden is):
+  afgewezen) beoordeeld, actueel en op een door een jurist beoordeelde annotatie, en minstens één voorbeeld
+  (besluit gebruiker 15 dec 2026: een voorbeeld toetst de afbakening van de definitie; tot dan was het een signaal, B4). Elke analist mag accorderen; de revisie en de audit leggen vast wie (en waarom, als er een reden is):
   `Accordering.reden` is optioneel (besluit gebruiker 10 dec 2026), net als elke reden bij een besluit. Een akkoord op een
   voorstel accordeert dus ook zonder reden als de poort het toelaat; alleen het opnieuw accorderen na koppelen vanuit de
   review draagt een vaste zin, omdat er dan al een geaccordeerd begrip lag.
@@ -720,7 +720,7 @@ bouwt de invoer, toetst en bewaart de uitkomst, en legt de besluiten vast.
   Een onbekende vraag is 404; een vraag waarvan een kant niet bij de gekozen passages hoort 422
   `vraag_buiten_keuze`. Antwoord `{begrip, geaccordeerd, poort}`: lukt accorderen niet, dan blijft het een
   concept en noemt de poort wat er openstaat. Met `aanpassing` wijzigt de jurist naam, definitie,
-  context of alternatieve termen; een gewijzigde definitie wordt `geformuleerd` (een herkomst kiezen kan
+  context of alternatieve termen, of geeft hij de voorbeelden mee (zonder voorbeeld accordeert een akkoord niet); een gewijzigde definitie wordt `geformuleerd` (een herkomst kiezen kan
   niet meer, spoor I1). Bij combineren kiest `definitie_van` welke
   groep zijn definitie en kaart meegeeft. Een tweede akkoord geeft 409 `al_besloten` met
   `begrippen: {groep: begrip}`.
@@ -1378,8 +1378,9 @@ bestaande functies: een controle die ontbreekt, hoort in de store van het object
   de begrippen (`begrip_store.waardebereik_onbekend`, de aandachtspunten) en de regels (poort, gaten, waarden buiten bereik).
 - **Een concept-begrip is een tekort** onder Begrippen (hertest #2197): het item noemt wat de poort nog tegenhoudt; een
   vervangen begrip telt niet mee.
-- **Minstens één voorbeeld is een signaal, geen poort** (V2): het telt als item onder Begrippen, de poort blijft. Een
-  gevalideerd begrip (3a) staat in de informatie.
+- **Minstens één voorbeeld** (V2): bij een concept noemt de poort het (sinds 15 dec 2026 een voorwaarde voor
+  accorderen); een begrip dat eerder zonder voorbeeld geaccordeerd werd, krijgt het als eigen item. Een gevalideerd begrip
+  (3a) staat in de informatie.
 - **Geen cache**: de leesroute neemt `werkgebieden.lees_bron`, en een deel dat niet te lezen is (`_of_niets`) maakt zijn
   aspect `niet_beoordeelbaar` in plaats van de toets te laten falen.
 - **Het rapport** (schema v4) heeft in de bijlage Verantwoording de paragraaf *Toets* (`Verantwoording.toets`,

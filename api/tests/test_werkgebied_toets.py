@@ -92,16 +92,20 @@ async def test_bronintegriteit_een_begrip_zonder_bron_is_een_tekort(client):
     assert a["items"][0]["object"] == {"soort": "begrip", "id": b["id"]}
 
 
-async def test_een_voorbeeld_is_een_signaal_en_geen_poort(client):
+async def test_een_begrip_zonder_voorbeeld_is_een_tekort_en_houdt_het_accorderen_tegen(client):
     wg, ids = await _opzet(client)
-    b = await _begrip(client, wg, "termijnbedrag", ids["var"])
+    r = await client.post(f"{WG}/{wg['id']}/begrippen", json={"inhoud": {
+        "naam": "termijnbedrag", "definitie": "Een definitie.", "context": "Een toelichting."},
+        "element_ids": [ids["var"]], "rol": "duiding"})
+    assert r.status_code == 201, r.text
+    b = r.json()
     a = _a(await _toets(client, wg), "begrippen")
     assert a["oordeel"] == "tekort"
     assert any("voorbeeld" in p for p in _punten(a))
     # Een Variabele zonder waardebereik: de toets zegt het, uit de store van het begrip.
     assert "Het waardebereik is nog niet vastgelegd." in _punten(a)
-    # De poort van het begrip noemt geen voorbeeld: het accorderen houdt het niet tegen.
-    assert not any("voorbeeld" in r.lower() for r in b["accorderen"]["redenen"])
+    # Sinds 15 dec 2026 (besluit gebruiker) houdt het ontbreken van een voorbeeld het accorderen tegen.
+    assert "Er is nog geen voorbeeld." in b["accorderen"]["redenen"]
     assert any("gevalideerd" in t for t in a["informatie"])
 
 

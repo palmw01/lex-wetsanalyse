@@ -2194,7 +2194,9 @@ reeks) en `doelen`.
   `deelvragen` (`deelvragen.systeem`), ook in de intake.
 - **De begrippen-agent** (`agents/begrippen.py`): `voorstellen` (`begrippen_beurt.begrippen_kern`),
   `meedenken` (`begrippen_verdieping.verdieping_kern`; zonder `bevestigd` het voorstel met bevestiging),
-  de vijf kaartacties (`kaart_beurt.kaart_kern`, dezelfde kaart-run als de knop), `uitwerken`
+  de vijf kaartacties (`kaart_beurt.kaart_kern`, dezelfde kaart-run als de knop; na een definitievoorstel van `scherper`
+  stelt Lex in dezelfde beurt voorbeelden voor op dat voorstel, `scherper_met_voorbeelden`, omdat een begrip zonder
+  voorbeeld niet te accorderen is), `uitwerken`
   (B-6, in één beurt: brondefinitie → zonder definitie scherper → de uitleg in B1 en de toelichting (als ze er nog
   niet zijn) en voorbeelden. Zonder overgenomen definitie rusten die op het definitievoorstel van de beurt
   (`op_voorstel` naar de kaart-run, `_voorgestelde_definitie`); de api maakt ze verouderd als de analist die

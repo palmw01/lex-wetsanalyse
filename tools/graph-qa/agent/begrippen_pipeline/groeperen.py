@@ -11,7 +11,7 @@
   vraag vervalt als beide al in één groep staan, of als er tussen hun groepen al sterk tegenbewijs
   ligt: dan is de vraag beantwoord.
 
-Een groep die alleen op een aanname rust (`AANNAMES`: dezelfde term in dezelfde bepaling), is geel:
+Een groep die alleen op een aanname rust (`AANNAMES`: dezelfde term in dezelfde bepaling of dezelfde klasse), is geel:
 sterke steun, maar niet doordat de wet het zegt.
 
 Een formulering die geen groep met een ander vormt, krijgt toch een voorstel als ze een begrip verwacht (`enkel`,
@@ -31,11 +31,11 @@ from .model import (
 )
 from .uitleg import uitleg
 
-VERSIE = "4"
+VERSIE = "5"
 
 
 # Codes die een groep vormen zonder dat de wet het verband legt.
-AANNAMES = frozenset({"ZELFDE_BEPALING"})
+AANNAMES = frozenset({"ZELFDE_BEPALING", "ZELFDE_KLASSE"})
 
 
 def _op_aanname(k: Kandidaat) -> bool:
@@ -58,6 +58,27 @@ class _UnionFind:
         ra, rb = self.wortel(a), self.wortel(b)
         if ra != rb:
             self.ouder[max(ra, rb)] = min(ra, rb)        # deterministisch: kleinste id is wortel
+
+
+def _verbind(uf: _UnionFind, zelfde: list[Kandidaat], beslissingen: dict[str, Beslissing]) -> list[Kandidaat]:
+    """Eerst wat de wet of het bewijs verbindt, dan wat op een aanname rust; een aanname verbindt nooit twee groepen
+    waartussen tegenbewijs staat (een NON_LINK), want anders wint de aanname via een omweg (f22 kwam zo via
+    "zelfde term, zelfde klasse" toch bij de brondefinitie f01). Geeft de links terug."""
+    linkt = [k for k in zelfde if beslissingen[k.id].besluit is Besluit.LINK]
+    gescheiden = [k for k in zelfde if beslissingen[k.id].besluit is Besluit.NON_LINK]
+    for k in linkt:
+        if not _op_aanname(k):
+            uf.verbind(*k.leden)
+    for k in linkt:
+        if _op_aanname(k) and not _tegenbewijs(uf, gescheiden, *k.leden):
+            uf.verbind(*k.leden)
+    return linkt
+
+
+def _tegenbewijs(uf: _UnionFind, gescheiden: list[Kandidaat], a: str, b: str) -> bool:
+    """Staat er tegenbewijs tussen de groep van a en die van b?"""
+    ra, rb = uf.wortel(a), uf.wortel(b)
+    return ra != rb and any({uf.wortel(k.van), uf.wortel(k.naar)} == {ra, rb} for k in gescheiden)
 
 
 # De uitleg van een voorstel zonder kandidaatpaar heeft dezelfde vorm als die uit de beslistabel (`uitleg.uitleg`): een
@@ -96,9 +117,7 @@ def groepeer(element_ids: list[str], kandidaten: list[Kandidaat], beslissingen: 
         for x in ids[1:]:
             uf.verbind(ids[0], x)
     zelfde = [k for k in kandidaten if k.hypothese is Hypothese.ZELFDE_BETEKENIS]
-    for k in zelfde:
-        if beslissingen[k.id].besluit is Besluit.LINK:
-            uf.verbind(*k.leden)
+    linkt = _verbind(uf, zelfde, beslissingen)
 
     leden: dict[str, list[str]] = defaultdict(list)
     for x in sorted(element_ids):
@@ -117,8 +136,7 @@ def groepeer(element_ids: list[str], kandidaten: list[Kandidaat], beslissingen: 
             if ids[0] in enkel and ids[0] not in in_vraag:
                 groepen.append(_enkel(ids, ids[0] in naam_twijfel))
             continue
-        links = [k for k in zelfde if beslissingen[k.id].besluit is Besluit.LINK
-                 and uf.wortel(k.van) == wortel]
+        links = [k for k in linkt if uf.wortel(k.van) == wortel and uf.wortel(k.naar) == wortel]
         conflicten = [k for k in tegen if uf.wortel(k.van) == wortel and uf.wortel(k.naar) == wortel]
         groepen.append(Betekenisgroep.maak(
             ids, [k.id for k in links], [k.id for k in conflicten],

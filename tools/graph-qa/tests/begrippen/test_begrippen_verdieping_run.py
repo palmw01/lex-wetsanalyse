@@ -30,7 +30,9 @@ def _h(t: str) -> str:
 
 
 A = "De ontvanger verzendt de aanslag binnen zes weken. Daarna volgt de betaling."
-B = "Tegen de aanslag kan bezwaar worden gemaakt; de inspecteur beslist."
+# De aanslag wordt in art. 4 bewerkt: een mogelijk homoniem, dus een twijfelvraag (een gelijke term in dezelfde klasse is
+# sinds 15 dec 2026 anders een gele groep).
+B = "Tegen de aanslag kan bezwaar worden gemaakt; de aanslag wordt verminderd met de aftrek."
 I1, I2 = "urn:bwb:BWBR1:artikel:1", "urn:bwb:BWBR2:artikel:4"
 
 
@@ -42,7 +44,8 @@ def _f(eid, iri, tekst, deel, klasse="Rechtsobject"):
 MANIFEST = Manifest(
     bronnen=(Bron(bron_iri=I1, tekst=A, bron_hash=_h(A), label="art. 1 X", regeling="BWBR1"),
              Bron(bron_iri=I2, tekst=B, bron_hash=_h(B), label="art. 4 Y", regeling="BWBR2")),
-    formuleringen=(_f("e1", I1, A, "de aanslag"), _f("e2", I2, B, "de aanslag"),
+    formuleringen=(_f("e1", I1, A, "de aanslag", "Variabele en variabelewaarde"),
+                   _f("e2", I2, B, "de aanslag", "Variabele en variabelewaarde"),
                    _f("e3", I1, A, "De ontvanger", "Voorwaarde")))  # geen groep van één (B4): hier alleen een buur
 UITKOMST = keten.analyseer(MANIFEST, NullProvider())
 VRAAG = UITKOMST.vragen[0].kandidaat_id

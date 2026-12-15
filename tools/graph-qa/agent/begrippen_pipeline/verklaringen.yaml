@@ -4,6 +4,8 @@
 signalen:
   ZELFDE_TERM: {naam: "Zelfde term", uitleg: "Beide formuleringen hebben dezelfde term (zonder lidwoord, kern als lemma). Alleen een aanleiding om te vergelijken."}
   ZELFDE_BEPALING: {naam: "Zelfde term in dezelfde bepaling", uitleg: "Binnen één lid of onderdeel draagt hetzelfde woord in beginsel dezelfde betekenis. Een aanname, geen wet: het voorstel staat geel."}
+  ZELFDE_KLASSE: {naam: "Zelfde term, zelfde klasse", uitleg: "Dezelfde term in dezelfde JAS-klasse, in een andere bepaling. Een gelijke formulering is in beginsel één begrip, tenzij een berekening, een andere afbakening of een andere klasse een homoniem aanwijst. Een aanname: het voorstel staat geel."}
+  ANDERE_AANVULLING: {naam: "Andere aanvulling", uitleg: "Dezelfde term, maar met een ander van-complement (het eind van de maand, het eind van de eerste maand). Mogelijk een ander begrip: een vraag aan de jurist."}
   WETTELIJKE_TERM: {naam: "Wettelijke term", uitleg: "De wet legt deze term vast in een definitie of opsomming, en de formulering staat binnen het bereik daarvan."}
   UITBREIDING_MEDE: {naam: "Uitbreiding van de definitie", uitleg: "'Verstaat mede onder' breidt dezelfde term uit; het blijft één begrip."}
   ANDERE_DEFINITIE: {naam: "Andere definitie", uitleg: "Dezelfde term heeft elders een eigen definitie: mogelijk een ander begrip."}

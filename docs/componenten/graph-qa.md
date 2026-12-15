@@ -1506,6 +1506,16 @@ manifest → taal.py → definities.py + signalen.py + patronen.py → kandidate
   discourse) is sterke steun en vormt een groep – maar geel, want het is een aanname en geen wet
   (`groeperen.AANNAMES`). Zonder die regel werd elk voorkomen in één lid een eigen vraag
   (acceptatie 15 okt: 17 vragen voor IW art. 9 lid 1 en 5, nu 5 gele groepen en 2 vragen).
+  Over bepalingen heen geldt hetzelfde **in dezelfde JAS-klasse** (`ZELFDE_KLASSE`, ook een aanname, ook geel;
+  handleiding §3.5.2a en boek h.6: een gelijke formulering is in beginsel één begrip, een homoniem moet blijken). De
+  aanname geldt niet (`signalen._zelfde_klasse`) zonder volledige parse, bij een **andere aanvulling** (het
+  van-complement, `Taalanalyse.aanvulling`: "het eind van de maand" en "het eind van de eerste maand" zijn een vraag,
+  `ANDERE_AANVULLING`), bij een term die **de zin buiten de markering beperkt** (`Taalanalyse.zinsbeperkt`: een bijzin,
+  deelwoord of voorzetselgroep, zoals "de in de voorgaande leden gestelde termijnen", de homoniem R19 van de
+  referentieset) en bij een **berekening op de term** in een van beide bepalingen. Een aanname verbindt nooit twee
+  groepen waartussen tegenbewijs staat (`groeperen._tegenbewijs`): eerst verbindt het bewijs, dan de aannames.
+  Termijnen, 15 dec 2026: van de 66 twijfelvragen waren er 45 een gelijke term in dezelfde klasse ("voorlopige
+  aanslag" tegen "voorlopige aanslag"); de jurist zag daar geen vraag in.
   Een **zin** als formulering (een persoonsvorm in de span, `Taalanalyse.zin`) doet niet mee aan
   "zelfde term" en niet aan "bedoeld in", als bron en als doel: haar kern is het onderwerp, geen term
   (`signalen.VERSIE` 7; Termijnen, 15 dec 2026: drie hele zinnen werden via een "bedoeld in" erin het begrip "afwijking").

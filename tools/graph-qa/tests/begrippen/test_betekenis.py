@@ -430,3 +430,46 @@ def test_een_terugverwijzing_naar_een_andere_klasse_wordt_een_vraag():
     assert [s.bewijs.code for s in sig] == ["AANWIJZEND", "ANDERE_KLASSE"]
     [besluit] = beslis_alle(_kandidaten(sig)).values()
     assert besluit.besluit is Besluit.POSSIBLE_LINK
+
+
+# --- Termijnen, 15 dec 2026: dezelfde term en klasse in twee bepalingen is in beginsel één begrip -------------------
+
+def _twee_bepalingen(klasse_b: str = "Rechtsobject", tekst_b: str = "Een voorlopige aanslag wordt opgelegd.",
+                     **taal_b) -> tuple[Manifest, dict[str, Taalanalyse]]:
+    t1, t2 = "Een voorlopige aanslag vervalt.", tekst_b
+    b1 = Bron(bron_iri="urn:bwb:BWBR0002320:artikel:13:lid:1", tekst=t1, bron_hash="1")
+    b2 = Bron(bron_iri="urn:bwb:BWBR0004770:artikel:24:lid:8", tekst=t2, bron_hash="2")
+    m = Manifest(bronnen=(b1, b2), formuleringen=(
+        Formulering(element_id="a", bron_iri=b1.bron_iri, start=0, eind=21, tekst=t1[:21], jas_klasse="Rechtsobject"),
+        Formulering(element_id="b", bron_iri=b2.bron_iri, start=0, eind=21, tekst=t2[:21], jas_klasse=klasse_b)))
+    term = "voorlopige aanslag"
+    return m, {"a": Taalanalyse(element_id="a", kern="aanslag", term=term),
+               "b": Taalanalyse(element_id="b", kern="aanslag", term=term, **taal_b)}
+
+
+def test_zelfde_term_en_klasse_in_twee_bepalingen_wordt_een_gele_link():
+    m, t = _twee_bepalingen()
+    sig = signalen.zelfde_term(m, t)
+    assert [s.bewijs.code for s in sig] == ["ZELFDE_TERM", "ZELFDE_KLASSE"]
+    [besluit] = beslis_alle(_kandidaten(sig)).values()
+    assert besluit.besluit is Besluit.LINK
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"klasse_b": "Tijdsaanduiding"},                                                   # andere klasse
+    {"zinsbeperkt": True},                                                             # "de … gestelde termijnen"
+    {"gedegradeerd": True},                                                            # zonder parse geen aanname
+    {"tekst_b": "Een voorlopige aanslag wordt verminderd met de aftrek."},             # berekening: homoniem
+])
+def test_zonder_grond_voor_de_aanname_blijft_het_een_vraag_of_apart(kwargs):
+    m, t = _twee_bepalingen(**kwargs)
+    assert "ZELFDE_KLASSE" not in [s.bewijs.code for s in signalen.zelfde_term(m, t)]
+
+
+def test_een_andere_aanvulling_is_een_vraag():
+    m, t = _twee_bepalingen()
+    t = {k: v.model_copy(update={"aanvulling": a}) for (k, v), a in zip(t.items(), ("maand", "eerste maand"), strict=True)}
+    codes = [s.bewijs.code for s in signalen.zelfde_term(m, t)]
+    assert "ANDERE_AANVULLING" in codes and "ZELFDE_KLASSE" not in codes
+    [besluit] = beslis_alle(_kandidaten(signalen.zelfde_term(m, t))).values()
+    assert besluit.besluit is Besluit.POSSIBLE_LINK

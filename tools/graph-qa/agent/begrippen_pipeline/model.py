@@ -260,6 +260,8 @@ class Taalanalyse(_Vast):
     antecedent_eind: int | None = None
     gedegradeerd: bool = False         # zonder volledige parse vastgesteld
     zin: bool = False                  # de span draagt een persoonsvorm: een zin, geen naamwoordgroep
+    aanvulling: str = ""               # het van-complement in de span ("maand" in "het eind van de maand")
+    zinsbeperkt: bool = False          # de zin beperkt de kern buiten de span (bijzin, deelwoord, voorzetselgroep)
 
 
 # ---------------------------------------------------------------------------------------------

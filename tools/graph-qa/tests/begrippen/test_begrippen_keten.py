@@ -188,11 +188,33 @@ def test_iw_art_9_zelfde_term_in_een_lid_wordt_een_gele_groep_en_zinnen_doen_nie
     # Bundel 2: een formulering die nergens anders in deze betekenis voorkomt, is een groep van één (groen).
     # "De toepassing van de eerste volzin" (e06) verwijst naar een volzin en is geen begrip (`geen_begrip.yaml`,
     # Termijnen 15 dec 2026).
-    assert set(groepen) == {("e01", "e02", "e03"), ("e04", "e05"), ("e09",)}
+    # Sinds 15 dec 2026 komt "het aanslagbiljet" uit lid 1 (e00) erbij: dezelfde term en klasse in een andere bepaling
+    # is in beginsel één begrip (ZELFDE_KLASSE), ook een aanname, dus geel.
+    assert set(groepen) == {("e00", "e01", "e02", "e03"), ("e04", "e05"), ("e09",)}
     assert all(g.aandacht is Aandacht.GEEL for g in uit.groepen if len(g.leden) > 1)  # een aanname, geen wet
     assert all(g.aandacht is Aandacht.GROEN for g in uit.groepen if len(g.leden) == 1)
-    assert any("Zelfde term in dezelfde bepaling" in r for r in groepen[("e01", "e02", "e03")].uitleg)
-    # Tussen de leden blijft het een vraag; de zinnen (e07, e08) komen nergens in voor.
-    assert {(v.van, v.naar) for v in uit.vragen} == {("e00", "e01"), ("e10", "e11")}
+    assert any("Zelfde term in dezelfde bepaling" in r for r in groepen[("e00", "e01", "e02", "e03")].uitleg)
+    assert any("begrip.term.zelfde_klasse" in r for r in groepen[("e00", "e01", "e02", "e03")].uitleg)
+    # "de dagtekening" in lid 1 staat in de zin voor "de dagtekening van het aanslagbiljet": een beperking buiten de
+    # markering, dus blijft dat een vraag; de zinnen (e07, e08) komen nergens in voor.
+    assert {(v.van, v.naar) for v in uit.vragen} == {("e10", "e11")}
     genoemd = {e for v in uit.vragen for e in (v.van, v.naar)} | {e for g in uit.groepen for e in g.leden}
     assert not genoemd & {"e07", "e08"}
+
+
+def test_een_aanname_verbindt_geen_groepen_met_tegenbewijs_ertussen():
+    """In de referentieset kwam f22 (andere kwalificatie dan de brondefinitie f01) via "zelfde term, zelfde klasse"
+    met een andere vermelding toch bij f01. Een aanname mag tegenbewijs niet via een omweg opzijzetten."""
+    from agent.begrippen_pipeline.model import Beslissing
+
+    def k(van, naar, code, pol, sterkte):
+        return Kandidaat.maak(Hypothese.ZELFDE_BETEKENIS, van, naar,
+                              [Bewijs(code=code, polariteit=pol, sterkte=sterkte, regel="r", versie="1")])
+    wet = k("a", "b", "WETTELIJKE_TERM", Polariteit.STEUN, Sterkte.STERK)
+    aanname = k("b", "c", "ZELFDE_KLASSE", Polariteit.STEUN, Sterkte.STERK)
+    tegen = k("a", "c", "AFWIJKENDE_KWALIFICATIE", Polariteit.TEGEN, Sterkte.STERK)
+    besl = {wet.id: Beslissing(kandidaat_id=wet.id, besluit=Besluit.LINK, regel="Z-STERK-SCHOON"),
+            aanname.id: Beslissing(kandidaat_id=aanname.id, besluit=Besluit.LINK, regel="Z-STERK-SCHOON"),
+            tegen.id: Beslissing(kandidaat_id=tegen.id, besluit=Besluit.NON_LINK, regel="Z-TEGEN-STERK")}
+    groepen, _, _ = groeperen.groepeer(["a", "b", "c"], [wet, aanname, tegen], besl)
+    assert [g.leden for g in groepen] == [("a", "b")]

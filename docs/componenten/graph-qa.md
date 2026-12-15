@@ -1504,6 +1504,9 @@ manifest → taal.py → definities.py + signalen.py + patronen.py → kandidate
   JAS-klasse samen, dan komt er `ANDERE_KLASSE` bij (onbeslist, zwak; het `detail` noemt het bewijs dat ze samenbracht),
   en wordt het paar een vraag (`Z-STERK-MET-TWIJFEL`) in plaats van een groep: hetzelfde woord in twee klassen is vaak
   een homoniem (M01 h.6). Termijnen, 15 dec 2026: "termijn" werd één groep van achttien passages uit vijf klassen.
+  Is er alleen het gelijke woord (`ZELFDE_TERM`) en een andere klasse, dan is het geen vraag maar twee begrippen
+  (rij `Z-KLASSE-ANDERS`, non-link; `besluit.VERSIE` 2): na het splitsen kwamen er anders 37 vragen bij. Een
+  brondefinitie telt niet als andere klasse, want zij legt de term vast die elders gebruikt wordt.
   De api meldt een begrip dat toch passages van meer klassen draagt (`gemengde_klassen`).
 - **Bewijs heeft een richting en een ordinale sterkte, geen getal.** De beslistabel (`TABEL`, rij-id
   in elke beslissing) kent link / non-link / possible link. Sterk tegenbewijs wint altijd; zwak bewijs

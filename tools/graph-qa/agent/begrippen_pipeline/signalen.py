@@ -43,7 +43,7 @@ from .model import Bewijs, Hypothese, Manifest, Onderzoek, Polariteit, Sterkte, 
 from .landing import is_waarde
 from .taal import geen_begrip
 
-VERSIE = "7"
+VERSIE = "8"
 
 _AFWIJKING = re.compile(r"\bin afwijking\b.*?\b(?:lid|leden|artikel|artikelen)\b", re.IGNORECASE | re.DOTALL)
 _GELDT_ALS = re.compile(r"\bgeldt\b.*?\bals\s+(?P<term>[\w-]+)", re.IGNORECASE | re.DOTALL)
@@ -75,7 +75,8 @@ def _klasse_twijfel(manifest: Manifest, a: str, b: str, regel_van: str) -> list[
     werd één groep van achttien passages uit vijf klassen (afleidingsregels, het aantal termijnen, de
     betalingstermijn). `regel_van` noemt het bewijs dat ze samenbracht."""
     ka, kb = manifest.formulering(a).jas_klasse, manifest.formulering(b).jas_klasse
-    if ka == kb:
+    # Een brondefinitie legt de term vast die elders in een andere klasse gebruikt wordt: dat is dezelfde betekenis.
+    if ka == kb or "Brondefinitie" in (ka, kb):
         return []
     return [_zelfde(a, b, _b("ANDERE_KLASSE", Polariteit.ONBESLIST, Sterkte.ZWAK, "begrip.klasse.anders",
                              " / ".join(sorted((ka, kb))), detail=regel_van))]
@@ -116,12 +117,15 @@ def zelfde_term(manifest: Manifest, taal: dict[str, Taalanalyse]) -> list[Signaa
                 if bron == fb.bron_iri:
                     uit.append(_zelfde(a, b, _b("ZELFDE_BEPALING", Polariteit.STEUN, Sterkte.STERK,
                                                 "begrip.term.zelfde_bepaling", term, bron)))
-                    uit.extend(_klasse_twijfel(manifest, a, b, "begrip.term.zelfde_bepaling"))
                     # Bewerkt de bepaling de term zelf, dan is "één betekenis per bepaling" niet vanzelf
                     # waar: het resultaat van de berekening kan een eigen begrip zijn. Een vraag, geen nee.
                     if hit := _berekening(manifest.bron(bron).tekst, term):
                         uit.append(_zelfde(a, b, _b("BEREKENING_IN_BEPALING", Polariteit.ONBESLIST, Sterkte.ZWAK,
                                                     hit[0], hit[1], bron)))
+                # Een andere klasse: met sterk bewijs een vraag, met alleen het gelijke woord geen begrip samen
+                # (`besluit` rij Z-KLASSE-ANDERS).
+                uit.extend(_klasse_twijfel(manifest, a, b, "begrip.term.zelfde_bepaling" if bron == fb.bron_iri
+                                           else "begrip.term.gelijk"))
     return uit
 
 

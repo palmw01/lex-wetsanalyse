@@ -105,14 +105,15 @@ def test_de_landingsmeting_telt_wat_echt_landt():
     from agent.begrippen_pipeline.keten import _landingsmeting
     land = Landing(enkel=frozenset({"a"}), operator={"o": "som"}, anker={"w1": "a", "w2": "t"}, zonder_anker=("w3",))
     groepen = [SimpleNamespace(leden=("a",)), SimpleNamespace(leden=("o",))]
-    assert _landingsmeting(land, groepen) == {"enkel": 1, "operatoren": 1, "waarden": 1, "waarde_zonder_groep": 1,
+    assert _landingsmeting(land, groepen) == {"enkel": 1, "enkel_geel": 0, "operatoren": 1, "waarden": 1, "waarde_zonder_groep": 1,
                                               "waarde_zonder_anker": 1}
 
 
 def test_een_groep_van_een_en_een_operator_hebben_een_uitleg_met_regel():
     """Review bundel 2: ook deze groepen hebben de vorm van de uitleg (een regel met de regel, een besluitregel)."""
     from agent.begrippen_pipeline.groeperen import ENKEL, _operator_uitleg
-    for uitleg in (ENKEL, _operator_uitleg("groter_dan")):
+    from agent.begrippen_pipeline.groeperen import ENKEL_TWIJFEL
+    for uitleg in (ENKEL, ENKEL_TWIJFEL, _operator_uitleg("groter_dan")):
         assert any("[begrip." in r for r in uitleg) and any(r.startswith("besluit ") for r in uitleg)
     assert "groter dan" in _operator_uitleg("groter_dan")[0]
 
@@ -146,3 +147,36 @@ def test_twee_waarden_met_dezelfde_eenheid_zijn_geen_betekenisgroep():
     m = Manifest(bronnen=(Bron(bron_iri=IRI, tekst=tekst, bron_hash="h"),), formuleringen=fs)
     taal = {f.element_id: Taalanalyse(element_id=f.element_id, kern="procent", term="procent") for f in fs}
     assert signalen.zelfde_term(m, taal) == []
+
+
+@pytest.mark.parametrize(("tekst", "klasse", "term", "kern", "kernvorm", "twijfel"), [
+    # Meting na bundel 2 (10 dec 2026): deze drie stonden groen.
+    ("zes weken na de dagtekening", "Tijdsaanduiding", "weken dagtekening", "dagtekening", "dagtekening", True),
+    ("zake van rijksbelastingen voor zover", "Rechtsobject", "zaak zover", "zover", "zover", True),
+    ("verrekening ook mogelijk", "Rechtsbetrekking", "ook mogelijk", "mogelijk", "mogelijk", True),
+    # Een naamwoordgroep uit de tekst blijft groen, ook met een lidwoord of een meervoud.
+    ("de ontvanger", "Rechtssubject", "ontvanger", "ontvanger", "ontvanger", False),
+    ("een voorlopige aanslag", "Rechtsobject", "voorlopige aanslag", "aanslag", "aanslag", False),
+    ("bedragen", "Rechtsobject", "bedrag", "bedrag", "bedragen", False),
+    ("de twee termijnen", "Tijdsaanduiding", "termijn", "termijn", "termijnen", False),
+])
+def test_een_groep_van_een_met_een_naam_uit_stukken_is_geel(tekst, klasse, term, kern, kernvorm, twijfel):
+    from agent.begrippen_pipeline.landing import naam_twijfel
+
+    f = Formulering(element_id="x", bron_iri=IRI, start=0, eind=len(tekst), tekst=tekst, jas_klasse=klasse)
+    t = Taalanalyse(element_id="x", kern=kern, kernvorm=kernvorm, term=term)
+    assert naam_twijfel(f, t) is twijfel
+
+
+def test_een_gedegradeerde_analyse_geeft_een_gele_groep_van_een():
+    from agent.begrippen_pipeline.groeperen import ENKEL, ENKEL_TWIJFEL, groepeer
+    from agent.begrippen_pipeline.model import Aandacht
+
+    a, b = _f("a", "belastingaanslag", "Rechtsobject"), _f("b", "tijdvak", "Tijdsaanduiding")
+    taal = {"a": _taal(a).model_copy(update={"gedegradeerd": True}), "b": _taal(b)}
+    land = bepaal(_manifest(a, b), taal)
+    assert land.naam_twijfel == {"a"}
+    groepen, _, _ = groepeer(["a", "b"], [], {}, land.enkel, land.operator, land.naam_twijfel)
+    per_lid = {g.leden[0]: g for g in groepen}
+    assert per_lid["a"].aandacht is Aandacht.GEEL and per_lid["a"].uitleg == ENKEL_TWIJFEL
+    assert per_lid["b"].aandacht is Aandacht.GROEN and per_lid["b"].uitleg == ENKEL

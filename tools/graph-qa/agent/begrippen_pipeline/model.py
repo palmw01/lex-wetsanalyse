@@ -186,6 +186,8 @@ class Ontbrekend(_Vast):
 
     wat: str                           # een bron-IRI, of een omschrijving
     reden: str                         # budget | niet_in_graaf | onbereikbaar | buiten_selectie
+    soort: str = ""                    # bij budget: welke context het was (definitie_in_regeling, zelfde_artikel, …);
+                                       # telt niet in het onderzoek-id, alleen in de samenvatting van de api
 
     @field_validator("reden")
     @classmethod

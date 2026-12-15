@@ -21,7 +21,7 @@ import json
 import logging
 from typing import Any
 
-from ..llm_stap import Rol, lijst, vraag_tool
+from ..llm_stap import Rol, ToolUitkomst, lijst, vraag_tool
 from .model import Manifest, ModelOordeel, Oordeel, Vraag
 from .uitleg import verklaringen
 
@@ -114,11 +114,23 @@ def promptversie() -> str:
     return hashlib.sha256(vast.encode()).hexdigest()[:12]
 
 
-def valideer(vragen: list[Vraag], items: list[dict[str, Any]] | None) -> list[ModelOordeel]:
-    """Per vraag precies één oordeel; alles wat niet klopt wordt onbeslist met een reden."""
+#: De reden in woorden, voor de jurist: een onbeslist oordeel zonder motivatie van Lex zegt zo toch waarom.
+_REDEN_TEKST = {"MODEL_GEEN_UITVOER": "Lex gaf voor dit paar geen oordeel (geen bruikbare uitvoer{stop}); de vraag blijft.",
+                "MODEL_OMITTED": "Lex sloeg dit paar over; de vraag blijft.",
+                "MODEL_ONGELDIGE_UITKOMST": "Lex gaf geen geldige uitkomst; de vraag blijft."}
+
+
+def _zonder_oordeel(v: Vraag, reden: str, stop: str = "") -> ModelOordeel:
+    tekst = _REDEN_TEKST[reden.split(":")[0]].format(stop=f": {stop}" if stop else "")
+    return ModelOordeel(kandidaat_id=v.kandidaat_id, oordeel=Oordeel.ONBESLIST, reden=reden, motivatie=tekst)
+
+
+def valideer(vragen: list[Vraag], items: list[dict[str, Any]] | None, stopreden: Any = None) -> list[ModelOordeel]:
+    """Per vraag precies één oordeel; alles wat niet klopt wordt onbeslist met een reden, en die staat er ook in woorden
+    bij (`motivatie`), zodat geen oordeel zonder uitleg bij de jurist komt."""
     if items is None:
-        return [ModelOordeel(kandidaat_id=v.kandidaat_id, oordeel=Oordeel.ONBESLIST, reden="MODEL_GEEN_UITVOER")
-                for v in vragen]
+        stop = getattr(stopreden, "value", "") if stopreden is not None else ""
+        return [_zonder_oordeel(v, "MODEL_GEEN_UITVOER", stop) for v in vragen]
     per: dict[str, dict[str, Any]] = {}
     for ruw in items:
         if isinstance(ruw, dict) and str(ruw.get("paar")) not in per:
@@ -127,29 +139,45 @@ def valideer(vragen: list[Vraag], items: list[dict[str, Any]] | None) -> list[Mo
     for v in vragen:
         item = per.get(v.kandidaat_id)
         if item is None:
-            uit.append(ModelOordeel(kandidaat_id=v.kandidaat_id, oordeel=Oordeel.ONBESLIST, reden="MODEL_OMITTED"))
+            uit.append(_zonder_oordeel(v, "MODEL_OMITTED"))
             continue
         try:
             oordeel = Oordeel(str(item.get("uitkomst", "")))
         except ValueError:
-            uit.append(ModelOordeel(kandidaat_id=v.kandidaat_id, oordeel=Oordeel.ONBESLIST,
-                                    reden=f"MODEL_ONGELDIGE_UITKOMST:{str(item.get('uitkomst'))[:40]}"))
+            uit.append(_zonder_oordeel(v, f"MODEL_ONGELDIGE_UITKOMST:{str(item.get('uitkomst'))[:40]}"))
             continue
         motivatie = " ".join(str(item.get("motivatie") or "").split())[:500]
+        if not motivatie and oordeel is Oordeel.ONBESLIST:
+            motivatie = "Lex gaf geen motivatie; de vraag blijft."
         uit.append(ModelOordeel(kandidaat_id=v.kandidaat_id, oordeel=oordeel, motivatie=motivatie))
     return uit
 
 
 def vergelijk(llm: Any, model: str, manifest: Manifest, vragen: list[Vraag],
               meting: dict[str, int] | None = None) -> list[ModelOordeel]:
-    """Eén batch, één modelaanroep (plus hooguit één nieuwe poging zonder tool-aanroep)."""
+    """Eén batch, één modelaanroep (plus hooguit één nieuwe poging zonder tool-aanroep). Levert de hele batch niets op
+    (afgekapt, geweigerd), dan de helften apart, één keer. Termijnen, 15 dec 2026: tien paren stonden "onbeslist"
+    zonder één woord, want de batch van tien leverde niets."""
     if not vragen:
         return []
+    uit = _vraag(llm, model, manifest, vragen, meting, pogingen=2)
+    if uit.waarde is None and len(vragen) > 1:
+        midden = len(vragen) // 2
+        oordelen = []
+        for helft in (vragen[:midden], vragen[midden:]):
+            h = _vraag(llm, model, manifest, helft, meting, pogingen=1)
+            oordelen += valideer(helft, h.waarde, h.stopreden)
+        return oordelen
+    return valideer(vragen, uit.waarde, uit.stopreden)
+
+
+def _vraag(llm: Any, model: str, manifest: Manifest, vragen: list[Vraag], meting: dict[str, int] | None,
+           pogingen: int) -> ToolUitkomst:
     verzoek = dict(model=model, max_tokens=min(8000, 1024 + 200 * len(vragen)), system=SYSTEEM,
                    tools=[toolschema(vragen)], tool_choice={"type": "auto"},
                    messages=[{"role": "user", "content": userprompt(manifest, vragen)}])
-    uit = vraag_tool(llm, Rol.BEGRIP_VERGELIJK, verzoek=verzoek, pogingen=2, haal=lijst("oordelen"), meting=meting)
-    return valideer(vragen, uit.waarde)
+    return vraag_tool(llm, Rol.BEGRIP_VERGELIJK, verzoek=verzoek, pogingen=pogingen, haal=lijst("oordelen"),
+                      meting=meting)
 
 
 def batches(vragen: list[Vraag], grootte: int = BATCH) -> list[list[Vraag]]:

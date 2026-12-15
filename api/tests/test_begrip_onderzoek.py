@@ -141,6 +141,14 @@ async def test_het_budget_per_reden_en_in_totaal(monkeypatch):
     uit = await _bouw("A")
     assert [b["bron_iri"] for b in uit["onderzoek"]["bronnen"]] == [f"{A}:lid:{n}" for n in (1, 2, 3)]
     assert [o["wat"] for o in uit["onderzoek"]["ontbrekend"]] == [f"{A}:lid:{n}" for n in (5, 6, 7, 8)]
+    # Welke soort context buiten het budget viel, telt de samenvatting (punt 7, 15 dec 2026); het id telt alleen wat
+    # en reden, zodat graph-qa hetzelfde id rekent.
+    assert {o["soort"] for o in uit["onderzoek"]["ontbrekend"]} == {"zelfde_artikel"}
+    from app.begrippen_run_store import onderzoek_samenvatting
+    assert onderzoek_samenvatting(uit["onderzoek"])["budget_per_soort"] == {"zelfde_artikel": 4}
+    zonder = [{"wat": o["wat"], "reden": o["reden"]} for o in uit["onderzoek"]["ontbrekend"]]
+    assert begrip_onderzoek.onderzoek_id(uit["onderzoek"]["manifest_id"], uit["onderzoek"]["bronnen"],
+                                         uit["onderzoek"]["begrippen"], zonder) == uit["onderzoek_id"]
     monkeypatch.setattr(begrip_onderzoek, "MAX_TEKENS", 1000)
     uit = await _bouw("A")
     assert sum(len(b["tekst"]) for b in uit["onderzoek"]["bronnen"]) <= 1000

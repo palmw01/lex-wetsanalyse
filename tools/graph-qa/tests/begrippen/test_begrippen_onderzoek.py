@@ -104,3 +104,11 @@ def test_de_run_leest_het_onderzoek_en_toetst_het():
     assert onderzoek_uit(None, m) is None
     with pytest.raises(ValueError):
         onderzoek_uit({**o.model_dump(mode="json"), "manifest_id": "Manders"}, m)
+
+
+def test_de_soort_bij_budget_telt_niet_in_het_id():
+    """De api zet bij `budget` de soort context erbij (punt 7, 15 dec 2026); het id blijft wat en reden."""
+    from agent.begrippen_pipeline.model import Ontbrekend, onderzoek_id
+    met = [Ontbrekend(wat="urn:x", reden="budget", soort="definitie_in_regeling")]
+    zonder = [Ontbrekend(wat="urn:x", reden="budget")]
+    assert onderzoek_id("M1", [], [], "2", met) == onderzoek_id("M1", [], [], "2", zonder)

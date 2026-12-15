@@ -10,7 +10,9 @@ import { AutoTextarea } from "@/components/ui/AutoTextarea";
 import { BronBoom } from "@/components/ui/BronBoom";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
-import { Melding, MELDING_ACTIE } from "@/components/ui/Melding";
+import { Melding, MELDING_ACTIE, MeldingActie } from "@/components/ui/Melding";
+import { klasseLabel } from "@/lib/jas";
+import { FilterChip, KeuzeRij } from "@/components/ui/FilterChip";
 import { Kaart, PaginaKop, Stip } from "@/components/ui/Pagina";
 import { useWerkgebied } from "@/components/werkgebieden/WerkgebiedProject";
 import { VraagLexKnop } from "@/components/werkplek/VraagLexKnop";
@@ -19,7 +21,7 @@ import {
   akkoordGroep, beantwoordVraag, besluitGroep, foutTekst, haalGroepen, isApiError, koppelGroep,
 } from "@/lib/api";
 import {
-  regelingVan, standaardKeuze, termAkkoord, termenVan, termOmvang, termVan, type Term,
+  gekozenKlassen, perKlasse, regelingVan, standaardKeuze, termAkkoord, termenVan, termOmvang, termVan, type Term,
 } from "@/lib/begripTermen";
 import {
   AANDACHT_LABEL, BESLUIT_LABEL, HERKOMST_LABEL, OORDEEL_LABEL, aandachtspunten, aanpassingUit, akkoordLabel, akkoordVoor,
@@ -125,6 +127,7 @@ function TermBeoordeling({ werkgebiedId, term, data, onHerlaad, onGewijzigd }: {
   const vragen = useMemo(() => [...term.vragenBinnen, ...term.vragenBuiten], [term]);
   const akkoord = termAkkoord(term, gekozen, vragen);
   const n = items.filter((i) => gekozen.has(i.p.element_id)).length;
+  const klassen = useMemo(() => perKlasse(term), [term]);
   const geparkeerd = akkoord.groepen.filter((g) => g.besluit === "geparkeerd");
 
   // De definitie: uit een gekozen groep die er een heeft; bij meer dan één kies je.
@@ -208,6 +211,23 @@ function TermBeoordeling({ werkgebiedId, term, data, onHerlaad, onGewijzigd }: {
 
       <Kaart titel="Passages">
         <div role="group" aria-label={`Passages met “${term.naam}”`} className="space-y-3">
+          {klassen.length > 1 && (
+            <div className="space-y-1">
+              <p className="text-sm text-muted">
+                Deze passages hebben {aantal(klassen.length, "klasse", "klassen")}. Een begrip hoort bij één klasse; Lex vinkte
+                de grootste aan. Kies een klasse:
+              </p>
+              <KeuzeRij label="Kies de passages van één klasse">
+                {klassen.map((k) => (
+                  <FilterChip key={k.klasse} data-klassekeuze={k.klasse}
+                    gekozen={k.ids.length === gekozen.size && k.ids.every((id) => gekozen.has(id))}
+                    onKies={() => setGekozen(new Set(k.ids))}>
+                    {klasseLabel(k.klasse)} ({k.ids.length})
+                  </FilterChip>
+                ))}
+              </KeuzeRij>
+            </div>
+          )}
           <BronBoom boom={boom} label={`Passages met “${term.naam}” per regeling`}
             bladAttrs={(b) => ({ "data-passage": b.data.p.element_id })}
             vinkjes={{ gekozen, onZet: zet, naam: (b) => `Neem “${b.data.p.tekst}” mee (${b.data.p.vindplaats})` }}
@@ -346,7 +366,7 @@ function TermBeoordeling({ werkgebiedId, term, data, onHerlaad, onGewijzigd }: {
       )}
 
       {items.length > 0 && (
-        <ActieBalk aantal={n} bezig={bezig} lijktOp={term.lijktOp} hergebruik={term.hergebruik} geparkeerd={geparkeerd.length > 0}
+        <ActieBalk aantal={n} klassen={gekozenKlassen(term, gekozen)} bezig={bezig} lijktOp={term.lijktOp} hergebruik={term.hergebruik} geparkeerd={geparkeerd.length > 0}
           later={akkoord.groepen.some((g) => g.besluit === "open")} geenBegrip={geenBegrip} onGeenBegripOpen={setGeenBegrip}
           onMaak={maak} onKoppel={(b) => void koppel(b)}
           onLater={() => void besluitAlle("parkeren", akkoord.groepen.filter((g) => g.besluit === "open"))}
@@ -419,9 +439,13 @@ export function VraagRegel({ vraag: v, data, bezig, onApart, onSamen }: {
 }
 
 /** Geëxporteerd voor de test. */
-export function ActieBalk({ aantal: gekozen, bezig, lijktOp, hergebruik, later, geparkeerd, geenBegrip, onGeenBegripOpen, onMaak, onKoppel, onLater,
+export function ActieBalk({ aantal: gekozen, klassen = [], bezig, lijktOp, hergebruik, later, geparkeerd, geenBegrip, onGeenBegripOpen, onMaak, onKoppel, onLater,
   onHeropenen, onGeenBegrip, onWis }: {
-  aantal: number; bezig: boolean; lijktOp: Term["lijktOp"]; hergebruik: Term["hergebruik"]; later: boolean; geparkeerd: boolean; geenBegrip: boolean;
+  aantal: number;
+  /** De klassen van de gekozen passages. Meer dan één: *Eén begrip maken* vraagt eerst een bevestiging, want een begrip
+   *  hoort bij één klasse (M02; M01 h.6). De jurist beslist. */
+  klassen?: readonly string[];
+  bezig: boolean; lijktOp: Term["lijktOp"]; hergebruik: Term["hergebruik"]; later: boolean; geparkeerd: boolean; geenBegrip: boolean;
   onGeenBegripOpen: (open: boolean) => void; onMaak: () => void; onKoppel: (begripId: string) => void; onLater: () => void;
   onHeropenen: () => void; onGeenBegrip: (reden: string) => void; onWis: () => void;
 }) {
@@ -432,8 +456,20 @@ export function ActieBalk({ aantal: gekozen, bezig, lijktOp, hergebruik, later, 
   }, [geenBegrip]);
   const n = `(${gekozen})`;
   const uit = bezig || gekozen === 0;
+  const gemengd = klassen.length > 1;
+  const klassenSleutel = klassen.join("|");
+  // De bevestiging geldt voor deze klassen; een andere keuze vraagt haar opnieuw.
+  const [bevestigVoor, setBevestigVoor] = useState<string | null>(null);
+  const bevestig = bevestigVoor === klassenSleutel;
   return (
     <div data-actiebalk className="sticky bottom-0 z-10 -mx-1 rounded-kaart border border-line bg-paper p-3 shadow-kaart">
+      {gemengd && bevestig && (
+        <Melding type="waarschuwing" compact className="mb-2" data-gemengde-klassen>
+          De gekozen passages hebben {aantal(klassen.length, "klasse", "klassen")}: {klassen.map(klasseLabel).join(", ")}. Een
+          begrip hoort bij één klasse; een andere klasse wijst vaak op een andere betekenis.{" "}
+          <MeldingActie onClick={() => { setBevestigVoor(null); onMaak(); }} data-toch-maken>Toch één begrip maken</MeldingActie>
+        </Melding>
+      )}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <span className="text-sm font-medium text-ink">{bezig ? "Bezig…" : `${aantal(gekozen, "passage", "passages")} gekozen`}</span>
         {hergebruik && (
@@ -441,7 +477,8 @@ export function ActieBalk({ aantal: gekozen, bezig, lijktOp, hergebruik, later, 
             Koppelen aan {hergebruik.naam}{hergebruik.generiek ? " (generiek)" : ""} {n}
           </Button>
         )}
-        <Button size="sm" variant={hergebruik ? "secondary" : undefined} disabled={uit} onClick={onMaak}>Eén begrip maken {n}</Button>
+        <Button size="sm" variant={hergebruik ? "secondary" : undefined} disabled={uit}
+          onClick={() => (gemengd && !bevestig ? setBevestigVoor(klassenSleutel) : onMaak())}>Eén begrip maken {n}</Button>
         {lijktOp.filter((b) => b.begrip_id !== hergebruik?.begrip_id).map((b) => (
           <Button key={b.begrip_id} size="sm" variant="secondary" disabled={uit} onClick={() => onKoppel(b.begrip_id)}>
             Koppelen aan {b.naam}{b.generiek ? " (generiek)" : ""} {n}

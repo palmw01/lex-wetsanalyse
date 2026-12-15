@@ -194,3 +194,17 @@ def test_het_subtype_komt_uit_de_passages_van_de_klasse_die_geldt():
     # Kiest de analist een andere klasse, dan zegt het subtype van de passages daar niets over.
     keuze = {"klasse_keuze": {"klasse": "Rechtsobject", "reden": "r"}}
     assert klasse_van(keuze, [rb])["subtype"] == ""
+
+
+def test_een_begrip_op_passages_van_meer_klassen_krijgt_een_signaal():
+    """Termpagina "termijn" (15 dec 2026): afleidingsregel, rechtsobject en variabele in één begrip. Alleen de rol
+    `duiding` telt; een afgewezen koppeling of een afgeleide passage niet."""
+    from app.begrip_store import eenduidigheid, gemengde_klassen
+    gemengd = [_k("Variabele en variabelewaarde"), _k("Rechtsobject"), _k("Rechtsobject")]
+    punt = gemengde_klassen(gemengd)
+    assert punt.startswith("De passages die dit begrip aanduiden hebben verschillende klassen (Rechtsobject, "
+                           "Variabele en variabelewaarde)")
+    assert punt in eenduidigheid({"naam": "termijn", "voorbeelden": _VB}, gemengd, {})
+    assert gemengde_klassen([_k("Rechtsobject"), _k("Rechtsobject")]) == ""
+    assert gemengde_klassen([_k("Rechtsobject"), _k("Afleidingsregel", rol="afgeleid")]) == ""
+    assert gemengde_klassen([_k("Rechtsobject"), {**_k("Variabele en variabelewaarde"), "beoordeling": "afgewezen"}]) == ""

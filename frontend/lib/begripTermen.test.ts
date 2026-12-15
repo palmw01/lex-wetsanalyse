@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hergebruikVan, losseVragen, normTerm, regelingVan, standaardKeuze, termAkkoord, termenVan, termOmvang, termVan } from "./begripTermen";
+import { gekozenKlassen, hergebruikVan, perKlasse, losseVragen, normTerm, regelingVan, standaardKeuze, termAkkoord, termenVan, termOmvang, termVan } from "./begripTermen";
 import type { Betekenisgroep, GroepenAntwoord, Passage } from "./types";
 
 const p = (id: string, tekst: string, vindplaats: string): Passage => ({
@@ -88,6 +88,21 @@ describe("begripTermen", () => {
 
   it("vinkt standaard alles open aan, niet wat voor later bewaard is", () => {
     expect([...standaardKeuze(termenVan(data)[0])].sort()).toEqual(["e1", "e2", "e3"]);
+  });
+
+  it("vinkt alleen de grootste klasse aan; bij gelijke stand de eerste in JAS-volgorde (15 dec 2026)", () => {
+    const k = (id: string, klasse: string): Passage => ({ ...p(id, "termijn", `Artikel 9 – ${IW}`), jas_klasse: klasse });
+    const RO = "Rechtsobject", VAR = "Variabele en variabelewaarde", AR = "Afleidingsregel";
+    const gemengd: GroepenAntwoord = { ...data, groepen: [
+      g("t1", "termijn", [k("a", VAR), k("b", RO)]),
+      g("t2", "termijn", [k("c", RO), k("d", AR)]),
+      g("t3", "termijn", [k("e", VAR)], { besluit: "geparkeerd" }),
+    ] };
+    const t = termenVan(gemengd)[0];
+    expect(perKlasse(t).map((x) => [x.klasse, x.ids])).toEqual([[RO, ["b", "c"]], [AR, ["d"]], [VAR, ["a"]]]);
+    expect([...standaardKeuze(t)].sort()).toEqual(["b", "c"]);
+    expect(gekozenKlassen(t, new Set(["a", "b"]))).toEqual([RO, VAR]);
+    expect(gekozenKlassen(t, new Set(["b"]))).toEqual([RO]);
   });
 
   it("vindt een term bij zijn sleutel en beschrijft de omvang", () => {

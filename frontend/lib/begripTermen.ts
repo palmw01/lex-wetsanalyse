@@ -5,6 +5,7 @@
 
 import { aantal } from "./aantal";
 import { openVragen } from "./begripVoorstellen";
+import { jasVolgorde } from "./jas";
 import type { Betekenisgroep, GroepenAntwoord, Hergebruik, Passage, TwijfelVraag } from "./types";
 
 const LIDWOORD = /^(de|het|een)\s+/;
@@ -128,9 +129,29 @@ export function termAkkoord(t: Term, gekozen: ReadonlySet<string>, vragen: reado
   };
 }
 
-/** Wat standaard is aangevinkt: alle passages van de open groepen; wat je voor later bewaarde niet. */
+/** De passages van de open groepen per klasse, grootste klasse eerst (bij gelijk aantal in JAS-volgorde). Een begrip
+ *  hoort bij één klasse (M02, de lijst van begrippen; M01 h.6): dezelfde term als afleidingsregel, variabele en
+ *  rechtsobject zijn drie betekenissen. */
+export function perKlasse(t: Term): { klasse: string; ids: string[] }[] {
+  const per = new Map<string, string[]>();
+  for (const g of t.open) {
+    if (g.besluit !== "open") continue;
+    for (const l of g.leden) per.set(l.jas_klasse, [...(per.get(l.jas_klasse) ?? []), l.element_id]);
+  }
+  return [...per].map(([klasse, ids]) => ({ klasse, ids }))
+    .sort((a, b) => b.ids.length - a.ids.length || jasVolgorde(a.klasse) - jasVolgorde(b.klasse));
+}
+
+/** Wat standaard is aangevinkt: de passages van de grootste klasse in de open groepen; wat je voor later bewaarde
+ *  niet. Een andere klasse vink je zelf aan (termpagina "termijn", 15 dec 2026: alle 22 passages stonden aan). */
 export function standaardKeuze(t: Term): Set<string> {
-  return new Set(t.open.filter((g) => g.besluit === "open").flatMap((g) => g.leden.map((l) => l.element_id)));
+  return new Set(perKlasse(t)[0]?.ids ?? []);
+}
+
+/** De klassen van de gekozen passages, in JAS-volgorde. Meer dan één vraagt een bevestiging bij *Eén begrip maken*. */
+export function gekozenKlassen(t: Term, gekozen: ReadonlySet<string>): string[] {
+  const klassen = new Set(t.open.flatMap((g) => g.leden).filter((l) => gekozen.has(l.element_id)).map((l) => l.jas_klasse));
+  return [...klassen].sort((a, b) => jasVolgorde(a) - jasVolgorde(b));
 }
 
 /** "3 voorstellen in 2 regelingen", of de naam van de ene regeling. */

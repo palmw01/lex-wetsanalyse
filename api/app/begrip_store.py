@@ -326,6 +326,8 @@ def eenduidigheid(inhoud: dict, koppelingen: list[dict], andere_namen: dict[str,
     if (any(((k.get("bewijs") or {}).get("klasse")) == _PARAMETER for k in dragend)
             and _WAARDE.search(inhoud.get("definitie") or "")):
         uit.append("De definitie noemt een waarde; bij een parameter is de waarde een eigen begrip in een tijdvak.")
+    if punt := gemengde_klassen(koppelingen):
+        uit.append(punt)
     if not inhoud.get("voorbeelden"):
         uit.append("Er is nog geen voorbeeld: elk begrip krijgt er minstens één (dat houdt het accorderen niet tegen).")
     variabelen = {k.get("element_id") for k in dragend if _is_kenmerk((k.get("bewijs") or {}))} - {None}
@@ -333,6 +335,22 @@ def eenduidigheid(inhoud: dict, koppelingen: list[dict], andere_namen: dict[str,
         uit.append("Bij deze variabele staat niet van welk object zij een kenmerk is: leg bij de markering de relatie "
                    "\"is kenmerk van\".")
     return uit
+
+
+def gemengde_klassen(koppelingen: list[dict]) -> str:
+    """Rust het begrip op aanduidende passages van meer dan één klasse? Een begrip hoort bij één klasse (M02, de lijst
+    van begrippen; M01 h.6: hetzelfde woord als variabele en als parameter zijn twee begrippen). Alleen de rol
+    `duiding` telt: een afleidingsregel met de rol `afgeleid` of een brondefinitie heeft per definitie een andere
+    klasse. Een signaal, geen poort: de analist beslist, en kan de klasse kiezen (`klasse_keuze`)."""
+    from .jas_klassen import JAS_KLASSEN_VOLGORDE
+    klassen = {kl for k in koppelingen if k["rol"] == "duiding" and k["beoordeling"] != "afgewezen"
+               and (kl := (k.get("bewijs") or {}).get("klasse"))}
+    if len(klassen) < 2:
+        return ""
+    volgorde = {kl: i for i, kl in enumerate(JAS_KLASSEN_VOLGORDE)}
+    namen = ", ".join(sorted(klassen, key=lambda kl: (volgorde.get(kl, 99), kl)))
+    return (f"De passages die dit begrip aanduiden hebben verschillende klassen ({namen}): een begrip hoort bij één "
+            "klasse, en een andere klasse wijst vaak op een andere betekenis. Splits het begrip, of kies de klasse.")
 
 
 def waardebereik_onbekend(inhoud: dict, klasse: str) -> bool:

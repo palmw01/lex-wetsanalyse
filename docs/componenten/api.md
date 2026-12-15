@@ -1182,7 +1182,9 @@ dezelfde bouwstenen (`begrip_store.bewijzen`, `actualiteit`, `in_werkgebied`, `w
   Een gat is een signaal: `accorderen` en `signalen` veranderen er niet door.
 - **De eenduidigheid van een begrip** (L-3a-2, `begrip_store.eenduidigheid`): de lijst en de kaart van een begrip noemen
   in `aandachtspunten` een alternatieve term die de naam van een ander begrip in het werkgebied is (een homoniem), en een
-  waarde in de definitie van een begrip dat op een parameter rust. Een signaal, geen poort.
+  waarde in de definitie van een begrip dat op een parameter rust. Daarbij noemt `gemengde_klassen` een begrip dat op
+  aanduidende passages (rol `duiding`, niet afgewezen) van meer dan één klasse rust: een begrip hoort bij één klasse
+  (M02; M01 h.6). Splitsen of de klasse kiezen (`klasse_keuze`) is aan de jurist. Een signaal, geen poort.
 - **Afwijzen bewaart** (`POST …/afwijzen`, reden optioneel); **verwijderen is echt wissen**, met een auditregel.
 - **Een geaccordeerde regel die een blokkerend open punt krijgt, is weer een concept** (besluit gebruiker 20 nov 2026,
   review regelstapel bevinding 3, optie a): `open_punt_store` roept bij aanmaken, heropenen en omhangen naar de regel

@@ -12,7 +12,7 @@ import { VraagRegel } from "@/components/werkgebieden/BegripTerm";
 import { StatusLabel } from "@/components/ui/Lijst";
 import { akkoordGroep, beantwoordVraag, foutTekst, haalGroepen, haalLaatsteBegrippenRun } from "@/lib/api";
 import { hypotheseZin } from "@/lib/begripRelaties";
-import { losseVragen, termenVan, termOmvang } from "@/lib/begripTermen";
+import { losseVragen, termenVan, termOmvang, termTitel } from "@/lib/begripTermen";
 import { AANDACHT_LABEL, BESLUIT_LABEL, openVragen, passageTekst, samenAkkoord } from "@/lib/begripVoorstellen";
 import type { BegrippenRun, GroepenAntwoord } from "@/lib/types";
 import { begripPad, termPad } from "@/lib/werkgebiedPaden";
@@ -167,7 +167,7 @@ function RondeRegel({ run, data, laatste, vragen }: {
             <div className="space-y-1 text-xs text-muted">
               <p>
                 Laatste voorstel {datum(run.gewijzigd)} · {run.aantal_formuleringen} passages ·{" "}
-                {aantal(data?.groepen.length ?? 0, "groep", "groepen")} · {aantal(vragen, "vraag", "vragen")}
+                {aantal(data?.groepen.length ?? 0, "voorstel", "voorstellen")} · {aantal(vragen, "twijfelvraag", "twijfelvragen")}
                 {run.status === "mislukt" && <span className="text-aandacht-geel-tekst"> · mislukt: {run.reden || "onbekend"}</span>}
                 {laatste?.verouderd && (
                   <span className="text-aandacht-geel-tekst" data-verouderd>
@@ -193,13 +193,14 @@ function RondeRegel({ run, data, laatste, vragen }: {
 /** Eén term met open voorstellen, naar zijn pagina. */
 function TermRij({ id, t }: { id: string; t: Term }) {
   return (
-                <GroepRij href={termPad(id, t.sleutel)} data-term={t.sleutel} titel={t.naam}
+                <GroepRij href={termPad(id, t.sleutel)} data-term={t.sleutel} titel={termTitel(t)}
                   sub={<>
                     {termOmvang(t)} · {aantal(t.passages, "passage", "passages")}
                     {t.vragenBuiten.length > 0 && ` · ${aantal(t.vragenBuiten.length, "vraag", "vragen")} naar een andere term`}
                   </>}
                   status={<>
                     <StatusLabel toon="lint">Voorstel van Lex</StatusLabel>
+                    {t.naamTwijfel && <StatusLabel toon="geel">naam nog kiezen</StatusLabel>}
                     {t.hergebruik && <StatusLabel toon={t.hergebruik.aandacht === "geel" ? "geel" : "groen"} rekbaar><span className="truncate">koppelen aan {t.hergebruik.naam}</span></StatusLabel>}
                     {t.operator && <StatusLabel>operator</StatusLabel>}
                     {!t.hergebruik && t.lijktOp.length > 0 && <StatusLabel rekbaar><span className="truncate">lijkt op {t.lijktOp[0].naam}{t.lijktOp[0].generiek ? " (generiek)" : ""}</span></StatusLabel>}

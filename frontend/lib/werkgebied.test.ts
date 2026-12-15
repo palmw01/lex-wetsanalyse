@@ -130,7 +130,7 @@ describe("isWerkgebiedRoute", async () => {
     [["w", "begrippen", "b", "koppelingen", "k"]],
     [["w", "begrippen", "b", "koppelingen", "beoordelen"]], [["w", "begrippen", "b", "koppelingen", "bevestigen"]],
     [["w", "begrippen-runs", "laatste"]], [["w", "begrippen-runs", "r"]], [["w", "begrippen-runs", "r", "vragen", "P1"]],
-    [["w", "groepen"]], [["w", "groepen", "akkoord"]], [["w", "groepen", "G1", "koppelen"]],
+    [["w", "groepen"]], [["w", "groepen", "akkoord"]], [["w", "groepen", "telling"]], [["w", "groepen", "G1", "koppelen"]],
     [["w", "groepen", "G1", "afwijzen"]], [["w", "groepen", "G1", "parkeren"]], [["w", "groepen", "G1", "heropenen"]],
     [["w", "bronnen-runs", "laatste"]], [["w", "bronnen-runs", "r"]], [["w", "kandidaten"]],
     [["w", "annotatie-werkvoorraad"]],

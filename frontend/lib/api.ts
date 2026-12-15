@@ -2008,6 +2008,13 @@ export async function haalLaatsteBegrippenRun(id: string): Promise<BegrippenRun 
   return (await json<{ run: BegrippenRun | null }>(await fetch(wg(id, "begrippen-runs", "laatste"), { cache: "no-store" }))).run;
 }
 
+/** Hoeveel groepen van Lex nog op een besluit wachten (*Te doen*), zonder de groepen zelf: voor het overzicht. */
+export async function haalGroepenTelling(id: string): Promise<GroepenTelling> {
+  return json<GroepenTelling>(await fetch(wg(id, "groepen", "telling"), { cache: "no-store" }));
+}
+
+export interface GroepenTelling { open: number; geparkeerd: number }
+
 export async function haalGroepen(id: string): Promise<GroepenAntwoord> {
   return json<GroepenAntwoord>(await fetch(wg(id, "groepen"), { cache: "no-store" }));
 }

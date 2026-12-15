@@ -187,7 +187,7 @@ const regelRoute: RouteRegel = (pad) => {
 const groepRoute: RouteRegel = (pad) => {
   const [, , a, b] = pad;
   if (pad.length === 2) return true;
-  if (pad.length === 3) return a === "akkoord";
+  if (pad.length === 3) return isEen(a, "akkoord", "telling");
   return pad.length === 4 && isEen(b, "koppelen", "afwijzen", "parkeren", "heropenen");
 };
 

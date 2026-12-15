@@ -73,9 +73,16 @@ export function termenZonderBegrip(dekking: Dekking | null, groepen: GroepenAntw
   }
   return [...perTerm].map(([k, elementen]) => {
     const [blok, term] = k.split("\u0000") as [BlokId, string];
-    return { sleutel: `${blok}:${term}`, naam: elementen[0].tekst.trim(), klasse: meestVoorkomend(elementen.map((e) => e.klasse)),
+    return { sleutel: `${blok}:${term}`, naam: zonderLidwoord(elementen[0].tekst), klasse: meestVoorkomend(elementen.map((e) => e.klasse)),
       blok, elementen, kanWaarde: elementen.some((e) => e.kan_waarde) };
   });
+}
+
+/** De markering zonder lidwoord vooraan: de naam van een begrip begint met het woord dat de kern draagt, en de lijst
+ *  leest dan als een lijst termen in plaats van tekstfragmenten (review Termijnen, 15 dec 2026). */
+export function zonderLidwoord(tekst: string): string {
+  const t = tekst.trim();
+  return t.replace(/^(de|het|een|die|deze|dat|dit)\s+(?=\S)/i, "") || t;
 }
 
 /** De termen per blok, in de volgorde van de methode; de grootste term eerst, dan op naam. Een leeg blok valt weg. */

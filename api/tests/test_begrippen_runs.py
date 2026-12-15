@@ -149,6 +149,9 @@ async def test_de_uitkomst_wordt_getoetst_en_is_idempotent(client):
     assert (await _uitkomst(client, wg, run, goed)).status_code == 200          # nog eens: hetzelfde
     assert (await _uitkomst(client, wg, run, [_groep("Gdef456", [ids["alfa1"], ids["beta"]])])).status_code == 409
 
+    # De telling voor het overzicht: één groep wacht op een besluit.
+    telling = (await client.get(f"/v1/werkgebieden/{wg['id']}/groepen/telling")).json()
+    assert telling == {"open": 1, "geparkeerd": 0}
     g = (await client.get(f"/v1/werkgebieden/{wg['id']}/groepen")).json()
     [groep] = g["groepen"]
     assert groep["besluit"] == "open"
@@ -183,6 +186,7 @@ async def test_akkoord_zonder_reden_maakt_een_concept_met_de_letterlijke_definit
     assert {(k["element_id"], k["rol"]) for k in b["koppelingen"]} == {(ids["alfa1"], "duiding"), (ids["alfa2"], "duiding")}
     groep = (await client.get(f"/v1/werkgebieden/{wg['id']}/groepen")).json()["groepen"][0]
     assert (groep["besluit"], groep["begrip_id"]) == ("overgenomen", b["id"])
+    assert (await client.get(f"/v1/werkgebieden/{wg['id']}/groepen/telling")).json() == {"open": 0, "geparkeerd": 0}
     r = await client.post(f"/v1/werkgebieden/{wg['id']}/groepen/akkoord", json={"groep_ids": ["Gabc123"], "naam": "Alfa"})
     assert r.status_code == 409
 

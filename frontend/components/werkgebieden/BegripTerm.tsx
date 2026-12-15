@@ -25,7 +25,7 @@ import {
 } from "@/lib/begripTermen";
 import {
   AANDACHT_LABEL, BESLUIT_LABEL, HERKOMST_LABEL, OORDEEL_LABEL, aandachtspunten, aanpassingUit, akkoordLabel, akkoordVoor,
-  groepDefinitie, herkomstNaAanpassing, passageTekst, samenAkkoord,
+  GEEN_DEFINITIE_REDEN, groepDefinitie, herkomstNaAanpassing, leesbareUitleg, passageTekst, samenAkkoord,
 } from "@/lib/begripVoorstellen";
 import { bouwBoom } from "@/lib/bronPlaats";
 import type { Betekenisgroep, GroepenAntwoord, Passage, TwijfelVraag } from "@/lib/types";
@@ -108,7 +108,8 @@ function TermBeoordeling({ werkgebiedId, term, data, onHerlaad, onGewijzigd }: {
 }) {
   const router = useRouter();
   const [gekozen, setGekozen] = useState<ReadonlySet<string>>(() => standaardKeuze(term));
-  const [naam, setNaam] = useState(term.naam);
+  // Een twijfelachtige naam ("zaak zover") vult Lex niet voor in: de analist kiest er een, met die van Lex als hint.
+  const [naam, setNaam] = useState(term.naamTwijfel ? "" : term.naam);
   const [definitieVan, setDefinitieVan] = useState<string | null>(null);
   const [definitieTekst, setDefinitieTekst] = useState<string | null>(null);
   const [fout, setFout] = useState<string | null>(null);
@@ -136,11 +137,16 @@ function TermBeoordeling({ werkgebiedId, term, data, onHerlaad, onGewijzigd }: {
     ?? (definitieVan === null && metDefinitie.length === 1 ? metDefinitie[0].id : "");
   const defGroep = metDefinitie.find((g) => g.id === van);
   const def = defGroep ? groepDefinitie(defGroep) : null;
-  const punten = aandachtspunten([...new Set(akkoord.groepen.flatMap((g) => g.kaart?.aandachtspunten ?? []))]);
   const definitie = definitieTekst ?? def?.tekst ?? "";
+  // Dat er geen definitie is, zegt het lege veld al (en de poort, onder "blijft eerst een concept"): niet nog eens als
+  // aandachtspunt (review Termijnen, 15 dec 2026: drie keer dezelfde melding). Vult de analist er zelf een in, dan
+  // vervalt ook de reden van de poort, die op het voorstel zonder definitie rekende.
+  const punten = aandachtspunten([...new Set(akkoord.groepen.flatMap((g) => g.kaart?.aandachtspunten ?? []))]
+    .filter((c) => c !== "GEEN_DEFINITIE"));
   const wordt = herkomstNaAanpassing({ tekst: def?.tekst ?? "", herkomst: def?.herkomst ?? null }, definitie);
   const concept = akkoord.groepen.map(akkoordLabel).filter((l) => l.concept);
-  const redenen = [...new Set(concept.flatMap((l) => l.redenen))];
+  const redenen = [...new Set(concept.flatMap((l) => l.redenen))]
+    .filter((r) => !(definitie.trim() && r === GEEN_DEFINITIE_REDEN));
 
   /** Een besluit op de gekozen passages; daarna herladen (de pagina tekent de nieuwe stand). */
   async function voer<T>(actie: () => Promise<T>, na?: (uit: T) => void) {
@@ -196,7 +202,7 @@ function TermBeoordeling({ werkgebiedId, term, data, onHerlaad, onGewijzigd }: {
     for (const k of sleutels) { if (aan) nieuw.add(k); else nieuw.delete(k); }
     return nieuw;
   });
-  const uitleg = [...new Set(term.open.flatMap((g) => g.uitleg))];
+  const uitleg = [...new Set(term.open.flatMap((g) => g.uitleg).map(leesbareUitleg))];
   const conflicten = term.open.reduce((s, g) => s + g.conflicten.length, 0);
 
   return (
@@ -258,8 +264,11 @@ function TermBeoordeling({ werkgebiedId, term, data, onHerlaad, onGewijzigd }: {
 
       <Kaart titel="Het begrip">
         <div className="space-y-3 text-sm" data-term-begrip>
-          <Field label="Naam">
-            <Input value={naam} maxLength={200} onChange={(e) => setNaam(e.target.value)} />
+          <Field label="Naam" hint={term.naamTwijfel
+            ? `Lex vond geen naam in de tekst (zijn voorstel: “${term.naam}”). Kies een naam die begint met het woord dat de kern draagt.`
+            : undefined}>
+            <Input value={naam} maxLength={200} onChange={(e) => setNaam(e.target.value)}
+              placeholder={term.naamTwijfel ? "Kies een naam" : undefined} />
           </Field>
           {metDefinitie.length > 1 && (
             <fieldset className="space-y-1">
@@ -401,7 +410,7 @@ export function VraagRegel({ vraag: v, data, bezig, onApart, onSamen }: {
           <span className="font-medium">Advies van Lex: {OORDEEL_LABEL[oordeel.oordeel]}</span>{oordeel.motivatie && <> – {oordeel.motivatie}</>}
         </p>
       )}
-      {v.uitleg.map((u) => <p key={u} className="text-xs text-muted">{u}</p>)}
+      {[...new Set(v.uitleg.map(leesbareUitleg))].map((u) => <p key={u} className="text-xs text-muted">{u}</p>)}
       {naam !== null ? (
         <form className="flex flex-col gap-2 sm:flex-row sm:items-center" onSubmit={(e) => { e.preventDefault(); if (naam.trim()) onSamen(naam); }}>
           <Input autoFocus value={naam} maxLength={200} onChange={(e) => setNaam(e.target.value)}

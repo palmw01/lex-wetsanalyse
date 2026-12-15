@@ -102,6 +102,17 @@ describe("artefactKaarten", () => {
     expect(k[2].status?.tekst).toBe("1 voorstel van Lex");
   });
 
+  it("termen in Te doen maken het kader niet af, ook als elk begrip geaccordeerd is", () => {
+    const kaart = (begrippen: unknown[], teDoen: number) => artefactKaarten(wg(), { begrippen, teDoen } as never)[4].status;
+    expect(kaart([{ status: "geaccordeerd" }], 43)).toEqual({ tekst: "43 termen te doen", toon: "geel" });
+    expect(kaart([{ status: "geaccordeerd" }, { status: "concept" }], 1)).toEqual(
+      { tekst: "1 term te doen · 1 van 2 geaccordeerd", toon: "geel" });
+    expect(kaart([{ status: "geaccordeerd" }], 0)).toEqual({ tekst: "Geaccordeerd", toon: "groen" });
+    const t = overzichtTellers(wg(), { gesprekken: null, begrippen: [{ status: "geaccordeerd" }] as never, werkvoorraad: null,
+      teDoen: 43 }, null);
+    expect(t.begrippen).toEqual({ getal: 1, sub: "alle geaccordeerd · 43 termen te doen" });
+  });
+
   it("telt de scenario's uit de lijst, of anders uit de samenvatting van het werkgebied", () => {
     const k = artefactKaarten(wg(), { scenarios: [{ status: "geaccordeerd", happy: true }, { status: "concept", happy: false }] as never });
     expect(k[1]).toMatchObject({ versie: "2 scenario's", status: { tekst: "1 van 2 geaccordeerd", toon: "geel" } });

@@ -330,7 +330,9 @@ def eenduidigheid(inhoud: dict, koppelingen: list[dict], andere_namen: dict[str,
     if (any(((k.get("bewijs") or {}).get("klasse")) == _PARAMETER for k in dragend)
             and _WAARDE.search(inhoud.get("definitie") or "")):
         uit.append("De definitie noemt een waarde; bij een parameter is de waarde een eigen begrip in een tijdvak.")
-    if punt := gemengde_klassen(koppelingen):
+    # Heeft de analist de klasse gekozen (`klasse_keuze`), dan is dat het besluit waar het signaal om vraagt: het verdwijnt
+    # (review Termijnen, 15 dec 2026: "kies de klasse" haalde de melding niet weg).
+    if not (inhoud.get("klasse_keuze") or {}).get("klasse") and (punt := gemengde_klassen(koppelingen)):
         uit.append(punt)
     variabelen = {k.get("element_id") for k in dragend if _is_kenmerk((k.get("bewijs") or {}))} - {None}
     if met_kenmerk is not None and variabelen and not variabelen & met_kenmerk:
@@ -352,7 +354,9 @@ def gemengde_klassen(koppelingen: list[dict]) -> str:
     volgorde = {kl: i for i, kl in enumerate(JAS_KLASSEN_VOLGORDE)}
     namen = ", ".join(sorted(klassen, key=lambda kl: (volgorde.get(kl, 99), kl)))
     return (f"De passages die dit begrip aanduiden hebben verschillende klassen ({namen}): een begrip hoort bij één "
-            "klasse, en een andere klasse wijst vaak op een andere betekenis. Splits het begrip, of kies de klasse.")
+            "klasse, en een andere klasse wijst vaak op een andere betekenis. Maak een passage die er niet bij hoort los "
+            "(bij de passage: Losmaken), geef een andere betekenis een eigen begrip (menu: Nieuwe betekenis), of kies de "
+            "klasse bij Kenmerken als het toch één begrip is.")
 
 
 def waardebereik_onbekend(inhoud: dict, klasse: str) -> bool:

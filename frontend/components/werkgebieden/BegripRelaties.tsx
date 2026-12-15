@@ -17,6 +17,7 @@ import {
 import {
   HERKOMST_LABEL, KEUZES, TYPE_LABEL, magVastleggen, ordenRelaties, relatieInvoer, relatieZin,
 } from "@/lib/begripRelaties";
+import { leesbareUitleg } from "@/lib/begripVoorstellen";
 import type { Begrip, BegripRelatie, BegripSamenvatting, RelatiesAntwoord } from "@/lib/types";
 
 /** Relaties met andere begrippen (fase F2). Een relatie is een eigen object met type en richting: "belastingaanslag
@@ -160,7 +161,7 @@ function VoorstelRij({ voorstel: v, onAkkoord, onAfwijzen }: {
           Uit de passages {v.bewijs.van && <>“{v.bewijs.van.tekst}” ({v.bewijs.van.vindplaats})</>}
           {v.bewijs.van && v.bewijs.naar && " en "}
           {v.bewijs.naar && <>“{v.bewijs.naar.tekst}” ({v.bewijs.naar.vindplaats})</>}
-          {v.bewijs.uitleg?.length ? ` – ${v.bewijs.uitleg.join("; ")}` : ""}
+          {v.bewijs.uitleg?.length ? ` – ${v.bewijs.uitleg.map(leesbareUitleg).join("; ")}` : ""}
         </p>
       )}
       {afwijzen && (

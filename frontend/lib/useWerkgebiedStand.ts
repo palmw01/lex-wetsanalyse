@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useBijTerugkomst } from "@/lib/useBijTerugkomst";
-import { haalKandidaten, haalWerkvoorraad, lijstBegrippen, lijstGesprekken, lijstOpenPunten, lijstRegels } from "@/lib/api";
+import { haalGroepenTelling, haalKandidaten, haalWerkvoorraad, lijstBegrippen, lijstGesprekken, lijstOpenPunten, lijstRegels } from "@/lib/api";
 import type { OpenPunt } from "@/lib/openPunten";
 import type { Regel } from "@/lib/regels";
 import type { BegripSamenvatting, BronKandidaat, GesprekSamenvatting, Werkgebied } from "@/lib/types";
@@ -14,6 +14,9 @@ export interface WerkgebiedStand {
   /** De eigen gesprekken in dit werkgebied (gesprekken zijn per gebruiker). */
   gesprekken: GesprekSamenvatting[] | null;
   begrippen: BegripSamenvatting[] | null;
+  /** Hoeveel termen nog in *Te doen* staan (open groepen van Lex): zonder telt het overzicht alleen de begrippen en
+   *  zegt het "alle geaccordeerd" terwijl er nog werk ligt (review Termijnen, 15 dec 2026). */
+  teDoen: number | null;
   kandidaten: BronKandidaat[] | null;
   /** De afleidingsregels (ADR-018): voor de artefactkaart en *Afgeleid door* op de begripskaart. */
   regels: Regel[] | null;
@@ -32,6 +35,7 @@ export interface WerkgebiedStand {
 export function useWerkgebiedStand(wg: Werkgebied, delen: { werkvoorraad?: boolean } = {}): WerkgebiedStand {
   const [gesprekken, setGesprekken] = useState<GesprekSamenvatting[] | null>(null);
   const [begrippen, setBegrippen] = useState<BegripSamenvatting[] | null>(null);
+  const [teDoen, setTeDoen] = useState<number | null>(null);
   const [kandidaten, setKandidaten] = useState<BronKandidaat[] | null>(null);
   const [regels, setRegels] = useState<Regel[] | null>(null);
   const [openPunten, setOpenPunten] = useState<OpenPunt[] | null>(null);
@@ -46,6 +50,7 @@ export function useWerkgebiedStand(wg: Werkgebied, delen: { werkvoorraad?: boole
     lijstGesprekken({ werkgebiedId: wg.id, gearchiveerd: false })
       .then((g) => levend && setGesprekken(g)).catch(() => levend && setGesprekken(null));
     lijstBegrippen(wg.id).then((b) => levend && setBegrippen(b.begrippen)).catch(() => levend && setBegrippen(null));
+    haalGroepenTelling(wg.id).then((t) => levend && setTeDoen(t.open)).catch(() => levend && setTeDoen(null));
     haalKandidaten(wg.id).then((k) => levend && setKandidaten(k.kandidaten)).catch(() => levend && setKandidaten(null));
     lijstRegels(wg.id).then((r) => levend && setRegels(r)).catch(() => levend && setRegels(null));
     lijstOpenPunten(wg.id).then((p) => levend && setOpenPunten(p)).catch(() => levend && setOpenPunten(null));
@@ -62,5 +67,5 @@ export function useWerkgebiedStand(wg: Werkgebied, delen: { werkvoorraad?: boole
     return () => { levend = false; };
   }, [wg.id, bronnen, metWerkvoorraad, terugkomst]);
 
-  return { gesprekken, begrippen, kandidaten, regels, openPunten, werkvoorraad: bronnen ? werkvoorraad : null };
+  return { gesprekken, begrippen, teDoen, kandidaten, regels, openPunten, werkvoorraad: bronnen ? werkvoorraad : null };
 }

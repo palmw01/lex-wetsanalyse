@@ -55,7 +55,7 @@ describe("termenZonderBegrip", () => {
     const meer = termenZonderBegrip(dekking([...elementen, el("h", "de schuld", "Rechtsobject")]), null);
     const blokken = perBlok(meer);
     expect(blokken.map((b) => b.blok.id)).toEqual(["sokkel", "variabelen", "operatoren"]);
-    expect(blokken[0].rijen.map((r) => r.naam)).toEqual(["Ontvanger", "de belastingaanslag", "de schuld"]);
+    expect(blokken[0].rijen.map((r) => r.naam)).toEqual(["Ontvanger", "belastingaanslag", "schuld"]);
   });
   it("zonder dekking is er niets", () => {
     expect(termenZonderBegrip(null, null)).toEqual([]);
@@ -82,8 +82,8 @@ describe("samen één begrip en geen begrip (A4)", () => {
       el("c", "de inspecteur", "Rechtssubject"), el("d", "de aanslag", "Rechtsobject"),
     ]), null);
     const sleutel = (naam: string) => rijen.find((r) => r.naam === naam)!.sleutel;
-    const samen = samenGekozen(rijen, new Set([sleutel("de ontvanger"), sleutel("de inspecteur")]));
-    expect(samen.naam).toBe("de ontvanger");
+    const samen = samenGekozen(rijen, new Set([sleutel("ontvanger"), sleutel("inspecteur")]));
+    expect(samen.naam).toBe("ontvanger");
     expect([...samen.elementIds].sort()).toEqual(["a", "b", "c"]);
     expect(samenGekozen(rijen, new Set())).toEqual({ naam: "", elementIds: [] });
   });

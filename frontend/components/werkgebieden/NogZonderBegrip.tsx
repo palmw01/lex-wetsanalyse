@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { kortCitaat } from "@/lib/begripVoorstellen";
 import { aantal } from "@/lib/aantal";
 import { Button } from "@/components/ui/Button";
 import { ButtonRow } from "@/components/ui/ButtonRow";
@@ -124,7 +125,7 @@ function TermRijItem({ id, rij: r, doelen, open, onWissel, onKlaar, gekozen, onK
       eind={<label className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
         <input type="checkbox" checked={gekozen} onChange={onKies} aria-label={`Kies de term “${r.naam}” voor samen één begrip`} />
       </label>}
-      titel={r.naam} sub={aantal(r.elementen.length, "markering", "markeringen")}
+      titel={kortCitaat(r.naam, 70)} sub={aantal(r.elementen.length, "markering", "markeringen")}
       status={r.klasse ? <KlasseLabel klasse={r.klasse} klein /> : undefined}
       onder={open ? <TermHandelingen id={id} rij={r} doelen={doelen} onKlaar={onKlaar} /> : undefined} />
   );

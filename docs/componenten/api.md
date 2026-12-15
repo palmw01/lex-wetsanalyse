@@ -730,6 +730,9 @@ bouwt de invoer, toetst en bewaart de uitkomst, en legt de besluiten vast.
 - **Koppelen** aan een bestaand begrip (`POST groepen/{id}/koppelen`) gaat langs hetzelfde pad, in
   één transactie; met `akkoord: true` zijn de koppelingen beoordeeld en wordt een geaccordeerd begrip
   opnieuw geaccordeerd als de poort het toelaat.
+- `GET …/groepen/telling` geeft `{open, geparkeerd}`: hoeveel groepen nog op een besluit wachten, zonder ze op te
+  bouwen (`groepen_telling`). Het overzicht van het werkgebied toont het als "n termen te doen" (review Termijnen,
+  15 dec 2026: het overzicht zei "alle geaccordeerd" terwijl er nog 43 termen open stonden).
 - `GET …/groepen` geeft per open groep **`poort_vooraf`**: de poort op de inhoud en de koppelingen
   zoals een akkoord ze nu zou maken. Per passage staat de stand van de annotatie nú
   (`lifecycle`, `annotatie_beoordeeld`), want het manifest is de stand bij de run.

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   AANDACHTSPUNT, aandachtspunten, aanpassingUit, akkoordLabel, akkoordVoor, groepDefinitie,
-  groepenVanVraag, herkomstNaAanpassing, openVragen, overnameVoor, passageTekst, samenAkkoord,
+  groepenVanVraag, herkomstNaAanpassing, kortCitaat, leesbareUitleg, openVragen, overnameVoor, passageTekst, samenAkkoord,
 } from "./begripVoorstellen";
 import type { Betekenisgroep, ConceptKaart, GroepenAntwoord } from "./types";
 
@@ -14,6 +14,26 @@ const lid = (id: string, tekst = id) => ({ element_id: id, tekst, jas_klasse: "R
 const groep = (id: string, leden: string[], over: Partial<Betekenisgroep> = {}): Betekenisgroep => ({
   id, aandacht: "groen", voorstel: { naam: id }, uitleg: [], conflicten: [], besluit: "open", reden: "", begrip_id: null,
   besloten_door: null, leden: leden.map((l) => lid(l)), lijkt_op: [], ...over,
+});
+
+describe("leesbareUitleg – geen codes van de keten op het scherm (review Termijnen, 15 dec 2026)", () => {
+  it("bewijs zonder signaalcode, het besluit als conclusie", () => {
+    expect(leesbareUitleg("voor (zwak): Zelfde term – \"termijn\" [begrip.term.gelijk]"))
+      .toBe("Pleit voor (zwak): Zelfde term – \"termijn\"");
+    expect(leesbareUitleg("open (zwak): Andere klasse – \"Tijdsaanduiding / Variabele en variabelewaarde\" [begrip.klasse.anders]"))
+      .toBe("Twijfel (zwak): Andere klasse – \"Tijdsaanduiding / Variabele en variabelewaarde\"");
+    expect(leesbareUitleg("tegen (middel): Niet verstaan [begrip.x]")).toBe("Pleit tegen (matig): Niet verstaan");
+    expect(leesbareUitleg("besluit possible_link (Z-STERK-MET-TWIJFEL): sterk bewijs, maar ook tegenbewijs of een open punt"))
+      .toBe("Conclusie: Sterk bewijs, maar ook tegenbewijs of een open punt.");
+    expect(leesbareUitleg("Een eigen zin.")).toBe("Een eigen zin.");
+  });
+
+  it("kortCitaat knipt een lange markering op een woordgrens", () => {
+    expect(kortCitaat("kort")).toBe("kort");
+    const lang = "de in die volzin bedoelde belastingschuldige of andere maatschappij die als zodanig is aangewezen door de minister";
+    expect(kortCitaat(lang)).toBe("de in die volzin bedoelde belastingschuldige of andere maatschappij die als…");
+    expect(kortCitaat(lang).length).toBeLessThanOrEqual(81);
+  });
 });
 
 describe("overnameVoor", () => {

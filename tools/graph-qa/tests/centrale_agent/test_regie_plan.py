@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 
 from agent.models import ChatRequest
 from agent.regie.plan import AANDEEL, MARGE, kind_verzoek, plan_annoteren, plan_bronnen
@@ -162,3 +163,54 @@ def test_alles_al_geannoteerd_geeft_geen_taak_maar_wel_de_reden():
     plan = plan_annoteren({"id": WG, "deelvragen": []}, wv)
     assert plan.taken == () and plan.buiten[0].startswith("7 bepalingen hebben al een annotatie")
     assert plan.buiten[0].count("(beoordeeld)") == 5 and "en 2 meer" in plan.buiten[0]
+
+
+# --- De begrippen uitwerken: per begrip dat nog niet af is een kind -------------------------------------------------
+
+def _begrip(bid, naam, *, status="concept", definitie="", uitleg="", context="", voorbeelden=(), vervangen=None):
+    return {"id": bid, "status": status, "vervangen_door": vervangen,
+            "inhoud": {"naam": naam, "definitie": definitie, "uitleg": uitleg, "context": context,
+                       "voorbeelden": list(voorbeelden)}}
+
+
+AF = {"definitie": "Een tijdvak.", "uitleg": "Zo lang heb je.", "context": "Niet de dag zelf.",
+      "voorbeelden": [{"tekst": "x"}]}
+
+
+def test_begrippen_uitwerken_alleen_wat_niet_af_is():
+    from agent.regie.plan import ontbreekt, plan_begrippen_uitwerken
+    lijst = {"begrippen": [
+        _begrip("b1", "termijn", **AF),
+        _begrip("b2", "aanslag", context="Komt voor in Artikel 9 · Lid 1 – Invorderingswet 1990."),
+        _begrip("b3", "ontvanger", status="geaccordeerd", definitie="De ambtenaar.", context="Int de belasting."),
+        _begrip("b4", "oud", vervangen={"id": "b1"}),
+        _begrip("b5", "weg", status="afgewezen")]}
+    # De vindplaatsregel is geen toelichting (`bronmodel.begrip`).
+    assert ontbreekt(lijst["begrippen"][1]) == ["definitie", "uitleg", "toelichting", "voorbeeld"]
+    plan = plan_begrippen_uitwerken(WG, lijst, {"uitleg": {"tokens": 7000}, "voorbeelden": {"tokens": 9000},
+                                                "scherper": {"tokens": 8000}, "toelichting": {"tokens": 5000}})
+    assert [(t.begrip_id, t.titel, t.labels) for t in plan.taken] == [
+        ("b2", "Uitwerken · aanslag", ("definitie", "uitleg", "toelichting", "voorbeeld")),
+        ("b3", "Uitwerken · ontvanger", ("uitleg", "voorbeeld"))]
+    assert [t.schatting for t in plan.taken] == [29000, 16000] and plan.schatting == 45000
+    assert plan.taken[1].aandeel == math.ceil(16000 * AANDEEL) and plan.hoog == math.ceil(45000 * MARGE)
+    # Hetzelfde werk is hetzelfde plan; een ander begrip een ander.
+    assert plan_begrippen_uitwerken(WG, lijst).plan_id == plan.plan_id
+    lijst["begrippen"][0]["inhoud"]["voorbeelden"] = []
+    assert plan_begrippen_uitwerken(WG, lijst).plan_id != plan.plan_id
+    # Het kind krijgt dezelfde klik als *Werk het begrip volledig uit* op de begripskaart.
+    verzoek = ChatRequest(**kind_verzoek(plan.taken[0], werkgebied_id=WG, gesprek_id="kind"))
+    assert (verzoek.actie, verzoek.onderwerp.soort, verzoek.onderwerp.id) == ("begrip_uitwerken", "begrip", "b2")
+
+
+def test_begrippen_uitwerken_krimpt_tot_plafond_en_budget():
+    from agent.regie.plan import plan_begrippen_uitwerken
+    lijst = {"begrippen": [_begrip(f"b{i}", f"begrip {i}") for i in range(5)]}
+    plan = plan_begrippen_uitwerken(WG, lijst, plafond=3)
+    assert len(plan.taken) == 3 and "2 begrippen vallen buiten het plafond van 3" in plan.buiten[0]
+    assert plan.schatting is None and plan.taken[0].aandeel is None
+    schatting = {"scherper": {"tokens": 1000}, "uitleg": {"tokens": 1000}}
+    plan = plan_begrippen_uitwerken(WG, lijst, schatting, {"actief": True, "resterend": 6500})
+    # 2000 per begrip, met marge 3000: er passen er twee in 6500.
+    assert len(plan.taken) == 2 and "3 begrippen passen niet in je budget" in plan.buiten[0]
+    assert plan.resterend == 6500

@@ -752,7 +752,7 @@ in `MODULES` (`chip`, `suggesties`, `verzoek`, `over`).
   modus, context of doel – graph-qa kiest er zonder model een agent en taak bij (F3c, ADR-005).
 - **Suggesties per soort** (`SUGGESTIES`, F3d): werkgebied (het dossier aanvullen, *Kies een thema* (spoor I7: `dossier_aanvullen`
   met die tekst – een vraagkaart `thema` met het voorstel van Lex aangevinkt), deelvragen voorstellen, bepalingen zoeken,
-  dekking, annoteren, de bepalingen van de deelvragen annoteren, begrippen voorstellen, meedenken), deelvraag
+  dekking, annoteren, de bepalingen van de deelvragen annoteren, begrippen voorstellen, *Werk alle begrippen uit* (de regie `regie_begrippen`: eerst een voorstel met de kosten, dan per begrip een deelgesprek; de knop vraagt `regiePrompt`), meedenken), deelvraag
   (zoeken, de bepalingen hierbij annoteren, gedekt?, scherper, splitsen),
   begrip (uitwerken, brondefinitie, *Schrijf de uitleg in B1* (spoor I2), voorbeelden, relaties, en *Wat is
   het betekenisverschil met …* met `invullen`: in het veld, de analist noemt het andere begrip). De B1-aandachtspunten staan in `AANDACHTSPUNT_LEX` (gelijk aan graph-qa `kaartacties.TEKST`). Bron en kandidaat hebben alleen vragen

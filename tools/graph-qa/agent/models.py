@@ -214,7 +214,7 @@ PluginNaam = Literal[PLUGIN_NAMEN]  # type: ignore[valid-type]
 Actie = Literal["werkgebied_annoteren", "deelvragen_annoteren", "deelvragen_voorstellen", "deelvraag_herformuleren", "deelvraag_splitsen",
                 "bronnen_zoeken", "dekking", "begrippen_voorstellen", "begrippen_meedenken", "brondefinitie",
                 "scherper", "uitleg", "voorbeelden", "betekenisverschil", "begrip_uitwerken", "relaties", "dossier_aanvullen",
-                "bronselectie", "bepaling_toevoegen", "regie_bronnen", "regie_annoteren", "regie_uitwerken", "contenttoets",
+                "bronselectie", "bepaling_toevoegen", "regie_bronnen", "regie_annoteren", "regie_uitwerken", "regie_begrippen", "contenttoets",
                 "regels_inventariseren", "regels_opstellen", "regels_toetsen", "regels_uitsluiting",
                 "regels_voorbeelden",
                 "regelingen", "klassen", "werkgebieden", "connectors", "graaf", "documenten", "regels", "kies_lezing",
@@ -222,7 +222,7 @@ Actie = Literal["werkgebied_annoteren", "deelvragen_annoteren", "deelvragen_voor
 # Een regie binnen het werkgebied (ADR-012): de regisseur verdeelt het werk over deelgesprekken. Geen taak van een agent
 # maar een eigen stroom (`agent/regie/regisseur.py`); met `plan_id` start hij het bevestigde plan. `regie_uitwerken` (G11):
 # de volgende fase langs de werkvolgorde van het werkgebied (`regie/werkvolgorde.py`).
-REGIE_ACTIES = ("regie_bronnen", "regie_annoteren", "regie_uitwerken")
+REGIE_ACTIES = ("regie_bronnen", "regie_annoteren", "regie_uitwerken", "regie_begrippen")
 # De actie van een plugin (`bronmodel.plugins`): een eigen route naast de wetsanalyse (plan contenttoets, C2).
 PLUGIN_ACTIES = ("contenttoets",)
 # Een lijstcommando van de werkplek (`bronmodel.lijsten`, de enige bron): een lijst in code, zonder model en zonder

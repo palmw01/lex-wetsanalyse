@@ -270,6 +270,12 @@ def test_de_regisseur_neemt_geen_besluit():
     ("Hoeveel bronnen hebben al mijn deelvragen?", None),
     ("Welke bepalingen horen bij al mijn deelvragen?", None),
     ("Zoek uit wat de memorie van toelichting zegt over de bepalingen en vat dat per deelvraag samen.", None),
+    # De begrippen als geheel uitwerken is de regie over de begrippen; één begrip gaat naar de begrippen-agent.
+    ("Werk alle begrippen uit", "begrippen_uitwerken"),
+    ("werk de begrippen volledig uit", "begrippen_uitwerken"),
+    ("Kun je alle begrippen uitwerken?", "begrippen_uitwerken"),
+    ("Werk het begrip termijn uit", None),
+    ("Welke begrippen werk ik uit?", None),
 ])
 def test_een_getypte_opdracht(tekst, opdracht):
     assert rg.opdracht_in(tekst) == opdracht
@@ -362,3 +368,53 @@ def test_in_de_agentset_valt_alleen_onder_de_regie_wat_een_regie_verwacht():
                 and not (r.get("verwacht") or {}).get("regisseur")]
     assert not gevangen, gevangen
     assert any(rg.opdracht_in(r["opdracht"]) for r in rijen if r.get("id") == "M03")
+
+
+class BegrippenApi(NepApi):
+    """De api met de begrippen van het werkgebied en de kaartvoorstellen per begrip."""
+
+    def __init__(self):
+        super().__init__()
+        object.__setattr__(self, "lijst", {"begrippen": [
+            {"id": "b1", "status": "concept", "inhoud": {"naam": "termijn"}},
+            {"id": "b2", "status": "geaccordeerd", "inhoud": {"naam": "aanslag", "definitie": "Een besluit.",
+                                                              "uitleg": "u", "context": "c", "voorbeelden": [{}]}},
+            {"id": "b3", "status": "geaccordeerd", "inhoud": {"naam": "ontvanger", "definitie": "De ambtenaar."}}]})
+
+    def __getattribute__(self, naam):
+        if naam == "lijst":
+            return object.__getattribute__(self, naam)
+        return super().__getattribute__(naam)
+
+    async def lijst_begrippen(self, wid):
+        return self.lijst
+
+    async def haal_kaartvoorstellen(self, wid, bid):
+        return {"voorstellen": [{"status": "voorgesteld"}, {"status": "overgenomen"}] if bid == "b1" else [],
+                "schatting": {"uitleg": {"tokens": 7000}, "voorbeelden": {"tokens": 9000}},
+                "budget": {"actief": True, "resterend": 1_000_000}}
+
+
+def test_de_begrippen_uitwerken_per_begrip_een_kindgesprek():
+    api, kinderen = BegrippenApi(), Kinderen()
+    verzoek = ChatRequest(question="Werk alle begrippen uit", conversation_id="regie", werkgebied_id=WG,
+                          actie="regie_begrippen")
+    # Eerst het voorstel met de kosten en de knop; nog geen kind.
+    _draai(verzoek, api, kinderen)
+    voorstel = api.berichten[-1]
+    assert not kinderen.verzoeken and voorstel["bevestiging"]["opdracht"] == "begrippen_uitwerken"
+    assert voorstel["bevestiging"]["aantal"] == 2
+    assert "Ik werk **2** begrippen uit" in voorstel["tekst"] and "Uitwerken · termijn (mist: definitie, uitleg, " \
+        "toelichting, voorbeeld)" in voorstel["tekst"] and "~16.000 tokens" in voorstel["tekst"]
+    # Bevestigd: per begrip dat niet af is een deelgesprek met de klik *Werk het begrip volledig uit*.
+    plan_id = voorstel["bevestiging"]["plan_id"]
+    _draai(verzoek.model_copy(update={"plan_id": plan_id}), api, kinderen)
+    assert [g["titel"] for g in api.gesprekken] == ["Uitwerken · termijn", "Uitwerken · ontvanger"]
+    assert sorted((v.actie, v.onderwerp.id) for v in kinderen.verzoeken) == [
+        ("begrip_uitwerken", "b1"), ("begrip_uitwerken", "b3")]
+    slot = api.berichten[-1]
+    assert slot["artefact"]["titel"] == "Regie · uitwerken" and "bevestiging" not in slot
+    assert "Uitwerken · termijn: 1 voorstel op de begripskaart" in slot["tekst"]
+    assert "Een begrip accordeer je pas met een definitie en een voorbeeld." in slot["tekst"]
+    assert set(api.aanroepen) <= rg.API_AANROEPEN       # vóór `api.regie`: ook dat lezen telt de nep-api
+    assert api.regie["opdracht"] == "begrippen_uitwerken"

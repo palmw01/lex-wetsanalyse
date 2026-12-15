@@ -103,6 +103,7 @@ describe("de knop van een regie (ADR-012)", () => {
     expect(startOpties(v, { werkgebiedId: "ander" })).toEqual(
       { actie: "regie_bronnen", werkgebied_id: "w9", plan_id: "0123456789abcdef" });
     expect(startOpties({ ...v, regie: { ...v.regie!, opdracht: "annoteren" } }, {})?.actie).toBe("regie_annoteren");
+    expect(startOpties({ ...v, regie: { ...v.regie!, opdracht: "begrippen_uitwerken" } }, {})?.actie).toBe("regie_begrippen");
     // Langs de werkvolgorde (fase 4d, G11): elke fase, ook begrippen en regels, start `regie_uitwerken`.
     expect(startOpties({ ...v, regie: { ...v.regie!, opdracht: "begrippen", volgorde: true } }, {})?.actie)
       .toBe("regie_uitwerken");

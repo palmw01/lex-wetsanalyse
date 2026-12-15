@@ -183,10 +183,11 @@ async def relaties(ctx: Context, b: dict[str, Any]) -> Uitkomst:
 async def uitwerken(ctx: Context, b: dict[str, Any]) -> Uitkomst:
     """Een begrip volledig uitwerken in één beurt (B-6, besluit 16 nov 2026), in de volgorde van de methode: eerst de
     brondefinitie; staat er dan nog geen definitie en vond Lex er geen, een scherpere (een definitievoorstel). Daarna
-    de uitleg in B1 en de toelichting (als die er nog niet zijn) en de voorbeelden. Is er geen overgenomen
-    definitie, dan rusten die op de voorgestelde: de api legt dat definitievoorstel vast als hun basis, en neemt de
-    analist het niet of anders over, dan zijn ze verouderd. Alles blijft een voorstel per veld; relaties zijn een
-    aparte stap. Aan het eind zegt Lex wat er nog open is."""
+    de uitleg in B1, de toelichting en de voorbeelden (elk als die er nog niet zijn), en tot slot de relaties met
+    andere begrippen (zonder model, uit de begrippenketen). Is er geen overgenomen definitie, dan rusten uitleg,
+    toelichting en voorbeelden op de voorgestelde: de api legt dat definitievoorstel vast als hun basis, en neemt de
+    analist het niet of anders over, dan zijn ze verouderd. Alles blijft een voorstel per veld. Aan het eind zegt Lex
+    wat er nog open is. De regie *Werk alle begrippen uit* doet dit per begrip in een eigen deelgesprek."""
     taak = Taak.UITWERKEN
     b = (await als_rij(ctx, b["werkgebied_id"], b["id"])) or b          # met uitleg en toelichting van nu
     stappen: list[Uitkomst] = [await kaart_kern(ctx, "brondefinitie", b, volgende=False)]
@@ -202,19 +203,30 @@ async def uitwerken(ctx: Context, b: dict[str, Any]) -> Uitkomst:
             # Wat er al staat, vult Lex niet opnieuw. De vindplaatsregel die een begrip bij het aanmaken als toelichting
             # krijgt, is geen toelichting (`bronmodel.begrip`): de poort telt haar niet, dus Lex stelt er een voor.
             if ctx.gestopt() or (veld == "context" and eigen_toelichting(b.get(veld))) \
-                    or (veld == "uitleg" and (b.get(veld) or "").strip()):
+                    or (veld == "uitleg" and (b.get(veld) or "").strip()) or (actie == "voorbeelden" and b.get("voorbeelden")):
                 continue
             stappen.append(await kaart_kern(ctx, actie, b, volgende=False, op_voorstel=op))
-    zinnen = [s.gesprekstekst for s in stappen if s.gesprekstekst]
-    zinnen.append(_nog_open(heeft_definitie, basis))
     laatste = next((s.artefact for s in reversed(stappen) if s.artefact), None)
+    # De relaties tot slot, zonder model. Hun voorstellen zijn geen kaartvoorstellen (een ander soort id), dus ze tellen
+    # niet mee in `voorstellen`; het artefact blijft dat van de laatste kaartstap.
+    alle = [*stappen, *([] if ctx.gestopt() else await _relaties_erbij(ctx, b))]
+    zinnen = [s.gesprekstekst for s in alle if s.gesprekstekst]
+    zinnen.append(_nog_open(heeft_definitie, basis))
     status: Literal["ok", "fout"] = "fout" if all(s.status == "fout" for s in stappen) else "ok"
     return Uitkomst(taak=taak, status=status, tekst="\n\n".join(zinnen),
                     voorstellen=[v for s in stappen for v in s.voorstellen],
                     artefact=laatste or begrip_artefact(b["werkgebied_id"], b["id"], b["naam"]),
-                    meting={"stappen": [{"taak": s.taak, "status": s.status, **s.meting} for s in stappen],
+                    meting={"stappen": [{"taak": s.taak, "status": s.status, **s.meting} for s in alle],
                             "model": any(s.meting.get("model") for s in stappen),
                             "op_voorgestelde_definitie": bool(op)})
+
+
+async def _relaties_erbij(ctx: Context, b: dict[str, Any]) -> list[Uitkomst]:
+    """De relaties bij het uitwerken: een storing bij de api kost alleen deze stap, niet wat er al voorgesteld is."""
+    try:
+        return [await relaties(ctx, b)]
+    except WetsanalyseApiFout:
+        return []
 
 
 async def scherper_met_voorbeelden(ctx: Context, b: dict[str, Any]) -> Uitkomst:
@@ -256,8 +268,8 @@ async def _voorgestelde_definitie(ctx: Context, b: dict[str, Any], runs: list[st
 
 
 def _nog_open(heeft_definitie: bool, basis: dict[str, Any] | None = None) -> str:
-    """Wat er na deze beurt nog open is; relaties zijn altijd een aparte stap."""
-    relaties = "Relaties met andere begrippen zijn een aparte stap: vraag erom als de rest staat."
+    """Wat er na deze beurt nog open is."""
+    relaties = "Leg de voorgestelde relaties vast op de tab Samenhang of de kaart."
     if heeft_definitie:
         return ("Nog open: neem de uitleg, de toelichting en de voorbeelden over die je goed vindt. " + relaties)
     if basis is None:

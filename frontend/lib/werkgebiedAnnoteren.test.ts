@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ThreadItem } from "./threadItem";
-import { afgehandeld, parseBevestiging, parseBevestigingKeuze } from "./werkgebiedAnnoteren";
+import { afgehandeld, parseBevestiging, regiePrompt, parseBevestigingKeuze } from "./werkgebiedAnnoteren";
 
 describe("parseBevestiging", () => {
   it("neemt een geldige bevestiging over", () => {
@@ -72,5 +72,10 @@ describe("de bevestiging van een regie (ADR-012)", () => {
     expect(parseBevestiging({ ...regie, opdracht: "begrippen", volgorde: true })).toEqual({ soort: "regie",
       werkgebied_id: "w", aantal: 3, schatting: 0, plan_id: "0123456789abcdef", opdracht: "begrippen", volgorde: true });
     expect(parseBevestiging({ ...regie, opdracht: "regels", volgorde: "ja" })).not.toHaveProperty("volgorde");
+  });
+  it("de begrippen uitwerken: per begrip een deelgesprek, met een eigen vraag bij de knop", () => {
+    expect(parseBevestiging({ ...regie, opdracht: "begrippen_uitwerken" })?.opdracht).toBe("begrippen_uitwerken");
+    expect(regiePrompt("begrippen_uitwerken")).toBe("Werk alle begrippen uit");
+    expect(regiePrompt("bronnen")).toBe("Zoek per deelvraag de bronnen");
   });
 });

@@ -22,9 +22,16 @@ opnieuw getokeniseerd en niets aan de brontekst veranderd.
 - **Zin**: draagt de span een persoonsvorm ("De eerste termijn vervalt …", "Indien … leidt …"),
   dan is het een zin en geen term. De kern is dan het onderwerp, en dat met een losse naamwoordgroep
   vergelijken als "zelfde term" geeft vragen die nergens over gaan. Zonder parse onbekend (`False`).
-- **Aanwijzend**: begint de formulering met "die", "deze", "dat" of "dit", dan wijst ze terug naar
-  de dichtstbijzijnde voorafgaande naamwoordgroep met dezelfde kern in dezelfde bron. Losse
+- **Aanwijzend**: begint de formulering met "die", "deze", "dat" of "dit", of draagt ze een terugwijzend woord
+  ("de desbetreffende termijn", "vorenbedoelde fiscale eenheid", "de in onderdeel a bedoelde rijksbelastingen"), dan
+  wijst ze terug naar de dichtstbijzijnde voorafgaande naamwoordgroep met dezelfde kern in dezelfde bron. Het
+  terugwijzende woord hoort niet in de term (handleiding §3.5.2a: de naam begint met het kernwoord). Losse
   voornaamwoorden ("hij", "deze" zonder naamwoord) blijven buiten beschouwing.
+- **Deel van een geheel**: "ieder van de medehouders", "elk van de belastingschuldigen": de kern is het naamwoord na
+  "van", niet het voornaamwoord ervoor.
+- **Enkelvoud**: de kern staat als lemma in het enkelvoud. Laat het lemma van spaCy een meervoud staan
+  ("teruggaven"), en staat de enkelvoudsvorm elders in het werkgebied ("teruggaaf"), dan wordt het die vorm
+  (corpusgebonden, zoals de kop van een samenstelling: de stap verzint geen woord).
 
 Zonder parser (gedegradeerd) volgen kern en term uit de tekst zelf: het laatste woord, zonder
 lidwoord. Er is dan geen kop-, beperkings- of antecedentbepaling, en de analyse zegt dat.
@@ -42,7 +49,7 @@ from ..jas_pipeline.taal.model import LinguisticAnalysis
 from ..jas_pipeline.taal.provider import TaalProvider
 from .model import Formulering, Manifest, Taalanalyse
 
-VERSIE = "4"   # 4: geen telwoord of rangwoord in de term
+VERSIE = "5"   # 5: terugwijzende woorden, deel van een geheel, enkelvoud uit het corpus
 _NAAMWOORD = ("NOUN", "PROPN")
 _AANWIJZEND = {"die", "deze", "dat", "dit"}
 _LIDWOORD = {"de", "het", "een", "'t"}
@@ -51,6 +58,13 @@ _LIDWOORD = {"de", "het", "een", "'t"}
 #: term werd "zoveel gelijke termijn"). Een telwoord (`NUM`, `nummod`) valt er altijd buiten.
 _HOEVEELHEID = {"zoveel", "elk", "elke", "ieder", "iedere", "alle", "enkele", "sommige", "beide", "overige", "andere",
                 "gelijke", "eerste", "tweede", "derde", "volgende", "laatste", "vorige"}
+#: Woorden die terugwijzen naar een eerdere vermelding: geen deel van de naam, wel een verwijzing (Termijnen, 15 dec
+#: 2026: "desbetreffende termijn", "bedoelde rijksbelasting" en "vorenbedoelde fiscale eenheid" werden eigen begrippen).
+_VERWIJZEND = {"desbetreffend", "desbetreffende", "bedoeld", "bedoelde", "vorenbedoeld", "vorenbedoelde", "voornoemd",
+               "voornoemde", "voormeld", "voormelde", "bovengenoemd", "bovengenoemde", "bovenbedoeld", "bovenbedoelde",
+               "eerdergenoemd", "eerdergenoemde", "eerderbedoeld", "eerderbedoelde", "laatstgenoemd", "laatstgenoemde",
+               "eerstgenoemd", "eerstgenoemde", "evenbedoeld", "evenbedoelde", "genoemd", "genoemde", "onderhavig",
+               "onderhavige"}
 _MIN_KOP = 4          # een kop van minder tekens is eerder een achtervoegsel dan een woord
 
 
@@ -103,11 +117,17 @@ def _beperkt(a: LinguisticAnalysis, kern: int, binnen: list[int]) -> bool:
         t = a.tokens[k]
         if k not in span:
             continue
-        if t.deprel == "nmod" and _relatum(a, k):
+        if t.deprel == "nmod" and (_relatum(a, k) or not _voorzetsel(a, k)):
+            # Een nmod zonder voorzetsel is geen voorzetselgroep maar een parse die een nevenschikking verkeerd
+            # ophangt ("de bedoelde belastingschuldige of andere maatschappij": belastingschuldige als nmod).
             continue
         if t.deprel in ("acl:relcl", "nmod") or (t.deprel == "acl" and t.lemma != "bedoelen"):
             return True
     return False
+
+
+def _voorzetsel(a: LinguisticAnalysis, k: int) -> bool:
+    return any(a.tokens[c].deprel == "case" for c in a.kinderen(k))
 
 
 def _relatum(a: LinguisticAnalysis, k: int) -> bool:
@@ -127,7 +147,7 @@ def _term(a: LinguisticAnalysis, kern: int, binnen: list[int]) -> str:
         t = a.tokens[i]
         if t.upos in ("DET", "ADP") or t.tekst.lower() in _LIDWOORD | _AANWIJZEND:
             continue
-        if i != kern and (t.upos == "NUM" or t.deprel == "nummod" or t.tekst.lower() in _HOEVEELHEID):
+        if i != kern and (t.upos == "NUM" or t.deprel == "nummod" or t.tekst.lower() in _HOEVEELHEID | _VERWIJZEND):
             continue
         woorden.append((t.lemma or t.tekst) if i == kern else t.tekst)
     return " ".join(woorden).lower()
@@ -146,6 +166,42 @@ def _antecedent(a: LinguisticAnalysis, kernlemma: str, voor: int) -> tuple[int, 
         if beste is None or start > beste[0]:
             beste = (start, eind)
     return beste
+
+
+def _geheel(a: LinguisticAnalysis, kern: int, binnen: list[int]) -> int:
+    """"Ieder van de medehouders": is de kern een woord van hoeveelheid met een van-groep, dan is het naamwoord daarin
+    de kern. Termijnen, 15 dec 2026: het begrip heette "ieder"."""
+    if a.tokens[kern].tekst.lower() not in _HOEVEELHEID | {"één", "een", "geen"}:
+        return kern
+    span = set(binnen)
+    for k in a.kinderen(kern):
+        if k in span and a.tokens[k].upos in _NAAMWOORD and a.tokens[k].deprel == "nmod" and _relatum(a, k):
+            return k
+    return kern
+
+
+def _meervouden(enkel: str) -> set[str]:
+    """De gewone meervoudsvormen van een Nederlands zelfstandig naamwoord: -en, -s, -'s, -n na een e, een verdubbelde
+    medeklinker (bus, bussen), een enkele klinker in een open lettergreep (teruggaaf, teruggaven) en f/s als v/z."""
+    uit = {enkel + "en", enkel + "s", enkel + "'s"}
+    if enkel.endswith("e"):
+        uit.add(enkel + "n")
+    if len(enkel) > 2:
+        stam = enkel
+        if stam[-3:-1] in ("aa", "ee", "oo", "uu"):
+            stam = stam[:-3] + stam[-2] + stam[-1]
+        elif stam[-1] not in "aeiou" and stam[-2] in "aeiou" and stam[-3] not in "aeiou":
+            uit.add(stam + stam[-1] + "en")
+        stam = stam[:-1] + {"f": "v", "s": "z"}.get(stam[-1], stam[-1])
+        uit.add(stam + "en")
+    return uit
+
+
+def _enkelvouden(analyses: dict[str, Taalanalyse]) -> dict[str, str]:
+    """Per formulering met een kern in het meervoud de enkelvoudsvorm die elders in het werkgebied als kern staat."""
+    kernen = {t.kern for t in analyses.values()}
+    meervoud = {m: k for k in kernen for m in _meervouden(k) if m != k}
+    return {eid: meervoud[t.kern] for eid, t in analyses.items() if t.kern in meervoud}
 
 
 def _gedegradeerd(f: Formulering) -> Taalanalyse:
@@ -192,16 +248,22 @@ def analyseer(manifest: Manifest, provider: TaalProvider) -> dict[str, Taalanaly
         if kern is None:
             uit[f.element_id] = _gedegradeerd(f)
             continue
+        kern = _geheel(a, kern, binnen)
         kt = a.tokens[kern]
         lemma = (kt.lemma or kt.tekst).lower()
         term, beperkt = _term(a, kern, binnen), _beperkt(a, kern, binnen)
-        aanwijzend = a.tokens[binnen[0]].tekst.lower() in _AANWIJZEND
+        aanwijzend = a.tokens[binnen[0]].tekst.lower() in _AANWIJZEND or any(
+            i != kern and a.tokens[i].tekst.lower() in _VERWIJZEND for i in binnen)
         zin = any(a.tokens[i].upos in ("VERB", "AUX") and a.tokens[i].feat("VerbForm") == "Fin" for i in binnen)
         ante = _antecedent(a, lemma, f.start) if aanwijzend else None
         uit[f.element_id] = Taalanalyse(
             element_id=f.element_id, kern=lemma, kernvorm=kt.tekst, term=term, beperkt=beperkt,
             aanwijzend=aanwijzend, zin=zin, antecedent_start=ante[0] if ante else None,
             antecedent_eind=ante[1] if ante else None)
+    for eid, enkel in _enkelvouden(uit).items():
+        t = uit[eid]
+        term = " ".join(enkel if w == t.kern else w for w in t.term.split()) or enkel
+        uit[eid] = t.model_copy(update={"kern": enkel, "term": term})
     for eid, kop in _koppen(uit).items():
         uit[eid] = uit[eid].model_copy(update={"kop": kop})
     return uit

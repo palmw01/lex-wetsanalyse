@@ -412,3 +412,21 @@ def test_alleen_een_gelijk_woord_in_een_andere_klasse_blijft_twee_begrippen():
     assert sig[-1].bewijs.detail == "begrip.term.gelijk"
     [besluit] = beslis_alle(_kandidaten(sig)).values()
     assert besluit.besluit is Besluit.NON_LINK and besluit.regel == "Z-KLASSE-ANDERS"
+
+
+def test_een_terugverwijzing_naar_een_andere_klasse_wordt_een_vraag():
+    tekst = "Een termijn loopt. Het tijdstip waarop de desbetreffende termijn vervalt."
+    b = Bron(bron_iri="urn:bwb:BWBR0004770:artikel:24:lid:1", tekst=tekst, bron_hash="h")
+    s1, s2 = tekst.index("Een termijn"), tekst.index("de desbetreffende termijn")
+    m = Manifest(bronnen=(b,), formuleringen=(
+        Formulering(element_id="a", bron_iri=b.bron_iri, start=s1, eind=s1 + 11, tekst="Een termijn",
+                    jas_klasse="Rechtsobject"),
+        Formulering(element_id="b", bron_iri=b.bron_iri, start=s2, eind=s2 + 25, tekst="de desbetreffende termijn",
+                    jas_klasse="Tijdsaanduiding")))
+    t = {"a": Taalanalyse(element_id="a", kern="termijn", term="termijn"),
+         "b": Taalanalyse(element_id="b", kern="termijn", term="termijn", aanwijzend=True,
+                          antecedent_start=s1, antecedent_eind=s1 + 11)}
+    sig = signalen.uit_verwijzingen(m, t)
+    assert [s.bewijs.code for s in sig] == ["AANWIJZEND", "ANDERE_KLASSE"]
+    [besluit] = beslis_alle(_kandidaten(sig)).values()
+    assert besluit.besluit is Besluit.POSSIBLE_LINK

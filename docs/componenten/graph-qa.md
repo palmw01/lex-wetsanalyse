@@ -1490,6 +1490,15 @@ manifest → taal.py → definities.py + signalen.py + patronen.py → kandidate
          → besluit.py (beslistabel) → groeperen.py (groepen / relaties / vragen) → uitleg.py
 ```
 
+- **De naam komt uit de taalstap** (`taal.py`, `VERSIE` 5; handleiding §3.5.2a: de naam begint met het kernwoord, in het
+  enkelvoud). Lidwoord, telwoord, rangwoord en een woord van hoeveelheid horen niet in de term. Een **terugwijzend woord**
+  ("desbetreffende", "vorenbedoelde", "de in onderdeel a bedoelde", `_VERWIJZEND`) ook niet: de formulering is dan
+  `aanwijzend` en wijst naar de eerdere vermelding met dezelfde kern (`AANWIJZEND`). Bij **een deel van een geheel**
+  ("ieder van de medehouders") is het naamwoord na "van" de kern. Laat spaCy een **meervoud** als lemma staan
+  ("teruggaven"), dan wordt het de enkelvoudsvorm die elders in het werkgebied als kern staat (`_enkelvouden`,
+  corpusgebonden: zonder enkelvoud in het werkgebied blijft het woord staan). Een nmod zonder voorzetsel beperkt niet:
+  dat is een verkeerd opgehangen nevenschikking, geen voorzetselgroep. Termijnen, 15 dec 2026.
+
 - **Een woord is geen begrip.** Sterk bewijs komt uit wat de wet zelf vastlegt: een wettelijke
   term (definitie of onderdeel van een opsommende definitie) binnen het bereik van de definitie, of
   een verwijzing ("bedoeld in", "die X"). Een gelijke term zonder meer is zwak en wordt een vraag.

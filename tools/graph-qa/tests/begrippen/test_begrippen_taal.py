@@ -93,3 +93,61 @@ def test_een_telwoord_of_rangwoord_hoort_niet_bij_de_term(spacy_md, tekst, term)
     a = spacy_md.analyseer(tekst)
     binnen = list(range(len(a.tokens)))
     assert _term(a, _kern(a, binnen), binnen) == term
+
+
+# --- Termijnen, 15 dec 2026: namen met terugwijzende woorden, deel van een geheel, enkelvoud ------------------------
+
+def _los(spacy_md, tekst: str, *delen: str) -> dict:
+    from agent.begrippen_pipeline.model import Bron, Formulering, Manifest
+    b = Bron(bron_iri="urn:bwb:BWBR0004770:artikel:24:lid:1", tekst=tekst, bron_hash="h")
+    fs = tuple(Formulering(element_id=d, bron_iri=b.bron_iri, start=tekst.index(d), eind=tekst.index(d) + len(d),
+                           tekst=d, jas_klasse="Rechtsobject") for d in delen)
+    return analyseer(Manifest(bronnen=(b,), formuleringen=fs), spacy_md)
+
+
+@pytest.mark.parametrize("tekst, deel, term", [
+    ("Een termijn loopt. Het tijdstip waarop de desbetreffende termijn vervalt.", "de desbetreffende termijn", "termijn"),
+    ("Een fiscale eenheid bestaat. De schuld van vorenbedoelde fiscale eenheid.", "vorenbedoelde fiscale eenheid",
+     "fiscale eenheid"),
+    ("Verrekend worden de in onderdeel a bedoelde rijksbelastingen.", "bedoelde rijksbelastingen", "rijksbelasting"),
+])
+def test_een_terugwijzend_woord_hoort_niet_in_de_naam_en_wijst_terug(spacy_md, tekst, deel, term):
+    t = _los(spacy_md, tekst, deel)[deel]
+    assert t.term == term and t.aanwijzend
+
+
+def test_het_antecedent_van_een_terugwijzend_woord_is_de_eerdere_vermelding(spacy_md):
+    tekst = "Een termijn loopt. Het tijdstip waarop de desbetreffende termijn vervalt."
+    t = _los(spacy_md, tekst, "Een termijn", "de desbetreffende termijn")["de desbetreffende termijn"]
+    assert t.antecedent_start == tekst.index("Een termijn")
+
+
+def test_bij_een_deel_van_een_geheel_is_het_naamwoord_de_kern(spacy_md):
+    t = _los(spacy_md, "De ontvanger kan ieder van de medehouders aanspreken.", "ieder van de medehouders")
+    assert t["ieder van de medehouders"].kern == "medehouder" and t["ieder van de medehouders"].term == "medehouder"
+
+
+def test_een_nmod_zonder_voorzetsel_beperkt_niet(spacy_md):
+    # spaCy hangt "belastingschuldige" zonder voorzetsel aan "maatschappij": een nevenschikking, geen soort.
+    deel = "de in die volzin bedoelde belastingschuldige of andere maatschappij"
+    t = _los(spacy_md, f"Ongeacht het faillissement van {deel}.", deel)[deel]
+    assert not t.beperkt
+
+
+def test_het_meervoud_wordt_het_enkelvoud_uit_het_werkgebied(spacy_md):
+    tekst = "Een voorlopige teruggaaf wordt verrekend. Dan worden de voorlopige teruggaven uitbetaald."
+    t = _los(spacy_md, tekst, "Een voorlopige teruggaaf", "de voorlopige teruggaven")
+    assert t["de voorlopige teruggaven"].term == t["Een voorlopige teruggaaf"].term == "voorlopige teruggaaf"
+
+
+def test_zonder_enkelvoud_in_het_werkgebied_verzint_de_stap_geen_woord(spacy_md):
+    t = _los(spacy_md, "Dan worden de voorlopige teruggaven uitbetaald.", "de voorlopige teruggaven")
+    assert t["de voorlopige teruggaven"].kern == "teruggaven"
+
+
+@pytest.mark.parametrize("enkel, meervoud", [
+    ("teruggaaf", "teruggaven"), ("termijn", "termijnen"), ("wet", "wetten"), ("bus", "bussen"),
+    ("premie", "premies"), ("ziekte", "ziekten"), ("auto", "auto's")])
+def test_meervoudsvormen(enkel, meervoud):
+    from agent.begrippen_pipeline.taal import _meervouden
+    assert meervoud in _meervouden(enkel)

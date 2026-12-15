@@ -1503,9 +1503,12 @@ manifest → taal.py → definities.py + signalen.py + patronen.py → kandidate
   in elke beslissing) kent link / non-link / possible link. Sterk tegenbewijs wint altijd; zwak bewijs
   alleen levert géén relatievoorstel op.
 - **Relaties worden geen groepen, en conflicten worden gemarkeerd, niet geknipt.**
-- **Waar een markering landt** (`landing.py`, plan begrippen-uit-markeringen S3 stap 1, 4 en 5; `groeperen.VERSIE` 3):
+- **Waar een markering landt** (`landing.py`, plan begrippen-uit-markeringen S3 stap 1, 4 en 5; `groeperen.VERSIE` 4, `landing.VERSIE` 2):
   een formulering van een klasse die een begrip verwacht (`VERWACHT_BEGRIP`, drift-test tegen de skill
-  `begripverwachting.json`) krijgt ook alleen een voorstel (groep van één, `ENKEL`); een operator uit de
+  `begripverwachting.json`) krijgt ook alleen een voorstel (groep van één, `ENKEL`). Zo'n groep is groen alleen als haar naam een aaneengesloten
+  naamwoordgroep uit de tekst is; een naam uit losse stukken, een gedegradeerde analyse of een zinsvorm (rechtsbetrekking,
+  rechtsfeit, delegatiebevoegdheid: die naam is S4) maakt haar geel (`landing.naam_twijfel`, `ENKEL_TWIJFEL`, regel
+  `begrip.landing.naam`; de meting telt ze als `enkel_geel`). Een operator uit de
   uitdrukkingstabel (`jas_operatoren.herken`) wordt één groep per operator met `voorstel.operator` en `generiek`; een
   waarde of kale duur (`is_waarde`, klassen `ook_waarde`) wordt geen begrip maar landt in `voorstel.waarden` van het
   begrip in dezelfde bepaling (omvattend, anders ervoor, anders erna). Zonder anker: geen voorstel (`zonder_anker`).

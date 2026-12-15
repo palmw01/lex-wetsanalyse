@@ -86,7 +86,7 @@ def analyseer(manifest: Manifest, provider: TaalProvider | None = None,
     beslissingen = besluit_mod.beslis_alle(kandidaten)
     land = landing.bepaal(manifest, taal)
     groepen, relaties, vragen = groeperen.groepeer(
-        [f.element_id for f in manifest.formuleringen], kandidaten, beslissingen, land.enkel, land.operator)
+        [f.element_id for f in manifest.formuleringen], kandidaten, beslissingen, land.enkel, land.operator, land.naam_twijfel)
     geel = (sum(x.aandacht is Aandacht.GEEL for x in groepen) + sum(x.aandacht is Aandacht.GEEL for x in relaties)
             + len(vragen))
     fase("Groeperen", t, f"{len(groepen)} groepen, {len(relaties)} relaties, {len(vragen)} vragen, {geel} geel")
@@ -121,5 +121,6 @@ def _landingsmeting(land: landing.Landing, groepen) -> dict[str, int]:
     in_groep = {x for g in groepen for x in g.leden}
     geland = sum(a in in_groep for a in land.anker.values())
     return {"enkel": sum(len(g.leden) == 1 and g.leden[0] in land.enkel for g in groepen),
+            "enkel_geel": sum(len(g.leden) == 1 and g.leden[0] in land.naam_twijfel for g in groepen),
             "operatoren": len(land.operator), "waarden": geland, "waarde_zonder_groep": len(land.anker) - geland,
             "waarde_zonder_anker": len(land.zonder_anker)}

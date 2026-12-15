@@ -222,6 +222,8 @@ Klasse (`klasse_keuze`, afgeleid uit de dragende markeringen), soort (`waardeber
 - **Bundel 2**: S3 (stappen 1–5), meten. Gebouwd 10 dec 2026, met twee afwijkingen: een waarde zonder anker in
   dezelfde bepaling krijgt geen voorstel (liever geen dan een verkeerd anker), en een operatorbegrip wordt niet bij het
   akkoord generiek: dat blijft een handeling van de jurist (ADR-006), daarna koppelen volgende werkgebieden via hergebruik.
+- **Tussen bundel 2 en 3** (15 dec 2026, uit de meting na bundel 2): een groep van één met een naam uit losse stukken
+  of van een zinsvorm is geel in plaats van groen (`landing.naam_twijfel`).
 - **Bundel 3**: S3 (stappen 6–9) + S4, meten.
 - **Bundel 4**: S5 + S6.
 

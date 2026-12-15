@@ -40,6 +40,8 @@ def _alfa(ids, **extra):
 
 
 TOELICHTING = "Alleen de alfa uit de eerste bepaling."
+#: Zonder voorbeeld is een begrip niet te accorderen (besluit gebruiker 15 dec 2026).
+VB = {"voorbeelden": [{"tekst": "De alfa uit de eerste bepaling valt eronder.", "oordeel": "wel"}]}
 
 
 async def _akkoord(client, wg, **body):
@@ -55,10 +57,10 @@ async def test_akkoord_accordeert_meteen_als_de_poort_het_toelaat(client):
     await _keur_goed(ids["alfa1"], ids["alfa2"])
     g = (await _groepen(client, wg))["Gaaa111"]
     # De vindplaatsregel is geen toelichting: die vult de jurist in (S6).
-    assert g["poort_vooraf"] == {"mag": False, "redenen": ["De toelichting ontbreekt."]}
+    assert g["poort_vooraf"] == {"mag": False, "redenen": ["De toelichting ontbreekt.", "Er is nog geen voorbeeld."]}
     assert all(x["annotatie_beoordeeld"] for x in g["leden"])
 
-    r = await _akkoord(client, wg, groep_ids=["Gaaa111"], aanpassing={"context": TOELICHTING})
+    r = await _akkoord(client, wg, groep_ids=["Gaaa111"], aanpassing={"context": TOELICHTING, **VB})
     assert r.status_code == 201, r.text
     uit = r.json()
     b = uit["begrip"]
@@ -81,7 +83,7 @@ async def test_de_letterlijke_definitie_van_een_groep_houdt_haar_onderbouwing(cl
     ids, wg, run = await _voorstel(client, lambda ids: _alfa(ids, definitie="Alfa Alfa", definitie_vindplaats=LID1,
                                                               definitie_bron_iri=ONE))
     await _keur_goed(ids["alfa1"], ids["alfa2"])
-    b = (await _akkoord(client, wg, groep_ids=["Gaaa111"], aanpassing={"context": TOELICHTING})).json()["begrip"]
+    b = (await _akkoord(client, wg, groep_ids=["Gaaa111"], aanpassing={"context": TOELICHTING, **VB})).json()["begrip"]
     assert b["status"] == "geaccordeerd"                     # accorderen raakt de definitie niet
     o = b["definitie_onderbouwing"]
     assert (o["groep_id"], o["run_id"], o["herkomst"]) == ("Gaaa111", run["id"], "letterlijk")
@@ -100,7 +102,7 @@ async def test_een_aangepaste_definitie_houdt_haar_onderbouwing_en_zegt_dat(clie
     # Een andere aanpassing laat de definitie, en dus haar onderbouwing, staan.
     _, wg, _ = await _voorstel(client, lambda ids: _alfa(ids, definitie="Alfa Alfa", definitie_vindplaats=LID1,
                                                           definitie_bron_iri=ONE))
-    b = (await _akkoord(client, wg, groep_ids=["Gaaa111"], aanpassing={"context": "Eigen toelichting."})).json()
+    b = (await _akkoord(client, wg, groep_ids=["Gaaa111"], aanpassing={"context": "Eigen toelichting.", **VB})).json()
     assert b["begrip"]["definitie_onderbouwing"]["definitie_bron_iri"] == ONE
     assert b["begrip"]["definitie_onderbouwing"]["aangepast"] is False
 
@@ -109,12 +111,12 @@ async def test_onbeoordeelde_annotaties_laten_een_concept_achter_dat_later_kan(c
     ids, wg, _ = await _voorstel(client, lambda ids: _alfa(ids, definitie="Alfa Alfa", definitie_vindplaats=LID1))
     g = (await _groepen(client, wg))["Gaaa111"]
     assert g["poort_vooraf"]["mag"] is False
-    assert g["poort_vooraf"]["redenen"] == ["De toelichting ontbreekt.",
+    assert g["poort_vooraf"]["redenen"] == ["De toelichting ontbreekt.", "Er is nog geen voorbeeld.",
                                             "2 dragende annotaties zijn nog niet door een jurist beoordeeld."]
 
-    uit = (await _akkoord(client, wg, groep_ids=["Gaaa111"], aanpassing={"context": TOELICHTING})).json()
+    uit = (await _akkoord(client, wg, groep_ids=["Gaaa111"], aanpassing={"context": TOELICHTING, **VB})).json()
     assert (uit["geaccordeerd"], uit["begrip"]["status"]) == (False, "concept")
-    assert uit["poort"]["redenen"] == g["poort_vooraf"]["redenen"][1:]
+    assert uit["poort"]["redenen"] == g["poort_vooraf"]["redenen"][2:]   # toelichting en voorbeeld gaven we mee
     # De jurist keurt de annotaties goed ("Annotatie akkoord"), daarna lukt accorderen.
     await _keur_goed(ids["alfa1"], ids["alfa2"])
     b = uit["begrip"]
@@ -129,7 +131,7 @@ async def test_zonder_definitie_een_concept_en_met_eigen_definitie_geformuleerd(
     await _keur_goed(ids["alfa1"], ids["alfa2"])
     assert (await _groepen(client, wg))["Gaaa111"]["poort_vooraf"]["redenen"][:1] == ["Er is nog geen definitie."]
     uit = (await _akkoord(client, wg, groep_ids=["Gaaa111"], element_ids=[ids["alfa1"]],
-                          aanpassing={"definitie": "de eerste van twee", "context": TOELICHTING})).json()
+                          aanpassing={"definitie": "de eerste van twee", "context": TOELICHTING, **VB})).json()
     b = uit["begrip"]
     assert uit["geaccordeerd"] is True
     assert (b["inhoud"]["definitie"], b["inhoud"]["definitie_herkomst"]) == ("de eerste van twee", "geformuleerd")
@@ -231,7 +233,7 @@ async def test_koppelen_vanuit_de_review_houdt_een_begrip_geaccordeerd(client):
         _groep("Gaaa111", [ids["alfa1"], ids["alfa2"]], definitie="Alfa Alfa", definitie_vindplaats=LID1),
         _groep("Gbbb222", [ids["beta"], ids["awr"]], naam="beta")])
     await _keur_goed(ids["alfa1"], ids["alfa2"], ids["beta"])
-    b = (await _akkoord(client, wg, groep_ids=["Gaaa111"], aanpassing={"context": TOELICHTING})).json()["begrip"]
+    b = (await _akkoord(client, wg, groep_ids=["Gaaa111"], aanpassing={"context": TOELICHTING, **VB})).json()["begrip"]
     assert b["status"] == "geaccordeerd"
     r = await client.post(f"/v1/werkgebieden/{wg['id']}/groepen/Gbbb222/koppelen",
                           json={"begrip_id": b["id"], "element_ids": [ids["beta"]], "akkoord": True})
@@ -259,7 +261,7 @@ async def test_een_akkoord_zonder_reden_accordeert_als_de_poort_het_toelaat(clie
     """De reden is optioneel (besluit gebruiker 10 dec 2026): de poort beslist, niet een leeg veld."""
     ids, wg, _ = await _voorstel(client, lambda ids: _alfa(ids, definitie="Alfa Alfa", definitie_vindplaats=LID1))
     await _keur_goed(ids["alfa1"], ids["alfa2"])
-    r = await _akkoord(client, wg, groep_ids=["Gaaa111"], reden="  ", aanpassing={"context": TOELICHTING})
+    r = await _akkoord(client, wg, groep_ids=["Gaaa111"], reden="  ", aanpassing={"context": TOELICHTING, **VB})
     assert r.status_code == 201, r.text
     assert r.json()["poort"]["mag"] is True, r.json()["poort"]
     assert r.json()["geaccordeerd"] is True

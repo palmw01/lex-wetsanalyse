@@ -262,7 +262,8 @@ async def test_de_route_geeft_berekend_en_bewaart_niets(client):
     assert r.status_code == 200, r.text
 
     doc = (await client.get(f"/v1/werkgebieden/{wg['id']}/validatiegevallen")).json()
-    [g] = doc["gevallen"]
+    # De begrippen dragen ook een voorbeeld (zonder accordeert een begrip niet): alleen dat van de regel rekent.
+    [g] = [x for x in doc["gevallen"] if x["soort"] == "regel"]
     assert g["berekend"]["uitkomst"] == "12" and g["berekend_wijkt_af"]
     csv = (await client.get(f"/v1/werkgebieden/{wg['id']}/validatiegevallen?formaat=csv")).text
-    assert csv.splitlines()[0].endswith(",berekend") and csv.splitlines()[1].endswith(",12")
+    assert csv.splitlines()[0].endswith(",berekend") and any(r.endswith(",12") for r in csv.splitlines()[1:])

@@ -170,13 +170,16 @@ def test_de_naamregels_van_de_methode():
 
 
 def test_een_begrip_zonder_voorbeeld_en_een_variabele_zonder_object():
-    from app.begrip_store import eenduidigheid
+    from app.begrip_store import eenduidigheid, poort
     var = {"element_id": "v", "rol": "duiding", "beoordeling": "open", "bewijs": {"klasse": "Variabele en variabelewaarde"}}
     inhoud = {"naam": "dagtekening", "voorbeelden": []}
     punten = eenduidigheid(inhoud, [var], {}, met_kenmerk=set())
-    assert any(p.startswith("Er is nog geen voorbeeld") for p in punten)
     assert any(p.startswith("Bij deze variabele staat niet") for p in punten)
-    # Met een voorbeeld en een relatie "is kenmerk van" zwijgen beide; zonder relatiegegevens wordt niets beweerd.
+    # Een voorbeeld is sinds 15 dec 2026 een voorwaarde voor accorderen (besluit gebruiker), geen signaal meer.
+    assert not any("voorbeeld" in p for p in punten)
+    assert "Er is nog geen voorbeeld." in poort(inhoud, [])["redenen"]
+    assert "Er is nog geen voorbeeld." not in poort({**inhoud, "voorbeelden": [{"tekst": "x", "oordeel": "wel"}]}, [])["redenen"]
+    # Met een relatie "is kenmerk van" zwijgt het signaal; zonder relatiegegevens wordt niets beweerd.
     vol = {**inhoud, "voorbeelden": [{"tekst": "x", "oordeel": "wel"}]}
     assert eenduidigheid(vol, [var], {}, met_kenmerk={"v"}) == []
     assert eenduidigheid(vol, [var], {}) == []

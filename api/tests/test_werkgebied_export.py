@@ -66,7 +66,8 @@ async def _gevuld(client) -> tuple[dict, dict]:
     await _keur_alles_goed(ids)
     b = await _begrip(client, wg, [ids["lid1"]], naam="belastingschuldige")
     r = await client.patch(_url(wg, b), json={"verwachte_revisie": b["revisie"], "inhoud": {
-        "naam": "belastingschuldige", "definitie": "Degene die schuldig is & blijft <altijd>.", "context": "Alleen hier."}})
+        "naam": "belastingschuldige", "definitie": "Degene die schuldig is & blijft <altijd>.", "context": "Alleen hier.",
+        "voorbeelden": [{"tekst": "Jan is belastingschuldige.", "oordeel": "wel"}]}})
     assert r.status_code == 200, r.text
     b = r.json()
     b = (await client.post(_url(wg, b, "koppelingen", "beoordelen"), json={

@@ -367,7 +367,7 @@ async def test_lex_werkt_een_generiek_begrip_uit_en_het_besluit_valt_op_zijn_eig
     assert r.status_code == 409 and r.json()["detail"]["fout"] == "generiek"
     r = await client.post(f"{eigen}/voorstellen/{v1['id']}/overnemen?vorm=stand", json={"verwachte_revisie": g["revisie"]})
     assert r.status_code == 200, r.text
-    assert [x["tekst"] for x in r.json()["inhoud"]["voorbeelden"]] == ["A is schuldig"]
+    assert [x["tekst"] for x in r.json()["inhoud"]["voorbeelden"]][-1] == "A is schuldig"   # toegevoegd, niet vervangen
     r = await client.post(f"{eigen}/voorstellen/{v2['id']}/afwijzen", json={"reden": "Te mager."})
     assert r.status_code == 200, r.text
     statussen = {x["id"]: x["status"] for x in r.json()["voorstellen"]}

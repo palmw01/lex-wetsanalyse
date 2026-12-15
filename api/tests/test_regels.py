@@ -9,7 +9,8 @@ from app.annotatie_v2_contracts import Beslissing
 from gedeelde_bron import ART, ONE, TWO, element, request, snapshot
 from gedeelde_bron import _bron, _nieuw, client, database, graaf  # noqa: F401
 
-DEF = {"definitie": "Een definitie.", "context": "Een toelichting."}
+DEF = {"definitie": "Een definitie.", "context": "Een toelichting.",
+       "voorbeelden": [{"tekst": "Een voorbeeld.", "oordeel": "wel"}]}
 
 
 def _als(el: dict, klasse: str) -> dict:

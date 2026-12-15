@@ -302,7 +302,7 @@ async def test_afwijzen_laat_het_begrip_staan(client):
 async def test_overnemen_maakt_een_geaccordeerd_begrip_weer_concept(client):
     ids, wg, _ = await _voorstel(client, lambda ids: _alfa(ids, definitie="Alfa Alfa", definitie_vindplaats=LID1))
     await _keur_goed(ids["alfa1"], ids["alfa2"])
-    b = (await _akkoord(client, wg, groep_ids=["Gaaa111"], aanpassing={"context": "Alleen de eerste."})).json()["begrip"]
+    b = (await _akkoord(client, wg, groep_ids=["Gaaa111"], aanpassing={"context": "Alleen de eerste.", "voorbeelden": [{"tekst": "De eerste alfa.", "oordeel": "wel"}]})).json()["begrip"]
     # Het akkoord op een voorstel van Lex legt ook vast dat de definitie van Lex komt.
     assert (b["status"], b["inhoud"]["definitie_door"]) == ("geaccordeerd", "lex")
     run = await _run(client, wg, b, status=201)

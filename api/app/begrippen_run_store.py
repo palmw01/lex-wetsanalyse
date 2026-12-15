@@ -470,7 +470,7 @@ def _pas_aan(inhoud: dict, a: Aanpassing | None, bronteksten: list[str] | None =
         return inhoud, []
     w = {k: v for k, v in a.model_dump(exclude_unset=True).items() if v is not None}
     uit = dict(inhoud)
-    for veld in ("context", "alternatieve_termen"):
+    for veld in ("context", "alternatieve_termen", "voorbeelden"):
         if veld in w:
             uit[veld] = w[veld]
     if "definitie" in w:

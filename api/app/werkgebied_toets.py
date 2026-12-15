@@ -8,8 +8,9 @@ werkgebied, langs de tien aspecten van de kwaliteitsrubriek (`.claude/skills/wet
   `open_punt_store.lezing_zonder_grondslag`), niet hier.
 - **Wat een model zou vragen, oordeelt de code niet**: *Grammatica* en *Interpretatie* zijn altijd `niet_beoordeelbaar`,
   "beoordeelt de jurist"; wat de code wel ziet, staat als items eronder.
-- **Een voorbeeld is een signaal (V2)**: een begrip zonder voorbeeld is een tekort op *Begrippen*, maar het accorderen
-  blijft zoals de poort het zegt. Een gevalideerd begrip (3a) is informatie, geen tekort.
+- **Een voorbeeld hoort bij een begrip**: zonder voorbeeld is een begrip een tekort op *Begrippen*. Sinds 15 dec 2026
+  (besluit gebruiker) houdt de poort het accorderen dan ook tegen; een begrip dat eerder zonder voorbeeld geaccordeerd
+  werd, noemt de toets apart. Een gevalideerd begrip (3a) is informatie, geen tekort.
 - **`niet_van_toepassing`**: een aspect zonder objecten (geen regels, geen scenario's en geen praktijkvoorbeelden, …).
 - **Nooit stil voldoende**: een bron die niet te lezen was, maakt van een voldoende een `niet_beoordeelbaar`.
 - **Afgeleid, niet opgeslagen** (K4). De graaf wordt gelezen via de cache van de leesroutes (`werkgebieden.lees_bron`); het
@@ -192,6 +193,8 @@ def _begrippen(begrippen: list[dict], herleiding: dict) -> dict:
             # Een concept is niet af, ook als niets anders ontbreekt; de poort zegt wat accorderen nog tegenhoudt.
             punten.insert(0, "Nog een concept: " + ("; ".join(b["accorderen"]["redenen"]).rstrip(".") + "."
                                                     if b["accorderen"]["redenen"] else "accordeer het begrip."))
+        elif not b["inhoud"].get("voorbeelden"):
+            punten.append("Er is nog geen voorbeeld.")
         if begrip_store.waardebereik_onbekend(b["inhoud"], (b.get("klasse") or {}).get("klasse", "")):
             punten.append("Het waardebereik is nog niet vastgelegd.")
         if b["id"] in context:

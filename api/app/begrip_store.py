@@ -171,6 +171,10 @@ def poort(inhoud: dict, koppelingen: list[dict]) -> dict:
         redenen.append("Er is nog geen definitie.")
     if not eigen_toelichting(inhoud.get("context", "")):
         redenen.append("De toelichting ontbreekt.")
+    if not inhoud.get("voorbeelden"):
+        # Besluit gebruiker 15 dec 2026: een voorbeeld toetst de afbakening van de definitie, dus zonder is een
+        # begrip niet af (vervangt B4, waar het alleen een signaal was).
+        redenen.append("Er is nog geen voorbeeld.")
     dragend = [k for k in koppelingen if k["rol"] in DRAGEND and k["beoordeling"] != "afgewezen"]
     if not any(k["rol"] in AANDUIDEND for k in dragend):
         redenen.append("Er is nog geen passage die dit begrip aanduidt, en geen afleidingsregel die het afleidt.")
@@ -313,9 +317,9 @@ def eenduidigheid(inhoud: dict, koppelingen: list[dict], andere_namen: dict[str,
                   met_kenmerk: set[str] | None = None) -> list[str]:
     """Aandachtspunten die het hele werkgebied vragen (L-3a-2): een alternatieve term die de naam van een ander begrip is
     (een homoniem), en een waarde in de definitie van een begrip dat op een parameter rust (de waarde is een eigen
-    begrip). Daarbij de naamregels (B2), en twee controlemiddelen van activiteit 4 (B4): elk begrip heeft een
-    voorbeeld, en bij een variabele staat van welk object zij een kenmerk is (`met_kenmerk`: de elementen die de kant
-    *van* zijn van een relatie `kenmerk`; `None` = niet nagegaan). Een signaal, geen poort. `andere_namen` is naam
+    begrip). Daarbij de naamregels (B2), en een controlemiddel van activiteit 4 (B4): bij een variabele staat van welk
+    object zij een kenmerk is (`met_kenmerk`: de elementen die de kant *van*
+    zijn van een relatie `kenmerk`; `None` = niet nagegaan). Een signaal, geen poort. `andere_namen` is naam
     (zonder hoofdletters) → naam van de andere begrippen."""
     uit = naamregels(inhoud)
     for term in inhoud.get("alternatieve_termen") or []:
@@ -328,8 +332,6 @@ def eenduidigheid(inhoud: dict, koppelingen: list[dict], andere_namen: dict[str,
         uit.append("De definitie noemt een waarde; bij een parameter is de waarde een eigen begrip in een tijdvak.")
     if punt := gemengde_klassen(koppelingen):
         uit.append(punt)
-    if not inhoud.get("voorbeelden"):
-        uit.append("Er is nog geen voorbeeld: elk begrip krijgt er minstens één (dat houdt het accorderen niet tegen).")
     variabelen = {k.get("element_id") for k in dragend if _is_kenmerk((k.get("bewijs") or {}))} - {None}
     if met_kenmerk is not None and variabelen and not variabelen & met_kenmerk:
         uit.append("Bij deze variabele staat niet van welk object zij een kenmerk is: leg bij de markering de relatie "

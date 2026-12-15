@@ -41,6 +41,10 @@ woorden:
   - bedrag
   - laat
   - telkens maand
+# Een telwoord met "keer" is een aantal, en "de toepassing van …" de kern van een verwijzing naar een bepaling, geen
+# begrip (Termijnen, 15 dec 2026: "één keer" en "de toepassing van de eerste volzin" werden eigen begrippen).
+  - keer
+  - toepassing
 # voorzetsel: een formulering die hiermee begint, is een bepaling bij een ander woord, geen zelfstandige term.
 voorzetsels:
   - van

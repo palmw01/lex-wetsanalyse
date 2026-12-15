@@ -43,7 +43,7 @@ from .model import Bewijs, Hypothese, Manifest, Onderzoek, Polariteit, Sterkte, 
 from .landing import is_waarde
 from .taal import geen_begrip
 
-VERSIE = "8"
+VERSIE = "9"
 
 _AFWIJKING = re.compile(r"\bin afwijking\b.*?\b(?:lid|leden|artikel|artikelen)\b", re.IGNORECASE | re.DOTALL)
 _GELDT_ALS = re.compile(r"\bgeldt\b.*?\bals\s+(?P<term>[\w-]+)", re.IGNORECASE | re.DOTALL)
@@ -359,6 +359,8 @@ def uit_verwijzingen(manifest: Manifest, taal: dict[str, Taalanalyse]) -> list[S
                     uit.append(_zelfde(f.element_id, form.element_id, _b(
                         "AANWIJZEND", Polariteit.STEUN, Sterkte.STERK, "begrip.verwijzing.aanwijzend",
                         f.tekst, f.bron_iri)))
+                    uit.extend(_klasse_twijfel(manifest, f.element_id, form.element_id,
+                                               "begrip.verwijzing.aanwijzend"))
             doel = verwijzing_na(manifest, f.bron_iri, bron.tekst[t.antecedent_eind:])
             for g in _aangewezen(manifest, taal, doel, t.kern, t.term) if doel else []:
                 if g != f.element_id:
@@ -366,6 +368,7 @@ def uit_verwijzingen(manifest: Manifest, taal: dict[str, Taalanalyse]) -> list[S
                         "AANWIJZEND", Polariteit.STEUN, Sterkte.STERK, "begrip.verwijzing.aanwijzend",
                         bron.tekst[t.antecedent_start:t.antecedent_eind + 60].strip(), f.bron_iri,
                         doel)))
+                    uit.extend(_klasse_twijfel(manifest, f.element_id, g, "begrip.verwijzing.aanwijzend"))
     return uit
 
 

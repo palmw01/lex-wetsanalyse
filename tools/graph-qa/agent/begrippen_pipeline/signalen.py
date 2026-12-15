@@ -43,7 +43,7 @@ from .model import Bewijs, Hypothese, Manifest, Onderzoek, Polariteit, Sterkte, 
 from .landing import is_waarde
 from .taal import geen_begrip
 
-VERSIE = "11"
+VERSIE = "12"
 
 _AFWIJKING = re.compile(r"\bin afwijking\b.*?\b(?:lid|leden|artikel|artikelen)\b", re.IGNORECASE | re.DOTALL)
 _GELDT_ALS = re.compile(r"\bgeldt\b.*?\bals\s+(?P<term>[\w-]+)", re.IGNORECASE | re.DOTALL)
@@ -146,12 +146,23 @@ def zelfde_term(manifest: Manifest, taal: dict[str, Taalanalyse]) -> list[Signaa
 def _zelfde_klasse(manifest: Manifest, taal: dict[str, Taalanalyse], a: str, b: str, term: str) -> bool:
     """Mag een gelijke term in twee bepalingen op de aanname "zelfde klasse, zelfde begrip" samen? Alleen met een
     volledige parse, in dezelfde klasse, zonder andere aanvulling, zonder beperking in de zin, en zonder berekening op
-    de term in een van beide bepalingen (een homoniem volgens het boek, h.6)."""
+    de term in een van beide bepalingen (een homoniem volgens het boek, h.6). Een bovengrens (`BOVENGRENS`: "een
+    voorlopige aanslag opleggen tot ten hoogste het bedrag …", Awr 13 lid 1) begrenst het bedrag maar maakt geen nieuwe
+    grootheid: die houdt de aanname niet tegen (besluit jurist, Termijnen 15 dec 2026)."""
     fa, fb, ta, tb = manifest.formulering(a), manifest.formulering(b), taal[a], taal[b]
     return (fa.jas_klasse == fb.jas_klasse and not ta.gedegradeerd and not tb.gedegradeerd
             and not (ta.aanvulling and tb.aanvulling and ta.aanvulling != tb.aanvulling)
             and not ta.zinsbeperkt and not tb.zinsbeperkt
-            and not any(_berekening(manifest.bron(f.bron_iri).tekst, term) for f in (fa, fb)))
+            and not any(_homoniem_berekening(manifest.bron(f.bron_iri).tekst, term) for f in (fa, fb)))
+
+
+#: Een berekeningsregel die alleen een bovengrens stelt: geen homoniem voor `_zelfde_klasse`.
+BOVENGRENS = "betekenis.berekening.niet_hoger"
+
+
+def _homoniem_berekening(tekst: str, term: str) -> bool:
+    hit = _berekening(tekst, term)
+    return hit is not None and hit[0] != BOVENGRENS
 
 
 def _berekening(tekst: str, term: str) -> tuple[str, str] | None:

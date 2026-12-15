@@ -479,6 +479,13 @@ def test_zonder_grond_voor_de_aanname_blijft_het_een_vraag_of_apart(kwargs):
     assert "ZELFDE_KLASSE" not in [s.bewijs.code for s in signalen.zelfde_term(m, t)]
 
 
+def test_een_bovengrens_houdt_de_aanname_niet_tegen():
+    # Awr 13 lid 1: "een voorlopige aanslag opleggen tot ten hoogste het bedrag …" begrenst het bedrag, maar maakt
+    # geen ander begrip (besluit jurist, Termijnen 15 dec 2026).
+    m, t = _twee_bepalingen(tekst_b="Een voorlopige aanslag wordt opgelegd tot ten hoogste het bedrag van de schuld.")
+    assert "ZELFDE_KLASSE" in [s.bewijs.code for s in signalen.zelfde_term(m, t)]
+
+
 def test_een_andere_aanvulling_is_een_vraag():
     m, t = _twee_bepalingen()
     t = {k: v.model_copy(update={"aanvulling": a}) for (k, v), a in zip(t.items(), ("maand", "eerste maand"), strict=True)}

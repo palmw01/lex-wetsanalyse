@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 
-import { ActieBalk } from "./BegripTerm";
+import { ActieBalk, KlasseKeuze } from "./BegripTerm";
 
 afterEach(() => cleanup());
 
@@ -60,5 +60,45 @@ describe("passages uit meer klassen (15 dec 2026)", () => {
     expect(screen.getByText(/2 klassen/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Toch één begrip maken" }));
     expect(onMaak).toHaveBeenCalledOnce();
+  });
+});
+
+describe("de keuze per klasse", () => {
+  const klassen = [{ klasse: "Rechtsobject", ids: ["b", "c"] }, { klasse: "Afleidingsregel", ids: ["d"] }];
+
+  it("toont per klasse een keuze; de gekozen klasse staat aan, een klik kiest precies die passages", () => {
+    const onKies = vi.fn();
+    render(h(KlasseKeuze, { klassen, gekozen: new Set(["b", "c"]), onKies }));
+    const ro = screen.getByRole("button", { name: /Rechtsobject \(2\)/ });
+    const ar = screen.getByRole("button", { name: /Afleidingsregel \(1\)/ });
+    expect(ro.getAttribute("aria-pressed")).toBe("true");
+    expect(ar.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(ar);
+    expect([...onKies.mock.calls[0][0]]).toEqual(["d"]);
+  });
+
+  it("zonder tweede klasse staat er niets", () => {
+    const { container } = render(h(KlasseKeuze, { klassen: klassen.slice(0, 1), gekozen: new Set<string>(), onKies: vi.fn() }));
+    expect(container.innerHTML).toBe("");
+  });
+});
+
+describe("de overige knoppen van de actiebalk", () => {
+  it("koppelen, later, heropenen en keuze wissen roepen hun handeling aan", () => {
+    const f = { onKoppel: vi.fn(), onLater: vi.fn(), onHeropenen: vi.fn(), onWis: vi.fn(), onGeenBegripOpen: vi.fn() };
+    render(h(ActieBalk, {
+      aantal: 1, bezig: false, later: true, geparkeerd: true, geenBegrip: false, onMaak: vi.fn(), onGeenBegrip: vi.fn(),
+      hergebruik: { begrip_id: "b1", naam: "termijn", generiek: true },
+      lijktOp: [{ begrip_id: "b1", naam: "termijn" }, { begrip_id: "b2", naam: "tijdvak" }], ...f,
+    } as unknown as Parameters<typeof ActieBalk>[0]));
+    fireEvent.click(screen.getByRole("button", { name: /Koppelen aan termijn \(generiek\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Koppelen aan tijdvak/ }));
+    expect(f.onKoppel.mock.calls).toEqual([["b1"], ["b2"]]);
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    fireEvent.click(screen.getByRole("button", { name: "Heropenen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keuze wissen" }));
+    fireEvent.click(screen.getByRole("button", { name: /Geen begrip/ }));
+    expect([f.onLater, f.onHeropenen, f.onWis].every((x) => x.mock.calls.length === 1)).toBe(true);
+    expect(f.onGeenBegripOpen).toHaveBeenCalledWith(true);
   });
 });

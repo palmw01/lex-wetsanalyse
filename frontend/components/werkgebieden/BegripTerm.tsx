@@ -211,23 +211,7 @@ function TermBeoordeling({ werkgebiedId, term, data, onHerlaad, onGewijzigd }: {
 
       <Kaart titel="Passages">
         <div role="group" aria-label={`Passages met “${term.naam}”`} className="space-y-3">
-          {klassen.length > 1 && (
-            <div className="space-y-1">
-              <p className="text-sm text-muted">
-                Deze passages hebben {aantal(klassen.length, "klasse", "klassen")}. Een begrip hoort bij één klasse; Lex vinkte
-                de grootste aan. Kies een klasse:
-              </p>
-              <KeuzeRij label="Kies de passages van één klasse">
-                {klassen.map((k) => (
-                  <FilterChip key={k.klasse} data-klassekeuze={k.klasse}
-                    gekozen={k.ids.length === gekozen.size && k.ids.every((id) => gekozen.has(id))}
-                    onKies={() => setGekozen(new Set(k.ids))}>
-                    {klasseLabel(k.klasse)} ({k.ids.length})
-                  </FilterChip>
-                ))}
-              </KeuzeRij>
-            </div>
-          )}
+          <KlasseKeuze klassen={klassen} gekozen={gekozen} onKies={setGekozen} />
           <BronBoom boom={boom} label={`Passages met “${term.naam}” per regeling`}
             bladAttrs={(b) => ({ "data-passage": b.data.p.element_id })}
             vinkjes={{ gekozen, onZet: zet, naam: (b) => `Neem “${b.data.p.tekst}” mee (${b.data.p.vindplaats})` }}
@@ -435,6 +419,33 @@ export function VraagRegel({ vraag: v, data, bezig, onApart, onSamen }: {
         </div>
       )}
     </li>
+  );
+}
+
+/** Per klasse een keuze die precies die passages aanvinkt, als de passages meer klassen hebben. Een begrip hoort bij
+ *  één klasse (M02; M01 h.6). Geëxporteerd voor de test. */
+export function KlasseKeuze({ klassen, gekozen, onKies }: {
+  klassen: readonly { klasse: string; ids: string[] }[];
+  gekozen: ReadonlySet<string>;
+  onKies: (ids: Set<string>) => void;
+}) {
+  if (klassen.length < 2) return null;
+  return (
+    <div className="space-y-1" data-klassekeuzes>
+      <p className="text-sm text-muted">
+        Deze passages hebben {aantal(klassen.length, "klasse", "klassen")}. Een begrip hoort bij één klasse; Lex vinkte de
+        grootste aan. Kies een klasse:
+      </p>
+      <KeuzeRij label="Kies de passages van één klasse">
+        {klassen.map((k) => (
+          <FilterChip key={k.klasse} data-klassekeuze={k.klasse}
+            gekozen={k.ids.length === gekozen.size && k.ids.every((id) => gekozen.has(id))}
+            onKies={() => onKies(new Set(k.ids))}>
+            {klasseLabel(k.klasse)} ({k.ids.length})
+          </FilterChip>
+        ))}
+      </KeuzeRij>
+    </div>
   );
 }
 

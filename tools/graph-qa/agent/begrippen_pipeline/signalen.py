@@ -43,7 +43,7 @@ from .model import Bewijs, Hypothese, Manifest, Onderzoek, Polariteit, Sterkte, 
 from .landing import is_waarde
 from .taal import geen_begrip
 
-VERSIE = "9"
+VERSIE = "10"
 
 _AFWIJKING = re.compile(r"\bin afwijking\b.*?\b(?:lid|leden|artikel|artikelen)\b", re.IGNORECASE | re.DOTALL)
 _GELDT_ALS = re.compile(r"\bgeldt\b.*?\bals\s+(?P<term>[\w-]+)", re.IGNORECASE | re.DOTALL)
@@ -90,7 +90,14 @@ def zelfde_term(manifest: Manifest, taal: dict[str, Taalanalyse]) -> list[Signaa
     """Dezelfde term is een aanleiding om te vergelijken (zwak). Binnen één bronnode is het meer: in
     één lid of onderdeel draagt hetzelfde woord dezelfde betekenis, tenzij iets dat doorbreekt
     ("one sense per discourse", ADR-004). Dat is sterke steun, maar geen wet: de groep wordt geel
-    (`groeperen.AANNAMES`), en tegenbewijs wint zoals altijd."""
+    (`groeperen.AANNAMES`), en tegenbewijs wint zoals altijd.
+
+    Over bepalingen heen geldt hetzelfde als de klasse gelijk is (`ZELFDE_KLASSE`; handleiding §3.5.2a en boek h.6: een
+    gelijke formulering is één begrip, tenzij een berekening, een andere afbakening of een andere klasse een homoniem
+    aanwijst). Termijnen, 15 dec 2026: van 66 twijfelvragen waren er 45 "voorlopige aanslag" tegen "voorlopige
+    aanslag". Een andere aanvulling ("het eind van de maand", "het eind van de eerste maand") is een vraag
+    (`ANDERE_AANVULLING`), en een term die de zin buiten de markering beperkt (`Taalanalyse.zinsbeperkt`: "de in de
+    voorgaande leden gestelde termijnen") telt niet mee: dat is de homoniem uit de referentieset (R19)."""
     per: dict[str, list[str]] = {}
     for f in manifest.formuleringen:
         t = taal[f.element_id]
@@ -114,6 +121,10 @@ def zelfde_term(manifest: Manifest, taal: dict[str, Taalanalyse]) -> list[Signaa
                             uit.append(_zelfde(a, b, _b("HOMONIEM_VARIABELE", Polariteit.ONBESLIST, Sterkte.ZWAK,
                                                         hit[0], hit[1], iri)))
                             break
+                va, vb = taal[a].aanvulling, taal[b].aanvulling
+                if va and vb and va != vb:
+                    uit.append(_zelfde(a, b, _b("ANDERE_AANVULLING", Polariteit.ONBESLIST, Sterkte.ZWAK,
+                                                "begrip.term.andere_aanvulling", f"{va} / {vb}")))
                 if bron == fb.bron_iri:
                     uit.append(_zelfde(a, b, _b("ZELFDE_BEPALING", Polariteit.STEUN, Sterkte.STERK,
                                                 "begrip.term.zelfde_bepaling", term, bron)))
@@ -122,11 +133,25 @@ def zelfde_term(manifest: Manifest, taal: dict[str, Taalanalyse]) -> list[Signaa
                     if hit := _berekening(manifest.bron(bron).tekst, term):
                         uit.append(_zelfde(a, b, _b("BEREKENING_IN_BEPALING", Polariteit.ONBESLIST, Sterkte.ZWAK,
                                                     hit[0], hit[1], bron)))
+                elif _zelfde_klasse(manifest, taal, a, b, term):
+                    uit.append(_zelfde(a, b, _b("ZELFDE_KLASSE", Polariteit.STEUN, Sterkte.STERK,
+                                                "begrip.term.zelfde_klasse", term, detail=fa.jas_klasse)))
                 # Een andere klasse: met sterk bewijs een vraag, met alleen het gelijke woord geen begrip samen
                 # (`besluit` rij Z-KLASSE-ANDERS).
                 uit.extend(_klasse_twijfel(manifest, a, b, "begrip.term.zelfde_bepaling" if bron == fb.bron_iri
                                            else "begrip.term.gelijk"))
     return uit
+
+
+def _zelfde_klasse(manifest: Manifest, taal: dict[str, Taalanalyse], a: str, b: str, term: str) -> bool:
+    """Mag een gelijke term in twee bepalingen op de aanname "zelfde klasse, zelfde begrip" samen? Alleen met een
+    volledige parse, in dezelfde klasse, zonder andere aanvulling, zonder beperking in de zin, en zonder berekening op
+    de term in een van beide bepalingen (een homoniem volgens het boek, h.6)."""
+    fa, fb, ta, tb = manifest.formulering(a), manifest.formulering(b), taal[a], taal[b]
+    return (fa.jas_klasse == fb.jas_klasse and not ta.gedegradeerd and not tb.gedegradeerd
+            and not (ta.aanvulling and tb.aanvulling and ta.aanvulling != tb.aanvulling)
+            and not ta.zinsbeperkt and not tb.zinsbeperkt
+            and not any(_berekening(manifest.bron(f.bron_iri).tekst, term) for f in (fa, fb)))
 
 
 def _berekening(tekst: str, term: str) -> tuple[str, str] | None:

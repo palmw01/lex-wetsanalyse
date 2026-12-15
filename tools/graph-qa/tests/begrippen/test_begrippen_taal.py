@@ -151,3 +151,17 @@ def test_zonder_enkelvoud_in_het_werkgebied_verzint_de_stap_geen_woord(spacy_md)
 def test_meervoudsvormen(enkel, meervoud):
     from agent.begrippen_pipeline.taal import _meervouden
     assert meervoud in _meervouden(enkel)
+
+
+def test_de_aanvulling_is_het_van_complement_in_de_span(spacy_md):
+    tekst = "Ze vervalt aan het eind van de maand. Ze vervalt aan het eind van de eerste maand."
+    t = _los(spacy_md, tekst, "het eind van de maand", "het eind van de eerste maand")
+    assert (t["het eind van de maand"].aanvulling, t["het eind van de eerste maand"].aanvulling) == \
+        ("maand", "eerste maand")
+    assert t["het eind van de maand"].term == "eind"
+
+
+def test_een_deelwoord_buiten_de_span_beperkt_de_term_in_de_zin(spacy_md):
+    tekst = "Dit is niet van toepassing op de in de voorgaande leden gestelde termijnen. Een termijn loopt."
+    t = _los(spacy_md, tekst, "termijnen", "Een termijn")
+    assert t["termijnen"].zinsbeperkt and not t["Een termijn"].zinsbeperkt

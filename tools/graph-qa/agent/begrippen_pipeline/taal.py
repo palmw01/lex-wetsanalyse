@@ -29,6 +29,10 @@ opnieuw getokeniseerd en niets aan de brontekst veranderd.
   voornaamwoorden ("hij", "deze" zonder naamwoord) blijven buiten beschouwing.
 - **Deel van een geheel**: "ieder van de medehouders", "elk van de belastingschuldigen": de kern is het naamwoord na
   "van", niet het voornaamwoord ervoor.
+- **Aanvulling**: het van-complement in de span ("het eind van de maand" → "maand", "het eind van de eerste maand"
+  → "eerste maand"). Het hoort niet in de term, maar twee formuleringen met een andere aanvulling zijn niet vanzelf
+  hetzelfde (`signalen.zelfde_term`).
+- **Beperking in de zin** (`zinsbeperkt`): een bijzin, deelwoord of voorzetselgroep bij de kern buiten de span.
 - **Enkelvoud**: de kern staat als lemma in het enkelvoud. Laat het lemma van spaCy een meervoud staan
   ("teruggaven"), en staat de enkelvoudsvorm elders in het werkgebied ("teruggaaf"), dan wordt het die vorm
   (corpusgebonden, zoals de kop van een samenstelling: de stap verzint geen woord).
@@ -49,7 +53,7 @@ from ..jas_pipeline.taal.model import LinguisticAnalysis
 from ..jas_pipeline.taal.provider import TaalProvider
 from .model import Formulering, Manifest, Taalanalyse
 
-VERSIE = "5"   # 5: terugwijzende woorden, deel van een geheel, enkelvoud uit het corpus
+VERSIE = "6"   # 6: het van-complement (aanvulling) en de beperking in de zin
 _NAAMWOORD = ("NOUN", "PROPN")
 _AANWIJZEND = {"die", "deze", "dat", "dit"}
 _LIDWOORD = {"de", "het", "een", "'t"}
@@ -204,6 +208,26 @@ def _enkelvouden(analyses: dict[str, Taalanalyse]) -> dict[str, str]:
     return {eid: meervoud[t.kern] for eid, t in analyses.items() if t.kern in meervoud}
 
 
+def _aanvulling(a: LinguisticAnalysis, kern: int, binnen: list[int]) -> str:
+    """Het van-complement van de kern binnen de span, zonder lidwoord en voorzetsel, met naamwoorden als lemma."""
+    span = set(binnen)
+    for k in a.kinderen(kern):
+        if k in span and a.tokens[k].deprel == "nmod" and _relatum(a, k):
+            woorden = [a.tokens[i] for i in sorted(a.subboom(k)) if i in span and a.tokens[i].upos not in ("DET", "ADP")]
+            return " ".join((t.lemma or t.tekst) if t.upos in _NAAMWOORD else t.tekst for t in woorden).lower()
+    return ""
+
+
+def _zinsbeperkt(a: LinguisticAnalysis, kern: int, binnen: list[int]) -> bool:
+    """De zin beperkt de kern buiten de span: een bijzin of deelwoord ("de in de voorgaande leden gestelde termijnen")
+    of een voorzetselgroep ("termijnen als er na de maand ..."). Dan is de gemarkeerde term niet vanzelf dezelfde als
+    een gelijke term elders (`signalen.zelfde_term`)."""
+    span = set(binnen)
+    return any(k not in span and (a.tokens[k].deprel.startswith("acl")
+                                  or (a.tokens[k].deprel == "nmod" and _voorzetsel(a, k)))
+               for k in a.kinderen(kern))
+
+
 def _gedegradeerd(f: Formulering) -> Taalanalyse:
     woorden = [w for w in re.findall(r"\w[\w-]*", f.tekst.lower()) if w not in _LIDWOORD]
     aanwijzend = bool(woorden) and woorden[0] in _AANWIJZEND
@@ -258,7 +282,9 @@ def analyseer(manifest: Manifest, provider: TaalProvider) -> dict[str, Taalanaly
         ante = _antecedent(a, lemma, f.start) if aanwijzend else None
         uit[f.element_id] = Taalanalyse(
             element_id=f.element_id, kern=lemma, kernvorm=kt.tekst, term=term, beperkt=beperkt,
-            aanwijzend=aanwijzend, zin=zin, antecedent_start=ante[0] if ante else None,
+            aanwijzend=aanwijzend, zin=zin, aanvulling=_aanvulling(a, kern, binnen),
+            zinsbeperkt=_zinsbeperkt(a, kern, binnen),
+            antecedent_start=ante[0] if ante else None,
             antecedent_eind=ante[1] if ante else None)
     for eid, enkel in _enkelvouden(uit).items():
         t = uit[eid]

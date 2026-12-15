@@ -24,7 +24,9 @@ def _h(t: str) -> str:
 
 
 A = "De ontvanger verzendt de aanslag binnen zes weken. Daarna volgt de betaling."
-B = "Tegen de aanslag kan bezwaar worden gemaakt; de inspecteur beslist."
+# De aanslag wordt in art. 4 bewerkt: een mogelijk homoniem, dus een twijfelvraag (een gelijke term in dezelfde klasse is
+# sinds 15 dec 2026 anders een gele groep).
+B = "Tegen de aanslag kan bezwaar worden gemaakt; de aanslag wordt verminderd met de aftrek."
 I1, I2 = "urn:bwb:BWBR1:artikel:1", "urn:bwb:BWBR2:artikel:4"
 
 

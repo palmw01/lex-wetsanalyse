@@ -129,17 +129,27 @@ export function termAkkoord(t: Term, gekozen: ReadonlySet<string>, vragen: reado
   };
 }
 
+/** Een brondefinitie is geen eigen klasse van een begrip: ze legt de term vast (api `gemengde_klassen`). */
+const BRONDEFINITIE = "Brondefinitie";
+
 /** De passages van de open groepen per klasse, grootste klasse eerst (bij gelijk aantal in JAS-volgorde). Een begrip
  *  hoort bij één klasse (M02, de lijst van begrippen; M01 h.6): dezelfde term als afleidingsregel, variabele en
- *  rechtsobject zijn drie betekenissen. */
+ *  rechtsobject zijn drie betekenissen. Een brondefinitie
+ *  hoort bij elke klasse. */
 export function perKlasse(t: Term): { klasse: string; ids: string[] }[] {
   const per = new Map<string, string[]>();
+  const definities: string[] = [];
   for (const g of t.open) {
     if (g.besluit !== "open") continue;
-    for (const l of g.leden) per.set(l.jas_klasse, [...(per.get(l.jas_klasse) ?? []), l.element_id]);
+    for (const l of g.leden) {
+      if (l.jas_klasse === BRONDEFINITIE) definities.push(l.element_id);
+      else per.set(l.jas_klasse, [...(per.get(l.jas_klasse) ?? []), l.element_id]);
+    }
   }
-  return [...per].map(([klasse, ids]) => ({ klasse, ids }))
-    .sort((a, b) => b.ids.length - a.ids.length || jasVolgorde(a.klasse) - jasVolgorde(b.klasse));
+  if (!per.size) return definities.length ? [{ klasse: BRONDEFINITIE, ids: definities }] : [];
+  // Een brondefinitie legt de term vast die de andere passages gebruiken: ze hoort bij elke keuze.
+  return [...per].sort(([ka, a], [kb, b]) => b.length - a.length || jasVolgorde(ka) - jasVolgorde(kb))
+    .map(([klasse, ids]) => ({ klasse, ids: [...ids, ...definities] }));
 }
 
 /** Wat standaard is aangevinkt: de passages van de grootste klasse in de open groepen; wat je voor later bewaarde
@@ -150,7 +160,8 @@ export function standaardKeuze(t: Term): Set<string> {
 
 /** De klassen van de gekozen passages, in JAS-volgorde. Meer dan één vraagt een bevestiging bij *Eén begrip maken*. */
 export function gekozenKlassen(t: Term, gekozen: ReadonlySet<string>): string[] {
-  const klassen = new Set(t.open.flatMap((g) => g.leden).filter((l) => gekozen.has(l.element_id)).map((l) => l.jas_klasse));
+  const klassen = new Set(t.open.flatMap((g) => g.leden)
+    .filter((l) => gekozen.has(l.element_id) && l.jas_klasse !== BRONDEFINITIE).map((l) => l.jas_klasse));
   return [...klassen].sort((a, b) => jasVolgorde(a) - jasVolgorde(b));
 }
 

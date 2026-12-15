@@ -32,6 +32,8 @@ STERK, MIDDEL, ZWAK = Sterkte.STERK, Sterkte.MIDDEL, Sterkte.ZWAK
     (Z, [_bw(st=STERK), _bw(pol=T, st=MIDDEL)], Besluit.POSSIBLE_LINK, "Z-STERK-MET-TWIJFEL"),
     (Z, [_bw(st=STERK), _bw(pol=O, st=ZWAK)], Besluit.POSSIBLE_LINK, "Z-STERK-MET-TWIJFEL"),
     (Z, [_bw(st=ZWAK)], Besluit.POSSIBLE_LINK, "Z-ANDERS"),
+    (Z, [_bw(st=ZWAK), _bw(pol=O, st=ZWAK, code="ANDERE_KLASSE")], Besluit.NON_LINK, "Z-KLASSE-ANDERS"),
+    (Z, [_bw(st=STERK), _bw(pol=O, st=ZWAK, code="ANDERE_KLASSE")], Besluit.POSSIBLE_LINK, "Z-STERK-MET-TWIJFEL"),
     (Hypothese.HIERARCHIE, [_bw(st=STERK)], Besluit.LINK, "R-STERK"),
     (Hypothese.HIERARCHIE, [_bw(st=MIDDEL)], Besluit.POSSIBLE_LINK, "R-MIDDEL"),
     (Hypothese.HIERARCHIE, [_bw(st=ZWAK)], Besluit.NON_LINK, "R-TE-ZWAK"),

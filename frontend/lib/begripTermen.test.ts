@@ -125,3 +125,26 @@ describe("begripTermen", () => {
     expect(termenVan(null)).toEqual([]);
   });
 });
+
+describe("een brondefinitie bij de klassekeuze", () => {
+  const lid = (id: string, jas_klasse: string) => ({ element_id: id, jas_klasse }) as never;
+  const term = { open: [{ besluit: "open", leden: [lid("d", "Brondefinitie"), lid("a", "Rechtsobject"),
+    lid("b", "Rechtsobject"), lid("c", "Tijdsaanduiding")] }] } as never;
+
+  it("is geen eigen klasse en hoort bij elke keuze", () => {
+    expect(perKlasse(term)).toEqual([
+      { klasse: "Rechtsobject", ids: ["a", "b", "d"] },
+      { klasse: "Tijdsaanduiding", ids: ["c", "d"] },
+    ]);
+    expect([...standaardKeuze(term)]).toEqual(["a", "b", "d"]);
+  });
+
+  it("telt niet als tweede klasse bij de bevestiging", () => {
+    expect(gekozenKlassen(term, new Set(["a", "d"]))).toEqual(["Rechtsobject"]);
+  });
+
+  it("staat alleen als er niets anders is", () => {
+    const alleen = { open: [{ besluit: "open", leden: [lid("d", "Brondefinitie")] }] } as never;
+    expect(perKlasse(alleen)).toEqual([{ klasse: "Brondefinitie", ids: ["d"] }]);
+  });
+});

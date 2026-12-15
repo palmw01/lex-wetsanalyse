@@ -22,7 +22,7 @@ from typing import Callable
 
 from .model import Besluit, Beslissing, Hypothese, Kandidaat, Polariteit, Sterkte
 
-VERSIE = "1"
+VERSIE = "2"
 
 
 @dataclass(frozen=True)
@@ -60,6 +60,10 @@ TABEL: tuple[Rij, ...] = (
         Besluit.LINK, "sterk bewijs, niets ertegen"),
     Rij("Z-STERK-MET-TWIJFEL", "zelfde", lambda p: p.heeft(S, STERK), Besluit.POSSIBLE_LINK,
         "sterk bewijs, maar ook tegenbewijs of een open punt"),
+    # Een begrip hoort bij één klasse (M01 h.6): alleen het gelijke woord in een andere klasse is geen vraag waard.
+    # Termijnen, 15 dec 2026: na het splitsen van de gemengde groepen kwamen er 37 van zulke vragen bij.
+    Rij("Z-KLASSE-ANDERS", "zelfde", lambda p: "ANDERE_KLASSE" in p.codes, Besluit.NON_LINK,
+        "een andere klasse en geen sterk bewijs: twee begrippen"),
     Rij("Z-ANDERS", "zelfde", lambda p: True, Besluit.POSSIBLE_LINK,
         "geen sterk bewijs: een vraag aan de jurist"),
     Rij("R-TEGEN", "relatie", lambda p: p.heeft(T, STERK, MIDDEL), Besluit.NON_LINK,

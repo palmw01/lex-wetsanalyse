@@ -1216,7 +1216,8 @@ bestaat los van de gesprekken.
     - **De termpagina**: de passages van alle open groepen van de term in een `BronBoom` (per passage een
       blad, `sleutel` = element-id). Standaard staan de passages van de grootste klasse aangevinkt, behalve wat voor
       later bewaard is (`standaardKeuze` op `perKlasse`; bij gelijke stand de eerste in JAS-volgorde). Een begrip hoort bij
-      één klasse (M02; M01 h.6, een homoniem). Hebben de passages meer klassen, dan staat boven de boom per klasse een
+      één klasse (M02; M01 h.6, een homoniem). Een brondefinitie is geen eigen klasse: ze hoort bij elke keuze en telt
+      niet mee bij de bevestiging (`BRONDEFINITIE` in `lib/begripTermen.ts`). Hebben de passages meer klassen, dan staat boven de boom per klasse een
       `FilterChip` die precies die passages kiest. *Waarom stelt Lex dit voor?* is ingeklapt (termpagina "termijn", 15 dec
       2026: 22 passages uit drie klassen stonden allemaal aan). Daaronder **Het begrip**: naam, de definitie
       (bij meer dan één kies je uit welke groep, of geen; aanpassen telt als `aanpassing`, `herkomstNaAanpassing`

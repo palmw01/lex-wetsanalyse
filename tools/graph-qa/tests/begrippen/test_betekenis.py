@@ -396,3 +396,19 @@ def test_een_zinsvorm_doet_niet_mee_bij_bedoeld_in(zin_bron, zin_doel):
     # Termijnen, 15 dec 2026: drie hele zinnen werden via een "bedoeld in" erin het begrip "afwijking".
     m, t = _verwijzing("Tijdsaanduiding", zin_bron=zin_bron, zin_doel=zin_doel)
     assert signalen.uit_verwijzingen(m, t) == []
+
+
+def test_alleen_een_gelijk_woord_in_een_andere_klasse_blijft_twee_begrippen():
+    # Termijnen, 15 dec 2026: na het splitsen van de gemengde groepen kwamen er 37 vragen bij met alleen het
+    # gelijke woord in twee klassen ("zoveel gelijke termijnen" tegen elke andere "termijn").
+    b1 = Bron(bron_iri="urn:bwb:BWBR0004770:artikel:9:lid:7", tekst="De termijn vervalt.", bron_hash="1")
+    b2 = Bron(bron_iri="urn:bwb:BWBR0004770:artikel:24:lid:1", tekst="De termijn loopt.", bron_hash="2")
+    m = Manifest(bronnen=(b1, b2), formuleringen=(
+        Formulering(element_id="a", bron_iri=b1.bron_iri, start=3, eind=10, tekst="termijn", jas_klasse="Rechtsobject"),
+        Formulering(element_id="b", bron_iri=b2.bron_iri, start=3, eind=10, tekst="termijn",
+                    jas_klasse="Tijdsaanduiding")))
+    sig = signalen.zelfde_term(m, _taal(m, "termijn"))
+    assert [s.bewijs.code for s in sig] == ["ZELFDE_TERM", "ANDERE_KLASSE"]
+    assert sig[-1].bewijs.detail == "begrip.term.gelijk"
+    [besluit] = beslis_alle(_kandidaten(sig)).values()
+    assert besluit.besluit is Besluit.NON_LINK and besluit.regel == "Z-KLASSE-ANDERS"

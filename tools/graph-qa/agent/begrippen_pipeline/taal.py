@@ -53,7 +53,7 @@ from ..jas_pipeline.taal.model import LinguisticAnalysis
 from ..jas_pipeline.taal.provider import TaalProvider
 from .model import Formulering, Manifest, Taalanalyse
 
-VERSIE = "6"   # 6: het van-complement (aanvulling) en de beperking in de zin
+VERSIE = "7"   # 7: alleen een terugwijzende beperking in de zin telt (zinsbeperkt)
 _NAAMWOORD = ("NOUN", "PROPN")
 _AANWIJZEND = {"die", "deze", "dat", "dit"}
 _LIDWOORD = {"de", "het", "een", "'t"}
@@ -62,6 +62,8 @@ _LIDWOORD = {"de", "het", "een", "'t"}
 #: term werd "zoveel gelijke termijn"). Een telwoord (`NUM`, `nummod`) valt er altijd buiten.
 _HOEVEELHEID = {"zoveel", "elk", "elke", "ieder", "iedere", "alle", "enkele", "sommige", "beide", "overige", "andere",
                 "gelijke", "eerste", "tweede", "derde", "volgende", "laatste", "vorige"}
+#: Woorden die in een beperking buiten de span naar een eerdere vermelding wijzen (`_zinsbeperkt`).
+_TERUGWIJZEND_EXTRA = {"voorgaand", "voorgaande", "vorig", "vorige", "hiervoor", "hierboven", "bovenstaand", "bovenstaande"}
 #: Woorden die terugwijzen naar een eerdere vermelding: geen deel van de naam, wel een verwijzing (Termijnen, 15 dec
 #: 2026: "desbetreffende termijn", "bedoelde rijksbelasting" en "vorenbedoelde fiscale eenheid" werden eigen begrippen).
 _VERWIJZEND = {"desbetreffend", "desbetreffende", "bedoeld", "bedoelde", "vorenbedoeld", "vorenbedoelde", "voornoemd",
@@ -69,6 +71,7 @@ _VERWIJZEND = {"desbetreffend", "desbetreffende", "bedoeld", "bedoelde", "vorenb
                "eerdergenoemd", "eerdergenoemde", "eerderbedoeld", "eerderbedoelde", "laatstgenoemd", "laatstgenoemde",
                "eerstgenoemd", "eerstgenoemde", "evenbedoeld", "evenbedoelde", "genoemd", "genoemde", "onderhavig",
                "onderhavige"}
+_TERUGWIJZEND = _VERWIJZEND | _TERUGWIJZEND_EXTRA
 _MIN_KOP = 4          # een kop van minder tekens is eerder een achtervoegsel dan een woord
 
 
@@ -219,12 +222,14 @@ def _aanvulling(a: LinguisticAnalysis, kern: int, binnen: list[int]) -> str:
 
 
 def _zinsbeperkt(a: LinguisticAnalysis, kern: int, binnen: list[int]) -> bool:
-    """De zin beperkt de kern buiten de span: een bijzin of deelwoord ("de in de voorgaande leden gestelde termijnen")
-    of een voorzetselgroep ("termijnen als er na de maand ..."). Dan is de gemarkeerde term niet vanzelf dezelfde als
-    een gelijke term elders (`signalen.zelfde_term`)."""
+    """De zin wijst de kern buiten de span terug naar iets eerders: een bijzin, deelwoord of voorzetselgroep met een
+    terugwijzend woord ("termijnen, de in de voorgaande leden gestelde"). Dan is de gemarkeerde term niet vanzelf
+    dezelfde als een gelijke term elders (`signalen.zelfde_term`). Een beperking die alleen een voorwaarde noemt ("een
+    voorlopige aanslag tot een negatief bedrag die … wordt vastgesteld", Awr 13 lid 2) laat het begrip gelijk: Termijnen,
+    15 dec 2026, de jurist ziet daar één begrip."""
     span = set(binnen)
-    return any(k not in span and (a.tokens[k].deprel.startswith("acl")
-                                  or (a.tokens[k].deprel == "nmod" and _voorzetsel(a, k)))
+    return any(k not in span and (a.tokens[k].deprel.startswith("acl") or a.tokens[k].deprel == "nmod")
+               and any(a.tokens[i].tekst.lower() in _TERUGWIJZEND for i in a.subboom(k))
                for k in a.kinderen(kern))
 
 

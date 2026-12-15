@@ -1510,15 +1510,21 @@ manifest → taal.py → definities.py + signalen.py + patronen.py → kandidate
   handleiding §3.5.2a en boek h.6: een gelijke formulering is in beginsel één begrip, een homoniem moet blijken). De
   aanname geldt niet (`signalen._zelfde_klasse`) zonder volledige parse, bij een **andere aanvulling** (het
   van-complement, `Taalanalyse.aanvulling`: "het eind van de maand" en "het eind van de eerste maand" zijn een vraag,
-  `ANDERE_AANVULLING`), bij een term die **de zin buiten de markering beperkt** (`Taalanalyse.zinsbeperkt`: een bijzin,
-  deelwoord of voorzetselgroep, zoals "de in de voorgaande leden gestelde termijnen", de homoniem R19 van de
-  referentieset) en bij een **berekening op de term** in een van beide bepalingen. Een aanname verbindt nooit twee
+  `ANDERE_AANVULLING`), bij een term die **de zin buiten de markering terugwijzend beperkt** (`Taalanalyse.zinsbeperkt`:
+  een bijzin, deelwoord of voorzetselgroep met een terugwijzend woord, zoals "de in de voorgaande leden gestelde
+  termijnen", de homoniem R19 van de referentieset) en bij een **berekening op de term** in een van beide bepalingen. Een
+  beperking die alleen een voorwaarde noemt ("een voorlopige aanslag tot een negatief bedrag die … wordt vastgesteld",
+  Awr 13 lid 2) laat het begrip gelijk (`taal.VERSIE` 7; Termijnen, 15 dec 2026: twaalf van de negentien resterende
+  vragen waren "voorlopige aanslag"). Een aanname verbindt nooit twee
   groepen waartussen tegenbewijs staat (`groeperen._tegenbewijs`): eerst verbindt het bewijs, dan de aannames.
   Termijnen, 15 dec 2026: van de 66 twijfelvragen waren er 45 een gelijke term in dezelfde klasse ("voorlopige
   aanslag" tegen "voorlopige aanslag"); de jurist zag daar geen vraag in.
   Een **zin** als formulering (een persoonsvorm in de span, `Taalanalyse.zin`) doet niet mee aan
   "zelfde term" en niet aan "bedoeld in", als bron en als doel: haar kern is het onderwerp, geen term
   (`signalen.VERSIE` 7; Termijnen, 15 dec 2026: drie hele zinnen werden via een "bedoeld in" erin het begrip "afwijking").
+  Een "bedoeld in" wijst in het doel dezelfde term aan; alleen een kale term ("de aanslag, bedoeld in …") ook elke
+  formulering met dezelfde kern (`signalen._aangewezen`, `VERSIE` 11; Termijnen, 15 dec 2026: "een voorlopige aanslag
+  als bedoeld in artikel 9" haalde "een voorlopige conserverende aanslag" in de groep).
 - **Een begrip hoort bij één klasse.** Brengt `ZELFDE_BEPALING` of `BEDOELD_IN` twee formuleringen van een andere
   JAS-klasse samen, dan komt er `ANDERE_KLASSE` bij (onbeslist, zwak; het `detail` noemt het bewijs dat ze samenbracht),
   en wordt het paar een vraag (`Z-STERK-MET-TWIJFEL`) in plaats van een groep: hetzelfde woord in twee klassen is vaak

@@ -165,3 +165,12 @@ def test_een_deelwoord_buiten_de_span_beperkt_de_term_in_de_zin(spacy_md):
     tekst = "Dit is niet van toepassing op de in de voorgaande leden gestelde termijnen. Een termijn loopt."
     t = _los(spacy_md, tekst, "termijnen", "Een termijn")
     assert t["termijnen"].zinsbeperkt and not t["Een termijn"].zinsbeperkt
+
+
+def test_een_voorwaarde_in_de_zin_beperkt_het_begrip_niet(spacy_md):
+    # Awr 13 lid 2: "tot een negatief bedrag" en de bijzin noemen een voorwaarde, geen ander begrip (Termijnen, 15 dec
+    # 2026: "Een voorlopige aanslag" in lid 1 en lid 2 bleef een losse twijfelvraag).
+    tekst = ("Een voorlopige aanslag tot een negatief bedrag die voor of in de loop van het tijdvak wordt vastgesteld, "
+             "wordt aangeduid als voorlopige teruggaaf.")
+    t = _los(spacy_md, tekst, "Een voorlopige aanslag")
+    assert not t["Een voorlopige aanslag"].zinsbeperkt

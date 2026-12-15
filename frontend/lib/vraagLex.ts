@@ -62,7 +62,7 @@ export const ACTIES = [
   "werkgebied_annoteren", "deelvragen_annoteren", "deelvragen_voorstellen", "deelvraag_herformuleren", "deelvraag_splitsen",
   "bronnen_zoeken", "dekking", "begrippen_voorstellen", "begrippen_meedenken", "brondefinitie", "scherper",
   "uitleg", "voorbeelden", "betekenisverschil", "begrip_uitwerken", "relaties", "dossier_aanvullen", "bronselectie",
-  "bepaling_toevoegen", "regie_bronnen", "regie_annoteren", "regie_uitwerken", "contenttoets",
+  "bepaling_toevoegen", "regie_bronnen", "regie_annoteren", "regie_uitwerken", "regie_begrippen", "contenttoets",
   // De regels-agent (R5): alles in code, zonder model.
   "regels_inventariseren", "regels_opstellen", "regels_toetsen", "regels_uitsluiting", "regels_voorbeelden",
   // De keuzekaart voor open punten (graph-qa `KEUZE_ACTIES`, fase 4a): Lex legt voor, de jurist kiest.
@@ -218,6 +218,8 @@ const SUGGESTIES: Record<Exclude<ObjectSoort, "artefact">, Suggestie[]> = {
     { tekst: "Annoteer wat nog niet geannoteerd is", actie: "werkgebied_annoteren", commando: { naam: "annoteer", hulp: "Annoteer de nieuwe bepalingen van het werkgebied (eerst een bevestiging)" } },
     { tekst: "Stel begrippen voor", actie: "begrippen_voorstellen", commando: { naam: "begrippen", hulp: "Lex stelt begrippen voor uit de annotaties" } },
     { tekst: "Denk mee over de begrippen", actie: "begrippen_meedenken", commando: { naam: "meedenken", hulp: "Lex denkt mee over twijfelparen en definities (eerst een bevestiging)" } },
+    // De begrippen uitwerken als regie: per begrip dat nog niet af is een deelgesprek, zoals annoteren per deelvraag.
+    { tekst: "Werk alle begrippen uit", actie: "regie_begrippen", commando: { naam: "begrippen-uitwerken", hulp: "Per begrip dat nog niet af is een deelgesprek: definitie, uitleg, toelichting, voorbeelden en relaties als voorstel (eerst een voorstel met de kosten)" } },
     // Generieke begrippen (ADR-006): een vraag, geen actie; Lex zoekt ze zelf en koppelen doe je op het artefact.
     { tekst: "Welke generieke begrippen passen bij dit werkgebied?" },
     // De open punten (R3, fase 4a): Lex legt ze voor met de lezingen, de jurist kiest; zonder model.
@@ -300,7 +302,7 @@ const ARTEFACT_SUGGESTIES: Record<ArtefactSoort, Suggestie[]> = {
     { tekst: "Welke varianten op het happy scenario zijn er nog?" }],
   bronselectie: [...vanWerkgebied("bronselectie", "bepaling_toevoegen", "dekking")],
   annotaties: [...vanWerkgebied("deelvragen_annoteren", "werkgebied_annoteren"), { tekst: "Welke markeringen vragen nog aandacht?" }],
-  begrippen: [...vanWerkgebied("begrippen_voorstellen", "begrippen_meedenken"),
+  begrippen: [...vanWerkgebied("begrippen_voorstellen", "regie_begrippen", "begrippen_meedenken"),
     { tekst: "Welke generieke begrippen passen bij dit werkgebied?" }],
   regels: [...vanWerkgebied("regels_inventariseren", "regels_opstellen", "regels_toetsen", "regels_uitsluiting", "kies_lezing")],
   "open-punten": [...vanWerkgebied("kies_lezing"), { tekst: "Welke open punten houden de regels nog tegen?" }],

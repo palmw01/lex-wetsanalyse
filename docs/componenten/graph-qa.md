@@ -1889,13 +1889,22 @@ Zuiver en deterministisch, uit de stand bij de api: `plan_bronnen` (per deelvraa
 schatting`, zonder schatting het budget gelijk verdeeld). `plan_id` hasht alleen het werk, niet de schatting. Wat niet
 meegaat, staat in `buiten` met de reden, ook een bepaling die al een annotatie heeft (`_al_geannoteerd`: "al een annotatie en overgeslagen", met haar stand). `kind_verzoek` maakt het `ChatRequest` van een kind: de actie `bronselectie`
 op de deelvraag, of `deelvragen_annoteren`/`werkgebied_annoteren` met `bevestigd`, `eenheden` en `budget_aandeel`.
+**Begrippen uitwerken** (`plan_begrippen_uitwerken`, actie `regie_begrippen`, of getypt "werk alle begrippen uit"):
+per begrip dat nog niet af is één taak, in de volgorde van de begrippenlijst. Niet af is: geen definitie, geen uitleg,
+geen eigen toelichting (de vindplaatsregel telt niet, `bronmodel.begrip`) of geen voorbeeld (`ontbreekt`). Een vervangen
+of afgewezen begrip gaat niet mee. Hoogstens `PLAFOND_BEGRIPPEN` (30) per regie. De schatting per begrip is de som van de
+mediaan per kaartactie (uit de kaartvoorstellen) over wat het mist, en het plan krimpt tot de bovenkant in het budget past.
+Het kind is dezelfde klik als *Werk het begrip volledig uit* (`begrip_uitwerken` met het begrip als onderwerp); de bundel
+noemt per begrip hoeveel kaartvoorstellen er wachten.
 Tests: `tests/centrale_agent/test_regie_plan.py`.
 
 ### De regisseur (`agent/regie/regisseur.py`, ADR-012)
 
 Een regie verdeelt het werk in een werkgebied over deelgesprekken: een eigen stroom in `_stroom_voor` (zoals de reeks),
-geen node. Ingang: de acties `regie_bronnen` en `regie_annoteren` (`REGIE_ACTIES`, geen taak van een agent), of een getypte
-opdracht met "per deelvraag" (`opdracht_in`, alleen een verzoek; met bronnen én annoteren eerst de bronnenronde).
+geen node. Ingang: de acties `regie_bronnen`, `regie_annoteren` en `regie_begrippen` (`REGIE_ACTIES`, geen taak van een agent), of
+een getypte opdracht met "per deelvraag" (`opdracht_in`, alleen een verzoek; met bronnen én annoteren eerst de
+bronnenronde), of "werk alle/de begrippen uit" (de begrippen; "werk het begrip termijn uit" is één begrip en gaat naar de
+begrippen-agent).
 `tests/centrale_agent/test_regisseur.py` haalt elke vraag uit de routerings- en gespreksset erdoorheen: geen ervan mag erin vallen.
 
 - **Eerst een bevestiging** (`soort: "regie"`, `plan_id`): zonder `plan_id` gelijk aan het plan van nu alleen het voorstel,
@@ -2198,9 +2207,12 @@ reeks) en `doelen`.
   stelt Lex in dezelfde beurt voorbeelden voor op dat voorstel, `scherper_met_voorbeelden`, omdat een begrip zonder
   voorbeeld niet te accorderen is), `uitwerken`
   (B-6, in één beurt: brondefinitie → zonder definitie scherper → de uitleg in B1 en de toelichting (als ze er nog
-  niet zijn) en voorbeelden. Zonder overgenomen definitie rusten die op het definitievoorstel van de beurt
-  (`op_voorstel` naar de kaart-run, `_voorgestelde_definitie`); de api maakt ze verouderd als de analist die
-  definitie niet of anders overneemt. Relaties blijven een aparte stap; de slotzin zegt wat er open is) – en na elke losse kaartactie noemt Lex het volgende logische stuk
+  niet zijn) en voorbeelden (als het begrip er nog geen heeft), en tot slot de relaties (`relaties`, zonder model; een
+  storing bij de api kost alleen die stap, en hun voorstellen tellen niet mee als kaartvoorstellen). Zonder overgenomen
+  definitie rusten uitleg, toelichting en voorbeelden op het definitievoorstel van de beurt (`op_voorstel` naar de
+  kaart-run, `_voorgestelde_definitie`); de api maakt ze verouderd als de analist die definitie niet of anders overneemt.
+  De slotzin zegt wat er open is. Voor alle begrippen tegelijk: de regie *Werk alle begrippen uit*, zie *Het plan van een
+  regie*) – en na elke losse kaartactie noemt Lex het volgende logische stuk
   (`kaart_beurt.VOLGENDE`: definitie → uitleg → voorbeelden → relaties)
   en `relaties` (`GET …/relaties`, zonder model). Het begrip komt van het onderwerp (`als_rij`) of uit de
   term (`los_op`, zie *Welk begrip*). Geen skillrol: de regels voor begrippen staan in de keten en de toetsen, en

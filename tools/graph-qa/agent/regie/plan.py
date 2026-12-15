@@ -15,6 +15,10 @@ De opdrachten:
 
 - **`begrippen`** en **`regels`** (G11): één taak die de begrippen- of de regels-agent start (`begrippen_voorstellen`,
   `regels_opstellen`), in code en zonder model; de jurist accordeert.
+- **`begrippen_uitwerken`**: één taak per begrip dat nog niet af is (geen definitie, uitleg, eigen toelichting of
+  voorbeeld), elk een kind dat het begrip volledig uitwerkt (`begrip_uitwerken`). Samen hoogstens `PLAFOND_BEGRIPPEN`;
+  past de bovenkant van de schatting niet in het budget, dan krimpt het plan tot het past. Wat het kind oplevert, is een
+  voorstel per veld op de begripskaart; accorderen doet de jurist.
 
 Langs het scenario (G11, `werkvolgorde.py`) krijgt een plan de fase en de eenheid (`stap`): bronnen en annoteren dan alleen
 voor de deelvragen van die stap (`deelvragen=`). Zonder stap is het plan precies wat het was, met hetzelfde `plan_id`.
@@ -29,9 +33,12 @@ import math
 from dataclasses import asdict, dataclass, replace
 from typing import Any, Literal
 
-Opdracht = Literal["bronnen", "annoteren", "begrippen", "regels"]
+from bronmodel.begrip import eigen_toelichting
+
+Opdracht = Literal["bronnen", "annoteren", "begrippen", "regels", "begrippen_uitwerken"]
 #: De kop van een taak per opdracht.
-OPDRACHT_KOP = {"bronnen": "Bronnen", "annoteren": "Annoteren", "begrippen": "Begrippen", "regels": "Regels"}
+OPDRACHT_KOP = {"bronnen": "Bronnen", "annoteren": "Annoteren", "begrippen": "Begrippen", "regels": "Regels",
+                "begrippen_uitwerken": "Uitwerken"}
 #: De actie en vraag van het kind bij een taak van een taakagent (G11): dezelfde klik als de suggestie in de werkplek.
 TAAKAGENT_ACTIE = {"begrippen": ("begrippen_voorstellen", "Stel begrippen voor uit de annotaties"),
                    "regels": ("regels_opstellen", "Stel regels op uit het regelskelet")}
@@ -44,6 +51,11 @@ MARGE = 1.5
 AANDEEL = 1.25
 #: De eenheid van de bronselectie zonder deelvragen (api `bronselectie.ANALYSEVRAAG`).
 ANALYSEVRAAG = "analysevraag"
+#: Hoeveel begrippen een regie samen hoogstens uitwerkt; de rest komt bij een volgende regie.
+PLAFOND_BEGRIPPEN = 30
+#: Wat een begrip nog mist, in de volgorde van de methode, met de kaartactie die het voorstelt (voor de schatting).
+ONTBREKEND = (("definitie", "scherper"), ("uitleg", "uitleg"), ("toelichting", "toelichting"),
+              ("voorbeeld", "voorbeelden"))
 
 
 def _bepalingen(n: int) -> str:
@@ -66,6 +78,7 @@ class Taak:
     schatting: int | None = None    # tokens: de mediaan keer het aantal
     aandeel: int | None = None      # tokens die het kind hoogstens mag gebruiken
     stap: str = ""                  # langs het scenario (G11): de eenheid van de werkvolgorde, als label
+    begrip_id: str = ""             # begrippen uitwerken: het begrip; `labels` is dan wat het nog mist
 
     @property
     def onder_deelvraag(self) -> bool:
@@ -77,6 +90,8 @@ class Taak:
         wat = OPDRACHT_KOP[self.soort]
         if self.soort in TAAKAGENT_ACTIE:
             return f"{wat} · {self.stap or 'het werkgebied'}"
+        if self.soort == "begrippen_uitwerken":
+            return f"{wat} · {self.vraag}"
         waar = f"deelvraag {self.nr}" if self.onder_deelvraag else "analysevraag"
         if self.soort == "annoteren":
             return f"{wat} · {waar} ({len(self.eenheden)} {_bepalingen(len(self.eenheden))})"
@@ -117,7 +132,8 @@ def met_id(plan: Plan) -> Plan:
     """Het id is een hash van wat er gebeurt: opdracht, werkgebied en per taak soort, deelvraag en bepalingen. De
     schatting en het budget horen er niet in: die veranderen met elke beurt elders, het werk niet."""
     kern: dict[str, Any] = {"opdracht": plan.opdracht, "werkgebied_id": plan.werkgebied_id,
-                            "taken": [[t.soort, t.deelvraag_id, list(t.eenheden)] for t in plan.taken]}
+                            "taken": [[t.soort, t.deelvraag_id, list(t.eenheden)] + ([t.begrip_id] if t.begrip_id else [])
+                                      for t in plan.taken]}
     if plan.fase:                   # langs het scenario: een andere fase of stap is een ander plan
         kern |= {"fase": plan.fase, "eenheid": plan.eenheid}
     digest = hashlib.sha256(json.dumps(kern, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
@@ -262,11 +278,82 @@ def plan_taakagent(werkgebied_id: str, opdracht: Opdracht, stap: str = "") -> Pl
                         taken=(Taak(soort=opdracht, deelvraag_id="", nr=0, vraag=stap, stap=stap),)))
 
 
+def ontbreekt(begrip: dict[str, Any]) -> list[str]:
+    """Wat een begrip (een rij van `GET …/begrippen`) nog mist om af te zijn, in de volgorde van `ONTBREKEND`. De
+    vindplaatsregel die een begrip bij het aanmaken als toelichting krijgt, telt niet (`bronmodel.begrip`)."""
+    inhoud = begrip.get("inhoud") or {}
+    heeft = {"definitie": bool((inhoud.get("definitie") or "").strip()),
+             "uitleg": bool((inhoud.get("uitleg") or "").strip()),
+             "toelichting": eigen_toelichting(inhoud.get("context")),
+             "voorbeeld": bool(inhoud.get("voorbeelden"))}
+    return [veld for veld, _ in ONTBREKEND if not heeft[veld]]
+
+
+def _begrippen_mv(n: int) -> str:
+    return "begrip" if n == 1 else "begrippen"
+
+
+def plan_begrippen_uitwerken(werkgebied_id: str, lijst: dict[str, Any], schatting: dict[str, Any] | None = None,
+                             budget: dict[str, Any] | None = None, *, plafond: int = PLAFOND_BEGRIPPEN) -> Plan:
+    """Per begrip dat nog niet af is een taak, uit `GET …/begrippen`, in de volgorde van de lijst. Een vervangen begrip
+    gaat niet mee. De schatting per begrip is de som van de mediaan per kaartactie (`schatting` uit de kaartvoorstellen:
+    `{actie: {"tokens": n}}`) over wat het mist; zonder mediaan is er geen schatting."""
+    kandidaten = []
+    for b in lijst.get("begrippen") or []:
+        if b.get("vervangen_door") or b.get("status") not in ("concept", "geaccordeerd"):
+            continue
+        if mist := ontbreekt(b):
+            kandidaten.append((b, mist))
+    buiten: list[str] = []
+    if len(kandidaten) > plafond:
+        weg = len(kandidaten) - plafond
+        buiten.append(f"{weg} {_begrippen_mv(weg)} vallen buiten het plafond van {plafond} per regie; die komen bij een "
+                      "volgende regie.")
+        kandidaten = kandidaten[:plafond]
+    tokens = {a: int((v or {}).get("tokens") or 0) for a, v in (schatting or {}).items() if isinstance(v, dict)}
+
+    def kosten(mist: list[str]) -> int | None:
+        delen = [tokens.get(actie, 0) for veld, actie in ONTBREKEND if veld in mist and veld != "definitie"]
+        if "definitie" in mist:
+            delen.append(tokens.get("scherper", 0))
+        return sum(delen) or None
+
+    resterend = (int(budget["resterend"]) if budget and budget.get("actief") and budget.get("resterend") is not None
+                 else None)
+    if resterend is not None:
+        past, som = 0, 0.0
+        for _, mist in kandidaten:
+            som += (kosten(mist) or 0) * MARGE
+            if som > resterend:
+                break
+            past += 1
+        if past < len(kandidaten):
+            weg = len(kandidaten) - past
+            buiten.append(f"{weg} {_begrippen_mv(weg)} passen niet in je budget: er resteert ~{_getal(resterend)} tokens.")
+            kandidaten = kandidaten[:past]
+    taken = []
+    for nr, (b, mist) in enumerate(kandidaten, start=1):
+        schat = kosten(mist)
+        naam = str((b.get("inhoud") or {}).get("naam") or "naamloos")
+        taken.append(Taak(soort="begrippen_uitwerken", deelvraag_id="", nr=nr, vraag=naam, begrip_id=str(b["id"]),
+                          labels=tuple(mist), schatting=schat, aandeel=math.ceil(schat * AANDEEL) if schat else None))
+    som = sum(t.schatting or 0 for t in taken) or None
+    return met_id(Plan(opdracht="begrippen_uitwerken", werkgebied_id=werkgebied_id, taken=tuple(taken),
+                       buiten=tuple(buiten), schatting=som, hoog=math.ceil(som * MARGE) if som else None,
+                       resterend=resterend))
+
+
 def kind_verzoek(taak: Taak, *, werkgebied_id: str, gesprek_id: str) -> dict[str, Any]:
     """Het verzoek voor de kind-run (een `ChatRequest`): dezelfde actie als een klik in de werkplek."""
     if taak.soort in TAAKAGENT_ACTIE:
         actie, vraag = TAAKAGENT_ACTIE[taak.soort]
         return {"question": vraag, "actie": actie, "conversation_id": gesprek_id, "werkgebied_id": werkgebied_id}
+    if taak.soort == "begrippen_uitwerken":
+        # Dezelfde klik als *Werk het begrip volledig uit* bij Vraag Lex op de begripskaart.
+        return {"question": f"Werk het begrip {taak.vraag} volledig uit", "actie": "begrip_uitwerken",
+                "conversation_id": gesprek_id, "werkgebied_id": werkgebied_id,
+                "onderwerp": {"soort": "begrip", "werkgebied_id": werkgebied_id, "id": taak.begrip_id,
+                              "label": taak.vraag[:300]}}
     onderwerp = ({"onderwerp": {"soort": "deelvraag", "werkgebied_id": werkgebied_id, "id": taak.deelvraag_id,
                                 "label": taak.vraag[:300]}} if taak.onder_deelvraag else {})
     waar = f"deelvraag {taak.nr}: {taak.vraag}" if taak.onder_deelvraag else "de analysevraag"

@@ -20,8 +20,9 @@ export const ANNOTEER_PROMPT = "Annoteer het werkgebied";
 export const PLAFOND = 40;
 
 const BEVESTIG_SOORTEN = new Set<unknown>(["werkgebied_annoteren", "begrippen_verdiepen", "regie"]);
-/** De opdrachten van een regie (api `Bevestiging.opdracht`); begrippen en regels sinds de werkvolgorde (fase 4d, G11). */
-const REGIE_OPDRACHTEN = new Set<unknown>(["bronnen", "annoteren", "begrippen", "regels"] satisfies RegieOpdracht[]);
+/** De opdrachten van een regie (api `Bevestiging.opdracht`); begrippen en regels sinds de werkvolgorde (fase 4d, G11),
+ *  en de begrippen uitwerken: per begrip dat niet af is een deelgesprek. */
+const REGIE_OPDRACHTEN = new Set<unknown>(["bronnen", "annoteren", "begrippen", "regels", "begrippen_uitwerken"] satisfies RegieOpdracht[]);
 
 /** Soort, werkgebied, aantal en schatting: wat elke bevestiging draagt. */
 function bevestigingBasis(r: Record<string, unknown>): Bevestiging | undefined {
@@ -85,6 +86,7 @@ export function afgehandeld(items: ThreadItem[]): Map<string, BevestigingKeuze> 
 /** De vraag bij de knop van een regie; graph-qa herkent de opdracht aan de actie, niet aan deze tekst. */
 export function regiePrompt(opdracht: RegieOpdracht, volgorde = false): string {
   if (volgorde) return "Werk dit werkgebied uit";
+  if (opdracht === "begrippen_uitwerken") return "Werk alle begrippen uit";
   return opdracht === "bronnen" ? "Zoek per deelvraag de bronnen" : "Annoteer per deelvraag de kern";
 }
 

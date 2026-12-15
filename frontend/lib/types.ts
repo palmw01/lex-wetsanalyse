@@ -774,7 +774,7 @@ export interface Bevestiging {
 }
 
 /** Wat een regie doet (api `Bevestiging.opdracht`): runs voor bronnen en annoteren, de taakagent voor begrippen en regels. */
-export type RegieOpdracht = "bronnen" | "annoteren" | "begrippen" | "regels";
+export type RegieOpdracht = "bronnen" | "annoteren" | "begrippen" | "regels" | "begrippen_uitwerken";
 
 /** Het overzicht van een onderwerp ("welke artikelen gaan over invordering?"), door graph-qa
  *  deterministisch uit de graaf opgebouwd (`tools/graph-qa/agent/overzicht.py`). De werkplek toont

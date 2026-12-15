@@ -464,7 +464,7 @@ def test_uitwerken_volgt_de_methode():
     api = KaartApi([], begrip={"status": "concept", "inhoud": {"naam": "Termijn", "definitie": ""}})
     uit = _taak(api, "uitwerken", begrip_id="b1")
     assert [c[3] for c in api.calls if c[0] == "start"] == ["brondefinitie"]
-    assert "er is geen definitievoorstel" in uit.tekst and "Relaties" in uit.tekst
+    assert "er is geen definitievoorstel" in uit.tekst and "Ik stel 1 relatie voor" in uit.tekst
     # Staat er al een brondefinitie-run met open voorstellen klaar (de api geeft die terug), dan is er een
     # brondefinitie om over te nemen en start Lex het model niet voor scherper (spoor M, M3).
     api = KaartApi([], start={"id": "k1", "status": "klaar", "nieuw": False},
@@ -479,12 +479,31 @@ def test_uitwerken_volgt_de_methode():
     starts = [c for c in api.calls if c[0] == "start"]
     assert [c[3] for c in starts] == ["brondefinitie", "uitleg", "toelichting", "voorbeelden"]
     assert all(len(c) == 5 for c in starts)
-    assert "Nog open: neem de uitleg, de toelichting en de voorbeelden over" in uit.tekst and "Relaties" in uit.tekst
+    assert "Nog open: neem de uitleg, de toelichting en de voorbeelden over" in uit.tekst
+    # Tot slot de relaties, zonder model: in de tekst en de meting, niet tussen de kaartvoorstellen.
+    assert "Relaties van *Termijn*" in uit.tekst and "R1" not in uit.voorstellen
+    assert uit.meting["stappen"][-1]["taak"] == "relaties"
     # Staan er al een uitleg en een toelichting, dan schrijft Lex er geen nieuwe.
     api = KaartApi([], begrip={"status": "concept", "inhoud": {"naam": "Termijn", "definitie": "Een tijdvak.",
                                                                 "uitleg": "Zo lang heb je.", "context": "Niet de dag."}})
     _taak(api, "uitwerken", begrip_id="b1")
     assert [c[3] for c in api.calls if c[0] == "start"] == ["brondefinitie", "voorbeelden"]
+    # En met voorbeelden ook geen nieuwe voorbeelden: wat er al staat, vult Lex niet opnieuw.
+    api = KaartApi([], begrip={"status": "concept", "inhoud": {"naam": "Termijn", "definitie": "Een tijdvak.",
+                                                                "uitleg": "Zo lang heb je.", "context": "Niet de dag.",
+                                                                "voorbeelden": [{"tekst": "x", "oordeel": "wel"}]}})
+    _taak(api, "uitwerken", begrip_id="b1")
+    assert [c[3] for c in api.calls if c[0] == "start"] == ["brondefinitie"]
+
+
+def test_een_storing_bij_de_relaties_kost_het_uitwerken_niet():
+    class Api(KaartApi):
+        async def haal_relaties(self, wid, bid=""):
+            raise WetsanalyseApiFout("stuk", 502, "")
+
+    api = Api([], begrip={"status": "concept", "inhoud": {"naam": "Termijn", "definitie": "Een tijdvak."}})
+    uit = _taak(api, "uitwerken", begrip_id="b1")
+    assert uit.status == "ok" and "Relaties van" not in uit.tekst
 
 
 def test_de_vindplaatsregel_is_geen_toelichting_bij_het_uitwerken():
@@ -508,7 +527,7 @@ def test_uitwerken_zonder_definitie_levert_alles_in_een_beurt_op_de_voorgestelde
     assert [c[3] for c in starts] == ["brondefinitie", "uitleg", "toelichting", "voorbeelden"]
     assert [c[5] for c in starts[1:]] == ["v1", "v1", "v1"]
     assert "neem eerst de definitie over (“Een tijdvak om te betalen.”)" in uit.tekst
-    assert "vervallen ze" in uit.tekst and "Relaties met andere begrippen zijn een aparte stap" in uit.tekst
+    assert "vervallen ze" in uit.tekst and "Leg de voorgestelde relaties vast" in uit.tekst
     assert uit.meting["op_voorgestelde_definitie"] is True
 
 

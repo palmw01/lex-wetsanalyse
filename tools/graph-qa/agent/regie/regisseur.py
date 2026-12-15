@@ -37,8 +37,8 @@ from typing import Any
 from ..observability import get_tracer
 from ..wetsanalyse_api import GesprekVerdwenen, WetsanalyseApi, WetsanalyseApiFout
 from . import werkvolgorde as wv
-from .plan import (OPDRACHT_KOP, TAAKAGENT_ACTIE, Opdracht, Plan, Taak, kind_verzoek, met_id, plan_annoteren, plan_bronnen,
-                   plan_taakagent)
+from .plan import (OPDRACHT_KOP, TAAKAGENT_ACTIE, Opdracht, Plan, Taak, kind_verzoek, met_id, plan_annoteren,
+                   plan_begrippen_uitwerken, plan_bronnen, plan_taakagent)
 
 logger = logging.getLogger("graph_qa.regie")
 
@@ -50,7 +50,8 @@ HARTSLAG_S = 30.0
 #: Hoe vaak de regisseur kijkt of er om stoppen is gevraagd.
 STOP_PEIL_S = 0.5
 
-OPDRACHT_VAN_ACTIE: dict[str, Opdracht] = {"regie_bronnen": "bronnen", "regie_annoteren": "annoteren"}
+OPDRACHT_VAN_ACTIE: dict[str, Opdracht] = {"regie_bronnen": "bronnen", "regie_annoteren": "annoteren",
+                                           "regie_begrippen": "begrippen_uitwerken"}
 #: De actie van een plan langs de werkvolgorde (G11): de regisseur kiest de fase zelf, uit de stand bij de api.
 UITWERKEN = "regie_uitwerken"
 
@@ -70,6 +71,7 @@ FASEN_TEKST = wv.FASEN_TEKST
 #: De api-methoden die de regisseur gebruikt. Geen besluit: geen opnemen, uitsluiten, beoordelen, afronden of accorderen.
 API_AANROEPEN = frozenset({
     "haal_werkgebied", "haal_bronselectie", "haal_annotatie_werkvoorraad", "start_bronnen_run", "haal_bronnen_run",
+    "lijst_begrippen", "haal_kaartvoorstellen",
     "lijst_scenarios", "haal_werkvoortgang", "zet_werkvoortgang",
     "meld_bronnen_loopt", "zet_bronnen_uitkomst", "meld_bronnen_mislukt",
     "start_delegatie", "wijzig_delegatie", "maak_gesprek", "voeg_bericht_toe", "aclose"})
@@ -83,13 +85,21 @@ _VRAAGWOORD = re.compile(r"^\s*(?:hoe|wat|waarom|welke|wanneer|wie|waar|is|zijn|
 # zegt over de bepalingen", V03): geen "over" ertussen.
 _BRONNEN = re.compile(r"\b(?:uit)?(?:zoek|bepaal|verzamel|vind)\w*\b(?:(?!\bover\b).)*\b(?:bron|bepaling)", re.I)
 _ANNOTEER = re.compile(r"\bannote(?:er|ren)\b", re.I)
+# "werk alle begrippen uit", "werk de begrippen volledig uit", "alle begrippen uitwerken": een verzoek over de begrippen
+# van het werkgebied als geheel. "Werk het begrip termijn uit" is één begrip en gaat naar de begrippen-agent.
+_BEGRIPPEN_UITWERKEN = re.compile(r"\b(?:alle|de|mijn|onze)\s+begrippen\s+(?:volledig\s+|verder\s+)?uit(?:werken)?\b",
+                                  re.I)
 
 
 def opdracht_in(tekst: str) -> Opdracht | None:
     """Een getypte opdracht aan de regisseur: "per deelvraag" met bronnen zoeken of annoteren, in de vorm van een
     verzoek. Een vraag ("hoe annoteer ik per deelvraag?") is het niet. Met beide gaat eerst de bronnenronde: annoteren
-    kan pas als de jurist de bronnen opnam."""
-    if not tekst or not _PER_DEELVRAAG.search(tekst) or _VRAAGWOORD.match(tekst):
+    kan pas als de jurist de bronnen opnam. "Werk alle begrippen uit" is de regie over de begrippen."""
+    if not tekst or _VRAAGWOORD.match(tekst):
+        return None
+    if _BEGRIPPEN_UITWERKEN.search(tekst):
+        return "begrippen_uitwerken"
+    if not _PER_DEELVRAAG.search(tekst):
         return None
     if _BRONNEN.search(tekst):
         return "bronnen"
@@ -127,6 +137,10 @@ def voorstel_tekst(plan: Plan, parallel: int) -> str:
         wie = "de begrippen-agent stelt de begrippen voor" if plan.opdracht == "begrippen" else \
             "de regels-agent stelt de afleidingsregels op"
         kop = f"In een eigen deelgesprek: {wie}, uit wat er nu geannoteerd is."
+    elif plan.opdracht == "begrippen_uitwerken":
+        kop = (f"Ik werk **{n}** {'begrip' if n == 1 else 'begrippen'} uit, elk in een eigen deelgesprek: de "
+               "brondefinitie, zo nodig een definitievoorstel, de uitleg in B1, de toelichting, voorbeelden en de "
+               "relaties. Wat er al staat, laat ik staan.")
     elif plan.opdracht == "bronnen":
         kop = f"Ik zoek de bronnen per deelvraag, elk in een eigen deelgesprek: **{n}** {_gesprekken(n)}."
     else:
@@ -139,7 +153,9 @@ def voorstel_tekst(plan: Plan, parallel: int) -> str:
         regels = [f"**{plan.stap[0].upper()}{plan.stap[1:]} · fase {plan.fase}: {fase}**", "", *regels]
     for t in plan.taken:
         regel = f"- {t.titel}" + (f": {t.vraag}" if t.vraag and t.onder_deelvraag else "")
-        if t.soort == "annoteren" and t.schatting:
+        if t.soort == "begrippen_uitwerken" and t.labels:
+            regel += f" (mist: {', '.join(t.labels)})"
+        if t.soort in ("annoteren", "begrippen_uitwerken") and t.schatting:
             regel += f" (~{_getal(t.schatting)} tokens)"
         regels.append(regel)
     regels.append("")
@@ -150,6 +166,8 @@ def voorstel_tekst(plan: Plan, parallel: int) -> str:
         regels.append("Het zoeken in de graaf gebeurt in code; daarna kiest een modelstap per deelvraag de kernbepalingen "
                       "uit wat er gevonden is. Dat kost tokens; ligt er nog een zoekronde van eerder op dezelfde stand, dan "
                       "niet. Wat Lex vindt, is een voorstel; je neemt per deelvraag zelf op wat je houdt.")
+    elif plan.opdracht == "begrippen_uitwerken" and not plan.schatting:
+        regels.append("Een schatting kan ik nog niet geven: er zijn nog geen kaartvoorstellen van jou om op te baseren.")
     elif plan.schatting:
         regels.append(f"Naar schatting ~{_getal(plan.schatting)} tokens, hoogstens ~{_getal(plan.hoog)}"
                       + (f"; je hebt nog ~{_getal(plan.resterend)}." if plan.resterend is not None else "."))
@@ -157,6 +175,8 @@ def voorstel_tekst(plan: Plan, parallel: int) -> str:
         regels.append("Een schatting kan ik nog niet geven: er zijn nog geen annotatiebeurten van jou om op te baseren.")
     regels.append(f"Er lopen er hoogstens {parallel} tegelijk. Laat dit venster open tot het klaar is; wat af is, "
                   "blijft staan als het onderweg stopt.")
+    if plan.opdracht == "begrippen_uitwerken":
+        regels.append("Alles komt als voorstel op de begripskaart; overnemen, afwijzen en accorderen doe jij.")
     if plan.buiten:
         regels += ["", "Niet in dit plan:"] + [f"- {z}" for z in plan.buiten]
     regels += _volgorde_regels(plan)
@@ -179,6 +199,11 @@ def _wacht(plan: Plan, a: Afloop, stand: dict[str, Any]) -> list[str]:
     if plan.opdracht in TAAKAGENT_ACTIE:
         wat = "de voorgestelde begrippen" if plan.opdracht == "begrippen" else "de conceptregels"
         return [f"- {t.titel}: {wat} beoordelen en accorderen"] if a.uitkomst == "klaar" else []
+    if plan.opdracht == "begrippen_uitwerken":
+        open_ = (stand.get("voorstellen") or {}).get(t.begrip_id)
+        if not open_:
+            return []
+        return [f"- {t.titel}: {open_} {'voorstel' if open_ == 1 else 'voorstellen'} op de begripskaart"]
     if plan.opdracht == "bronnen":
         telling = (stand.get("bronselectie") or {}).get(t.deelvraag_id) or {}
         if not telling.get("voorgesteld"):
@@ -227,6 +252,9 @@ def _bundel(plan: Plan, aflopen: list[Afloop], stand: dict[str, Any]) -> tuple[s
     elif plan.volgorde:
         delen.append("Beoordeel wat er ligt; ik neem zelf niets op. De knop hieronder maakt het plan voor de volgende fase "
                      "van de werkvolgorde, op de stand van dat moment.")
+    elif plan.opdracht == "begrippen_uitwerken":
+        delen.append("Beoordeel per begrip de voorstellen op de begripskaart: neem over wat klopt, wijs af met een reden. "
+                     "Een begrip accordeer je pas met een definitie en een voorbeeld.")
     elif plan.opdracht == "bronnen":
         delen.append("Neem per deelvraag in het paneel op wat je wilt houden. Daarna is de volgende fase annoteren wat je "
                      "opnam: de knop hieronder maakt dat plan op de stand van dat moment.")
@@ -243,6 +271,8 @@ async def _stand_na(api: Any, plan: Plan) -> dict[str, Any]:
     """Wat er na afloop ligt: per deelvraag de telling van de bronselectie, of per bepaling haar stand."""
     if plan.opdracht in TAAKAGENT_ACTIE:
         return {}
+    if plan.opdracht == "begrippen_uitwerken":
+        return {"voorstellen": await _open_voorstellen(api, plan)}
     try:
         if plan.opdracht == "bronnen":
             ov = await api.haal_bronselectie(plan.werkgebied_id)
@@ -255,8 +285,35 @@ async def _stand_na(api: Any, plan: Plan) -> dict[str, Any]:
         return {}
 
 
+async def _open_voorstellen(api: Any, plan: Plan) -> dict[str, int]:
+    """Per begrip het aantal kaartvoorstellen dat op de jurist wacht."""
+    uit: dict[str, int] = {}
+    for t in plan.taken:
+        try:
+            data = await api.haal_kaartvoorstellen(plan.werkgebied_id, t.begrip_id)
+        except WetsanalyseApiFout:
+            continue
+        uit[t.begrip_id] = sum(1 for v in data.get("voorstellen") or [] if v.get("status") == "voorgesteld")
+    return uit
+
+
+async def _plan_begrippen(api: Any, werkgebied_id: str) -> Plan:
+    """Het plan voor de begrippen: de lijst, en de mediaan per kaartactie uit de kaartvoorstellen van het eerste begrip
+    (de schatting is per gebruiker, niet per begrip)."""
+    lijst = await api.lijst_begrippen(werkgebied_id)
+    schatting: dict[str, Any] = {}
+    budget: dict[str, Any] = {}
+    if eerste := next((str(b["id"]) for b in lijst.get("begrippen") or [] if b.get("id")), ""):
+        with contextlib.suppress(WetsanalyseApiFout):
+            data = await api.haal_kaartvoorstellen(werkgebied_id, eerste)
+            schatting, budget = data.get("schatting") or {}, data.get("budget") or {}
+    return plan_begrippen_uitwerken(werkgebied_id, lijst, schatting, budget)
+
+
 async def plan_van(api: Any, werkgebied_id: str, opdracht: Opdracht) -> Plan:
     """Het plan uit de stand bij de api: dezelfde stand geeft hetzelfde plan, zonder tokens."""
+    if opdracht == "begrippen_uitwerken":
+        return await _plan_begrippen(api, werkgebied_id)
     if opdracht == "bronnen":
         return plan_bronnen(werkgebied_id, await api.haal_bronselectie(werkgebied_id))
     return plan_annoteren(await api.haal_werkgebied(werkgebied_id), await api.haal_annotatie_werkvoorraad(werkgebied_id))

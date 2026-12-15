@@ -107,7 +107,7 @@ class Bevestiging(BaseModel):
     # Bij `regie`: het plan dat de knop bevestigt en de opdracht die hij start. `volgorde` (G11): het plan volgt de
     # werkvolgorde van het werkgebied (het happy scenario, stap voor stap); de knop start dan `regie_uitwerken`.
     plan_id: str = Field(default="", pattern=r"^([0-9a-f]{16})?$")
-    opdracht: Literal["", "bronnen", "annoteren", "begrippen", "regels"] = ""
+    opdracht: Literal["", "bronnen", "annoteren", "begrippen", "regels", "begrippen_uitwerken"] = ""
     volgorde: bool = False
 
     @model_serializer(mode="wrap")

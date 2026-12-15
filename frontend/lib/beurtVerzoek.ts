@@ -58,9 +58,12 @@ type VasteRoute = (v: BeurtVerzoek, plek: BeurtPlek) => StartOpties | null;
 // adviesvraag van maken.
 const lijstRoute: VasteRoute = ({ lijst }) => (lijst ? { actie: lijst } : null);
 
+/** De actie van een regie per opdracht, buiten de werkvolgorde; wat hier niet staat, is annoteren. */
+const REGIE_ACTIE: Partial<Record<RegieOpdracht, VraagLexActie>> = { bronnen: "regie_bronnen", begrippen_uitwerken: "regie_begrippen" };
+
 // Een regie: het plan uit de bevestiging, op het werkgebied van de bevestiging.
 const regieRoute: VasteRoute = ({ regie }) => (regie
-  ? { actie: regie.volgorde ? "regie_uitwerken" : regie.opdracht === "bronnen" ? "regie_bronnen" : "regie_annoteren",
+  ? { actie: regie.volgorde ? "regie_uitwerken" : REGIE_ACTIE[regie.opdracht] ?? "regie_annoteren",
       werkgebied_id: regie.werkgebiedId,
       plan_id: regie.planId }
   : null);

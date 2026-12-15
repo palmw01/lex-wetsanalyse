@@ -190,8 +190,11 @@ async def uitwerken(ctx: Context, b: dict[str, Any]) -> Uitkomst:
     wat er nog open is. De regie *Werk alle begrippen uit* doet dit per begrip in een eigen deelgesprek."""
     taak = Taak.UITWERKEN
     b = (await als_rij(ctx, b["werkgebied_id"], b["id"])) or b          # met uitleg en toelichting van nu
-    stappen: list[Uitkomst] = [await kaart_kern(ctx, "brondefinitie", b, volgende=False)]
     heeft_definitie = bool((b.get("definitie") or "").strip())
+    # Staat er al een letterlijk overgenomen wettelijke definitie, dan zoekt Lex geen brondefinitie meer: die vond
+    # anders definities van dezelfde term in andere wetten (acceptatie 16 dec 2026, "ontvanger"), ruis op de kaart.
+    letterlijk = heeft_definitie and b.get("definitie_herkomst") == "letterlijk"
+    stappen: list[Uitkomst] = [] if letterlijk else [await kaart_kern(ctx, "brondefinitie", b, volgende=False)]
     if not heeft_definitie and not stappen[0].voorstellen and not ctx.gestopt():
         stappen.append(await kaart_kern(ctx, "scherper", b, volgende=False))
     basis: dict[str, Any] | None = None
@@ -211,7 +214,9 @@ async def uitwerken(ctx: Context, b: dict[str, Any]) -> Uitkomst:
     # niet mee in `voorstellen`; het artefact blijft dat van de laatste kaartstap.
     alle = [*stappen, *([] if ctx.gestopt() else await _relaties_erbij(ctx, b))]
     zinnen = [s.gesprekstekst for s in alle if s.gesprekstekst]
-    zinnen.append(_nog_open(heeft_definitie, basis))
+    voorgesteld = [s.taak for s in stappen if s.voorstellen and s.taak in ("uitleg", "toelichting", "voorbeelden")]
+    relatievoorstellen = sum(int(s.meting.get("voorgesteld") or 0) for s in alle if s.taak == "relaties")
+    zinnen.append(_nog_open(heeft_definitie, basis, voorgesteld, relatievoorstellen))
     status: Literal["ok", "fout"] = "fout" if all(s.status == "fout" for s in stappen) else "ok"
     return Uitkomst(taak=taak, status=status, tekst="\n\n".join(zinnen),
                     voorstellen=[v for s in stappen for v in s.voorstellen],
@@ -267,15 +272,27 @@ async def _voorgestelde_definitie(ctx: Context, b: dict[str, Any], runs: list[st
                                           v.get("volgorde", 0))) if kandidaten else None
 
 
-def _nog_open(heeft_definitie: bool, basis: dict[str, Any] | None = None) -> str:
-    """Wat er na deze beurt nog open is."""
-    relaties = "Leg de voorgestelde relaties vast op de tab Samenhang of de kaart."
+_VELDNAAM = {"uitleg": "de uitleg", "toelichting": "de toelichting", "voorbeelden": "de voorbeelden"}
+
+
+def _opsomming(delen: list[str]) -> str:
+    return delen[0] if len(delen) == 1 else f"{', '.join(delen[:-1])} en {delen[-1]}"
+
+
+def _nog_open(heeft_definitie: bool, basis: dict[str, Any] | None = None, voorgesteld: list[str] | None = None,
+              relaties: int = 0) -> str:
+    """Wat er na deze beurt nog open is: alleen wat Lex in deze beurt voorstelde (acceptatie 16 dec 2026: de slotzin
+    noemde een toelichting die er al stond, en relaties die er niet waren)."""
+    rel = (" Leg " + ("de voorgestelde relatie" if relaties == 1 else f"de {relaties} voorgestelde relaties")
+           + " vast op de tab Samenhang of de kaart." if relaties else "")
     if heeft_definitie:
-        return ("Nog open: neem de uitleg, de toelichting en de voorbeelden over die je goed vindt. " + relaties)
+        if not voorgesteld:
+            return ("Er is niets nieuws voorgesteld bij de uitleg, de toelichting of de voorbeelden." + rel).strip()
+        return f"Nog open: neem {_opsomming([_VELDNAAM[v] for v in voorgesteld])} over die je goed vindt." + rel
     if basis is None:
         return ("Nog open: er is geen definitievoorstel, dus ook geen uitleg, toelichting of voorbeelden. Geef het "
-                "begrip een definitie op de begripskaart, en vraag het daarna opnieuw. " + relaties)
+                "begrip een definitie op de begripskaart, en vraag het daarna opnieuw." + rel)
     tekst = ((basis.get("waarde") or {}).get("definitie") or "").strip()
     return ("Nog open: neem eerst de definitie over" + (f" (“{tekst[:200]}”)" if tekst else "") + ". De uitleg, "
             "de toelichting en de voorbeelden rusten op die voorgestelde definitie: neem je haar niet of anders over, "
-            "dan vervallen ze en zie je dat op de begripskaart. " + relaties)
+            "dan vervallen ze en zie je dat op de begripskaart." + rel)

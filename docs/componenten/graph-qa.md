@@ -2206,12 +2206,12 @@ reeks) en `doelen`.
   de vijf kaartacties (`kaart_beurt.kaart_kern`, dezelfde kaart-run als de knop; na een definitievoorstel van `scherper`
   stelt Lex in dezelfde beurt voorbeelden voor op dat voorstel, `scherper_met_voorbeelden`, omdat een begrip zonder
   voorbeeld niet te accorderen is), `uitwerken`
-  (B-6, in één beurt: brondefinitie → zonder definitie scherper → de uitleg in B1 en de toelichting (als ze er nog
+  (B-6, in één beurt: brondefinitie (niet als er al een letterlijk overgenomen definitie staat: die vond alleen nog dezelfde term in andere wetten) → zonder definitie scherper → de uitleg in B1 en de toelichting (als ze er nog
   niet zijn) en voorbeelden (als het begrip er nog geen heeft), en tot slot de relaties (`relaties`, zonder model; een
   storing bij de api kost alleen die stap, en hun voorstellen tellen niet mee als kaartvoorstellen). Zonder overgenomen
   definitie rusten uitleg, toelichting en voorbeelden op het definitievoorstel van de beurt (`op_voorstel` naar de
   kaart-run, `_voorgestelde_definitie`); de api maakt ze verouderd als de analist die definitie niet of anders overneemt.
-  De slotzin zegt wat er open is. Voor alle begrippen tegelijk: de regie *Werk alle begrippen uit*, zie *Het plan van een
+  De slotzin noemt alleen wat Lex in deze beurt voorstelde, en de relaties alleen als er voorgesteld zijn. Voor alle begrippen tegelijk: de regie *Werk alle begrippen uit*, zie *Het plan van een
   regie*) – en na elke losse kaartactie noemt Lex het volgende logische stuk
   (`kaart_beurt.VOLGENDE`: definitie → uitleg → voorbeelden → relaties)
   en `relaties` (`GET …/relaties`, zonder model). Het begrip komt van het onderwerp (`als_rij`) of uit de

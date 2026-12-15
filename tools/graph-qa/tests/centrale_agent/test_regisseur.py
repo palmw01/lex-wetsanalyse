@@ -390,7 +390,7 @@ class BegrippenApi(NepApi):
         return self.lijst
 
     async def haal_kaartvoorstellen(self, wid, bid):
-        return {"voorstellen": [{"status": "voorgesteld"}, {"status": "overgenomen"}] if bid == "b1" else [],
+        return {"voorstellen": [{"status": "open"}, {"status": "overgenomen"}] if bid == "b1" else [],
                 "schatting": {"uitleg": {"tokens": 7000}, "voorbeelden": {"tokens": 9000}},
                 "budget": {"actief": True, "resterend": 1_000_000}}
 

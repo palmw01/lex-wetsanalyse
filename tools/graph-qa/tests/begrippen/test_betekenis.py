@@ -327,3 +327,72 @@ def test_de_zinnen_over_het_onderzoek_komen_uit_code():
     s = betekenis.samenvatting(betekenis.dossier(m, o, ("e0",), ["herziening"]))
     assert betekenis.zin(s) == "Ik las 7 bepalingen eromheen mee; 1 open betekenisvraag staat in de motivatie."
     assert betekenis.zin({}) == ""
+
+
+def _twee_in_een_lid(tekst: str, woord: str, klassen: tuple[str, str], **taal) -> tuple[Manifest, dict]:
+    b = Bron(bron_iri="urn:bwb:BWBR0004770:artikel:9:lid:7", tekst=tekst, bron_hash="h")
+    s1, s2 = tekst.index(woord), tekst.rindex(woord)
+    m = Manifest(bronnen=(b,), formuleringen=(
+        Formulering(element_id="a", bron_iri=b.bron_iri, start=s1, eind=s1 + len(woord), tekst=woord, jas_klasse=klassen[0]),
+        Formulering(element_id="b", bron_iri=b.bron_iri, start=s2, eind=s2 + len(woord), tekst=woord, jas_klasse=klassen[1])))
+    t = {f.element_id: Taalanalyse(element_id=f.element_id, kern=woord, term=woord, **taal) for f in m.formuleringen}
+    return m, t
+
+
+def test_dezelfde_term_in_een_andere_klasse_wordt_een_vraag_geen_groep():
+    # Termijnen, 15 dec 2026: "termijn" werd één groep van passages uit vijf klassen.
+    m, t = _twee_in_een_lid("De termijn vervalt. Over de termijn is rente verschuldigd.", "termijn",
+                            ("Rechtsobject", "Tijdsaanduiding"))
+    sig = signalen.zelfde_term(m, t)
+    assert [s.bewijs.code for s in sig] == ["ZELFDE_TERM", "ZELFDE_BEPALING", "ANDERE_KLASSE"]
+    assert sig[-1].bewijs.detail == "begrip.term.zelfde_bepaling"
+    [besluit] = beslis_alle(_kandidaten(sig)).values()
+    assert besluit.besluit is Besluit.POSSIBLE_LINK and besluit.regel == "Z-STERK-MET-TWIJFEL"
+
+
+def test_dezelfde_term_in_dezelfde_klasse_blijft_een_groep():
+    m, t = _twee_in_een_lid("De termijn vervalt. Over de termijn is rente verschuldigd.", "termijn",
+                            ("Rechtsobject", "Rechtsobject"))
+    sig = signalen.zelfde_term(m, t)
+    assert "ANDERE_KLASSE" not in [s.bewijs.code for s in sig]
+    [besluit] = beslis_alle(_kandidaten(sig)).values()
+    assert besluit.besluit is Besluit.LINK
+
+
+def _verwijzing(klasse_doel: str, zin_bron: bool = False, zin_doel: bool = False):
+    regeling = "urn:bwb:BWBR0004770"
+    doel = Bron(bron_iri=f"{regeling}:artikel:9:lid:1", tekst="De termijn is zes weken.", bron_hash="1")
+    tekst = "De termijn, bedoeld in artikel 9, eerste lid, wordt verlengd."
+    bron = Bron(bron_iri=f"{regeling}:artikel:24:lid:2", tekst=tekst, bron_hash="2")
+    eind = tekst.index(",")
+    m = Manifest(bronnen=(doel, bron), formuleringen=(
+        Formulering(element_id="doel", bron_iri=doel.bron_iri, start=3, eind=10, tekst="termijn", jas_klasse=klasse_doel),
+        Formulering(element_id="bron", bron_iri=bron.bron_iri, start=3, eind=eind, tekst="termijn",
+                    jas_klasse="Tijdsaanduiding")))
+    t = {"doel": Taalanalyse(element_id="doel", kern="termijn", term="termijn", zin=zin_doel),
+         "bron": Taalanalyse(element_id="bron", kern="termijn", term="termijn", zin=zin_bron)}
+    return m, t
+
+
+def test_bedoeld_in_naar_een_andere_klasse_wordt_een_vraag():
+    m, t = _verwijzing("Rechtsobject")
+    sig = signalen.uit_verwijzingen(m, t)
+    codes = [s.bewijs.code for s in sig]
+    assert codes[:2] == ["BEDOELD_IN", "ANDERE_KLASSE"], codes
+    [besluit] = beslis_alle(_kandidaten(sig)).values()
+    assert besluit.besluit is Besluit.POSSIBLE_LINK
+
+
+def test_bedoeld_in_naar_dezelfde_klasse_blijft_sterk():
+    m, t = _verwijzing("Tijdsaanduiding")
+    sig = signalen.uit_verwijzingen(m, t)
+    assert [s.bewijs.code for s in sig] == ["BEDOELD_IN"]
+    [besluit] = beslis_alle(_kandidaten(sig)).values()
+    assert besluit.besluit is Besluit.LINK
+
+
+@pytest.mark.parametrize("zin_bron, zin_doel", [(True, False), (False, True)])
+def test_een_zinsvorm_doet_niet_mee_bij_bedoeld_in(zin_bron, zin_doel):
+    # Termijnen, 15 dec 2026: drie hele zinnen werden via een "bedoeld in" erin het begrip "afwijking".
+    m, t = _verwijzing("Tijdsaanduiding", zin_bron=zin_bron, zin_doel=zin_doel)
+    assert signalen.uit_verwijzingen(m, t) == []

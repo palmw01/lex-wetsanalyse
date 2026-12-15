@@ -43,7 +43,7 @@ from .model import Bewijs, Hypothese, Manifest, Onderzoek, Polariteit, Sterkte, 
 from .landing import is_waarde
 from .taal import geen_begrip
 
-VERSIE = "6"
+VERSIE = "7"
 
 _AFWIJKING = re.compile(r"\bin afwijking\b.*?\b(?:lid|leden|artikel|artikelen)\b", re.IGNORECASE | re.DOTALL)
 _GELDT_ALS = re.compile(r"\bgeldt\b.*?\bals\s+(?P<term>[\w-]+)", re.IGNORECASE | re.DOTALL)
@@ -66,6 +66,19 @@ def _b(code: str, pol: Polariteit, sterkte: Sterkte, regel: str, fragment: str =
 def _zelfde(van: str, naar: str, bewijs: Bewijs) -> Signaal:
     a, b = sorted((van, naar))
     return Signaal(Hypothese.ZELFDE_BETEKENIS, a, b, bewijs)
+
+
+def _klasse_twijfel(manifest: Manifest, a: str, b: str, regel_van: str) -> list[Signaal]:
+    """Twee formuleringen van een andere JAS-klasse zijn niet vanzelf één begrip: een begrip hoort bij één klasse, en
+    hetzelfde woord in twee klassen is vaak een homoniem (M01 h.6; M02 §3.5.2a: een gelijke formulering met een andere
+    betekenis krijgt een eigen begrip). Een vraag aan de jurist, nooit stil samen. Termijnen, 15 dec 2026: "termijn"
+    werd één groep van achttien passages uit vijf klassen (afleidingsregels, het aantal termijnen, de
+    betalingstermijn). `regel_van` noemt het bewijs dat ze samenbracht."""
+    ka, kb = manifest.formulering(a).jas_klasse, manifest.formulering(b).jas_klasse
+    if ka == kb:
+        return []
+    return [_zelfde(a, b, _b("ANDERE_KLASSE", Polariteit.ONBESLIST, Sterkte.ZWAK, "begrip.klasse.anders",
+                             " / ".join(sorted((ka, kb))), detail=regel_van))]
 
 
 #: Klassen waarvan dezelfde term in een ander artikel een andere grootheid kan zijn (M01 h.6).
@@ -103,6 +116,7 @@ def zelfde_term(manifest: Manifest, taal: dict[str, Taalanalyse]) -> list[Signaa
                 if bron == fb.bron_iri:
                     uit.append(_zelfde(a, b, _b("ZELFDE_BEPALING", Polariteit.STEUN, Sterkte.STERK,
                                                 "begrip.term.zelfde_bepaling", term, bron)))
+                    uit.extend(_klasse_twijfel(manifest, a, b, "begrip.term.zelfde_bepaling"))
                     # Bewerkt de bepaling de term zelf, dan is "één betekenis per bepaling" niet vanzelf
                     # waar: het resultaat van de berekening kan een eigen begrip zijn. Een vraag, geen nee.
                     if hit := _berekening(manifest.bron(bron).tekst, term):
@@ -303,7 +317,9 @@ def _aangewezen(manifest: Manifest, taal: dict[str, Taalanalyse], doel: str, ker
     for bron in bronnen_onder(manifest, doel):
         for f in manifest.formuleringen:
             t = taal[f.element_id]
-            if f.bron_iri == bron.bron_iri and (t.term == term or t.kern == kern):
+            # Een zinsvorm (een hele afleidingsregel, een rechtsfeit) is geen term: haar begrip begint met een
+            # werkwoord ("bepalen …"), zoals bij `zelfde_term`.
+            if f.bron_iri == bron.bron_iri and not t.zin and (t.term == term or t.kern == kern):
                 uit.append(f.element_id)
     return sorted(uit)
 
@@ -312,6 +328,10 @@ def uit_verwijzingen(manifest: Manifest, taal: dict[str, Taalanalyse]) -> list[S
     uit: list[Signaal] = []
     for f in manifest.formuleringen:
         t = taal[f.element_id]
+        if t.zin:
+            # Een "bedoeld in" midden in een hele zin hoort bij een woord in die zin, niet bij de zin: anders werden
+            # drie zinnen samen het begrip "afwijking" (Termijnen, 15 dec 2026).
+            continue
         bron = manifest.bron(f.bron_iri)
         # "Y, bedoeld in onderdeel c": de verwijzing staat in of direct achter de formulering.
         for begin in sorted({m.start() for m in re.finditer(r",?\s*(?:als\s+)?bedoeld\s+in\b",
@@ -325,6 +345,7 @@ def uit_verwijzingen(manifest: Manifest, taal: dict[str, Taalanalyse]) -> list[S
                     uit.append(_zelfde(f.element_id, g, _b(
                         "BEDOELD_IN", Polariteit.STEUN, Sterkte.STERK, "begrip.verwijzing.bedoeld_in",
                         bron.tekst[positie:positie + 60].strip(" ,"), f.bron_iri, doel)))
+                    uit.extend(_klasse_twijfel(manifest, f.element_id, g, "begrip.verwijzing.bedoeld_in"))
             break
         # "die X" wijst terug; is het antecedent zelf een formulering, of verwijst het verder?
         if t.aanwijzend and t.antecedent_start is not None and t.antecedent_eind is not None:

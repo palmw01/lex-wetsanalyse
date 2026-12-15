@@ -16,7 +16,7 @@ sterke steun, maar niet doordat de wet het zegt.
 
 Een formulering die geen groep met een ander vormt, krijgt toch een voorstel als ze een begrip verwacht (`enkel`,
 een groep van één; plan begrippen-uit-markeringen S3 stap 1), behalve in een twijfelvraag: daar is de vraag het
-voorstel. En de operatoren uit de uitdrukkingstabel vormen één
+voorstel; met een twijfelachtige naam (`naam_twijfel`) is ze geel. En de operatoren uit de uitdrukkingstabel vormen één
 groep per operator (`operator`, stap 4). Wat dat bepaalt, staat in `landing.py`.
 
 Een link of non-link van het model (fase C, `verdieping.py`) loopt door dezelfde functie. Een groep
@@ -31,7 +31,7 @@ from .model import (
 )
 from .uitleg import uitleg
 
-VERSIE = "3"
+VERSIE = "4"
 
 
 # Codes die een groep vormen zonder dat de wet het verband legt.
@@ -67,15 +67,28 @@ ENKEL = ("voor (sterk): één formulering, die in het werkgebied geen tweede kee
          "besluit groep (begrip.landing.enkel): een groep van één, het voorstel is één begrip")
 
 
+# Een groep van één waarvan de naam geen naamwoordgroep uit de tekst is (`landing.naam_twijfel`): geel, want groen zou
+# zeggen dat de naam klopt (meting na bundel 2: "zaak zover", "ook mogelijk", "weken dagtekening" stonden groen).
+ENKEL_TWIJFEL = (ENKEL[0],
+                 "tegen (zwak): de naam is geen aaneengesloten naamwoordgroep uit de tekst, of de formulering is een "
+                 "zinsvorm waarvan de naam nog geformuleerd moet worden [begrip.landing.naam]",
+                 "besluit groep (begrip.landing.naam): een groep van één, de naam ter beoordeling")
+
+
 def _operator_uitleg(code: str) -> tuple[str, ...]:
     return (f"voor (sterk): operator {code.replace('_', ' ')}, een taalpatroon uit de uitdrukkingstabel "
             "[begrip.landing.operator]",
             "besluit groep (begrip.landing.operator): elke formulering van deze operator is hetzelfde operatorbegrip")
 
 
+def _enkel(ids: list[str], twijfel: bool) -> Betekenisgroep:
+    return Betekenisgroep.maak(ids, [], aandacht=Aandacht.GEEL if twijfel else Aandacht.GROEN,
+                               uitleg=ENKEL_TWIJFEL if twijfel else ENKEL)
+
+
 def groepeer(element_ids: list[str], kandidaten: list[Kandidaat], beslissingen: dict[str, Beslissing],
-             enkel: frozenset[str] = frozenset(), operator: dict[str, str] | None = None
-             ) -> tuple[list[Betekenisgroep], list[Relatie], list[Vraag]]:
+             enkel: frozenset[str] = frozenset(), operator: dict[str, str] | None = None,
+             naam_twijfel: frozenset[str] = frozenset()) -> tuple[list[Betekenisgroep], list[Relatie], list[Vraag]]:
     operator = operator or {}
     uf = _UnionFind(sorted(element_ids))
     for code in sorted(set(operator.values())):
@@ -102,7 +115,7 @@ def groepeer(element_ids: list[str], kandidaten: list[Kandidaat], beslissingen: 
             continue
         if len(ids) < 2:
             if ids[0] in enkel and ids[0] not in in_vraag:
-                groepen.append(Betekenisgroep.maak(ids, [], aandacht=Aandacht.GROEN, uitleg=ENKEL))
+                groepen.append(_enkel(ids, ids[0] in naam_twijfel))
             continue
         links = [k for k in zelfde if beslissingen[k.id].besluit is Besluit.LINK
                  and uf.wortel(k.van) == wortel]

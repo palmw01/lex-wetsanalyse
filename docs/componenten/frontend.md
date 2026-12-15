@@ -1214,12 +1214,17 @@ bestaat los van de gesprekken.
     (`losseVragen`) staat ingeklapt onder *Losse twijfelvragen*, met *Samen*/*Apart*. Naast het gesprek
     dezelfde rijen; een rij opent de pagina.
     - **De termpagina**: de passages van alle open groepen van de term in een `BronBoom` (per passage een
-      blad, `sleutel` = element-id), standaard alles aangevinkt behalve wat voor later bewaard is
-      (`standaardKeuze`); *Waarom stelt Lex dit voor?* ingeklapt. Daaronder **Het begrip**: naam, de definitie
+      blad, `sleutel` = element-id). Standaard staan de passages van de grootste klasse aangevinkt, behalve wat voor
+      later bewaard is (`standaardKeuze` op `perKlasse`; bij gelijke stand de eerste in JAS-volgorde). Een begrip hoort bij
+      één klasse (M02; M01 h.6, een homoniem). Hebben de passages meer klassen, dan staat boven de boom per klasse een
+      `FilterChip` die precies die passages kiest. *Waarom stelt Lex dit voor?* is ingeklapt (termpagina "termijn", 15 dec
+      2026: 22 passages uit drie klassen stonden allemaal aan). Daaronder **Het begrip**: naam, de definitie
       (bij meer dan één kies je uit welke groep, of geen; aanpassen telt als `aanpassing`, `herkomstNaAanpassing`
       zegt wat het wordt), de fragmenten en aandachtspunten van een kaart van Lex, en vooraf of het een concept
       blijft (`akkoordLabel`). Onderaan de vragen naar een andere term (*Samen* met een naam, *Apart*).
-    - **De actiebalk** (sticky): *Eén begrip maken (n)* → `groepen/akkoord` met de groepen van de gekozen
+    - **De actiebalk** (sticky): komen de gekozen passages uit meer klassen (`gekozenKlassen`), dan toont *Eén begrip
+      maken* eerst een waarschuwing met de klassen en *Toch één begrip maken*. De jurist beslist; een andere keuze vraagt
+      de bevestiging opnieuw. *Eén begrip maken (n)* → `groepen/akkoord` met de groepen van de gekozen
       passages, `element_ids` bij een deel, en `kandidaat_ids`: de twijfelvragen met beide kanten gekozen
       (`termAkkoord`); daarna naar de begripspagina, waar een concept verder wordt afgemaakt. *Koppelen aan …*
       (per `lijkt_op`), *Later* en *Heropenen*. Heeft de term `hergebruik` (bundel 2: een bestaand begrip met dezelfde

@@ -141,7 +141,9 @@ class Manifest(_Vast):
 # De onderzoeksstand (spoor M): de context naast het manifest
 # ---------------------------------------------------------------------------------------------
 
-ONDERZOEK_VERSIE = "2"
+ONDERZOEK_VERSIE = "3"
+"""3 (15 dec 2026): `ontbrekend[].soort` bij budget. Het veld telt niet in het id; de versie wel, zodat een run met de
+oude vorm niet terugkomt en de samenvatting de soort kan tellen."""
 
 
 class Rol(str, Enum):

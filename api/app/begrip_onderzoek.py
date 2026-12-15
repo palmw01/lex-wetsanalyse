@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 Resolver = Callable[[dict], Awaitable[dict]]
 Verwijzingen = Callable[[list[str]], Awaitable["list[tuple[str, str]] | None"]]
 
-VERSIE = "2"
+VERSIE = "3"
 
 MAX_ZELFDE_ARTIKEL = 12
 """Leden en onderdelen van hetzelfde artikel: een artikel met meer leden is zeldzaam, en wat erbuiten

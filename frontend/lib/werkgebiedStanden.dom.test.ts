@@ -13,6 +13,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => nav.pad }));
 const api = vi.hoisted(() => ({
   lijstGesprekken: vi.fn(),
   lijstBegrippen: vi.fn(),
+  haalGroepenTelling: vi.fn(),
   haalKandidaten: vi.fn(),
   lijstRegels: vi.fn(),
   lijstOpenPunten: vi.fn(),
@@ -34,6 +35,7 @@ beforeEach(() => {
   nav.pad = "/werkgebieden/wg1";
   api.lijstGesprekken.mockResolvedValue([{ id: "g1" }]);
   api.lijstBegrippen.mockResolvedValue({ begrippen: [{ id: "c1" }] });
+  api.haalGroepenTelling.mockResolvedValue({ open: 3, geparkeerd: 1 });
   api.haalKandidaten.mockResolvedValue({ kandidaten: [{ id: "k1" }, { id: "k2" }] });
   api.lijstRegels.mockResolvedValue([{ id: "r1" }]);
   api.lijstOpenPunten.mockResolvedValue([{ id: "p1" }]);
@@ -47,6 +49,7 @@ describe("useWerkgebiedStand", () => {
     await waitFor(() => expect(result.current.regels).toHaveLength(1));
     expect(result.current.gesprekken).toEqual([{ id: "g1" }]);
     expect(result.current.begrippen).toEqual([{ id: "c1" }]);
+    await waitFor(() => expect(result.current.teDoen).toBe(3));
     expect(result.current.kandidaten).toHaveLength(2);
     await waitFor(() => expect(result.current.openPunten).toEqual([{ id: "p1" }]));
     expect(api.lijstGesprekken).toHaveBeenCalledWith({ werkgebiedId: "wg1", gearchiveerd: false });
@@ -55,6 +58,7 @@ describe("useWerkgebiedStand", () => {
 
   it("een deel dat faalt, geeft geen getal; een rare werkvoorraad ook niet", async () => {
     api.lijstBegrippen.mockRejectedValue(new Error("weg"));
+    api.haalGroepenTelling.mockRejectedValue(new Error("weg"));
     api.lijstGesprekken.mockRejectedValue(new Error("weg"));
     api.haalKandidaten.mockRejectedValue(new Error("weg"));
     api.lijstRegels.mockRejectedValue(new Error("weg"));
@@ -62,7 +66,7 @@ describe("useWerkgebiedStand", () => {
     api.haalWerkvoorraad.mockResolvedValue({ kapot: true });
     const { result } = renderHook(() => useWerkgebiedStand(wg()));
     await waitFor(() => expect(api.haalWerkvoorraad).toHaveBeenCalled());
-    expect(result.current).toEqual({ gesprekken: null, begrippen: null, kandidaten: null, regels: null, openPunten: null, werkvoorraad: null });
+    expect(result.current).toEqual({ gesprekken: null, begrippen: null, teDoen: null, kandidaten: null, regels: null, openPunten: null, werkvoorraad: null });
   });
 
   it("zonder bronnen of zonder de werkvoorraad vraagt hij de graaf niet", async () => {

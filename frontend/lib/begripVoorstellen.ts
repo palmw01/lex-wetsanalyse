@@ -53,6 +53,10 @@ export const AANDACHTSPUNT: Record<string, string> = {
 
 /** De aandachtspunten om te tonen: "geen definitie" naast "Lex gaf geen definitie" zegt twee keer
  *  hetzelfde. Een onbekende code blijft zichtbaar als code. */
+/** De reden van de poort (`begrip_store.poort`) als er geen definitie is; de termpagina laat haar weg zodra de analist
+ *  er zelf een invult. */
+export const GEEN_DEFINITIE_REDEN = "Er is nog geen definitie.";
+
 export function aandachtspunten(codes: readonly string[]): string[] {
   const dubbel = codes.includes("MODEL_GEEN_DEFINITIE") || codes.includes("CIRCULAIR_VERWORPEN");
   return codes.filter((c) => !(dubbel && c === "GEEN_DEFINITIE")).map((c) => AANDACHTSPUNT[c] ?? c);
@@ -129,7 +133,32 @@ export function groepenVanVraag(vraag: TwijfelVraag, groepen: readonly Betekenis
  *  onbekend dan stil weg. */
 export function passageTekst(e: string, passages: Record<string, Passage>, groepen: readonly Betekenisgroep[] = []): string {
   const p = passages[e] ?? groepen.flatMap((g) => g.leden).find((l) => l.element_id === e);
-  return p ? `“${p.tekst}”${p.vindplaats ? ` (${p.vindplaats})` : ""}` : e;
+  return p ? `“${kortCitaat(p.tekst)}”${p.vindplaats ? ` (${p.vindplaats})` : ""}` : e;
+}
+
+/** Een markering kan een hele zin zijn; in een vraag ("Horen … en … bij hetzelfde begrip?") is dat onleesbaar. Kort af
+ *  op een woordgrens; de passage zelf staat volledig op de termpagina. */
+export function kortCitaat(tekst: string, max = 80): string {
+  const t = tekst.trim();
+  if (t.length <= max) return t;
+  const knip = t.slice(0, max);
+  const spatie = knip.lastIndexOf(" ");
+  return `${(spatie > max / 2 ? knip.slice(0, spatie) : knip).replace(/[\s,;:]+$/, "")}…`;
+}
+
+const RICHTING: Record<string, string> = { voor: "Pleit voor", tegen: "Pleit tegen", open: "Twijfel" };
+const STERKTE: Record<string, string> = { sterk: "sterk", middel: "matig", zwak: "zwak" };
+
+/** De uitleg van de keten (`begrippen_pipeline/uitleg.py`) draagt voor de herleidbaarheid de code van het signaal en de
+ *  rij van de beslistabel ("voor (zwak): Zelfde term – "termijn" [begrip.term.gelijk]", "besluit possible_link
+ *  (Z-ANDERS): …"). Een jurist heeft daar niets aan (review Termijnen, 15 dec 2026): toon de zin zonder codes, en het
+ *  besluit als conclusie in gewone woorden. Een regel in een andere vorm blijft zoals hij is. */
+export function leesbareUitleg(regel: string): string {
+  const besluit = /^besluit \S+ \([^)]*\): (.+)$/.exec(regel);
+  if (besluit) return `Conclusie: ${besluit[1].charAt(0).toUpperCase()}${besluit[1].slice(1)}.`;
+  const bewijs = /^(voor|tegen|open) \((sterk|middel|zwak)\): (.+?)(?: \[[\w.]+\])?$/.exec(regel);
+  if (bewijs) return `${RICHTING[bewijs[1]]} (${STERKTE[bewijs[2]]}): ${bewijs[3]}`;
+  return regel;
 }
 
 

@@ -1131,7 +1131,12 @@ bestaat los van de gesprekken.
   en opnemen is idempotent.
 - **Begrippen** (levering 2; api in `../api/CLAUDE.md` §*Begrippen*). `BegrippenKader` is de pagina van het kader, in de
   vorm van de tab Bronnen: *Te doen* (de termen die Lex voorstelt en de begrippen om te herbeoordelen), dan zoeken, de
-  status en de begrippen als `GroepRij`. Een nieuw begrip ontstaat alleen uit markeringen, onder *Nog zonder begrip* (A4): een begrip zonder annotatie bestaat niet (19 nov 2026, de api weigert het met 422 `geen_passage`), dus het kader heeft geen *Nieuw begrip* met alleen een naam, maar een zin die naar *Nog zonder begrip* wijst. Een rij opent de pagina van het
+  status en de begrippen als `GroepRij`. Zolang er termen in *Te doen* staan, is het kader niet af: de teller op het
+  overzicht en de artefactkaart noemen "n termen te doen" (`useWerkgebiedStand.teDoen`, `GET …/groepen/telling`), ook als
+  elk begrip geaccordeerd is. Wat de gebruiker leest, draagt geen codes van de keten: de uitleg van een voorstel gaat door
+  `leesbareUitleg` (geen signaalcode, het besluit als *Conclusie*), een citaat in een vraag door `kortCitaat`, een term
+  met een twijfelachtige naam (`begrip.landing.naam`) staat in de lijst als citaat met *naam nog kiezen* en krijgt op de
+  termpagina een leeg naamveld, en *Nog zonder begrip* toont de term zonder lidwoord (review Termijnen, 15 dec 2026). Een nieuw begrip ontstaat alleen uit markeringen, onder *Nog zonder begrip* (A4): een begrip zonder annotatie bestaat niet (19 nov 2026, de api weigert het met 422 `geen_passage`), dus het kader heeft geen *Nieuw begrip* met alleen een naam, maar een zin die naar *Nog zonder begrip* wijst. Een rij opent de pagina van het
   begrip. **Eén begrip is één inhoud** (spoor N, ADR-006): `useBegrip`
   (`lib/useBegrip.ts`) laadt het en draagt `muteer` – dezelfde vorm als bij het werkgebied: revisie in beeld, 412 laadt
   opnieuw en zegt het, een fout met een `melding` van de api (`al_primair`, `poort`, `element_buiten_werkgebied`)

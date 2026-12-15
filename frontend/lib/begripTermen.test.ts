@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { gekozenKlassen, hergebruikVan, perKlasse, losseVragen, normTerm, regelingVan, standaardKeuze, termAkkoord, termenVan, termOmvang, termVan } from "./begripTermen";
+import { gekozenKlassen, hergebruikVan, perKlasse, losseVragen, normTerm, regelingVan, standaardKeuze, termAkkoord, termenVan, termOmvang, termTitel, termVan } from "./begripTermen";
 import type { Betekenisgroep, GroepenAntwoord, Passage } from "./types";
 
 const p = (id: string, tekst: string, vindplaats: string): Passage => ({
@@ -32,6 +32,18 @@ const data: GroepenAntwoord = {
 };
 
 describe("begripTermen", () => {
+  it("een twijfelachtige naam van de keten: het citaat als titel, en de termpagina vraagt een naam", () => {
+    const twijfel = "tegen (zwak): de naam is geen aaneengesloten naamwoordgroep uit de tekst [begrip.landing.naam]";
+    const [t] = termenVan({ run: null, passages: {}, groepen: [
+      g("gz", "zaak zover", [p("z1", "zake van rijksbelastingen en andere belastingen en heffingen voor zover",
+        `Artikel 2 – ${IW}`)], { aandacht: "geel", uitleg: [twijfel] }),
+    ] } as never);
+    expect(t.naamTwijfel).toBe(true);
+    expect(termTitel(t)).toBe("“zake van rijksbelastingen en andere belastingen en…”");
+    const [gewoon] = termenVan(data).filter((x) => x.sleutel === "belastingrente");
+    expect([gewoon.naamTwijfel, termTitel(gewoon)]).toEqual([false, "belastingrente"]);
+  });
+
   it("normaliseert zoals de api: kleine letters, zonder lidwoord", () => {
     expect(normTerm("Het Tijdvak ")).toBe("tijdvak");
     expect(normTerm("een aanslag")).toBe("aanslag");

@@ -182,11 +182,13 @@ export interface ArtefactKaart {
  *  een kaart zonder status in plaats van een verzonnen getal. */
 export function artefactKaarten(wg: Werkgebied, extra: ArtefactExtra = {}): ArtefactKaart[] {
   return [dossierKaart(wg), scenariosKaart(wg, extra.scenarios), bronselectieKaart(wg, extra.kandidaten),
-    annotatieKaart(extra.werkvoorraad), begrippenKaart(extra.begrippen), regelsKaart(extra.regels), openPuntenKaart(extra.openPunten)];
+    annotatieKaart(extra.werkvoorraad), begrippenKaart(extra.begrippen, extra.teDoen), regelsKaart(extra.regels), openPuntenKaart(extra.openPunten)];
 }
 
 interface ArtefactExtra {
   begrippen?: BegripSamenvatting[] | null;
+  /** Termen in *Te doen*: open groepen van Lex, nog zonder besluit. */
+  teDoen?: number | null;
   werkvoorraad?: Werkvoorraad | null;
   kandidaten?: BronKandidaat[] | null;
   regels?: Regel[] | null;
@@ -247,7 +249,8 @@ export interface OverzichtTeller { getal: number | undefined; sub?: string }
  *  als tweede regel waar die bestaat. Een getal dat niet laadde, is `undefined` (een streep), geen nul. */
 export function overzichtTellers(
   wg: Werkgebied,
-  stand: { gesprekken: unknown[] | null; begrippen: BegripSamenvatting[] | null; werkvoorraad: Werkvoorraad | null },
+  stand: { gesprekken: unknown[] | null; begrippen: BegripSamenvatting[] | null; werkvoorraad: Werkvoorraad | null;
+    teDoen?: number | null },
   selectie: BronselectieOverzicht | null,
 ): Record<"gesprekken" | "bronnen" | "bepalingen" | "begrippen", OverzichtTeller> {
   const wv = stand.werkvoorraad;
@@ -267,7 +270,8 @@ export function overzichtTellers(
     } : { getal: undefined },
     begrippen: actief ? {
       getal: actief.length,
-      sub: tellerVoortgang(actief.filter((b) => b.status === "geaccordeerd").length, actief.length, "geaccordeerd"),
+      sub: [tellerVoortgang(actief.filter((b) => b.status === "geaccordeerd").length, actief.length, "geaccordeerd"),
+        stand.teDoen ? `${aantal(stand.teDoen, "term", "termen")} te doen` : undefined].filter(Boolean).join(" · ") || undefined,
     } : { getal: undefined },
   };
 }
@@ -285,14 +289,20 @@ function annotatieKaart(wv: Werkvoorraad | null | undefined): ArtefactKaart {
   };
 }
 
-function begrippenKaart(b: BegripSamenvatting[] | null | undefined): ArtefactKaart {
+function begrippenKaart(b: BegripSamenvatting[] | null | undefined, teDoen?: number | null): ArtefactKaart {
   const geaccordeerd = b?.filter((x) => x.status === "geaccordeerd").length ?? 0;
   const actief = b?.filter((x) => x.status !== "vervangen").length ?? 0;
+  const status = b ? voortgangStatus(geaccordeerd, actief, "Geaccordeerd", "geaccordeerd") : null;
   return {
     soort: "begrippen", titel: ARTEFACT_LABEL.begrippen,
     omschrijving: "De begrippen van dit werkgebied: betekenis, passages, relaties en beoordeling.",
-    versie: b ? `${actief} begrippen` : "",
-    status: b ? voortgangStatus(geaccordeerd, actief, "Geaccordeerd", "geaccordeerd") : null,
+    versie: b ? aantal(actief, "begrip", "begrippen") : "",
+    // Staan er nog termen in *Te doen*, dan is het kader niet af, ook als elk begrip geaccordeerd is: "Geaccordeerd"
+    // zei dan dat alles klaar was terwijl Lex nog 43 termen voorstelde (review Termijnen, 15 dec 2026).
+    status: teDoen
+      ? { tekst: `${aantal(teDoen, "term", "termen")} te doen${status && status.toon !== "groen" ? ` · ${status.tekst}` : ""}`,
+          toon: "geel" }
+      : status,
   };
 }
 

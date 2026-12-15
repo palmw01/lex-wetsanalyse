@@ -208,6 +208,10 @@ def test_een_begrip_op_passages_van_meer_klassen_krijgt_een_signaal():
     assert punt.startswith("De passages die dit begrip aanduiden hebben verschillende klassen (Rechtsobject, "
                            "Variabele en variabelewaarde)")
     assert punt in eenduidigheid({"naam": "termijn", "voorbeelden": _VB}, gemengd, {})
+    assert "Losmaken" in punt and "Nieuwe betekenis" in punt
+    # De klasse gekozen: het besluit is genomen, het signaal verdwijnt.
+    gekozen = {"naam": "termijn", "voorbeelden": _VB, "klasse_keuze": {"klasse": "Rechtsobject", "reden": ""}}
+    assert not any("verschillende klassen" in p for p in eenduidigheid(gekozen, gemengd, {}))
     assert gemengde_klassen([_k("Rechtsobject"), _k("Rechtsobject")]) == ""
     assert gemengde_klassen([_k("Rechtsobject"), _k("Afleidingsregel", rol="afgeleid")]) == ""
     assert gemengde_klassen([_k("Rechtsobject"), {**_k("Variabele en variabelewaarde"), "beoordeling": "afgewezen"}]) == ""

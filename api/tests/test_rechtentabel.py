@@ -155,6 +155,7 @@ TABEL: dict[str, tuple[str, ...]] = {
     "GET /v1/werkgebieden/{werkgebied_id}/elementen": ('require_client', 'actieve_userid'),
     "GET /v1/werkgebieden/{werkgebied_id}/export": ('require_client', 'actieve_userid'),
     "GET /v1/werkgebieden/{werkgebied_id}/groepen": ('require_client', 'actieve_userid'),
+    "GET /v1/werkgebieden/{werkgebied_id}/groepen/telling": ('require_client', 'actieve_userid'),
     "GET /v1/werkgebieden/{werkgebied_id}/herbeoordelingen": ('require_client', 'actieve_userid'),
     "GET /v1/werkgebieden/{werkgebied_id}/kandidaten": ('require_client', 'actieve_userid'),
     "GET /v1/werkgebieden/{werkgebied_id}/open-punten": ('require_client', 'actieve_userid'),

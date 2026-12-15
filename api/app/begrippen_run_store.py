@@ -231,6 +231,35 @@ def _rest(x) -> list[str]:
     return [e for e in x.leden if e not in weg]
 
 
+async def _geldende_groep_ids(conn, werkgebied_id: str, run) -> list[str]:
+    """De groepen die de werkplek toont: na de verdieping die van het hergroeperen, plus de groepen van de keten met een
+    besluit (een groep met een besluit blijft zichtbaar, ook als het model haar in een grotere opnam)."""
+    g = db.betekenisgroepen
+    ids = run.uitkomst.get("groep_ids", [])
+    if run.verdieping:
+        besloten = [x.id for x in (await conn.execute(select(g.c.id).where(
+            g.c.werkgebied_id == werkgebied_id, g.c.id.in_(ids), g.c.besluit != "open"))).all()] if ids else []
+        ids = list(dict.fromkeys([*run.verdieping["groep_ids"], *besloten]))
+    return ids
+
+
+async def groepen_telling(werkgebied_id: str) -> dict:
+    """Hoeveel groepen nog op een besluit wachten (*Te doen*), zonder de groepen zelf op te bouwen: voor het overzicht
+    van het werkgebied, dat anders alleen de begrippen telt en "alle geaccordeerd" zegt terwijl er nog termen open
+    staan (review Termijnen, 15 dec 2026)."""
+    g = db.betekenisgroepen
+    async with db.get_engine().connect() as conn:
+        await werkgebied_rij(conn, werkgebied_id)
+        run = await _laatste_klare(conn, werkgebied_id)
+        if run is None:
+            return {"open": 0, "geparkeerd": 0}
+        ids = await _geldende_groep_ids(conn, werkgebied_id, run)
+        rijen = (await conn.execute(select(g.c.besluit).where(
+            g.c.werkgebied_id == werkgebied_id, g.c.id.in_(ids)))).all() if ids else []
+    besluiten = [r.besluit for r in rijen]
+    return {"open": besluiten.count("open"), "geparkeerd": besluiten.count("geparkeerd")}
+
+
 async def groepen(werkgebied_id: str) -> dict:
     """De groepen van de laatste klare run, met hun passages, besluit en de bestaande begrippen die
     erop lijken (deelt een passage, of draagt dezelfde naam als term). Per open groep ook wat de poort
@@ -241,14 +270,8 @@ async def groepen(werkgebied_id: str) -> dict:
         run = await _laatste_klare(conn, werkgebied_id)
         if run is None:
             return {"run": None, "groepen": [], "passages": {}, "verdieping": None}
-        ids = run.uitkomst.get("groep_ids", [])
+        ids = await _geldende_groep_ids(conn, werkgebied_id, run)
         verdieping = run.verdieping
-        if verdieping:
-            # Na de verdieping gelden de groepen na hergroeperen (fase C). Een groep van de keten
-            # met een besluit blijft zichtbaar, ook als het model haar in een grotere opnam.
-            besloten = [x.id for x in (await conn.execute(select(g.c.id).where(
-                g.c.werkgebied_id == werkgebied_id, g.c.id.in_(ids), g.c.besluit != "open"))).all()] if ids else []
-            ids = list(dict.fromkeys([*verdieping["groep_ids"], *besloten]))
         rows = {x.id: x for x in (await conn.execute(select(g).where(
             g.c.werkgebied_id == werkgebied_id, g.c.id.in_(ids)))).all()} if ids else {}
         # Twijfelvragen en relaties noemen ook elementen buiten een groep; de werkplek toont ze letterlijk.

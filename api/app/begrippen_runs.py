@@ -82,6 +82,13 @@ async def post_vraag(werkgebied_id: str, run_id: str, kandidaat_id: str, req: Vr
     return await store.vraag(werkgebied_id, run_id, kandidaat_id, req.antwoord, actor)
 
 
+# Vóór `/groepen/{groep_id}/…` is er geen botsing (die routes zijn POST), maar houd de telling bij de lijst.
+@router.get("/groepen/telling")
+async def get_groepen_telling(werkgebied_id: str, actor: str = Depends(actieve_userid)):
+    """`{open, geparkeerd}`: hoeveel groepen nog op een besluit wachten, voor het overzicht van het werkgebied."""
+    return await store.groepen_telling(werkgebied_id)
+
+
 @router.get("/groepen")
 async def get_groepen(werkgebied_id: str, actor: str = Depends(actieve_userid)):
     return await store.groepen(werkgebied_id)

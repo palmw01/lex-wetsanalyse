@@ -4,7 +4,7 @@
 // met de bestaande begrippen van die naam. Zuiver, zodat vitest het zonder DOM toetst.
 
 import { aantal } from "./aantal";
-import { openVragen } from "./begripVoorstellen";
+import { kortCitaat, openVragen } from "./begripVoorstellen";
 import { jasVolgorde } from "./jas";
 import type { Betekenisgroep, GroepenAntwoord, Hergebruik, Passage, TwijfelVraag } from "./types";
 
@@ -37,6 +37,11 @@ export interface Term {
   hergebruik: Hergebruik | null;
   /** De waarden die bij het begrip landen (rol `waarde`), zonder dubbelen. */
   waarden: Passage[];
+  /** De naam is geen naamwoordgroep uit de tekst (`landing.naam_twijfel` in de keten: "zaak zover", "nog maand"): dan
+   *  toont de lijst het citaat, en vraagt de termpagina om een naam (review Termijnen, 15 dec 2026). */
+  naamTwijfel: boolean;
+  /** De passage waar de term over gaat, kort: de titel in de lijst als de naam twijfelachtig is. */
+  citaat: string;
   /** De operator als het een operatorbegrip is (generiek, via de uitdrukkingstabel). */
   operator: string | null;
   passages: number;
@@ -83,11 +88,24 @@ export function termenVan(data: GroepenAntwoord | null): Term[] {
       hergebruik: hergebruikVan(open),
       waarden: [...new Map(open.flatMap((g) => g.waarden ?? []).map((p) => [p.element_id, p])).values()],
       operator: open.find((g) => g.voorstel.operator)?.voorstel.operator ?? null,
+      naamTwijfel: open.length > 0 && open.every(heeftNaamTwijfel),
+      citaat: kortCitaat((open[0] ?? gs[0]).leden[0]?.tekst ?? "", 60),
       passages: leden.length,
       regelingen: [...new Set(leden.map(regelingVan).filter(Boolean))].sort((a, b) => a.localeCompare(b, "nl")),
     });
   }
   return termen.sort((a, b) => b.passages - a.passages || a.naam.localeCompare(b.naam, "nl"));
+}
+
+/** De keten zet bij een groep met een twijfelachtige naam het signaal `begrip.landing.naam` in de uitleg. */
+const NAAM_TWIJFEL = "begrip.landing.naam";
+function heeftNaamTwijfel(g: Pick<Betekenisgroep, "uitleg" | "kaart">): boolean {
+  return !g.kaart?.naam && g.uitleg.some((u) => u.includes(NAAM_TWIJFEL));
+}
+
+/** Hoe een term in een lijst heet: de naam, of bij een twijfelachtige naam het citaat uit de wet. */
+export function termTitel(t: Pick<Term, "naam" | "naamTwijfel" | "citaat">): string {
+  return t.naamTwijfel && t.citaat ? `“${t.citaat}”` : t.naam;
 }
 
 /** Het hergebruik van de open groepen van een term: één begrip; geel zodra één groep geel is. */

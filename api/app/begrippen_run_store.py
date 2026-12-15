@@ -61,10 +61,16 @@ def onderzoek_samenvatting(onderzoek: dict | None) -> dict | None:
     for b in onderzoek.get("bronnen") or []:
         per_reden[b["reden"]] = per_reden.get(b["reden"], 0) + 1
     ontbrekend: dict[str, int] = {}
+    budget: dict[str, int] = {}
     for o in onderzoek.get("ontbrekend") or []:
         ontbrekend[o["reden"]] = ontbrekend.get(o["reden"], 0) + 1
+        if o["reden"] == "budget" and o.get("soort"):
+            budget[o["soort"]] = budget.get(o["soort"], 0) + 1
+    # Welke context buiten het budget viel (punt 7 van de begrippenreview, 15 dec 2026): eerst meten of er definities
+    # bij zitten, dan pas de grenzen in `begrip_onderzoek` verschuiven.
     return {"bronnen": len(onderzoek.get("bronnen") or []), "per_reden": per_reden,
-            "begrippen": len(onderzoek.get("begrippen") or []), "ontbrekend": ontbrekend}
+            "begrippen": len(onderzoek.get("begrippen") or []), "ontbrekend": ontbrekend,
+            **({"budget_per_soort": budget} if budget else {})}
 
 
 

@@ -25,6 +25,7 @@ from . import fragmenten
 from . import betekenis
 from .betekenis import Dossier, inhoudswoorden
 from .model import Herkomst, Kaart, Manifest, Onderzoek
+from .taal import _VERWIJZEND, _meervouden
 
 VERSIE = "2"
 
@@ -66,7 +67,22 @@ _GEEN_BEGRIP = {"Tijdsaanduiding", "Parameter en parameterwaarde", "Operator"}
 _ONTKENNING = re.compile(r"\b(?:niet|geen|zonder|nooit)\b|\bniet-", re.IGNORECASE)
 _AFKORTING = re.compile(r"\b[A-Z]{2,}\b|(?<![\w.])(?:[a-z]{1,4}\.)+(?=\s|$)")
 _REKEN = re.compile(r"\b(?:bedraagt|wordt berekend|berekend als|vermenigvuldigd|gedeeld door|vermeerderd met|"
-                    r"verminderd met|percent|procent)\b|%|\d+\s*[x×*/+−-]\s*\d+", re.IGNORECASE)
+                    r"verminderd met|percent|procent|ten\s+hoogste|ten\s+minste|niet\s+meer\s+dan|"
+                    r"niet\s+minder\s+dan|tot\s+geen\s+hoger\s+bedrag)\b|%|\d+\s*[x×*/+−-]\s*\d+", re.IGNORECASE)
+"""Een rekenregel of een grens in een definitie (Termijnen, 15 dec 2026: "een voorlopige aanslag … tot ten hoogste het
+bedrag" kwam er niet uit). De grens is een regel, geen kenmerk van het begrip."""
+
+
+def _circulair(naam: str, definitie: str) -> bool:
+    """Gebruikt de definitie de naam zelf, ook in het meervoud en zonder terugwijzend woord ("bedoelde rijksbelasting":
+    "rijksbelastingen" in de definitie)? Een genus met een eigen kenmerk ("een aanslag die …" bij "voorlopige aanslag")
+    is geen kring: alleen de hele naam telt."""
+    woorden = [w for w in naam.strip().lower().split() if w not in _VERWIJZEND]
+    if not woorden:
+        return False
+    laatste = "|".join(re.escape(v) for v in sorted({woorden[-1], *_meervouden(woorden[-1])}, key=len, reverse=True))
+    patroon = "".join(re.escape(w) + r"\s+" for w in woorden[:-1]) + f"(?:{laatste})"
+    return re.search(rf"\b{patroon}\b", definitie.lower()) is not None
 
 
 def scheiding(fragment_teksten: list[str]) -> str:
@@ -143,8 +159,7 @@ def signalen(kaart: Kaart, klassen: list[str], dossier: Dossier | None = None) -
     uit: list[str] = []
     wettelijk = kaart.herkomst is Herkomst.LETTERLIJK
     if kaart.definitie and not wettelijk:
-        naam = re.escape(kaart.naam.strip().lower())
-        if naam and re.search(rf"\b{naam}\b", kaart.definitie.lower()):
+        if _circulair(kaart.naam, kaart.definitie):
             uit.append("CIRCULAIR")
         if _REKEN.search(kaart.definitie):
             uit.append("REKENREGEL")

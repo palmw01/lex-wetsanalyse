@@ -318,7 +318,7 @@ def _toelaten(kandidaten: list[Kandidaat], nodes: dict, in_manifest: set[str], r
             continue
         if (per_reden.get(reden, 0) >= _PER_REDEN[reden] or len(gekozen) >= MAX_BRONNEN
                 or tekens + len(n["tekst"]) > MAX_TEKENS):
-            ontbrekend.append({"wat": iri, "reden": "budget"})
+            ontbrekend.append({"wat": iri, "reden": "budget", "soort": reden})
             continue
         per_reden[reden] = per_reden.get(reden, 0) + 1
         tekens += len(n["tekst"])

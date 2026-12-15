@@ -1591,11 +1591,19 @@ JAS-classifier, en draait op `LLM_MODEL` (een oordeel, dus geen eigen modelknop)
 - **Alleen twijfelparen gaan naar het model** (`verdieping.te_vergelijken`): de vragen van de keten,
   behalve een paar dat de wet al als relatie noemt. Het kiest per kandidaat-id `zelfde_betekenis` /
   `verwant_ander_begrip` / `betekenisverschil` / `onbeslist` via een strict tool; ongeldig wordt
-  `onbeslist` met een reden.
+  `onbeslist` met een reden, en die reden staat er ook in woorden bij (`motivatie`): geen oordeel zonder uitleg.
+  Levert een hele batch niets op (afgekapt, geweigerd), dan gaan de helften elk één keer apart
+  (`classificatie.vergelijk`; Termijnen, 15 dec 2026: tien paren stonden "onbeslist" zonder één woord).
 - **Alleen `zelfde_betekenis` verandert iets**: een link `door: "model"`, en de groep die erop rust is
   altijd geel. De andere oordelen laten de vraag staan, met het oordeel als advies – een foute
   scheiding zou anders onzichtbaar zijn (gemeten: `metingen/begrippen-model-2026-10-15`).
   `hergroepeer` gebruikt dezelfde `groeperen.groepeer`, dus dezelfde conflictcontrole.
+  **Tegenspraak van Lex** (A=B, B=C, maar A≠C) wordt een conflict op de groep, met de motivatie in de uitleg
+  (`verdieping._tegenspraak`, `[begrip.model.tegenspraak]`): anders viel het oordeel over A en C stil weg, want binnen
+  één groep is het geen vraag meer (Termijnen, 15 dec 2026: "dagtekening van het aanslagbiljet").
+- **De toetsen op een definitie** (`toetsen.signalen`): `REKENREGEL` ziet ook een grens ("ten hoogste", "ten
+  minste", "niet meer dan"), en `CIRCULAIR` ook de naam in het meervoud en zonder terugwijzend woord
+  (`toetsen._circulair`; een genus met een kenmerk, "een aanslag die …" bij "voorlopige aanslag", is geen kring).
 - **De concept-kaart** (`kaart.basis` zonder model, `kaart.vul` met): naam, alternatieve termen,
   context, en een
   definitie: *letterlijk* (de definiens, zonder model) > *samengesteld* (het model kiest fragmenten op

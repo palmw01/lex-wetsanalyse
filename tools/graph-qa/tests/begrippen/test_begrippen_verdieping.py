@@ -86,12 +86,49 @@ def test_ongeldige_uitvoer_wordt_onbeslist_met_reden(uitkomst, items, reden):
         items = [{**i, "paar": i["paar"].replace("{id}", vid)} for i in items]
     [o] = classificatie.valideer(list(uitkomst.vragen), items)
     assert (o.oordeel, o.reden) == (Oordeel.ONBESLIST, reden)
+    assert o.motivatie.startswith("Lex ")            # nooit een oordeel zonder uitleg (Termijnen, 15 dec 2026)
+
+
+def test_onbeslist_zonder_motivatie_krijgt_een_zin(uitkomst):
+    vid = uitkomst.vragen[0].kandidaat_id
+    [o] = classificatie.valideer(list(uitkomst.vragen), [{"paar": vid, "uitkomst": "onbeslist", "motivatie": " "}])
+    assert o.oordeel is Oordeel.ONBESLIST and o.motivatie == "Lex gaf geen motivatie; de vraag blijft."
 
 
 def test_zonder_tool_aanroep_een_tweede_poging_dan_onbeslist(manifest, uitkomst):
     llm = FakeLLM([response([text_block("hm")], "end_turn")] * 2)
     [o] = classificatie.vergelijk(llm, "m", manifest, list(uitkomst.vragen))
     assert len(llm.calls) == 2 and o.reden == "MODEL_GEEN_UITVOER"
+
+
+def test_een_batch_zonder_uitvoer_gaat_in_helften(manifest, uitkomst):
+    """Twee pogingen voor de hele batch leveren niets: dan elke helft één keer apart (Termijnen, 15 dec 2026)."""
+    v = uitkomst.vragen[0]
+    tweede = v.model_copy(update={"kandidaat_id": "Ptweede"})
+    niets = response([text_block("hm")], "max_tokens")
+    llm = FakeLLM([niets, response([tool_block("t1", "vergelijk", {"oordelen": [
+        {"paar": v.kandidaat_id, "uitkomst": "zelfde_betekenis", "motivatie": "Beide de aanslag."}]})], "tool_use"),
+        niets])
+    oordelen = classificatie.vergelijk(llm, "m", manifest, [v, tweede])
+    assert len(llm.calls) == 3                            # max_tokens: geen tweede poging, dan de twee helften
+    assert [(o.kandidaat_id, o.oordeel) for o in oordelen] == [(v.kandidaat_id, Oordeel.ZELFDE_BETEKENIS),
+                                                               ("Ptweede", Oordeel.ONBESLIST)]
+    assert "max_tokens" in oordelen[1].motivatie
+
+
+def test_tegenspraak_van_lex_wordt_een_conflict_in_de_groep():
+    """A=B en B=C, maar A≠C volgens Lex: de groep blijft (geel), en het oordeel over A en C staat erin als conflict."""
+    from agent.begrippen_pipeline.model import Betekenisgroep, Bewijs, Hypothese, Kandidaat, Polariteit, Sterkte
+    bw = [Bewijs(code="ZELFDE_TERM", polariteit=Polariteit.STEUN, sterkte=Sterkte.ZWAK, regel="r", versie="1")]
+    ac = Kandidaat.maak(Hypothese.ZELFDE_BETEKENIS, "a", "c", bw)
+    g = Betekenisgroep.maak(["a", "b", "c"], [], aandacht=Aandacht.GEEL, uitleg=["Lex: zelfde"])
+    [uit] = verdieping._tegenspraak([g], [ModelOordeel(kandidaat_id=ac.id, oordeel=Oordeel.BETEKENISVERSCHIL,
+                                                       motivatie="Een ander startpunt.")], {ac.id: ac})
+    assert uit.conflicten == (ac.id,) and uit.aandacht is Aandacht.GEEL
+    assert any("betekenisverschil: Een ander startpunt." in r and "tegenspraak" in r for r in uit.uitleg)
+    [zelfde] = verdieping._tegenspraak([g], [ModelOordeel(kandidaat_id=ac.id, oordeel=Oordeel.ZELFDE_BETEKENIS)],
+                                       {ac.id: ac})
+    assert zelfde == g
 
 
 def test_zelfde_betekenis_van_het_model_maakt_een_gele_groep(manifest, uitkomst):
@@ -256,6 +293,18 @@ def test_signalen(definitie, klassen, code):
     k = Kaart(groep_id="G1", naam="aanslag", definitie=definitie, herkomst=Herkomst.GEFORMULEERD,
               fragmenten=(Fragment(id=fragment_id(I1, 0, 3), bron_iri=I1, start=0, eind=3, tekst="De "),))
     assert code in toetsen.signalen(k, klassen)
+
+
+@pytest.mark.parametrize("naam, definitie, codes", [
+    ("voorlopige aanslag", "Een aanslag die de inspecteur oplegt tot ten hoogste het bedrag van de schuld.",
+     {"REKENREGEL"}),                                                  # een grens (Termijnen, 15 dec 2026)
+    ("bedoelde rijksbelasting", "De rijksbelastingen die de inspecteur heft.", {"CIRCULAIR"}),  # meervoud, zonder 'bedoelde'
+    ("voorlopige aanslag", "Een aanslag die vóór de definitieve aanslag wordt opgelegd.", set()),  # genus is geen kring
+])
+def test_een_grens_en_een_kring_in_het_meervoud(naam, definitie, codes):
+    k = Kaart(groep_id="G1", naam=naam, definitie=definitie, herkomst=Herkomst.GEFORMULEERD,
+              fragmenten=(Fragment(id=fragment_id(I1, 0, 3), bron_iri=I1, start=0, eind=3, tekst="De "),))
+    assert codes == {c for c in toetsen.signalen(k, ["Rechtsobject"]) if c in ("REKENREGEL", "CIRCULAIR")}
 
 
 def test_elke_toetscode_heeft_een_tekst_en_omgekeerd():

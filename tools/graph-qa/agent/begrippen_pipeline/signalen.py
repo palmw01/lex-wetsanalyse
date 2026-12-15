@@ -43,7 +43,7 @@ from .model import Bewijs, Hypothese, Manifest, Onderzoek, Polariteit, Sterkte, 
 from .landing import is_waarde
 from .taal import geen_begrip
 
-VERSIE = "10"
+VERSIE = "11"
 
 _AFWIJKING = re.compile(r"\bin afwijking\b.*?\b(?:lid|leden|artikel|artikelen)\b", re.IGNORECASE | re.DOTALL)
 _GELDT_ALS = re.compile(r"\bgeldt\b.*?\bals\s+(?P<term>[\w-]+)", re.IGNORECASE | re.DOTALL)
@@ -341,14 +341,17 @@ def uitsluiting_in_aanhef(manifest: Manifest, taal: dict[str, Taalanalyse],
 
 def _aangewezen(manifest: Manifest, taal: dict[str, Taalanalyse], doel: str, kern: str,
                 term: str) -> list[str]:
-    """Formuleringen in de doelbron(nen) met dezelfde kern of term."""
+    """Formuleringen in de doelbron(nen) met dezelfde term, of met dezelfde kern als de verwijzende term kaal is ("de
+    aanslag, bedoeld in …"). Een term met een eigen bepaling ("een voorlopige aanslag als bedoeld in artikel 9") wijst
+    geen andere samenstelling aan: Termijnen, 15 dec 2026, kwam "een voorlopige conserverende aanslag" zo in de groep
+    "voorlopige aanslag"."""
     uit = []
     for bron in bronnen_onder(manifest, doel):
         for f in manifest.formuleringen:
             t = taal[f.element_id]
             # Een zinsvorm (een hele afleidingsregel, een rechtsfeit) is geen term: haar begrip begint met een
             # werkwoord ("bepalen …"), zoals bij `zelfde_term`.
-            if f.bron_iri == bron.bron_iri and not t.zin and (t.term == term or t.kern == kern):
+            if f.bron_iri == bron.bron_iri and not t.zin and (t.term == term or (term == kern and t.kern == kern)):
                 uit.append(f.element_id)
     return sorted(uit)
 

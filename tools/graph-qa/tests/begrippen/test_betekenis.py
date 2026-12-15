@@ -391,6 +391,19 @@ def test_bedoeld_in_naar_dezelfde_klasse_blijft_sterk():
     assert besluit.besluit is Besluit.LINK
 
 
+@pytest.mark.parametrize("kern, term_bron, term_doel, wijst_aan", [
+    ("termijn", "termijn", "maandelijkse termijn", True),                       # kaal: elke termijn in het doel
+    ("aanslag", "voorlopige aanslag", "voorlopige aanslag", True),              # dezelfde term
+    ("aanslag", "voorlopige aanslag", "voorlopige conserverende aanslag", False),  # andere samenstelling (Termijnen)
+])
+def test_bedoeld_in_met_een_eigen_bepaling_wijst_alleen_dezelfde_term_aan(kern, term_bron, term_doel, wijst_aan):
+    m, _ = _verwijzing("Tijdsaanduiding")
+    t = {"doel": Taalanalyse(element_id="doel", kern=kern, term=term_doel),
+         "bron": Taalanalyse(element_id="bron", kern=kern, term=term_bron)}
+    codes = [s.bewijs.code for s in signalen.uit_verwijzingen(m, t)]
+    assert ("BEDOELD_IN" in codes) is wijst_aan, codes
+
+
 @pytest.mark.parametrize("zin_bron, zin_doel", [(True, False), (False, True)])
 def test_een_zinsvorm_doet_niet_mee_bij_bedoeld_in(zin_bron, zin_doel):
     # Termijnen, 15 dec 2026: drie hele zinnen werden via een "bedoeld in" erin het begrip "afwijking".

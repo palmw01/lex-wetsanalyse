@@ -190,14 +190,15 @@ def test_iw_art_9_zelfde_term_in_een_lid_wordt_een_gele_groep_en_zinnen_doen_nie
     # Termijnen 15 dec 2026).
     # Sinds 15 dec 2026 komt "het aanslagbiljet" uit lid 1 (e00) erbij: dezelfde term en klasse in een andere bepaling
     # is in beginsel één begrip (ZELFDE_KLASSE), ook een aanname, dus geel.
-    assert set(groepen) == {("e00", "e01", "e02", "e03"), ("e04", "e05"), ("e09",)}
+    assert set(groepen) == {("e00", "e01", "e02", "e03"), ("e04", "e05"), ("e09",), ("e10", "e11")}
     assert all(g.aandacht is Aandacht.GEEL for g in uit.groepen if len(g.leden) > 1)  # een aanname, geen wet
     assert all(g.aandacht is Aandacht.GROEN for g in uit.groepen if len(g.leden) == 1)
     assert any("Zelfde term in dezelfde bepaling" in r for r in groepen[("e00", "e01", "e02", "e03")].uitleg)
     assert any("begrip.term.zelfde_klasse" in r for r in groepen[("e00", "e01", "e02", "e03")].uitleg)
-    # "de dagtekening" in lid 1 staat in de zin voor "de dagtekening van het aanslagbiljet": een beperking buiten de
-    # markering, dus blijft dat een vraag; de zinnen (e07, e08) komen nergens in voor.
-    assert {(v.van, v.naar) for v in uit.vragen} == {("e10", "e11")}
+    # "de dagtekening" in lid 1 staat in de zin voor "de dagtekening van het aanslagbiljet": die beperking wijst nergens
+    # naar terug, dus is het hetzelfde begrip als "de dagtekening van het aanslagbiljet" in lid 5 (Termijnen, 15 dec
+    # 2026); de zinnen (e07, e08) komen nergens in voor.
+    assert not uit.vragen
     genoemd = {e for v in uit.vragen for e in (v.van, v.naar)} | {e for g in uit.groepen for e in g.leden}
     assert not genoemd & {"e07", "e08"}
 

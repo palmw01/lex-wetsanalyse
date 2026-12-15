@@ -1498,7 +1498,13 @@ manifest → taal.py → definities.py + signalen.py + patronen.py → kandidate
   (`groeperen.AANNAMES`). Zonder die regel werd elk voorkomen in één lid een eigen vraag
   (acceptatie 15 okt: 17 vragen voor IW art. 9 lid 1 en 5, nu 5 gele groepen en 2 vragen).
   Een **zin** als formulering (een persoonsvorm in de span, `Taalanalyse.zin`) doet niet mee aan
-  "zelfde term": haar kern is het onderwerp, geen term.
+  "zelfde term" en niet aan "bedoeld in", als bron en als doel: haar kern is het onderwerp, geen term
+  (`signalen.VERSIE` 7; Termijnen, 15 dec 2026: drie hele zinnen werden via een "bedoeld in" erin het begrip "afwijking").
+- **Een begrip hoort bij één klasse.** Brengt `ZELFDE_BEPALING` of `BEDOELD_IN` twee formuleringen van een andere
+  JAS-klasse samen, dan komt er `ANDERE_KLASSE` bij (onbeslist, zwak; het `detail` noemt het bewijs dat ze samenbracht),
+  en wordt het paar een vraag (`Z-STERK-MET-TWIJFEL`) in plaats van een groep: hetzelfde woord in twee klassen is vaak
+  een homoniem (M01 h.6). Termijnen, 15 dec 2026: "termijn" werd één groep van achttien passages uit vijf klassen.
+  De api meldt een begrip dat toch passages van meer klassen draagt (`gemengde_klassen`).
 - **Bewijs heeft een richting en een ordinale sterkte, geen getal.** De beslistabel (`TABEL`, rij-id
   in elke beslissing) kent link / non-link / possible link. Sterk tegenbewijs wint altijd; zwak bewijs
   alleen levert géén relatievoorstel op.

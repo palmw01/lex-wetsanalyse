@@ -1512,7 +1512,9 @@ manifest → taal.py → definities.py + signalen.py + patronen.py → kandidate
   van-complement, `Taalanalyse.aanvulling`: "het eind van de maand" en "het eind van de eerste maand" zijn een vraag,
   `ANDERE_AANVULLING`), bij een term die **de zin buiten de markering terugwijzend beperkt** (`Taalanalyse.zinsbeperkt`:
   een bijzin, deelwoord of voorzetselgroep met een terugwijzend woord, zoals "de in de voorgaande leden gestelde
-  termijnen", de homoniem R19 van de referentieset) en bij een **berekening op de term** in een van beide bepalingen. Een
+  termijnen", de homoniem R19 van de referentieset) en bij een **berekening op de term** in een van beide bepalingen;
+  een bovengrens ("tot ten hoogste het bedrag", `signalen.BOVENGRENS`, Awr 13 lid 1) telt daarvoor niet: die begrenst
+  het bedrag en maakt geen nieuwe grootheid (besluit jurist, 15 dec 2026; `VERSIE` 12). Een
   beperking die alleen een voorwaarde noemt ("een voorlopige aanslag tot een negatief bedrag die … wordt vastgesteld",
   Awr 13 lid 2) laat het begrip gelijk (`taal.VERSIE` 7; Termijnen, 15 dec 2026: twaalf van de negentien resterende
   vragen waren "voorlopige aanslag"). Een aanname verbindt nooit twee

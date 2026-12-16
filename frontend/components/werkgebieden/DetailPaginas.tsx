@@ -204,7 +204,7 @@ function Dossier() {
  *  gebeurt in het begrippenkader (*Nog zonder begrip*), niet hier. */
 function Annotaties() {
   const { wg } = useWerkgebied();
-  const [weergave, setWeergave] = useState<Weergave>("alles");
+  const [weergave, setWeergave] = useState<Weergave>("alle");
   // Opnieuw ophalen bij elke nieuwe revisie: een andere selectie is een ander overzicht.
   return <AnnotatieOverzicht key={wg.revisie} werkgebiedId={wg.id} weergave={weergave} onWeergave={setWeergave} />;
 }

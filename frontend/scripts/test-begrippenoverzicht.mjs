@@ -85,7 +85,7 @@ try {
   assert.match(await lijst.locator("article", { hasText: "Belastingschuldige" }).innerText(), /Vervangen door Belastingschuldige \(ruim\)/);
   // Geaccordeerd, maar een dragende passage veranderde: het overzicht zegt het.
   assert.match(await lijst.locator("article", { hasText: "Termijn" }).first().innerText(), /Herbeoordelen: 1 dragende passage veranderde/);
-  assert.equal(await lijst.locator("[data-herbeoordelen]").count(), 1);
+  assert.equal(await lijst.locator("[data-te-doen]").count(), 1);
 
   // Zoeken: de term staat in de URL én gaat ongewijzigd naar de BFF.
   await page.getByRole("searchbox", { name: "Zoeken in begrippen" }).fill("termijn");

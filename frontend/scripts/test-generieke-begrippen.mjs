@@ -90,7 +90,7 @@ try {
   await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen`);
   await page.locator("[data-begrip-kaart=g1]").getByText(/^Generiek · /).waitFor();
   assert.equal(await page.locator("[data-begrip-kaart=b1]").getByText("Generiek").count(), 0);
-  await page.locator("[data-begrip-kaart=g1] [data-herbeoordelen]").getByText("het generieke begrip veranderde").waitFor();
+  await page.locator("[data-begrip-kaart=g1] [data-te-doen]").getByText("het generieke begrip veranderde").waitFor();
   await foto("generiek-kader");
 
   // 2. In het werkgebied: toen en nu, geen bewerken, en *Klopt nog*.

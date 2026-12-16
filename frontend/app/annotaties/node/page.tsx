@@ -14,7 +14,7 @@ export default async function NodeAnnotatiePagina({ searchParams }: {
   // *Alle annotaties* gaat terug naar dat overzicht.
   const werkgebiedId = werkgebied && /^[A-Za-z0-9-]{1,64}$/.test(werkgebied) ? werkgebied : undefined;
   return (
-    <AnnotatiePaginaSchil titel="Annotatie" terugHref={overzichtUrl("te-beoordelen", werkgebiedId)}>
+    <AnnotatiePaginaSchil titel="Annotatie" terugHref={overzichtUrl("alle", werkgebiedId)}>
       {bron_iri ? (
         // Een `key` per bronnode: een link naar een andere bepaling (bv. "overspant meerdere
         // bepalingen") is een soft navigation naar dezelfde pagina. Zonder key bleef het paneel

@@ -23,11 +23,11 @@ function eenheid(over: Partial<WerkgebiedEenheid> = {}): WerkgebiedEenheid {
 }
 
 describe("het overzicht van een werkgebied (plan annotaties-en-begrippen-scheiden A2/A3)", () => {
-  it("kent Nog niet geannoteerd alleen in een werkgebied, vóór Alles", () => {
+  it("kent Nog niet geannoteerd alleen in een werkgebied, achteraan", () => {
     expect(weergavenVoor(false).map((w) => w.waarde)).not.toContain("niet-geannoteerd");
     expect(weergavenVoor(true).map((w) => w.waarde)).toEqual(
-      ["te-beoordelen", "af-te-ronden", "afgerond", "niet-geannoteerd", "alles"]);
-    expect(weergaveUitParam("niet-geannoteerd")).toBe("te-beoordelen");
+      ["alle", "te_doen", "afgerond", "niet-geannoteerd"]);
+    expect(weergaveUitParam("niet-geannoteerd")).toBe("alle");
     expect(weergaveUitParam("niet-geannoteerd", true)).toBe("niet-geannoteerd");
   });
 
@@ -46,14 +46,14 @@ describe("het overzicht van een werkgebied (plan annotaties-en-begrippen-scheide
   it("toont nieuw bij Nog niet geannoteerd en bij Alles, leeg alleen bij Alles; een laag nooit bij Nog niet geannoteerd", () => {
     const [nieuw, leeg] = openEenheden([eenheid(), eenheid({ bron_iri: "b", stand: { status: "zonder_markeringen" } })]);
     expect(openInWeergave(nieuw, "niet-geannoteerd")).toBe(true);
-    expect(openInWeergave(nieuw, "alles")).toBe(true);
-    expect(openInWeergave(nieuw, "te-beoordelen")).toBe(false);
+    expect(openInWeergave(nieuw, "alle")).toBe(true);
+    expect(openInWeergave(nieuw, "te_doen")).toBe(false);
     expect(openInWeergave(leeg, "niet-geannoteerd")).toBe(false);
-    expect(openInWeergave(leeg, "alles")).toBe(true);
+    expect(openInWeergave(leeg, "alle")).toBe(true);
     expect(inWeergave(doc(), "niet-geannoteerd")).toBe(false);
     expect(uitlegWeergave("niet-geannoteerd")).toMatch(/nog geen annotatie/);
-    expect(uitlegWeergave("alles", true)).toMatch(/nog niet geannoteerd/);
-    expect(uitlegWeergave("alles")).not.toMatch(/nog niet geannoteerd/);
+    expect(uitlegWeergave("alle", true)).toMatch(/nog niet geannoteerd/);
+    expect(uitlegWeergave("alle")).not.toMatch(/nog niet geannoteerd/);
     expect(legeWeergave("niet-geannoteerd")).toMatch(/geannoteerd/);
   });
 
@@ -72,9 +72,9 @@ describe("het overzicht van een werkgebied (plan annotaties-en-begrippen-scheide
   });
 
   it("zet weergave en werkgebied in de URL, zonder de standaard", () => {
-    expect(overzichtUrl("te-beoordelen")).toBe("/annotaties");
-    expect(overzichtUrl("alles")).toBe("/annotaties?weergave=alles");
+    expect(overzichtUrl("alle")).toBe("/annotaties");
+    expect(overzichtUrl("te_doen")).toBe("/annotaties?weergave=te_doen");
     expect(overzichtUrl("niet-geannoteerd", "wg-1")).toBe("/annotaties?weergave=niet-geannoteerd&werkgebied=wg-1");
-    expect(overzichtUrl("te-beoordelen", "wg-1")).toBe("/annotaties?werkgebied=wg-1");
+    expect(overzichtUrl("alle", "wg-1")).toBe("/annotaties?werkgebied=wg-1");
   });
 });

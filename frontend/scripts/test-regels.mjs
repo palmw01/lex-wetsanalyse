@@ -27,6 +27,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { sessieCookies } from "./sessie.mjs";
 import { SCHIL, controleerOnbekend, onbekend } from "./nepApi.mjs";
+import { totDat } from "./wacht.mjs";
 
 /** Paden die de werkplek hier aanroept en deze test bewust niet nabootst (`nepApi.mjs`); al het andere is een fout. */
 const NIET_NAGEBOOTST = [
@@ -266,6 +267,25 @@ try {
   const volgorde = await lijst.locator("[data-regel-kaart]").evaluateAll((els) => els.map((e) => e.getAttribute("data-regel-kaart")));
   assert.deepEqual(volgorde, ["r2", "r3", "r4"], "van onder naar boven");
   if (process.env.REGELS_SCREENSHOT) await page.screenshot({ path: `${process.env.REGELS_SCREENSHOT}/keten.png`, fullPage: true });
+  // De balk van elk overzicht (`lib/teDoen.ts`): Alle · Te doen · …; een concept is te doen, met het gele label en de
+  // zin wat accorderen nog vraagt.
+  assert.deepEqual(await lijst.locator("[data-overzichtbalk] [data-keuzerij] button").allInnerTexts(),
+    ["Alle (3)", "Te doen (3)", "Geaccordeerd (0)", "Beleidsregel (0)", "Afgewezen (0)", "Vervangen (0)"]);
+  assert.equal(await lijst.locator("[data-regel-kaart] [data-te-doen-label]").count(), 3);
+  assert.equal(await lijst.locator("[data-regel-kaart] [data-te-doen]").count(), 3);
+  await lijst.getByRole("button", { name: "Geaccordeerd (0)" }).click();
+  await lijst.getByText("Geen afleidingsregels bij deze keuze.").waitFor();
+  await lijst.getByRole("button", { name: "Te doen (3)" }).click();
+  await lijst.getByLabel("Afleidingsregels doorzoeken").fill("termijnbedrag");
+  await totDat(async () => (await lijst.locator("[data-regel-kaart]").count()) >= 1
+    && (await lijst.locator("[data-regel-kaart]").count()) < 3);
+  if (process.env.SCREENSHOT_DIR) {
+    await page.waitForTimeout(300);  // de overgang van de chips
+    await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/regels-te-doen-1280.png`, fullPage: true });
+  }
+  await lijst.getByLabel("Afleidingsregels doorzoeken").fill("");
+  await lijst.getByRole("button", { name: "Alle (3)" }).click();
+  await lijst.locator("[data-regel-kaart]").nth(2).waitFor();
   await lijst.locator('[data-keten-signaal="zelfde_uitvoer"]').waitFor();
   await lijst.locator("[data-basisgegevens]").getByText("bedrag van de aanslag").waitFor();
 

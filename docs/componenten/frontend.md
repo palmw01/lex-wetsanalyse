@@ -834,9 +834,21 @@ sidebar blijft staan.
   (`components/ui/Pagina`, 7 nov 2026): twee gelijke helften op elke breedte, even hoog, nooit een knop die met
   `ml-auto` wegspringt. *Door mij bewerkt*
   komt overal uit de audit (de api, `mijn`).
-- **`/annotaties`** (`AnnotatiesClient`) heeft twee weergaven op één lijst: *te doen* (rood → geel →
-  langst stil) en *alles* (per regeling). De stand staat in de URL (`?weergave=alles`, via `replace` –
-  een weergavewissel is geen stap in de geschiedenis). De kaart toont een **JAS-kleurstrip**
+- **Te doen is één status** (16 dec 2026, vraag gebruiker: "Te doen is gewoon een status, net als geaccordeerd";
+  `lib/teDoen.ts`, vormtest `app/teDoen.test.ts`). Elk overzicht met een werkvoorraad – de annotaties (`/annotaties` en
+  het artefact JAS-annotaties), het begrippenkader en de afleidingsregels van een werkgebied – heeft dezelfde chips in
+  dezelfde volgorde, gemaakt met `teDoenFilters`: *Alle · Te doen · <de statussen van de soort>*, met *Alle* als
+  standaard. Wat te doen is, beslist de soort: een annotatie in behandeling (markeringen te beoordelen, of alles
+  beoordeeld en nog af te ronden), een voorstel van Lex of een begrip om te herbeoordelen, en elk concept van een
+  afleidingsregel (de chip *Concept* gaat daarin op). Op het kaartje staat het gele label `TeDoenLabel` naast de status,
+  en eronder één gele regel die zegt wát er te doen is ("Beoordelen: 2 markeringen staan nog open.", "Afronden: …",
+  "Herbeoordelen: …", "Accorderen: eerst 1 open punt besluiten."): beide komen van `OverzichtKaart teDoen`, geen kaart
+  tekent ze zelf. Geel is daarmee voor te doen: de status zelf (*In behandeling*, een regel in *Concept*) is neutraal.
+  In `/begrippen` en `/afleidingsregels` filtert de api; daar draagt het kaartje het label, maar is er (nog) geen chip.
+- **`/annotaties`** (`AnnotatiesClient`) heeft de weergaven *Alle* (per regeling), *Te doen* (eerst wat te beoordelen is,
+  rood → geel → langst stil, dan wat alleen nog afgerond moet worden; `sorteerTeDoen`) en *Afgerond* (per regeling). De
+  stand staat in de URL (`?weergave=te_doen`, via `replace` – een weergavewissel is geen stap in de geschiedenis); een oude
+  link (`te-beoordelen`, `af-te-ronden`, `alles`) komt op zijn opvolger uit. De kaart toont een **JAS-kleurstrip**
   (`KleurStrip`) met de klasseverdeling. Sorteer-, groepeer- en zoeklogica staan in
   `lib/annotatieOverzicht.ts`.
 - **Eén annotatieoverzicht** (plan annotaties-en-begrippen-scheiden A2/A3): de inhoud is `AnnotatieOverzicht`, en
@@ -1133,9 +1145,10 @@ bestaat los van de gesprekken.
   tabs (16 dec 2026, vraag gebruiker: "identiek aan het begrippenoverzicht"):
   - **Begrippen**: de kaartjes van het begrippenoverzicht (`BegripOverzichtKaart` in `OverzichtRaster`, met `inKader`: de
     regel onder de naam noemt de passages in plaats van het werkgebied) onder dezelfde balk (`OverzichtBalk`). *Te doen* is
-    een status en geen blok: een term met open voorstellen van Lex is een kaartje (`VoorstelKaart`, geel *Voorstel van Lex*,
-    naar de termpagina) en een begrip om te herbeoordelen draagt de gele regel *Herbeoordelen: …*; die staan vooraan en de
-    chip *Te doen* toont alleen die. De rekenkern is `lib/begripKader.ts` (rijen, filter, tellers). Een generiek begrip
+    een status en geen blok (zie *Te doen is één status*): een term met open voorstellen van Lex is een kaartje
+    (`VoorstelKaart`, *Voorstel van Lex*, naar de termpagina) en een begrip om te herbeoordelen draagt *Herbeoordelen: …*;
+    die staan vooraan (`teDoenVooraan`) en de chip *Te doen* toont alleen die. Een aandachtspunt zonder iets te doen blijft
+    een gele regel zonder label. De rekenkern is `lib/begripKader.ts` (rijen, filter, tellers). Een generiek begrip
     verwijder je niet in het kader. De regelbegrippen staan ingeklapt eronder, en daaronder de *Laatste ronde van Lex*
     (`BegripVoorstellen` met de `stand` van `useBegripVoorstellen` en `metTermen={false}`: de ronde, losse twijfelvragen,
     beoordeelde termen, relaties).
@@ -1432,7 +1445,11 @@ regels op als concept (de regels-agent, R5: *Stel regels op*, actie `regels_opst
   `artefacten/regels`): de regels van onder naar boven, de basisgegevens, de signalen, en de afgewezen of vervangen regels
   apart. Op de pagina is elke regel het kaartje van het regeloverzicht (`RegelOverzichtKaart` in `OverzichtRaster`, met
   `keten`: de plaats in de keten in plaats van het werkgebied; `overzichtRijVan` in `lib/regelsOverzicht.ts`), met
-  *Openen* en *Verwijderen*; naast het gesprek een `ObjectRij` met `onKies`, zodat hij in hetzelfde paneel opent.
+  *Openen* en *Verwijderen*; naast het gesprek een `ObjectRij` met `onKies`, zodat hij in hetzelfde paneel opent. Op de
+  pagina staat erboven de balk van elk overzicht (`OverzichtBalk` met `KETEN_KEUZES`: *Alle · Te doen · Geaccordeerd ·
+  Beleidsregel · Afgewezen · Vervangen*, en zoeken in naam, uitvoer en regeltekst; `regelPast`). Een concept is te doen;
+  de gele regel zegt wat accorderen nog vraagt (`regelTeDoen`: eerst de open punten, dan de reden van de poort, anders
+  "Beoordelen en accorderen", bij een regel van Lex "Voorstel van Lex: …").
 - **Open punten op de regel** (R3, ADR-018 besluit 7.13; `components/werkgebieden/OpenPunten.tsx`, rekenkern
   `lib/openPunten.ts` met een drifttest op `open_punt_contracts.py`): per punt de soort, het geval, de vraag, de lezingen
   met hun grondslag (opklapbaar, de vorm van `DefinitieOnderbouwing`), wat nog getoetst moet worden en de keuze. Een

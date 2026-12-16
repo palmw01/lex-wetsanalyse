@@ -13,9 +13,10 @@ import { OverzichtKaart, OverzichtRaster, OverzichtSkelet } from "@/components/u
 import { foutTekst, isApiError, lijstLagen, lijstWerkgebiedLagen } from "@/lib/api";
 import { apiOpslag, verwijderAnnotatie } from "@/lib/annotatieNode";
 import {
-  groepeerMetOpen, inWeergave, legeWeergave, naamVan, openEenheden, openInWeergave, sorteerTeBeoordelen,
+  groepeerMetOpen, inWeergave, legeWeergave, naamVan, openEenheden, openInWeergave, sorteerTeDoen,
   uitlegWeergave, weergavenVoor, werkgebiedTelling, zoek, zoekOpen, type OpenEenheid, type Weergave,
 } from "@/lib/annotatieOverzicht";
+import { TE_DOEN } from "@/lib/teDoen";
 import type { DocumentSamenvatting, WerkgebiedLagen } from "@/lib/types";
 import { metSpoor } from "@/lib/uiSpoor";
 import { bronPad } from "@/lib/werkgebiedPaden";
@@ -155,8 +156,8 @@ export function AnnotatieOverzicht({ werkgebiedId, weergave, onWeergave, extra }
         </Leeg>
       ) : getoond.length === 0 && openGetoond.length === 0 ? (
         <Leeg kader>{term.trim() ? "Geen annotatie die hierop past." : legeWeergave(weergave)}</Leeg>
-      ) : weergave === "te-beoordelen" ? (
-        <OverzichtRaster>{sorteerTeBeoordelen(getoond).map(kaart)}</OverzichtRaster>
+      ) : weergave === TE_DOEN ? (
+        <OverzichtRaster>{sorteerTeDoen(getoond).map(kaart)}</OverzichtRaster>
       ) : (
         <div className="space-y-6">
           {groepeerMetOpen(getoond, openGetoond).map((regeling) => (

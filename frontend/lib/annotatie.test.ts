@@ -28,7 +28,7 @@ describe("documentStand", () => {
   const laag = { status: "in_review" as const, aantal_elementen: 3, te_beoordelen: 1 };
 
   it("houdt de status zolang er iets te beoordelen is", () => {
-    expect(documentStand(laag)).toEqual({ label: "In behandeling", toon: "geel" });
+    expect(documentStand(laag)).toEqual({ label: "In behandeling", toon: "neutraal" });
   });
 
   it("toont een eigen label als alleen het afronden ontbreekt", () => {

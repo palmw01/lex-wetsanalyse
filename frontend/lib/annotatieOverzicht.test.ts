@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   werkgebiedTelling,
   groepeerPerRegeling, inWeergave, isKlaarOmAfTeRonden, isTeBeoordelen, kleurstrip, legeWeergave, sorteerTeBeoordelen,
-  uitlegWeergave, weergaveUitParam, WEERGAVEN, zoek,
+  isTeDoen, sorteerTeDoen, teDoenZin, uitlegWeergave, weergaveUitParam, WEERGAVEN, zoek,
 } from "./annotatieOverzicht";
 import { JAS_KLASSEN } from "./jas";
 import type { DocumentSamenvatting } from "./types";
@@ -36,7 +36,7 @@ describe("te doen", () => {
     expect(isKlaarOmAfTeRonden(doc({ aantal_elementen: 0, te_beoordelen: 0 }))).toBe(false);
   });
 
-  it("verdeelt de lagen zonder overlap over de weergaven; alleen een lege laag staat uitsluitend bij Alles", () => {
+  it("verdeelt de lagen zonder overlap over Te doen en Afgerond; alleen een lege laag staat uitsluitend bij Alle", () => {
     const open = doc({ te_beoordelen: 2 });
     const klaar = doc({ te_beoordelen: 0 });
     const akkoord = doc({ status: "geaccordeerd", te_beoordelen: 1 });
@@ -44,11 +44,27 @@ describe("te doen", () => {
     const leeg = doc({ aantal_elementen: 0, te_beoordelen: 0 });
     const weergavenVan = (d: DocumentSamenvatting) =>
       WEERGAVEN.filter((w) => inWeergave(d, w.waarde)).map((w) => w.waarde);
-    expect(weergavenVan(open)).toEqual(["te-beoordelen", "alles"]);
-    expect(weergavenVan(klaar)).toEqual(["af-te-ronden", "alles"]);
-    expect(weergavenVan(akkoord)).toEqual(["afgerond", "alles"]);
-    expect(weergavenVan(inGraaf)).toEqual(["afgerond", "alles"]);
-    expect(weergavenVan(leeg)).toEqual(["alles"]);
+    expect(weergavenVan(open)).toEqual(["alle", "te_doen"]);
+    expect(weergavenVan(klaar)).toEqual(["alle", "te_doen"]);
+    expect(weergavenVan(akkoord)).toEqual(["alle", "afgerond"]);
+    expect(weergavenVan(inGraaf)).toEqual(["alle", "afgerond"]);
+    expect(weergavenVan(leeg)).toEqual(["alle"]);
+  });
+
+  it("zegt op het kaartje wat er te doen is: beoordelen, of alleen nog afronden", () => {
+    expect(isTeDoen(doc({ te_beoordelen: 2 }))).toBe(true);
+    expect(teDoenZin(doc({ te_beoordelen: 2 }))).toBe("Beoordelen: 2 markeringen staan nog open.");
+    expect(teDoenZin(doc({ te_beoordelen: 1 }))).toBe("Beoordelen: 1 markering staat nog open.");
+    expect(teDoenZin(doc({ te_beoordelen: 0 }))).toBe("Afronden: alle markeringen zijn beoordeeld.");
+    expect(teDoenZin(doc({ status: "geaccordeerd", te_beoordelen: 0 }))).toBeUndefined();
+    expect(teDoenZin(doc({ aantal_elementen: 0, te_beoordelen: 0 }))).toBeUndefined();
+  });
+
+  it("zet in Te doen eerst wat te beoordelen is (rood eerst), dan wat alleen nog afgerond moet worden", () => {
+    const klaar = doc({ slug: "klaar", te_beoordelen: 0, per_aandacht: { rood: 3 } });
+    const geel = doc({ slug: "geel", per_aandacht: { geel: 1 } });
+    const rood = doc({ slug: "rood", per_aandacht: { rood: 1 } });
+    expect(sorteerTeDoen([klaar, geel, rood]).map((d) => d.slug)).toEqual(["rood", "geel", "klaar"]);
   });
 
   it("legt elke weergave uit en noemt dat de aantallen bepalingen tellen", () => {
@@ -56,7 +72,7 @@ describe("te doen", () => {
       expect(uitlegWeergave(waarde)).toContain("De aantallen tellen annotaties, niet markeringen");
       expect(legeWeergave(waarde)).toBeTruthy();
     }
-    expect(legeWeergave("te-beoordelen")).not.toContain("afgehandeld");
+    expect(legeWeergave("te_doen")).toContain("Niets te doen");
   });
 
   it("zet rood boven geel, en daarna wat het langst stil ligt", () => {
@@ -165,12 +181,14 @@ describe("kleurstrip", () => {
 });
 
 describe("weergave", () => {
-  it("valt terug op de werkvoorraad", () => {
-    expect(weergaveUitParam("alles")).toBe("alles");
-    expect(weergaveUitParam("af-te-ronden")).toBe("af-te-ronden");
+  it("valt terug op Alle, en brengt een oude link bij zijn opvolger", () => {
+    expect(weergaveUitParam("te_doen")).toBe("te_doen");
     expect(weergaveUitParam("afgerond")).toBe("afgerond");
-    expect(weergaveUitParam(null)).toBe("te-beoordelen");
-    expect(weergaveUitParam("onzin")).toBe("te-beoordelen");
+    expect(weergaveUitParam(null)).toBe("alle");
+    expect(weergaveUitParam("onzin")).toBe("alle");
+    expect(weergaveUitParam("te-beoordelen")).toBe("te_doen");
+    expect(weergaveUitParam("af-te-ronden")).toBe("te_doen");
+    expect(weergaveUitParam("alles")).toBe("alle");
   });
 });
 

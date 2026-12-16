@@ -24,10 +24,11 @@ const DOCUMENT_STATUS_LABEL: Record<DocumentStatus, string> = {
   gepromoveerd: "In de graaf",
 };
 
-// De toon van het label per status (`StatusLabel`): in behandeling = geel, afgerond = groen, in de graaf =
+// De toon van het label per status (`StatusLabel`): in behandeling = neutraal, afgerond = groen, in de graaf =
 // lintblauw.
-const DOCUMENT_STATUS_TOON: Record<DocumentStatus, "geel" | "groen" | "lint"> = {
-  in_review: "geel",
+const DOCUMENT_STATUS_TOON: Record<DocumentStatus, "neutraal" | "groen" | "lint"> = {
+  // Geel is voor *Te doen* (`lib/teDoen.ts`): het kaartje draagt dat label al, dus de status zelf is neutraal.
+  in_review: "neutraal",
   geaccordeerd: "groen",
   gepromoveerd: "lint",
 };

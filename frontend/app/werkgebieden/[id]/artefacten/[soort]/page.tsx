@@ -19,5 +19,5 @@ export default async function Pagina({ params, searchParams }: {
   if (soort === "begrippen" && b) redirect(begripPad(id, b));
   const dossierDeel = soort === "dossier" && isDossierDeel(deel) ? deel : null;
   return <ArtefactPagina key={soort} soort={soort}
-    deel={dossierDeel ?? (soort === "dossier" ? "overzicht" : deel === "samenhang" ? "samenhang" : "lijst")} />;
+    deel={dossierDeel ?? (soort === "dossier" ? "overzicht" : deel === "samenhang" || deel === "markeringen" ? deel : "lijst")} />;
 }

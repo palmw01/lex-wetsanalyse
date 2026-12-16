@@ -80,7 +80,7 @@ export function ArtefactPagina({ soort, deel }: {
       />
       {soort === "dossier" && <DossierTabs deel={isDossierDeel(deel) ? deel : "overzicht"} />}
       {soort === "annotaties" && <Annotaties />}
-      {soort === "begrippen" && <Begrippenkader deel={deel === "samenhang" ? "samenhang" : "lijst"} />}
+      {soort === "begrippen" && <Begrippenkader deel={deel === "samenhang" || deel === "markeringen" ? deel : "lijst"} />}
       {soort === "regels" && <>
         <RegelKeten werkgebiedId={wg.id} />
         <Validatiegevallen werkgebiedId={wg.id} />
@@ -204,23 +204,24 @@ function Dossier() {
  *  gebeurt in het begrippenkader (*Nog zonder begrip*), niet hier. */
 function Annotaties() {
   const { wg } = useWerkgebied();
-  const [weergave, setWeergave] = useState<Weergave>("alles");
+  const [weergave, setWeergave] = useState<Weergave>("alle");
   // Opnieuw ophalen bij elke nieuwe revisie: een andere selectie is een ander overzicht.
   return <AnnotatieOverzicht key={wg.revisie} werkgebiedId={wg.id} weergave={weergave} onWeergave={setWeergave} />;
 }
 
-function Begrippenkader({ deel }: { deel: "lijst" | "samenhang" }) {
+function Begrippenkader({ deel }: { deel: "lijst" | "markeringen" | "samenhang" }) {
   const { wg, muteer } = useWerkgebied();
   const router = useRouter();
   return (
     <>
       <TabLinks label="Begrippenkader" actief={deel} tabs={[
         { key: "lijst", label: "Begrippen", href: artefactPad(wg.id, "begrippen") },
+        { key: "markeringen", label: "Markeringen", href: artefactPad(wg.id, "begrippen", { deel: "markeringen" }) },
         { key: "samenhang", label: "Samenhang", href: artefactPad(wg.id, "begrippen", { deel: "samenhang" }) },
       ]} />
       {deel === "samenhang"
         ? <SamenhangTab wg={wg} muteer={muteer} onKiesBegrip={(b) => router.push(begripPad(wg.id, b))} />
-        : <BegrippenKader id={wg.id} />}
+        : <BegrippenKader id={wg.id} deel={deel} />}
     </>
   );
 }

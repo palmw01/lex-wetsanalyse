@@ -81,8 +81,9 @@ export const DOSSIER_TABS: { key: DossierDeel; label: string }[] = [
   { key: "herleiding", label: "Herleiding" },
   { key: "toets", label: "Toets" },
 ];
-/** De deelweergave van een artefact in de URL (`?deel=`): bij de begrippen *Samenhang*, bij het dossier een tab. */
-export type ArtefactDeel = "lijst" | "samenhang" | DossierDeel;
+/** De deelweergave van een artefact in de URL (`?deel=`): bij de begrippen *Markeringen* en *Samenhang*, bij het dossier
+ *  een tab. */
+export type ArtefactDeel = "lijst" | "markeringen" | "samenhang" | DossierDeel;
 
 export function isDossierDeel(s: string | null | undefined): s is DossierDeel {
   return DOSSIER_TABS.some((t) => t.key === s);
@@ -91,7 +92,7 @@ export function isDossierDeel(s: string | null | undefined): s is DossierDeel {
 /** Het artefact Begrippen draagt de deelweergave *Samenhang* in de URL, het dossier zijn tab (behalve *Overzicht*). */
 export function artefactPad(id: string, soort: ArtefactSoort, extra: { deel?: ArtefactDeel } = {}): string {
   const qs = new URLSearchParams();
-  if (soort === "begrippen" && extra.deel === "samenhang") qs.set("deel", "samenhang");
+  if (soort === "begrippen" && (extra.deel === "samenhang" || extra.deel === "markeringen")) qs.set("deel", extra.deel);
   if (soort === "dossier" && extra.deel && extra.deel !== "overzicht" && isDossierDeel(extra.deel)) qs.set("deel", extra.deel);
   // Spoor L: de bronselectie per deelvraag woont op de tab Bronnen; het artefact is daar één plek mee.
   if (soort === "bronselectie") return `${basis(id)}/bronnen`;

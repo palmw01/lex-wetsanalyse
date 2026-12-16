@@ -161,7 +161,8 @@ export const REGEL_STATUS_LABEL: Record<RegelStatus, string> = {
 };
 
 export const REGEL_STATUS_TOON: Record<RegelStatus, StatusToon> = {
-  concept: "geel", geaccordeerd: "groen", geaccordeerd_als_beleidsregel: "groen", afgewezen: "rood", vervangen: "neutraal",
+  // Geel is voor *Te doen* (`lib/teDoen.ts`); een concept is te doen, dus de status zelf is neutraal, zoals bij een begrip.
+  concept: "neutraal", geaccordeerd: "groen", geaccordeerd_als_beleidsregel: "groen", afgewezen: "rood", vervangen: "neutraal",
 };
 
 export const REGEL_SOORT_LABEL: Record<RegelSoort, string> = {

@@ -140,11 +140,11 @@ try {
   await zie("Lid 10 noemt alle termijnen.");
   assert.equal(await page.locator("[data-advies]").count(), 1);
   // De groep op advies van Lex, op de pagina van haar term.
-  await page.locator('[data-term="aanslag"] a').click();
+  await page.locator('[data-term="aanslag"] a').first().click();
   await zie("samengevoegd op advies van Lex");
   // aanslagbiljet: de definitie die Lex formuleerde, met waarop ze rust en het aandachtspunt.
   await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen`);
-  await page.locator('[data-term="aanslagbiljet"] a').click();
+  await page.locator('[data-term="aanslagbiljet"] a').first().click();
   await zie("Definitie – geformuleerd door Lex");
   assert.equal(await page.getByRole("textbox", { name: /^Definitie/ }).inputValue(), "Het document waarmee de aanslag wordt bekendgemaakt.");
   await zie("De definitie is door Lex geformuleerd; toets haar aan de passages.");

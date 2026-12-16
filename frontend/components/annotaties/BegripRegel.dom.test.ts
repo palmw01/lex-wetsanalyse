@@ -31,9 +31,9 @@ describe("BegripRegel", () => {
     expect(document.querySelector("[data-begrip-regel]")!.textContent).toBe("Begrippen: Termijn, Duur (als waarde)");
   });
 
-  it("nog zonder begrip linkt naar het kader", () => {
+  it("nog zonder begrip linkt naar de tab Markeringen van het kader", () => {
     render(h(BegripRegel, { werkgebiedId: "wg", element: el() }));
-    expect(screen.getByRole("link", { name: "Nog zonder begrip" }).getAttribute("href")).toBe("/werkgebieden/wg/artefacten/begrippen");
+    expect(screen.getByRole("link", { name: "Nog zonder begrip" }).getAttribute("href")).toBe("/werkgebieden/wg/artefacten/begrippen?deel=markeringen");
   });
 
   it("geen begrip, bij de drager en in een voorstel zeggen het, met een link naar de begrippen", () => {

@@ -251,14 +251,14 @@ try {
   // --- De regelbegrippen in het kader ---
   await opBeide("regelbegrippen", async () => {
     await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen`);
-    const lijst = page.getByRole("list", { name: "Begrippen in dit werkgebied" });
-    await lijst.locator("[data-begrip-rij=b1]").waitFor();
-    assert.equal(await lijst.locator("[data-begrip-rij=b3]").count(), 0, "het regelbegrip staat niet tussen de begrippen");
+    const lijst = page.getByTestId("begrippenkader");
+    await lijst.locator("[data-begrip-kaart=b1]").waitFor();
+    assert.equal(await lijst.locator("[data-begrip-kaart=b3]").count(), 0, "het regelbegrip staat niet tussen de begrippen");
     const uitklap = page.locator("[data-regelbegrippen]");
     await uitklap.getByText("Regelbegrippen (1)").waitFor();
     assert.equal(await uitklap.getAttribute("open"), null, "ingeklapt");
     await uitklap.locator("summary").click();
-    await uitklap.locator("[data-begrip-rij=b3]").waitFor();
+    await uitklap.locator("[data-begrip-kaart=b3]").waitFor();
     blokNu = uitklap;
     await uitklap.scrollIntoViewIfNeeded();
   });
@@ -280,11 +280,11 @@ try {
 
   // Het kader filtert op de stempel.
   await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen`);
-  const kader = page.getByRole("list", { name: "Begrippen in dit werkgebied" });
-  await kader.locator("[data-begrip-rij=b5] [data-gevalideerd]").waitFor();
-  await page.getByRole("button", { name: "Gevalideerd" }).click();
-  await kader.locator("[data-begrip-rij=b5]").waitFor();
-  assert.equal(await kader.locator("[data-begrip-rij=b1]").count(), 0, "alleen het gevalideerde begrip");
+  const kader = page.getByTestId("begrippenkader");
+  await kader.locator("[data-begrip-kaart=b5] [data-gevalideerd]").waitFor();
+  await page.getByRole("group", { name: "Status" }).getByRole("button", { name: /^Gevalideerd/ }).click();
+  await kader.locator("[data-begrip-kaart=b5]").waitFor();
+  assert.equal(await kader.locator("[data-begrip-kaart=b1]").count(), 0, "alleen het gevalideerde begrip");
 
   assert.deepEqual(errors, []);
   controleerOnbekend();

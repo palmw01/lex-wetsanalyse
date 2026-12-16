@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { geraaktPerKoppeling, geraakteBegrippen, isDekking, isHerbeoordelingen, markeer, strookKop } from "./herbeoordeling";
+import { geraaktPerKoppeling, herbeoordelingZin, isDekking, isHerbeoordelingen, markeer } from "./herbeoordeling";
 import type { GeraakteKoppeling, Herbeoordelingen } from "./types";
 
 const k = (id: string): GeraakteKoppeling => ({
@@ -18,10 +18,9 @@ const h: Herbeoordelingen = {
 };
 
 describe("herbeoordeling", () => {
-  it("telt per begrip en noemt het in de kop", () => {
-    expect(geraakteBegrippen(h)).toEqual(new Map([["A", { passages: 2, relaties: 0 }], ["B", { passages: 1, relaties: 0 }]]));
-    expect(strookKop(h)).toBe("2 begrippen herbeoordelen · 3 passages veranderden");
-    expect(strookKop({ ...h, begrippen: [h.begrippen[1]] })).toBe("1 begrip herbeoordelen · 1 passage veranderde");
+  it("zegt wat er veranderde, voor het kaartje in het kader", () => {
+    expect(herbeoordelingZin(3)).toBe("3 passages veranderden");
+    expect(herbeoordelingZin(1, 2)).toBe("1 passage veranderde, 2 relaties vragen aandacht");
   });
 
   it("zoekt de geraakte koppelingen van één begrip", () => {
@@ -45,7 +44,5 @@ it("een ander antwoord is geen herbeoordeling of dekking", () => {
 });
 
 it("noemt ook relaties die aandacht vragen", () => {
-  const met: Herbeoordelingen = { ...h, begrippen: [{ ...h.begrippen[1], koppelingen: [],
-    relaties: [{ relatie_id: "r", type: "inclusie", ander: { begrip_id: "A", naam: "A" }, reden: "" }] }] };
-  expect(strookKop(met)).toBe("1 begrip herbeoordelen · 1 relatie vraagt aandacht");
+  expect(herbeoordelingZin(0, 1)).toBe("1 relatie vraagt aandacht");
 });

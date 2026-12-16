@@ -3,7 +3,7 @@ import Link from "next/link";
 import { knopKlasse } from "@/components/ui/Button";
 import { ChevronOmlaag } from "@/components/ui/Icoon";
 import { Leeg } from "@/components/ui/Leeg";
-import { BlokKop } from "@/components/ui/Lijst";
+import { BlokKop, TeDoenLabel } from "@/components/ui/Lijst";
 import { Skeleton } from "@/components/ui/Skeleton";
 
 /** De bouwstenen van een objectpagina (spoor G2, naar de mock-up v4). Eén idioom op elke pagina:
@@ -311,10 +311,13 @@ function KaartActies({ children }: { children: React.ReactNode }) {
  *  knoppen onbereikbaar maken voor het toetsenbord) en kapt af, met de volle naam in de tooltip; rechtsboven de status,
  *  eronder `sub`, dan de inhoud, en onderaan `KaartActies` met *Openen* en (als die er is) *Verwijderen*.
  *  `app/uitlijning.test.ts` bewaakt dat een overzichtskaart geen eigen vorm heeft. */
-export function OverzichtKaart({ titel, href, status, sub, verwijder, children, ...data }: {
+export function OverzichtKaart({ titel, href, status, teDoen, sub, verwijder, children, ...data }: {
   titel: string;
   href: string;
   status?: React.ReactNode;
+  /** Wat er aan dit object te doen is (16 dec 2026, `lib/teDoen.ts`): het gele label *Te doen* naast de status, en deze
+   *  zin als gele regel onder de inhoud. Leeg of weg: niets te doen. */
+  teDoen?: string;
   sub?: React.ReactNode;
   /** De `VerwijderKnop maat="sm"`, of niets. */
   verwijder?: React.ReactNode;
@@ -329,9 +332,12 @@ export function OverzichtKaart({ titel, href, status, sub, verwijder, children, 
           </h3>
           {sub && <p className="text-xs text-muted">{sub}</p>}
         </div>
-        {status}
+        {teDoen ? (
+          <span className="flex max-w-[50%] flex-wrap justify-end gap-1.5" data-kaart-labels>{status}<TeDoenLabel /></span>
+        ) : status}
       </div>
       {children}
+      {teDoen && <p className="text-xs text-aandacht-geel-tekst" data-te-doen>{teDoen}</p>}
       <KaartActies>
         <Link href={href} className={`focus-ring ${knopKlasse("secondary", "sm")}`}>Openen</Link>
         {verwijder}

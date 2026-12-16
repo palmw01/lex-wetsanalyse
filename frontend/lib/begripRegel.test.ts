@@ -7,6 +7,7 @@ const el = (extra: Partial<DekkingElement> = {}): DekkingElement => ({ element_i
   klasse: "Rechtssubject", rol: "analyseren", stand: "te_verwerken", begrippen: [], buiten_behandeling: null,
   nieuw_sinds_run: false, ...extra });
 const KADER = "/werkgebieden/wg/artefacten/begrippen";
+const MARKERINGEN = `${KADER}?deel=markeringen`;
 
 describe("begripRegel (A5)", () => {
   it("noemt het begrip met een link naar zijn pagina, elk begrip één keer", () => {
@@ -21,7 +22,7 @@ describe("begripRegel (A5)", () => {
 
   it("een contextkoppeling is geen begrip; waarde alleen als elke rol van het begrip waarde is", () => {
     expect(begripRegel("wg", el({ stand: "gekoppeld", begrippen: [{ begrip_id: "b1", naam: "Ontvanger", rol: "context" }] })))
-      .toEqual({ soort: "nog", href: KADER });
+      .toEqual({ soort: "nog", href: MARKERINGEN });
     expect(begripRegel("wg", el({ stand: "gekoppeld", begrippen: [
       { begrip_id: "b2", naam: "Termijn", rol: "waarde" }, { begrip_id: "b2", naam: "Termijn", rol: "duiding" },
     ] }))).toEqual({ soort: "begrip", begrippen: [{ naam: "Termijn", href: "/werkgebieden/wg/begrippen/b2", waarde: false }] });
@@ -30,11 +31,11 @@ describe("begripRegel (A5)", () => {
   it("geen begrip met de reden, bij de drager, in een voorstel of nog zonder begrip: naar het kader", () => {
     const reden = { reden: "Alleen een voorzetsel.", door: "j", op: "2026-12-10" };
     expect(begripRegel("wg", el({ stand: "buiten_behandeling", buiten_behandeling: reden })))
-      .toEqual({ soort: "geen", reden: "Alleen een voorzetsel.", href: KADER });
-    expect(begripRegel("wg", el({ stand: "bij_drager" }))).toEqual({ soort: "drager", href: KADER });
+      .toEqual({ soort: "geen", reden: "Alleen een voorzetsel.", href: MARKERINGEN });
+    expect(begripRegel("wg", el({ stand: "bij_drager" }))).toEqual({ soort: "drager", href: MARKERINGEN });
     expect(begripRegel("wg", el({ stand: "voorstel" }))).toEqual({ soort: "voorstel", href: KADER });
-    expect(begripRegel("wg", el())).toEqual({ soort: "nog", href: KADER });
-    expect(begripRegel("wg", el({ stand: "gekoppeld" }))).toEqual({ soort: "nog", href: KADER });
+    expect(begripRegel("wg", el())).toEqual({ soort: "nog", href: MARKERINGEN });
+    expect(begripRegel("wg", el({ stand: "gekoppeld" }))).toEqual({ soort: "nog", href: MARKERINGEN });
   });
 
   it("buiten het werkgebied geen regel", () => {

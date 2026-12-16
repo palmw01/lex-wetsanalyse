@@ -189,8 +189,8 @@ try {
   await sectie().getByRole("button", { name: "belastingaanslag" }).waitFor();
   // Het vervangen begrip vind je met de status in het kader; het opent op zijn eigen pagina.
   await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen`);
-  await page.getByRole("group", { name: "Status" }).getByRole("button", { name: "Vervangen" }).click();
-  await page.locator("[data-begrip-rij=b1] a").click();
+  await page.getByRole("group", { name: "Status" }).getByRole("button", { name: /^Vervangen/ }).click();
+  await page.locator("[data-begrip-kaart=b1] a").first().click();
   await page.waitForURL(/\/werkgebieden\/wg1\/begrippen\/b1$/);
   await page.getByText("Dit begrip is alleen nog te lezen.").first().waitFor();
   assert.equal(await page.locator("[data-begrip-lex]").count(), 0);

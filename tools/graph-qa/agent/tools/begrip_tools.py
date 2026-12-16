@@ -38,6 +38,10 @@ _OPGESLAGEN = {"te_doen": ("concept", "geaccordeerd"), "geaccordeerd": ("geaccor
                "gevalideerd": ("geaccordeerd",), "vervangen": ("vervangen",)}
 #: Zoveel kandidaten laat de api hoogstens per keer bevestigen (`BegripVerificatie.ids`).
 MAX_KANDIDATEN = 50
+#: Zoveel kandidaten haalt de zoektool hoogstens uit de graaf; de api bevestigt ze per `MAX_KANDIDATEN`. Een statusfilter
+#: selecteert ruim voor (*te doen* omvat ook geaccordeerde begrippen die opnieuw moeten), dus 50 was te krap: in een
+#: werkgebied met 56 begrippen meldde Lex "onvolledig" terwijl alles er was (acceptatie, 16 dec 2026).
+MAX_GRAAF = 500
 
 WA = "urn:wa-ns:"
 GRAPH_PREFIX = "urn:wa:graph:werkgebied:"
@@ -223,6 +227,18 @@ def _geen_treffers(zoekterm: str, statussen: list[str], graph, eerst: str) -> st
     return zin + (f" In {plek} {'staat 1 begrip' if aantal == 1 else f'staan {aantal} begrippen'}." if aantal else "")
 
 
+def _verifieer(port, ids: list[str], werkgebieden: list[str]) -> dict[str, Any]:
+    """De api bevestigt hoogstens `MAX_KANDIDATEN` id's per aanroep: in porties, samengevoegd. De eerste fout telt."""
+    uit: dict[str, Any] = {"status": "ok", "begrippen": {}, "werkgebieden": {}}
+    for i in range(0, max(len(ids), 1), MAX_KANDIDATEN):
+        deel = port.verifieer(ids[i:i + MAX_KANDIDATEN], werkgebieden)
+        if deel.get("status") != "ok":
+            return deel
+        uit["begrippen"].update(deel.get("begrippen") or {})
+        uit["werkgebieden"].update(deel.get("werkgebieden") or {})
+    return uit
+
+
 def zoek(args: dict[str, Any], graph, port) -> dict[str, Any]:
     zoekterm, statussen = stand.zoekterm_als_status(str(args.get("zoekterm") or ""), list(args.get("status") or []), "begrip")
     wg, limit = str(args.get("werkgebied_id") or ""), int(args.get("limit") or 25)
@@ -230,14 +246,14 @@ def zoek(args: dict[str, Any], graph, port) -> dict[str, Any]:
     try:
         # De graaf kent de opgeslagen status: hij selecteert voor, de api beslist over de ene status.
         opgeslagen = list(dict.fromkeys(o for s in statussen for o in _OPGESLAGEN.get(s, ())))
-        kandidaten = parse_select(graph.sparql(q_begrippen(zoekterm, opgeslagen, wg, MAX_KANDIDATEN)))
+        kandidaten = parse_select(graph.sparql(q_begrippen(zoekterm, opgeslagen, wg, MAX_GRAAF)))
         register = {r["wid"]: r["hash"] for r in parse_select(graph.sparql(Q_REGISTER))}
     except Exception:  # noqa: BLE001 – een haperende graaf is een onvolledig antwoord, geen leeg
         return {"status": "unavailable", "volledig": False, "reden": "graaf_onbereikbaar"}
-    te_veel = len(kandidaten) > MAX_KANDIDATEN
-    ids = list(dict.fromkeys(str(r["c"]).removeprefix("urn:wa:begrip:") for r in kandidaten))[:MAX_KANDIDATEN]
+    te_veel = len(kandidaten) > MAX_GRAAF
+    ids = list(dict.fromkeys(str(r["c"]).removeprefix("urn:wa:begrip:") for r in kandidaten))[:MAX_GRAAF]
     werkgebieden = sorted(set(register) | ({eerst} if eerst else set()))[:MAX_KANDIDATEN]
-    bevestigd = port.verifieer(ids, werkgebieden)
+    bevestigd = _verifieer(port, ids, werkgebieden)
     if bevestigd.get("status") != "ok":
         return {k: bevestigd[k] for k in ("status", "volledig", "reden", "detail") if k in bevestigd}
     # De api is de waarheid: wat er niet meer is valt af, en status en werkgebied gelden zoals ze nu zijn.

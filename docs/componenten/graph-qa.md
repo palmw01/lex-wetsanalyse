@@ -620,6 +620,7 @@ bruikbaar is.
 
 ## Toollaag & queries
 
+- **Een onbekend argument faalt zichtbaar** (16 dec 2026): een graaftool met `additionalProperties: false` geeft bij een argument dat zijn schema niet kent `onbekend_argument` terug, en draait niet (`tools._onbekende_argumenten`). Bij `status` verwijst de melding naar de leestools van de analyse. Aanleiding: `search_wetgeving` met `status: te_doen` gaf stil nul treffers (meting `statussen-gesprek-2026-12-16`). `tests/graaf/test_dispatch_vangnet.py`.
 - **Vraag Lex per artefact** (9 dec 2026): `Onderwerp.soort` kent ook `scenario`, `regel` en `artefact` (id een van
   `models.ARTEFACT_SOORTEN`, gelijk aan `ARTEFACT_SOORTEN` in `frontend/lib/werkgebiedPaden.ts`). `onderwerp.haal` leest
   een scenario en een regel bij de api in de vorm van hun leestools (`compact_scenario`, `compact_regel`); een artefact
@@ -2299,7 +2300,7 @@ en werkgebied, geen aanhalingstekens om een begripsdefinitie, wettekst apart oph
   `POST /v1/begrippen/verifieer` (`agent/begrip_read.py`). Wat de api niet meer kent valt af, status en
   werkgebied gelden zoals de api ze nu kent (de status is de ene status van de api, `agent/stand.py`, met `te_doen`
   als reden; het filter `status` zet de tool voor de graaf om naar de opgeslagen status, plan-statussen), en wijkt de hash van een werkgebied af van wat de api nu zou
-  projecteren, dan is het resultaat `partial`/`volledig: false`. Een haperende graaf of api is nooit een
+  projecteren, dan is het resultaat `partial`/`volledig: false`. De graaf levert tot `MAX_GRAAF` (500) kandidaten; de api bevestigt ze in porties van `MAX_KANDIDATEN` (50), want *te doen* selecteert ook geaccordeerde begrippen voor en 56 kandidaten gaven eerder ten onrechte *onvolledig* (acceptatie, 16 dec 2026). Een haperende graaf of api is nooit een
   lege lijst (`begrens_begrippen_antwoord`). **Nul treffers is geen bewijs**: het resultaat draagt `geen_treffers` (wat
   er gezocht is, en hoeveel begrippen er wél liggen), en die zin vervangt het antwoord als de beurt verder niets las
   (`alleen_begrippen_gezocht`, ook buiten de leesroute). De e2e-test van 5 nov 2026 gaf 0 bij 21 concepten: de projectie

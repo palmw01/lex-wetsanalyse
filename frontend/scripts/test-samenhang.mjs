@@ -709,7 +709,7 @@ async function wachtGereed(page) {
   // de Tekst-tab openstaat, haalt de graaf niets op; terug op de graaf precies één ronde.
   const voor = log.samenhangMeer.length;
   await page.getByRole("tab", { name: "Tekst", exact: true }).click();
-  await page.getByRole("button", { name: /afronden/i }).first().click();
+  await page.getByRole("button", { name: /accorderen/i }).first().click();
   await page.waitForTimeout(800);
   assert.equal(log.samenhangMeer.length, voor, "met de graaf onzichtbaar wordt er niets opgehaald");
   await page.getByRole("tab", { name: "Graaf", exact: true }).click();

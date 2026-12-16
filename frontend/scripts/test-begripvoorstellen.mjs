@@ -189,13 +189,14 @@ await page.route("**/api/**", async (route) => {
 const foto = (naam) => process.env.SCREENSHOT_DIR
   ? page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/${naam}.png`, fullPage: true }) : null;
 const zie = (tekst) => page.getByText(tekst, { exact: false }).first().waitFor();
-const termen = () => page.getByRole("list", { name: "Voorstellen van Lex per term" });
+// De voorstellen per term zijn kaartjes in het raster van het kader (16 dec 2026), met de status *Voorstel van Lex*.
+const termen = () => page.getByTestId("begrippenkader");
 const laatsteBody = (pad) => requests.filter((r) => r.p.endsWith(pad) && r.m === "POST").at(-1)?.body;
 const balk = () => page.locator("[data-actiebalk]");
 const kader = `${base}/werkgebieden/wg1/artefacten/begrippen`;
 const naarTerm = async (t) => {
   await page.goto(kader);
-  await termen().locator(`[data-term="${t}"] a`).click();
+  await termen().locator(`[data-term="${t}"] a`).first().click();
   await page.locator(`[data-begripterm-pagina="${t}"] [data-bronboom]`).waitFor();
 };
 try {
@@ -205,18 +206,18 @@ try {
   await zie("Een voorstel is een vraag aan jou, geen begrip.");
   for (const naam of ["Stel begrippen voor", "Opnieuw voorstellen", /^Laat Lex meedenken/])
     assert.equal(await page.getByRole("button", { name: naam }).count(), 0, String(naam));
-  // Lex stelde in het gesprek begrippen voor: per term één rij, de meeste passages eerst.
+  // Lex stelde in het gesprek begrippen voor: per term één kaartje, de meeste passages eerst, en ze zijn Te doen.
   run = ronde();
   await page.reload();
   await termen().waitFor();
   await zie("1 passage niet meegenomen");
-  await page.getByRole("heading", { name: "Te doen" }).waitFor();
+  await page.getByRole("group", { name: "Status" }).getByRole("button", { name: "Te doen (3)" }).waitFor();
   assert.deepEqual(await page.locator("[data-term]").evaluateAll((els) => els.map((e) => e.dataset.term)),
     ["aanslag", "belastingschuldige", "termijn"]);
   // Labels duwen de titel nooit tot een letterkolom: ze gaan een regel omlaag.
   for (const width of [1040, 720, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    const titel = await termen().locator('[data-term="aanslag"] a span.font-semibold').boundingBox();
+    const titel = await termen().locator('[data-term="aanslag"] h3').boundingBox();
     assert.ok(titel.width >= 120, `op ${width}px blijft de titel leesbaar breed (${titel.width})`);
   }
   await page.setViewportSize({ width: 1440, height: 1000 });

@@ -982,7 +982,7 @@ bestaat los van de gesprekken.
     een venster `GegevensDialoog` – met het TOOI-thema (spoor I6: een keuzelijst per hoofdthema uit
     `lib/tooiThemas.ts`, gelijk aan de api-snapshot, en het voorstel van Lex uit `…/thema-voorstel` met
     *Overnemen*) –, het beheer van de deelvragen), `bronselectie`, `annotaties` (de
-    `AnnotatieOverzicht` met het werkgebied vast, zie *Het artefact JAS-annotaties* hieronder) en `begrippen` (`BegrippenKader` en, met `?deel=samenhang`, `SamenhangTab`; een oude link met `?begrip=` gaat
+    `AnnotatieOverzicht` met het werkgebied vast, zie *Het artefact JAS-annotaties* hieronder) en `begrippen` (`BegrippenKader` met de tabs *Begrippen*, *Markeringen* (`?deel=markeringen`) en *Samenhang* (`?deel=samenhang`, `SamenhangTab`); een oude link met `?begrip=` gaat
     naar de pagina van het begrip) –, `deelvragen/[did]` (`DeelvraagPaneel` op een pagina, `SplitDetail`: links de
     deelvraag met haar bronnen, rechts de analysevraag en de andere deelvragen),
     `historie` en `bronnen/voorstellen` (`BronKandidaten`).
@@ -1034,7 +1034,7 @@ bestaat los van de gesprekken.
   het paneel, en daar lees en besluit je, net als bij de voorstellen van Lex. Op de tab staat *Bespreek met
   Lex*. Bouw geen eigen zoekvenster op een artefact. Verwijderen is een `BevestigKnop` en laat de
   bepaling en haar annotaties staan.
-- **Nog zonder begrip** (`NogZonderBegrip` onder de begrippen in `BegrippenKader`, rekenkern `lib/begrippentabel.ts`; plan
+- **Nog zonder begrip** (`NogZonderBegrip` op de tab *Markeringen* van `BegrippenKader`, rekenkern `lib/begrippentabel.ts`; plan
   begrippen-uit-markeringen S2): alleen wat tussen *Te doen* (de voorstellen van Lex) en de begrippen in valt – de
   markeringen die nergens landen en in geen open voorstel zitten, per term (`termenZonderBegrip`) en per blok in de volgorde
   van de methode (`BLOKKEN`: sokkel, betrekkingen, variabelen/tijd/parameters, regels; brondefinities, voorwaarden en
@@ -1129,14 +1129,26 @@ bestaat los van de gesprekken.
   (`MenuOpnemen` opent `OpnemenVenster`, ook zolang de annotatie laadt; besluit gebruiker 9 dec 2026: geen losse knop). Daar is geen revisie in beeld; `neemOpInWerkgebied` haalt hem op en
   probeert bij een 412 één keer opnieuw – de bedoeling hangt niet af van de rest van het werkgebied,
   en opnemen is idempotent.
-- **Begrippen** (levering 2; api in `../api/CLAUDE.md` §*Begrippen*). `BegrippenKader` is de pagina van het kader, in de
-  vorm van de tab Bronnen: *Te doen* (de termen die Lex voorstelt en de begrippen om te herbeoordelen), dan zoeken, de
-  status en de begrippen als `GroepRij`. Zolang er termen in *Te doen* staan, is het kader niet af: de teller op het
+- **Begrippen** (levering 2; api in `../api/CLAUDE.md` §*Begrippen*). `BegrippenKader` is de pagina van het kader, met drie
+  tabs (16 dec 2026, vraag gebruiker: "identiek aan het begrippenoverzicht"):
+  - **Begrippen**: de kaartjes van het begrippenoverzicht (`BegripOverzichtKaart` in `OverzichtRaster`, met `inKader`: de
+    regel onder de naam noemt de passages in plaats van het werkgebied) onder dezelfde balk (`OverzichtBalk`). *Te doen* is
+    een status en geen blok: een term met open voorstellen van Lex is een kaartje (`VoorstelKaart`, geel *Voorstel van Lex*,
+    naar de termpagina) en een begrip om te herbeoordelen draagt de gele regel *Herbeoordelen: …*; die staan vooraan en de
+    chip *Te doen* toont alleen die. De rekenkern is `lib/begripKader.ts` (rijen, filter, tellers). Een generiek begrip
+    verwijder je niet in het kader. De regelbegrippen staan ingeklapt eronder, en daaronder de *Laatste ronde van Lex*
+    (`BegripVoorstellen` met de `stand` van `useBegripVoorstellen` en `metTermen={false}`: de ronde, losse twijfelvragen,
+    beoordeelde termen, relaties).
+  - **Markeringen**: *Nog zonder begrip*, per soort (zie hieronder). Een markering zonder begrip linkt hierheen
+    (`begripRegel`); een markering in een voorstel naar de tab Begrippen.
+  - **Samenhang**: de graaf met de begrippen.
+
+  `app/knoppen.test.ts` eist het kaartje in het kader. Zolang er termen te doen zijn, is het kader niet af: de teller op het
   overzicht en de artefactkaart noemen "n termen te doen" (`useWerkgebiedStand.teDoen`, `GET …/groepen/telling`), ook als
   elk begrip geaccordeerd is. Wat de gebruiker leest, draagt geen codes van de keten: de uitleg van een voorstel gaat door
   `leesbareUitleg` (geen signaalcode, het besluit als *Conclusie*), een citaat in een vraag door `kortCitaat`, een term
   met een twijfelachtige naam (`begrip.landing.naam`) staat in de lijst als citaat met *naam nog kiezen* en krijgt op de
-  termpagina een leeg naamveld, en *Nog zonder begrip* toont de term zonder lidwoord (review Termijnen, 15 dec 2026). Een nieuw begrip ontstaat alleen uit markeringen, onder *Nog zonder begrip* (A4): een begrip zonder annotatie bestaat niet (19 nov 2026, de api weigert het met 422 `geen_passage`), dus het kader heeft geen *Nieuw begrip* met alleen een naam, maar een zin die naar *Nog zonder begrip* wijst. Een rij opent de pagina van het
+  termpagina een leeg naamveld, en *Nog zonder begrip* toont de term zonder lidwoord (review Termijnen, 15 dec 2026). Een nieuw begrip ontstaat alleen uit markeringen, onder *Nog zonder begrip* (A4): een begrip zonder annotatie bestaat niet (19 nov 2026, de api weigert het met 422 `geen_passage`), dus het kader heeft geen *Nieuw begrip* met alleen een naam, maar een zin die naar *Nog zonder begrip* wijst. Een kaartje opent de pagina van het
   begrip. **Eén begrip is één inhoud** (spoor N, ADR-006): `useBegrip`
   (`lib/useBegrip.ts`) laadt het en draagt `muteer` – dezelfde vorm als bij het werkgebied: revisie in beeld, 412 laadt
   opnieuw en zegt het, een fout met een `melding` van de api (`al_primair`, `poort`, `element_buiten_werkgebied`)
@@ -1300,11 +1312,12 @@ bestaat los van de gesprekken.
   - Browserregressie: het overnemen in het paneel in `scripts/test-artefacten.mjs`.
 - **Herbeoordelen en dekking** (fase F1; api §*Onderhoud van begrippen*). Acceptatie: een gewijzigde
   dragende passage verschijnt bij de geraakte begrippen; de oude bewijsstand blijft.
-  - **Het kader**: *Te doen* noemt de begrippen met een geraakte passage (`strookKop` in `lib/herbeoordeling.ts`), de
-    rij in de lijst ook; een klik opent de pagina van het begrip. Het antwoord komt van `GET …/herbeoordelingen` en vraagt de bronboom; het faalt stil
+  - **Het kader**: een begrip met een geraakte passage is *Te doen*: het kaartje zegt *Herbeoordelen: …*
+    (`herbeoordelingZin`), de chip telt het; een klik opent de pagina van het begrip. Het antwoord komt van `GET …/herbeoordelingen` en vraagt de bronboom; het faalt stil
     (`isHerbeoordelingen`; zonder antwoord staan de begrippen er gewoon).
-  - **Het kader verschijnt in één keer** (`BegrippenKader`): *Te doen* staat boven de lijst, dus rijen die later binnenkomen
-    duwen de lijst omlaag. Tot begrippen, groepen (`onGeladen`) en herbeoordelingen er zijn of faalden staat er één skeleton,
+  - **Het kader verschijnt in één keer** (`BegrippenKader`): wat te doen is staat vooraan in het raster, dus kaartjes die
+    later binnenkomen duwen de rest weg. Tot begrippen, groepen (`onGeladen`) en herbeoordelingen er zijn of faalden staat er
+    één skelet (`OverzichtSkelet`),
     hoogstens `GEDULD_MS` (2,5 s): een haperende bron mag de lijst niet verbergen. `BegripVoorstellen` wacht niet op
     `begrippen-runs/laatste` (die rekent `verouderd` en duurt seconden); `groepen` draagt de run ook, en `verouderd` komt als
     zin in de regel *Laatste voorstel*, zodat hij geen eigen regel laat verschijnen.
@@ -1370,7 +1383,7 @@ bestaat los van de gesprekken.
     `/v1/begrippen/{id}/voorstellen`).
   - **De eigen pagina** `/begrippen/[id]` (`BegripGeneriekPagina`, `generiekPad`): bewerken en accorderen, passages per
     werkgebied, *Gebruikt in*, relaties. Het segment heet `[wg]` omdat `app/begrippen/[wg]/[id]` (de doorverwijzing) er nog staat.
-  - **Het kader**: label *Generiek* op de rij, een wijziging bij *Te doen*, *Generiek begrip gebruiken* (`GeneriekGebruiken`).
+  - **Het kader**: *Generiek* op het kaartje, een wijziging als *Te doen* (*Herbeoordelen: …*), *Generiek begrip gebruiken* (`GeneriekGebruiken`).
   - **Het menu ⋯**: *Generiek maken*, *Combineren met generiek begrip…* (`BegripOpvolging`), *Niet meer gebruiken*.
   - **Het overzicht**: de keuze Kader (`generiek` in `OverzichtFilters`, `kader=generiek` in de URL).
   - De BFF `app/api/begrippen/[...pad]` laat alleen `isGeneriekRoute` door, nooit `verifieer`.
@@ -1417,7 +1430,9 @@ regels op als concept (de regels-agent, R5: *Stel regels op*, actie `regels_opst
   (`rekenenNiet`), niet bij elk voorbeeld. Het oordeel blijft een knop van de jurist; de berekening verandert er niets aan.
 - **De keten** (`RegelKeten`) is het artefact *Afleidingsregels* van het werkgebied (`ARTEFACT_SOORTEN`, pagina
   `artefacten/regels`): de regels van onder naar boven, de basisgegevens, de signalen, en de afgewezen of vervangen regels
-  apart; een rij is `ObjectRij` (naast het gesprek met `onKies`, zodat hij in hetzelfde paneel opent).
+  apart. Op de pagina is elke regel het kaartje van het regeloverzicht (`RegelOverzichtKaart` in `OverzichtRaster`, met
+  `keten`: de plaats in de keten in plaats van het werkgebied; `overzichtRijVan` in `lib/regelsOverzicht.ts`), met
+  *Openen* en *Verwijderen*; naast het gesprek een `ObjectRij` met `onKies`, zodat hij in hetzelfde paneel opent.
 - **Open punten op de regel** (R3, ADR-018 besluit 7.13; `components/werkgebieden/OpenPunten.tsx`, rekenkern
   `lib/openPunten.ts` met een drifttest op `open_punt_contracts.py`): per punt de soort, het geval, de vraag, de lezingen
   met hun grondslag (opklapbaar, de vorm van `DefinitieOnderbouwing`), wat nog getoetst moet worden en de keuze. Een

@@ -86,15 +86,15 @@ await page.route("**/api/**", async (route) => {
 const foto = (naam) => process.env.SCREENSHOT_DIR
   ? page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/${naam}.png`, fullPage: true }) : null;
 try {
-  // 1. Het kader: het label, en de wijziging bij Te doen.
+  // 1. Het kader: het label, en de wijziging als Te doen op het kaartje.
   await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen`);
-  await page.locator("[data-begrip-rij=g1]").getByText("Generiek").waitFor();
-  assert.equal(await page.locator("[data-begrip-rij=b1]").getByText("Generiek").count(), 0);
-  await page.locator("[data-herbeoordelen=g1]").getByText("Het generieke begrip veranderde").waitFor();
+  await page.locator("[data-begrip-kaart=g1]").getByText(/^Generiek · /).waitFor();
+  assert.equal(await page.locator("[data-begrip-kaart=b1]").getByText("Generiek").count(), 0);
+  await page.locator("[data-begrip-kaart=g1] [data-herbeoordelen]").getByText("het generieke begrip veranderde").waitFor();
   await foto("generiek-kader");
 
   // 2. In het werkgebied: toen en nu, geen bewerken, en *Klopt nog*.
-  await page.locator("[data-herbeoordelen=g1] a").click();
+  await page.locator("[data-begrip-kaart=g1] a").first().click();
   await page.waitForURL(/\/werkgebieden\/wg1\/begrippen\/g1$/);
   const blok = page.locator("[data-generiek-veranderd]");
   await blok.getByText("Toen: Oud.").waitFor();

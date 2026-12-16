@@ -149,7 +149,13 @@ describe("één bedieningsstijl", () => {
       expect(s, f).not.toMatch(/rounded-kaart border/);
     }
     expect(bron("components/werkgebieden/BegripPassages.tsx")).toContain("<MeerMenu");
-    expect(bron("components/werkgebieden/BegrippenKader.tsx")).toContain("<GroepRij");
+    // Het kader toont de kaartjes van het begrippenoverzicht (16 dec 2026), en de keten van regels die van het
+    // regeloverzicht: één kaartje per soort, in het werkgebied en daarbuiten.
+    const kader = bron("components/werkgebieden/BegrippenKader.tsx");
+    expect(kader).toContain("<BegripOverzichtKaart");
+    expect(kader).toContain("<OverzichtRaster");
+    expect(kader).not.toContain("<GroepRij");
+    expect(bron("components/werkgebieden/RegelKeten.tsx")).toContain("<RegelOverzichtKaart");
   });
 
   it("de verwijderstap in de gesprekkenlijst staat altijd onder elkaar", () => {

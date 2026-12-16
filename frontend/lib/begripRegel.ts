@@ -22,6 +22,8 @@ export function dekkingPerElement(d: Dekking | null): Map<string, DekkingElement
 export function begripRegel(werkgebiedId: string, e: DekkingElement | undefined): BegripRegel | null {
   if (!e) return null;
   const kader = artefactPad(werkgebiedId, "begrippen");
+  // Een markering zonder begrip staat op de tab Markeringen; een voorstel van Lex is een kaartje op de tab Begrippen.
+  const markeringen = artefactPad(werkgebiedId, "begrippen", { deel: "markeringen" });
   // Alleen de rollen die landen (api `begrip_store.LANDEND`): een contextkoppeling is geen begrip van de markering.
   const landend = e.begrippen.filter((b) => b.rol !== "context");
   if (e.stand === "gekoppeld" && landend.length) {
@@ -34,8 +36,8 @@ export function begripRegel(werkgebiedId: string, e: DekkingElement | undefined)
     }
     return { soort: "begrip", begrippen: [...perBegrip.values()] };
   }
-  if (e.stand === "buiten_behandeling" && e.buiten_behandeling) return { soort: "geen", reden: e.buiten_behandeling.reden, href: kader };
-  if (e.stand === "bij_drager") return { soort: "drager", href: kader };
+  if (e.stand === "buiten_behandeling" && e.buiten_behandeling) return { soort: "geen", reden: e.buiten_behandeling.reden, href: markeringen };
+  if (e.stand === "bij_drager") return { soort: "drager", href: markeringen };
   if (e.stand === "voorstel") return { soort: "voorstel", href: kader };
-  return { soort: "nog", href: kader };
+  return { soort: "nog", href: markeringen };
 }

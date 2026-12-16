@@ -17,6 +17,15 @@ describe("regelsOverzicht", () => {
     });
   });
 
+  it("houdt een wetsregel van Lex zoals hij is, zonder werkgebiednaam", () => {
+    const r = {
+      id: "r2", werkgebied_id: "wg", status: "geaccordeerd", revisie: 1, herkomst: "lex", naam: "", uitvoer: "x",
+      inhoud: { soort: "beslissing", brontype: "wet", gevallen: [] }, regeltekst: { tekst: "", markdown: "", gevallen: [] },
+      gewijzigd: "2026-12-16",
+    } as unknown as Regel;
+    expect(overzichtRijVan(r)).toMatchObject({ werkgebied_naam: "", brontype: "wet", herkomst: "lex", gevallen: 0 });
+  });
+
   it("leest en schrijft de filters", () => {
     const f = regelFiltersUitParams(new URLSearchParams("q=termijn&status=concept&werkgebied=wg-1&mijn=1"));
     expect(f).toEqual({ q: "termijn", status: "concept", werkgebied: "wg-1", mijn: true });

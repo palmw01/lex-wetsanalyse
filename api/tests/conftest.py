@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 def schoon() -> None:
     """Leeg wat de api per proces bewaart. Een nieuwe cache op moduleniveau hoort hier bij."""
-    from app import ratelimit, secrets_crypto
+    from app import annotatie_v2_store, begrippen_run_store, graaf, ratelimit, secrets_crypto, werkgebied_inventaris
     from app.config import get_settings
     from app.deps import get_gesprek_store
     from app.routers.auth import vergeet_actief
@@ -36,6 +36,10 @@ def schoon() -> None:
     secrets_crypto._fernet.cache_clear()
     ratelimit.reset()
     vergeet_actief()
+    graaf._TOESTAND.clear()
+    werkgebied_inventaris.leeg_cache()
+    annotatie_v2_store.leeg_cache()
+    begrippen_run_store.leeg_cache()
 
 
 @pytest.fixture(autouse=True)

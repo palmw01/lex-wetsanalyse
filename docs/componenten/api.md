@@ -371,6 +371,23 @@ spoor D (*Werkgebied als node*).
   (`actuele_elementen(compact=True)`): op Postgres valt `ZWAAR` al in de query weg, want dat parsen kost anders op 0,5 vCPU
   bij elk scherm rond een seconde. De werkvoorraad leest per snapshot alleen nog de bron-hashes, één keer per proces
   (`_bronstanden`; een snapshot-id is de hash van zijn inhoud). Lees `annotatie_v2_snapshots` nooit zonder filter.
+  **Wat een scherm meer dan eens vraagt, rekent de api één keer** (16 dec 2026; acceptatie, werkgebied Termijnen: de
+  werkvoorraad en de laatste ronde elk 5,4 s, de dekking 2,3 s). Elke cache heeft een sleutel die verandert zodra de
+  uitkomst kan veranderen, zodat er nooit een oude stand terugkomt:
+  - de **toestand van een regeling** (`graaf._toestand`): de SPARQL-vraag van `lees_bron` en `lees_rijen`, 20 s
+    (`TOESTAND_TTL_S`); een herimport is dus na hoogstens 20 s zichtbaar;
+  - de **inventaris** (`werkgebied_inventaris._INVENTARIS`): op de selecties, de snapshot-id per regeling en het tijdperk
+    van de annotaties (`annotatie_v2_state.revisie`, dat `_raak` bij elke laagwijziging ophoogt, over replica's heen). Een
+    aanroeper krijgt een kopie; de export (`volledige_elementen`) en een snapshot zonder id lezen altijd vers;
+  - **manifest en onderzoek van de laatste ronde** (`begrippen_run_store._huidige_stand`, alleen voor `verouderd`): op de
+    revisie en bronnen van het werkgebied, het tijdperk, de snapshot-id's en de begrippen (aantal, laatste wijziging, som
+    van de revisies), hoogstens `STAND_TTL_S` (5 min) oud, want de verwijzingen in de graaf hebben geen revisie. Een
+    onvolledige stand (een bron of de verwijzingen onbereikbaar) wordt niet onthouden;
+  - de **snapshots van de dekking en het overzicht** (`annotatie_v2_store._snapshots`, per id).
+  Verder leest elke route alleen wat bij haar doel hoort: de dekking alleen de metingen onder of boven de bepaling (het
+  bereik van een meting ligt onder haar eigen bronnode), de werkvoorraad alleen de lagen, elementen en metingen van de
+  regelingen van het werkgebied, met de elementen per eigenaar gegroepeerd in plaats van per eenheid de hele lijst; het
+  overzicht groepeert de elementen één keer per laag.
 - **De inventaris** (`GET {id}/elementen`) leest per regeling één bronboom en de actuele
   elementen. Elk element staat één keer in de inventaris; `analyseren` wint van `context`;
   `deels_buiten` als een anker buiten de selecties valt; afgewezen elementen staan apart in `afgewezen` (de tab toont ze

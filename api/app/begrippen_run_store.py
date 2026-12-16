@@ -21,12 +21,13 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
 import uuid
 from typing import Any, Awaitable, Callable
 
 from fastapi import HTTPException
 from pydantic import ValidationError
-from sqlalchemy import insert, or_, select, update
+from sqlalchemy import func, insert, or_, select, update
 
 from . import begrip_onderzoek, begrip_store, db, open_punt_store, runs
 from .annotatie_v2_contracts import BEOORDEELD
@@ -132,6 +133,52 @@ async def haal(werkgebied_id: str, run_id: str, met_manifest: bool = False) -> d
     return _run(row, met_manifest)
 
 
+#: De stand van manifest en onderzoek per werkgebied, per proces (`_huidige_stand`). Het begrippenscherm vraagt de laatste
+#: ronde bij elk laden; zonder dit bouwde elke vraag manifest en onderzoek opnieuw (de verwijzingen uit de graaf, de
+#: verwezen regelingen, alle begrippen), alleen voor de vlag `verouderd`. Na `STAND_TTL_S` rekent hij in elk geval opnieuw:
+#: de verwijzingen in de graaf hebben geen eigen revisie.
+STAND_TTL_S = 300.0
+_STAND: dict[str, tuple[tuple, float, tuple[str, str]]] = {}
+
+
+def leeg_cache() -> None:
+    """Voor tests."""
+    _STAND.clear()
+
+
+async def _standsleutel(werkgebied: dict, resolve: Resolver) -> tuple:
+    """Wat manifest en onderzoek bepaalt, behalve de graafverwijzingen: het werkgebied (revisie, bronnen), de annotaties
+    (het tijdperk), de bronstand per regeling (de snapshot-id is een inhoudshash) en de begrippen."""
+    from .werkgebied_inventaris import bronbomen
+    per_bwb, fouten = await bronbomen(werkgebied["bronnen"], resolve)
+    b = db.begrippen
+    async with db.get_engine().connect() as conn:
+        tijdperk = (await conn.execute(select(db.annotatie_v2_state.c.revisie).where(
+            db.annotatie_v2_state.c.id == 1))).scalar() or 0
+        aantal, laatst, revisies = (await conn.execute(select(
+            func.count(), func.max(b.c.gewijzigd), func.coalesce(func.sum(b.c.revisie), 0)))).one()
+    return (werkgebied.get("revisie"), json.dumps(werkgebied["bronnen"], sort_keys=True, default=str), tijdperk,
+            tuple(sorted((k, v.get("snapshot_id") or "") for k, v in per_bwb.items())), tuple(sorted(fouten)),
+            aantal, str(laatst), revisies)
+
+
+async def _huidige_stand(werkgebied: dict, resolve: Resolver) -> tuple[str, str]:
+    """`(manifest_id, onderzoek_id)` van het werkgebied nu, uit het geheugen zolang niets ervan veranderde."""
+    sleutel = await _standsleutel(werkgebied, resolve)
+    bewaard = _STAND.get(werkgebied["id"])
+    if bewaard and bewaard[0] == sleutel and time.monotonic() - bewaard[1] < STAND_TTL_S:
+        return bewaard[2]
+    huidig = await begrip_onderzoek.manifest_en_onderzoek(werkgebied, resolve)
+    stand = (huidig["manifest_id"], huidig["onderzoek_id"])
+    # Een onvolledige stand (een bron of de verwijzingen niet bereikbaar) onthouden we niet: als de graaf terugkomt, is
+    # de run meteen verouderd, ook als de sleutel gelijk bleef.
+    if huidig.get("volledig", True) and not huidig["onderzoek"].get("ontbrekend"):
+        if len(_STAND) >= 256:
+            _STAND.clear()
+        _STAND[werkgebied["id"]] = (sleutel, time.monotonic(), stand)
+    return stand
+
+
 async def laatste(werkgebied: dict, resolve: Resolver) -> dict | None:
     """De laatste run, met `verouderd` als het werkgebied intussen een ander manifest of een andere
     onderzoeksstand geeft (een nieuwe annotatie, een bron erbij, een gewijzigd lid ernaast). Is de graaf
@@ -144,9 +191,8 @@ async def laatste(werkgebied: dict, resolve: Resolver) -> dict | None:
     if row is None:
         return None
     try:
-        huidig = await begrip_onderzoek.manifest_en_onderzoek(werkgebied, resolve)
-        verouderd: bool | None = (huidig["manifest_id"] != row.manifest_id
-                                  or huidig["onderzoek_id"] != (row.onderzoek_id or ""))
+        manifest_id, onderzoek_id = await _huidige_stand(werkgebied, resolve)
+        verouderd: bool | None = manifest_id != row.manifest_id or onderzoek_id != (row.onderzoek_id or "")
     except HTTPException:
         verouderd = None
     return {**_run(row), "verouderd": verouderd}

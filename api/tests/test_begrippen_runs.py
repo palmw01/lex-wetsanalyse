@@ -413,3 +413,54 @@ async def test_een_ander_lid_ernaast_maakt_de_run_verouderd_zonder_ander_manifes
     assert laatste["verouderd"] is True
     nieuw = await _start(client, wg, 201)
     assert nieuw["manifest_id"] == run["manifest_id"] and nieuw["onderzoek_id"] != run["onderzoek_id"]
+
+
+async def test_de_laatste_ronde_rekent_de_stand_niet_opnieuw_zolang_niets_veranderde(client, monkeypatch):
+    """Het begrippenscherm vraagt de laatste ronde bij elk laden: manifest en onderzoek komen dan uit het geheugen,
+    tot het werkgebied, de annotaties of de begrippen veranderen (`begrippen_run_store._huidige_stand`)."""
+    from app import begrippen_run_store
+
+    async def geen(iris):
+        return []
+
+    monkeypatch.setattr(begrip_onderzoek, "_graaf_verwijzingen", geen)
+    await _annoteer()
+    wg = await _werkgebied(client)
+    await _start(client, wg, 201)
+    gebouwd = []
+    echt = begrip_onderzoek.manifest_en_onderzoek
+    monkeypatch.setattr(begrip_onderzoek, "manifest_en_onderzoek",
+                        lambda w, r: gebouwd.append(1) or echt(w, r))
+    pad = f"/v1/werkgebieden/{wg['id']}/begrippen-runs/laatste"
+    for _ in range(3):
+        assert (await client.get(pad)).json()["run"]["verouderd"] is False
+    assert len(gebouwd) == 1, "drie keer laden, één keer rekenen"
+
+    # Een beslissing op een annotatie verhoogt het tijdperk: opnieuw rekenen.
+    async with db.get_engine().begin() as conn:
+        await conn.execute(update(db.annotatie_v2_state).values(revisie=db.annotatie_v2_state.c.revisie + 1))
+    await client.get(pad)
+    assert len(gebouwd) == 2
+
+    # Na de vervaltijd ook.
+    monkeypatch.setattr(begrippen_run_store, "STAND_TTL_S", 0)
+    await client.get(pad)
+    assert len(gebouwd) == 3
+
+
+async def test_een_onvolledige_stand_wordt_niet_onthouden(client, monkeypatch):
+    async def geen(iris):
+        return []
+
+    async def weg(iris):
+        return None
+
+    monkeypatch.setattr(begrip_onderzoek, "_graaf_verwijzingen", geen)
+    await _annoteer()
+    wg = await _werkgebied(client)
+    await _start(client, wg, 201)
+    monkeypatch.setattr(begrip_onderzoek, "_graaf_verwijzingen", weg)
+    pad = f"/v1/werkgebieden/{wg['id']}/begrippen-runs/laatste"
+    assert (await client.get(pad)).json()["run"]["verouderd"] is True
+    monkeypatch.setattr(begrip_onderzoek, "_graaf_verwijzingen", geen)
+    assert (await client.get(pad)).json()["run"]["verouderd"] is False, "de graaf is terug: meteen de echte stand"

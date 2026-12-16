@@ -586,7 +586,9 @@ begrippen_runs = Table("begrippen_runs", metadata,
     # `reconcile_schema` zet ze bij; een oude run heeft `onderzoek_id` "" en geen onderzoek.
     Column("onderzoek_id", String(32), nullable=False, server_default="", default=""),
     Column("onderzoek", _JSON, nullable=True),
-    Index("ix_begrippen_runs_manifest", "werkgebied_id", "manifest_id"))
+    Index("ix_begrippen_runs_manifest", "werkgebied_id", "manifest_id"),
+    # De laatste ronde van een werkgebied (`begrippen_run_store.laatste`), bij elk laden van het begrippenscherm.
+    Index("ix_begrippen_runs_laatste", "werkgebied_id", "gestart"))
 betekenisgroepen = Table("betekenisgroepen", metadata,
     Column("werkgebied_id", String(64), primary_key=True),
     Column("id", String(64), primary_key=True),

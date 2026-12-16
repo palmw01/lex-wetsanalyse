@@ -52,23 +52,29 @@ _BRONSTANDEN: dict[str, dict[str, str]] = {}
 
 
 async def _bronstanden(conn, ids: set[str]) -> dict[str, dict[str, str]]:
-    ontbreekt = sorted(ids - set(_BRONSTANDEN))
+    uit = {i: _BRONSTANDEN[i] for i in ids if i in _BRONSTANDEN}
+    ontbreekt = sorted(ids - set(uit))
     if ontbreekt:
         s = db.annotatie_v2_snapshots
         for rij in (await conn.execute(select(s).where(s.c.id.in_(ontbreekt)))).all():
+            uit[rij.id] = {i: n["bron_hash"] for i, n in store.nodes_van(rij.inhoud).items()}
             while len(_BRONSTANDEN) >= MAX_BRONSTANDEN:
                 del _BRONSTANDEN[next(iter(_BRONSTANDEN))]
-            _BRONSTANDEN[rij.id] = {i: n["bron_hash"] for i, n in store.nodes_van(rij.inhoud).items()}
-    return {i: _BRONSTANDEN[i] for i in ids if i in _BRONSTANDEN}
+            _BRONSTANDEN[rij.id] = uit[rij.id]
+    return uit
 
 
 async def _annotatiestaat(nodes: dict[str, dict]) -> tuple[dict[str, dict], list[dict], set[str]]:
     """De lagen en elementen, en welke `nodes` een annotatiebeurt over déze tekst bereikte."""
     async with store.leestransactie() as conn:
+        # Alleen de lagen, elementen en metingen van deze regelingen: het bereik van een meting ligt onder haar eigen
+        # bronnode, en `nodes` zijn hele regelingen, dus een meting die hier iets dekt heeft haar node in `nodes`.
         lagen = {r["bron_iri"]: dict(r) for r in
-                 (await conn.execute(select(db.annotatie_v2_lagen))).mappings().all()}
-        elementen = [e for e in await store.compacte_elementen(conn) if not is_vervangen(e)]
-        dekking = [r for r in (await conn.execute(select(db.annotatie_v2_dekking))).mappings().all()
+                 (await conn.execute(select(db.annotatie_v2_lagen))).mappings().all() if r["bron_iri"] in nodes}
+        elementen = [e for e in await store.compacte_elementen(conn, [l["id"] for l in lagen.values()])
+                     if not is_vervangen(e)]
+        dekking = [r for r in (await conn.execute(select(db.annotatie_v2_dekking).where(
+                       db.annotatie_v2_dekking.c.bron_iri.in_(sorted(nodes))))).mappings().all()
                    if any(i in nodes for i in r["inhoud"].get("bereik", []))]
         standen = await _bronstanden(conn, {r["snapshot_id"] for r in dekking})
     return lagen, elementen, _gedekt(dekking, standen, nodes)
@@ -86,8 +92,19 @@ def _gedekt(dekking: list[dict], standen: dict[str, dict[str, str]], nodes: dict
     return uit
 
 
-def _stand(bereik: set[str], lagen: dict[str, dict], elementen: list[dict], gedekt: set[str]) -> dict:
-    eigen = [e for e in elementen if e.get("eigenaar_iri") in bereik]
+def _per_eigenaar(elementen: list[dict]) -> dict[str, list[dict]]:
+    """De elementen per eigenaar: een eenheid zoekt de hare dan per node in haar bereik op, niet in alle elementen."""
+    uit: dict[str, list[dict]] = {}
+    for e in elementen:
+        uit.setdefault(e.get("eigenaar_iri") or "", []).append(e)
+    return uit
+
+
+def _eigen(bereik: set[str], per_eigenaar: dict[str, list[dict]]) -> list[dict]:
+    return [e for i in sorted(bereik) for e in per_eigenaar.get(i, [])]
+
+
+def _stand(bereik: set[str], lagen: dict[str, dict], eigen: list[dict], gedekt: set[str]) -> dict:
     te_beoordelen = sum(1 for e in eigen if e.get("lifecycle") not in AFGEHANDELD)
     eigen_lagen = [lagen[i] for i in bereik if i in lagen]
     if eigen_lagen and all(laag["status"] == "geaccordeerd" for laag in eigen_lagen):
@@ -171,6 +188,7 @@ async def eenheden(selecties: list[dict], resolve: Resolver, *, met_context: boo
     per_bwb, fouten = await bronbomen(analyse, resolve)
     alle_nodes = {i: n for snap in per_bwb.values() for i, n in store.nodes_van(snap).items()}
     lagen, elementen, gedekt = await _annotatiestaat(alle_nodes)
+    per_eigenaar = _per_eigenaar(elementen)
 
     per_iri: dict[str, dict] = {}
     samenvatting, open_punten = [], []
@@ -193,11 +211,12 @@ async def eenheden(selecties: list[dict], resolve: Resolver, *, met_context: boo
         for iri in iris:
             if iri not in per_iri:
                 bereik = {n["bron_iri"] for n in subtree(lijst, iri)}
+                eigen = _eigen(bereik, per_eigenaar)
                 per_iri[iri] = {"bron_iri": iri, "label": _label(nodes, iri),
                                 "regeling": _regeling(nodes, iri), "bwb_id": bwb_van(sel),
-                                "stand": _stand(bereik, lagen, elementen, gedekt), "selecties": [],
+                                "stand": _stand(bereik, lagen, eigen, gedekt), "selecties": [],
                                 "rol": sel["rol"], "_bereik": bereik, "_boven": _boven(nodes, iri),
-                                "_markeringen": [e for e in elementen if e.get("eigenaar_iri") in bereik]}
+                                "_markeringen": eigen}
             per_iri[iri]["selecties"].append(sel["id"])
             if sel["rol"] == "analyseren":
                 per_iri[iri]["rol"] = "analyseren"

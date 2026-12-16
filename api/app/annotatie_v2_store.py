@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from collections.abc import Iterable
 from contextlib import asynccontextmanager
 
 from fastapi import HTTPException
@@ -614,15 +615,44 @@ async def _vervang_oude_voorstellen(conn, req: Batch, current: dict, saved: list
     return uit
 
 
+#: Snapshots per id, per proces. Een snapshot-id is de hash van zijn inhoud, dus een bewaarde snapshot verandert nooit.
+_SNAPSHOTS: dict[str, dict] = {}
+MAX_SNAPSHOTS = 64
+
+
+async def _snapshots(conn, ids: set[str]) -> dict[str, dict]:
+    """De snapshots met deze id's, uit het geheugen waar dat kan. Gedeeld: niet wijzigen."""
+    uit = {i: _SNAPSHOTS[i] for i in ids if i in _SNAPSHOTS}
+    ontbreekt = sorted(ids - set(uit))
+    if ontbreekt:
+        for r in (await conn.execute(select(db.annotatie_v2_snapshots).where(
+                db.annotatie_v2_snapshots.c.id.in_(ontbreekt)))).all():
+            uit[r.id] = r.inhoud
+            while len(_SNAPSHOTS) >= MAX_SNAPSHOTS:
+                del _SNAPSHOTS[next(iter(_SNAPSHOTS))]
+            _SNAPSHOTS[r.id] = r.inhoud
+    return uit
+
+
+def leeg_cache() -> None:
+    """Voor tests."""
+    _SNAPSHOTS.clear()
+
+
 async def dekking(snapshot: dict, conn=None) -> dict:
     if conn is None:
         async with db.get_engine().connect() as connection:
             return await dekking(snapshot, connection)
-    rows = (await conn.execute(select(db.annotatie_v2_dekking))).mappings().all()
-    snapshots = {r.id: r.inhoud for r in (await conn.execute(select(db.annotatie_v2_snapshots))).all()}
     target = snapshot["doel"]["bron_iri"]
     scope = bereik_van(snapshot)
     nodes = nodes_van(snapshot)
+    # Alleen de metingen die iets over dit doel kunnen zeggen: het bereik van een meting ligt onder haar eigen bronnode
+    # (`_Ronde` toetst dat), dus een meting telt mee als haar node in de scope ligt of erboven. De rest van de tabel en
+    # de snapshots van andere regelingen blijven ongelezen.
+    relevant = sorted(scope | set(keten(nodes, target)))
+    rows = (await conn.execute(select(db.annotatie_v2_dekking).where(
+        db.annotatie_v2_dekking.c.bron_iri.in_(relevant)))).mappings().all()
+    snapshots = await _snapshots(conn, {r["snapshot_id"] for r in rows})
     covered: set[str] = set()
     complete = False
     parent_context = False
@@ -669,14 +699,17 @@ def _met_veroudering(value: dict, nodes: dict) -> dict:
     return value
 
 
-async def compacte_elementen(conn) -> list[dict]:
-    """Alle elementen zonder `ZWAAR`. Dat is het grootste deel van een element, dus op Postgres valt het al in de
-    query weg: elke leesroute over de hele tabel betaalt anders het parsen op de event loop."""
+async def compacte_elementen(conn, laag_ids: Iterable[str] | None = None) -> list[dict]:
+    """Alle elementen zonder `ZWAAR`, of die van deze lagen. `ZWAAR` is het grootste deel van een element, dus op
+    Postgres valt het al in de query weg: elke leesroute over de hele tabel betaalt anders het parsen op de event loop."""
     inhoud: ColumnElement = db.annotatie_v2_elementen.c.inhoud
     if conn.dialect.name == "postgresql":
         for veld in sorted(ZWAAR):
             inhoud = inhoud.op("-", return_type=JSONB)(literal_column(f"'{veld}'"))
-    return [compact_element(v) for v in (await conn.execute(select(inhoud))).scalars().all()]
+    vraag = select(inhoud)
+    if laag_ids is not None:
+        vraag = vraag.where(db.annotatie_v2_elementen.c.laag_id.in_(sorted(set(laag_ids))))
+    return [compact_element(v) for v in (await conn.execute(vraag)).scalars().all()]
 
 
 #: Wat de complete graaf uit het spoor van een element nodig heeft (`samenhang.markeringen`): wie besliste en of er twijfel
@@ -1207,8 +1240,12 @@ async def overzicht(actor: str | None, bwb_id: str, limit: int, offset: int) -> 
     from collections import Counter
     async with leestransactie() as conn:
         layers = await _lagen(conn)
-        elements = (await conn.execute(select(db.annotatie_v2_elementen.c.inhoud))).scalars().all()
-        snapshots = {r.id: r.inhoud for r in (await conn.execute(select(db.annotatie_v2_snapshots))).all()}
+        # Zonder het zware spoor (`compacte_elementen`), één keer per laag gegroepeerd; de snapshots alleen die van een
+        # laag, uit het geheugen waar dat kan (een snapshot-id is een inhoudshash).
+        per_laag: dict[str, list[dict]] = {}
+        for e in await compacte_elementen(conn):
+            per_laag.setdefault(e["laag_id"], []).append(e)
+        snapshots = await _snapshots(conn, {l["snapshot_id"] for l in layers.values()})
         results = []
         for layer in sorted(layers.values(), key=lambda l: l["updated"], reverse=True):
             snapshot = snapshots[layer["snapshot_id"]]
@@ -1220,7 +1257,7 @@ async def overzicht(actor: str | None, bwb_id: str, limit: int, offset: int) -> 
             law = node.get("bwb_id") or snapshot.get("bwb_id") or snapshot["doel"].get("bwb_id", "")
             if bwb_id and law != bwb_id:
                 continue
-            local = [e for e in elements if e["laag_id"] == layer["id"]]
+            local = per_laag.get(layer["id"], [])
             if actor and not any(e.get("aangemaakt_door") == actor or
                 any(b.get("actor") == actor for b in e.get("beslissingen", [])) for e in local):
                 continue

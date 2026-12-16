@@ -149,6 +149,9 @@ async def test_lees_bron_haalt_per_toestand_een_keer_op_ook_tegelijk(bron):
     assert bron.bronbomen == ["BWBR0004770"], "een andere bepaling in dezelfde regeling: dezelfde boom"
     bron.toestand["BWBR0004770"] = "http://wetten.overheid.nl/id/BWBR0004770/2027-01-01/0"
     await graaf.lees_bron({"bron_iri": A9})
+    assert bron.bronbomen == ["BWBR0004770"], "de toestand zelf onthoudt een leesroute even (TOESTAND_TTL_S)"
+    graaf._TOESTAND.clear()   # zoals na TOESTAND_TTL_S
+    await graaf.lees_bron({"bron_iri": A9})
     assert bron.bronbomen == ["BWBR0004770"] * 2, "een nieuwe toestand: opnieuw"
 
 
@@ -168,8 +171,23 @@ async def test_met_een_inhoudshash_verloopt_niets_en_telt_alleen_de_inhoud(bron,
     await graaf.lees_bron({"bron_iri": A9})
     assert bron.bronbomen == ["BWBR0004770"], "zelfde inhoud: geen nieuwe query"
     bron.inhoud["BWBR0004770"] = "b" * 64
+    graaf._TOESTAND.clear()   # zoals na TOESTAND_TTL_S
     await graaf.lees_bron({"bron_iri": A9})
     assert bron.bronbomen == ["BWBR0004770"] * 2, "andere inhoud, zelfde toestand: opnieuw"
+
+
+async def test_de_toestand_blijft_even_bewaard_en_verloopt(bron, monkeypatch):
+    """Een scherm vraagt per regeling een paar keer de bronboom: de toestand komt dan één keer uit de graaf, tot
+    `TOESTAND_TTL_S` voorbij is."""
+    sparql = []
+    echt = graaf.sparql_select
+    monkeypatch.setattr(graaf, "sparql_select", lambda c, q: sparql.append(q) or echt(c, q))
+    await graaf.lees_bron({"bron_iri": A9})
+    await graaf.lees_rijen("BWBR0004770")
+    assert len(sparql) == 1
+    monkeypatch.setattr(graaf, "TOESTAND_TTL_S", 0)
+    await graaf.lees_bron({"bron_iri": A9})
+    assert len(sparql) == 2
 
 
 async def test_lees_bron_weigert_wat_er_niet_is(bron):
@@ -439,6 +457,7 @@ async def test_lees_rijen_haalt_de_bronrijen_per_stand_een_keer_op(bron):
     assert await graaf.lees_rijen("BWBR0004770") == ["BWBR0004770"]
     assert bron.bronbomen == ["BWBR0004770"]
     bron.toestand["BWBR0004770"] = "http://wetten.overheid.nl/id/BWBR0004770/2026-12-01/0"
+    graaf._TOESTAND.clear()   # zoals na TOESTAND_TTL_S
     await graaf.lees_rijen("BWBR0004770")
     assert bron.bronbomen == ["BWBR0004770", "BWBR0004770"], "een nieuwe stand haalt opnieuw op"
     with pytest.raises(BronFout):

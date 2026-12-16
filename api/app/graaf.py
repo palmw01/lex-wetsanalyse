@@ -150,6 +150,29 @@ async def _structuur(bwb: str, toestand: str) -> dict:
         return deel
 
 
+#: Hoe lang een leesroute de toestand van een regeling onthoudt. Elk scherm van een werkgebied vraagt per regeling een paar
+#: keer de bronboom (inventaris, dekking, herbeoordeling, de laatste ronde); zonder dit kostte elke keer een SPARQL-vraag
+#: en een nieuwe verbinding. Een herimport is na hoogstens zoveel seconden zichtbaar; de bronboom zelf blijft per stand
+#: bewaard (`_structuur`).
+TOESTAND_TTL_S = 20.0
+_TOESTAND: dict[str, tuple[float, list[dict]]] = {}
+
+
+async def _toestand(bwb: str) -> list[dict]:
+    """De toestandsrijen van één regeling, kort onthouden (`TOESTAND_TTL_S`). Leeg als de graaf haar niet kent."""
+    nu = time.monotonic()
+    bewaard = _TOESTAND.get(bwb)
+    if bewaard and nu - bewaard[0] < TOESTAND_TTL_S:
+        return bewaard[1]
+    async with httpx.AsyncClient(timeout=30) as client:
+        rijen = [r for r in await sparql_select(client, _toestanden_query([bwb])) if r.get("bwbId") == bwb]
+    if rijen:
+        if len(_TOESTAND) >= 256:
+            _TOESTAND.clear()
+        _TOESTAND[bwb] = (nu, rijen)
+    return rijen
+
+
 def _snapshot_en_nodes(rijen: list[dict], bwb: str) -> tuple[dict, dict]:
     snapshot = snapshot_uit(rijen, bwb, {})
     return snapshot, store.nodes_van(snapshot)
@@ -161,8 +184,7 @@ async def lees_rijen(bwb: str) -> list[dict]:
     werkplek na elke annotatiewijziging opnieuw vraagt. Gedeeld: niet wijzigen. Een schrijfroute hoort hier niet."""
     if not _BWB.match(bwb):
         raise BronFout("Ongeldig BWB-id")
-    async with httpx.AsyncClient(timeout=30) as client:
-        rijen = [r for r in await sparql_select(client, _toestanden_query([bwb])) if r.get("bwbId") == bwb]
+    rijen = await _toestand(bwb)
     if not rijen:
         raise BronFout("Regeling niet gevonden in de brongraaf")
     return (await _structuur(bwb, stand_van(rijen[0])))["rijen"]
@@ -177,8 +199,7 @@ async def lees_bron(doel: dict) -> dict:
     bwb = bwb_van(doel)
     if not _BWB.match(bwb):
         raise BronFout("Ongeldig BWB-id")
-    async with httpx.AsyncClient(timeout=30) as client:
-        rijen = [r for r in await sparql_select(client, _toestanden_query([bwb])) if r.get("bwbId") == bwb]
+    rijen = await _toestand(bwb)
     if not rijen:
         raise BronFout("Regeling niet gevonden in de brongraaf")
     deel = await _structuur(bwb, stand_van(rijen[0]))
@@ -464,6 +485,7 @@ def leeg_cache() -> None:
     """Voor tests en na een bewuste herimport."""
     _CACHE.clear()
     _STRUCTUUR.clear()
+    _TOESTAND.clear()
     _WETTEKST.clear()
     _SLOTEN.clear()     # een slot hoort bij de event loop waarin hij werd gebruikt
 

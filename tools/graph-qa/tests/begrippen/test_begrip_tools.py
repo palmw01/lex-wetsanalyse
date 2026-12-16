@@ -116,7 +116,11 @@ def test_zoekterm_en_status_uit_de_vraag():
     assert zoekterm_uit("staat termijn als begrip vastgelegd?") == "termijn"
     assert zoekterm_uit("welke begrippen zijn er over 'uitstel van betaling'?") == "uitstel van betaling"
     assert zoekterm_uit("welke begrippen hebben we?") == ""
-    assert zoekfilters({"question": "welke begrippen zijn al geaccordeerd?"}) == {"limit": 25, "status": ["geaccordeerd"]}
+    # Gevalideerd is de trede boven geaccordeerd: wie naar de geaccordeerde vraagt, krijgt die ook (plan-statussen).
+    assert zoekfilters({"question": "welke begrippen zijn al geaccordeerd?"}) == \
+        {"limit": 25, "status": ["geaccordeerd", "gevalideerd"]}
+    assert zoekfilters({"question": "welke begrippen zijn nog te doen?"}) == {"limit": 25, "status": ["te_doen"]}
+    assert zoekfilters({"question": "welke begrippen zijn nog niet geaccordeerd?"})["status"] == ["te_doen"]
 
 
 # --- de query tegen de projectie -----------------------------------------------------------------
@@ -232,21 +236,31 @@ def test_status_telt_zoals_de_api_hem_nu_kent():
     assert out["resultaten"][0]["vervangen_door"] == {"begrip_id": "b9", "naam": "Termijn"}
 
 
-def test_een_te_herbeoordelen_begrip_draagt_dat_mee():
-    port = Port([rij("b1", "Termijn", status="geaccordeerd", herbeoordelen=2), rij("b2", "Uitstel", herbeoordelen=0)])
+def test_een_te_herbeoordelen_begrip_is_te_doen_met_de_reden():
+    """Eén status per object (plan-statussen): herbeoordelen zit in de stand van de api, met de reden in `te_doen`."""
+    her = {"status": "te_doen", "reden": "Herbeoordelen: 2 dragende passages gewijzigd."}
+    port = Port([rij("b1", "Termijn", status="geaccordeerd", herbeoordelen=2, stand=her), rij("b2", "Uitstel")])
     out = json.loads(dispatch_begrip("search_begrippen", {}, graaf([("b1", WG), ("b2", WG)], {}), port))
     per = {r["id"]: r for r in out["resultaten"]}
-    assert per["b1"]["herbeoordelen"] == 2 and "herbeoordelen" not in per["b2"]
+    assert per["b1"]["status"] == "te_doen" and per["b1"]["te_doen"].startswith("Herbeoordelen")
+    assert "herbeoordelen" not in per["b1"]
     from agent.prompts import SYSTEM_PROMPT
-    assert "`herbeoordelen`" in SYSTEM_PROMPT, "de prompt zegt Lex wat hij ermee doet"
+    assert "`te_doen`" in SYSTEM_PROMPT, "de prompt zegt Lex wat hij ermee doet"
+    # Het filter op te doen vindt het geaccordeerde begrip dat herbeoordeeld moet worden.
+    out = json.loads(dispatch_begrip("search_begrippen", {"status": ["te_doen"]}, graaf([("b1", WG), ("b2", WG)], {}), port))
+    assert {r["id"] for r in out["resultaten"]} == {"b1", "b2"}
 
 
-def test_een_gevalideerd_begrip_draagt_dat_mee():
-    """Gevalideerd is een stempel op een geaccordeerd begrip (G6), geen status: de rij noemt het, anders niets."""
-    port = Port([rij("b1", "Termijn", status="geaccordeerd", gevalideerd=True), rij("b2", "Uitstel", gevalideerd=False)])
+def test_een_gevalideerd_begrip_heeft_die_ene_status():
+    """Gevalideerd is de hoogste trede (plan-statussen): de rij zegt het met de status, niet met een vlag ernaast."""
+    port = Port([rij("b1", "Termijn", status="geaccordeerd", gevalideerd=True, stand={"status": "gevalideerd", "reden": ""}),
+                 rij("b2", "Uitstel", status="geaccordeerd")])
     out = json.loads(dispatch_begrip("search_begrippen", {}, graaf([("b1", WG), ("b2", WG)], {}), port))
     per = {r["id"]: r for r in out["resultaten"]}
-    assert per["b1"]["gevalideerd"] is True and "gevalideerd" not in per["b2"]
+    assert per["b1"]["status"] == "gevalideerd" and per["b2"]["status"] == "geaccordeerd"
+    assert "gevalideerd" not in per["b1"]
+    out = json.loads(dispatch_begrip("search_begrippen", {"status": ["gevalideerd"]}, graaf([("b1", WG), ("b2", WG)], {}), port))
+    assert [r["id"] for r in out["resultaten"]] == ["b1"]
 
 
 def test_een_achterlopende_projectie_is_onvolledig():
@@ -291,7 +305,9 @@ def test_get_begrip_compact_en_geen_bron():
 def test_contract_met_de_api():
     bron = (API / "begrip_contracts.py").read_text(encoding="utf-8")
     status = re.search(r"class BegripStatus\(str, Enum\):(.*?)\n\n", bron, re.S).group(1)
-    assert set(re.findall(r'= "(\w+)"', status)) == set(STATUSSEN)
+    # De graaf kent de opgeslagen status: het filter van de tool (de ene status) zet zich daarop om.
+    from agent.tools.begrip_tools import _OPGESLAGEN
+    assert set(re.findall(r'= "(\w+)"', status)) == {o for s in STATUSSEN for o in _OPGESLAGEN[s]}
     verificatie = re.search(r"class BegripVerificatie\(BaseModel\):(.*?)(\n\n\n|\Z)", bron, re.S).group(1)
     assert f"max_length={MAX_KANDIDATEN}" in verificatie
     gesprek = (API / "gesprek_contracts.py").read_text(encoding="utf-8")

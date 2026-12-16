@@ -67,6 +67,7 @@ def regels_in_trace(trace: Trace) -> dict[str, VastgelegdeRegel]:
                     uit[r["id"]] = VastgelegdeRegel(
                         id=r["id"], werkgebied_id=r.get("werkgebied_id", ""), werkgebied=r.get("werkgebied", ""),
                         naam=r.get("naam", ""), uitvoer=r.get("uitvoer", ""), status=r.get("regel_status", ""),
+                        te_doen=r.get("te_doen", ""), beleidsregel=bool(r.get("beleidsregel")),
                         soort=r.get("soort", ""), **_opvolging_van(r))
         elif naam == "get_regel" and (r := _data(tekst)).get("id"):
             vorig = uit.get(r["id"])
@@ -74,7 +75,8 @@ def regels_in_trace(trace: Trace) -> dict[str, VastgelegdeRegel]:
             uit[r["id"]] = VastgelegdeRegel(
                 id=r["id"], werkgebied_id=r.get("werkgebied_id", ""),
                 werkgebied=(vorig.werkgebied if vorig else ""), naam=r.get("naam", ""), uitvoer=r.get("uitvoer", ""),
-                status=r.get("regel_status", ""), soort=r.get("soort", ""),
+                status=r.get("regel_status", ""), te_doen=r.get("te_doen", ""),
+                beleidsregel=bool(r.get("beleidsregel")), soort=r.get("soort", ""),
                 gevallen=[{"label": g.get("geval", ""), "tekst": g.get("tekst", "")} for g in tekst_]
                 if isinstance(tekst_, list) else ([{"label": "", "tekst": tekst_}] if tekst_ else []),
                 dragers=_ontdubbeld(r.get("dragers") or []),

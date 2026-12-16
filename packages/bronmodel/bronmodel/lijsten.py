@@ -86,7 +86,7 @@ class RijLabel(BaseModel):
     """Een label bij een rij: een JAS-klasse (de kleur komt uit `frontend/lib/jas.ts`) of een status."""
 
     klasse: str = ""
-    toon: Literal["groen", "geel", "rood", "neutraal", "lint"] = "neutraal"
+    toon: Literal["groen", "geel", "rood", "neutraal", "lint", "gevalideerd"] = "neutraal"
     tekst: str = ""
 
 

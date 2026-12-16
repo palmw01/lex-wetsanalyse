@@ -20,6 +20,7 @@ from typing import Any
 
 from bronmodel.definities import term_vindplaats
 
+from .. import stand
 from ..graph.queries import _lit, een_van_predicaten
 from ..graph.results import parse_select
 from .annotatie_tools import ANNOTATIE_TOOL_NAMEN, _d, schema, uitkomsten, vindplaats_label
@@ -30,8 +31,11 @@ from .regel_tools import REGEL_TOOL_NAMEN  # noqa: E402  (afgeleide duiding, net
 from .scenario_tools import SCENARIO_TOOL_NAMEN  # noqa: E402  (een scenario is een analyse-uitkomst)
 AFGELEIDE_TOOL_NAMEN = ANNOTATIE_TOOL_NAMEN | BEGRIP_TOOL_NAMEN | REGEL_TOOL_NAMEN | SCENARIO_TOOL_NAMEN
 
-STATUSSEN = ("concept", "geaccordeerd", "vervangen")
-STATUS_VOLGORDE = {"geaccordeerd": 0, "concept": 1, "vervangen": 2}
+STATUSSEN = stand.PER_SOORT["begrip"]
+STATUS_VOLGORDE = {"gevalideerd": 0, "geaccordeerd": 0, "te_doen": 1, "vervangen": 2}
+#: Welke opgeslagen statussen een status kan hebben: de voorselectie in de graaf (de api beslist daarna).
+_OPGESLAGEN = {"te_doen": ("concept", "geaccordeerd"), "geaccordeerd": ("geaccordeerd",),
+               "gevalideerd": ("geaccordeerd",), "vervangen": ("vervangen",)}
 #: Zoveel kandidaten laat de api hoogstens per keer bevestigen (`BegripVerificatie.ids`).
 MAX_KANDIDATEN = 50
 
@@ -44,7 +48,8 @@ SKOS = "http://www.w3.org/2004/02/skos/core#"
 ZOEKVELDEN = (f"{SKOS}prefLabel", f"{SKOS}altLabel", f"{SKOS}definition")
 
 TOELICHTING = ("Begrippen zijn analyse-uitkomsten van juristen binnen een werkgebied, geen wettelijke "
-               "definities. Noem bij elk begrip de status en het werkgebied; citeer wettekst alleen nadat "
+               "definities. Noem bij elk begrip de status (te doen, geaccordeerd, gevalideerd, vervangen) en het werkgebied; bij "
+               "te doen zegt `te_doen` wat er nog moet. Citeer wettekst alleen nadat "
                "je de bepaling met een brontool hebt opgehaald.")
 
 S = {"type": "string"}
@@ -52,16 +57,15 @@ S = {"type": "string"}
 BEGRIP_TOOLS = [
     schema("search_begrippen", "Zoek begrippen die juristen in werkgebieden vastlegden (activiteit 3): "
            "op naam, alternatieve term of definitie, over alle werkgebieden, het werkgebied van het gesprek "
-           "eerst. Een begrip is een analyse-uitkomst met een status (concept, geaccordeerd, vervangen), "
+           "eerst. Een begrip is een analyse-uitkomst met één status (te doen, geaccordeerd, gevalideerd, vervangen), "
            "geen wettelijke definitie – daarvoor is zoek_definitie. Zonder zoekterm: alle begrippen "
            "(eventueel per status of werkgebied). Onvolledig is geen bewijs dat een begrip ontbreekt, en nul treffers ook niet: zeg dan 'ik vond er "
            "geen', niet dat ze er niet zijn. "
-           "GEEFT TERUG: status en volledig, dan per begrip id, naam, status, werkgebied, definitie (ingekort), "
+           "GEEFT TERUG: status en volledig, dan per begrip id, naam, status (bij te doen met te_doen: wat er nog moet), werkgebied, definitie (ingekort), "
            "alternatieve termen, aantal dragende passages en bij een vervangen begrip de opvolger. Gebruik "
            "get_begrip voor de passages en relaties van één begrip.",
            {"zoekterm": _d(S, "Woord of woorden uit naam, alternatieve term of definitie; leeg = alles."),
-            "status": {"type": "array", "items": {"type": "string", "enum": list(STATUSSEN)}, "maxItems": 3,
-                       "description": "Alleen deze statussen (meerdere = of)."},
+            "status": stand.filter_schema("begrip"),
             "werkgebied_id": _d(S, "Alleen begrippen uit dit werkgebied (id of naam), plus de generieke begrippen. "
                                    "Laat leeg voor alle werkgebieden: het werkgebied van het gesprek staat dan vooraan."),
             "limit": {"type": "integer", "minimum": 1, "maximum": MAX_KANDIDATEN,
@@ -186,7 +190,7 @@ def _kort(tekst: str, n: int = 400) -> str:
 
 
 def _rij(r: dict[str, Any]) -> dict[str, Any]:
-    uit = {"id": r["id"], "naam": r.get("naam", ""), "status": r.get("status", ""),
+    uit = {"id": r["id"], "naam": r.get("naam", ""), **stand.velden(r),
            "werkgebied": r.get("werkgebied_naam", ""), "werkgebied_id": r.get("werkgebied_id") or ""}
     if r.get("kader") == GENERIEK:
         uit["generiek"] = True
@@ -200,13 +204,8 @@ def _rij(r: dict[str, Any]) -> dict[str, Any]:
     # sjabloon laat een begrip met 0 weg: `sjablonen/begrip._vastgelegd`).
     if isinstance(r.get("aantal_dragend"), int):
         uit["aantal_dragend"] = r["aantal_dragend"]
-    # Geaccordeerd, maar een dragende passage veranderde sindsdien: Lex zegt het (prompt, TOOLKEUZE 7).
-    if r.get("herbeoordelen"):
-        uit["herbeoordelen"] = r["herbeoordelen"]
-    # Gevalideerd is een stempel op een geaccordeerd begrip (G6), geen status: Lex noemt het, zodat de jurist ziet dat
-    # het begrip ook getoetst is.
-    if r.get("gevalideerd"):
-        uit["gevalideerd"] = True
+    # Herbeoordelen en gevalideerd zitten in de ene status van de api (plan-statussen): een geaccordeerd begrip waarvan
+    # een dragende passage veranderde is *te doen*, met de reden in `te_doen`.
     if r.get("vervangen_door"):
         uit["vervangen_door"] = r["vervangen_door"]
     return uit
@@ -229,7 +228,9 @@ def zoek(args: dict[str, Any], graph, port) -> dict[str, Any]:
     wg, limit = str(args.get("werkgebied_id") or ""), int(args.get("limit") or 25)
     eerst = getattr(port, "werkgebied_id", "") or ""
     try:
-        kandidaten = parse_select(graph.sparql(q_begrippen(zoekterm, statussen, wg, MAX_KANDIDATEN)))
+        # De graaf kent de opgeslagen status: hij selecteert voor, de api beslist over de ene status.
+        opgeslagen = list(dict.fromkeys(o for s in statussen for o in _OPGESLAGEN.get(s, ())))
+        kandidaten = parse_select(graph.sparql(q_begrippen(zoekterm, opgeslagen, wg, MAX_KANDIDATEN)))
         register = {r["wid"]: r["hash"] for r in parse_select(graph.sparql(Q_REGISTER))}
     except Exception:  # noqa: BLE001 – een haperende graaf is een onvolledig antwoord, geen leeg
         return {"status": "unavailable", "volledig": False, "reden": "graaf_onbereikbaar"}
@@ -242,10 +243,10 @@ def zoek(args: dict[str, Any], graph, port) -> dict[str, Any]:
     # De api is de waarheid: wat er niet meer is valt af, en status en werkgebied gelden zoals ze nu zijn.
     gewenst = normaal(wg)
     rijen = [r for r in (bevestigd.get("begrippen") or {}).values() if isinstance(r, dict)
-             and (not statussen or r.get("status") in statussen)
+             and stand.past(r, statussen)
              and (not wg or r.get("werkgebied_id") in (wg, None) or normaal(r.get("werkgebied_naam", "")) == gewenst)]
     rijen.sort(key=lambda r: (treffer(zoekterm, r), bool(eerst) and r.get("werkgebied_id") != eerst,
-                              STATUS_VOLGORDE.get(r.get("status", ""), 9), normaal(r.get("naam", "")), r["id"]))
+                              STATUS_VOLGORDE.get(stand.van(r)["status"], 9), normaal(r.get("naam", "")), r["id"]))
     achter = sorted(wid for wid, v in (bevestigd.get("werkgebieden") or {}).items()
                     if (v or {}).get("projectie_hash") and v["projectie_hash"] != register.get(wid))
     volledig = not te_veel and not achter and len(rijen) <= limit
@@ -286,7 +287,7 @@ def compact_begrip(result: dict[str, Any]) -> dict[str, Any]:
     b, wg = result.get("begrip") or {}, result.get("werkgebied") or {}
     i = b.get("inhoud") or {}
     velden = ("naam", "alternatieve_termen", "definitie", "definitie_herkomst", "definitie_door", "context", "uitleg")
-    uit: dict[str, Any] = {"status": "ok", "volledig": True, "id": b.get("id", ""), "begrip_status": b.get("status", ""),
+    uit: dict[str, Any] = {"status": "ok", "volledig": True, "id": b.get("id", ""), **{("begrip_status" if k == "status" else k): v for k, v in stand.velden(b).items()},
                            "revisie": b.get("revisie"), "werkgebied": wg.get("naam", ""), "werkgebied_id": wg.get("id", ""),
                            **({"generiek": True, "gebruikt_in": [g.get("naam", "") for g in b.get("gebruik") or []]}
                               if b.get("kader") == GENERIEK else {}),
@@ -318,7 +319,7 @@ def dispatch_begrip(name: str, args: dict[str, Any], graph, port) -> str:
             if type(value) is not int or not 1 <= value <= MAX_KANDIDATEN:
                 raise ValueError("Ongeldige limit")
         elif key == "status":
-            if not isinstance(value, list) or len(value) > 3 or set(value) - set(STATUSSEN):
+            if not stand.geldig(value, "begrip"):
                 raise ValueError("Onbekende status")
         elif not isinstance(value, str) or len(value) > 200:
             raise ValueError(f"Ongeldige waarde voor {key}")

@@ -24,8 +24,10 @@ from ..tools.begrip_tools import STATUSSEN, dispatch_begrip
 
 LIMIET = 25
 
-_STATUS = {"geaccordeerd": re.compile(r"\bgeaccordeerd\w*\b|\baccordeerd\w*\b"),
-           "concept": re.compile(r"\bconcept(en)?\b"),
+# De woorden van de vraag naar de ene status (`agent/stand.py`): "welke begrippen zijn nog te doen?" is `te_doen`.
+_STATUS = {"te_doen": re.compile(r"\bte doen\b|\bnog niet geaccordeerd\b|\bconcept(en)?\b|\bherbeoordel\w*\b"),
+           "geaccordeerd": re.compile(r"(?<!niet )\bgeaccordeerd\w*\b|(?<!niet )\baccordeerd\w*\b"),
+           "gevalideerd": re.compile(r"\bgevalideerd\w*\b"),
            "vervangen": re.compile(r"\bvervangen\b")}
 _AANHALING = re.compile(r"[\"“”'‘’]([^\"“”'‘’]{2,80})[\"“”'‘’]")
 _HET_BEGRIP = re.compile(r"\bhet begrip\s+([\w\-]+(?:\s+[\w\-]+){0,2}?)(?=\s+(?:in|uit|van|als|met|dat|die|al|nog|wel|"
@@ -58,6 +60,9 @@ def zoekfilters(state: State) -> dict[str, Any]:
     if term := zoekterm_uit(_vraag(state)):
         filters["zoekterm"] = term
     statussen = [s for s in STATUSSEN if _STATUS[s].search(q)]
+    # Gevalideerd is de trede boven geaccordeerd: wie naar de geaccordeerde begrippen vraagt, bedoelt die ook.
+    if "geaccordeerd" in statussen and "gevalideerd" not in statussen:
+        statussen.append("gevalideerd")
     if statussen:
         filters["status"] = statussen
     return filters

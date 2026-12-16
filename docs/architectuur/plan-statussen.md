@@ -106,6 +106,15 @@ Regels voor het tonen:
   *Annotatie accorderen*, *afgewezen* (markering), *Juist* en *Nagekeken door Lex*. De reden van *Te doen* staat op een
   rij zonder gele regel als tooltip op het label. De deelvraag zelf (voorgesteld, actief, afgewezen) houdt haar eigen
   levensloop: die toont het scherm als voorstel van Lex, niet als status.
+- **PR 3** (16 dec 2026), het gesprek: `agent/stand.py` in graph-qa (de woorden en de sets van de api, kruistest
+  `tests/werkgebied/test_stand.py`). `search_begrippen`, `get_begrip`, `search_regels`, `get_regel` en `get_scenario`
+  geven de ene status (`status`, `regel_status`, `scenario_status`) met `te_doen` als reden; *herbeoordelen* en
+  *gevalideerd* zijn geen losse velden meer, *beleidsregel* is een kenmerk. Het filter `status` van de zoektools is de
+  ene status; bij de begrippen zet de tool hem om naar de opgeslagen status voor de voorselectie in de graaf, en beslist
+  de api. De vraag "welke begrippen zijn nog te doen?" komt uit bij `te_doen`; "geaccordeerd" neemt gevalideerd mee.
+  Het antwoordblok (`bronmodel.antwoord`, `Antwoord.tsx`) toont één `StandLabel`; een ouder bericht vertaalt
+  `standUitAntwoord`. De lijst van de regels (`/regels`) heeft het woord en de toon van de werkplek. De schrijfwijze van
+  Lex (promptblok en richtlijn §13) noemt de woorden. Meting: zie het meetlogboek.
 - **Gevalideerd** heeft de bestaande eigen toon (groen gevuld), in api en webapp gelijk (`TOON`, drift-test).
 
 ## Volgorde van bouwen

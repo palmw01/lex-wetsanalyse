@@ -17,6 +17,7 @@ from typing import Any
 from bronmodel.connectors import CONNECTORS
 from bronmodel.lijsten import Kenmerk, Lijst, LijstRij, RijDoel, RijLabel, eenheid_bij, soort
 
+from . import stand
 from .graph import queries
 from .graph.results import parse_select
 from .resultaat import passend, resultaat
@@ -108,7 +109,9 @@ def _regels(b, state) -> tuple[list[Kenmerk], list[LijstRij], str]:
     regels = draai(lees, loop=b.loop, schrijf=lambda _e: None)
     rijen = [LijstRij(
         id=r["id"], titel=r.get("naam") or r.get("uitvoer") or r["id"], sub=r.get("uitvoer") or "",
-        waarden={k: v for k, v in {"status": r.get("status") or "", "werkgebied": r.get("werkgebied_naam") or "",
+        # De ene status van de api, in het woord en de toon van de werkplek (plan-statussen); niet de opgeslagen status.
+        label=RijLabel(toon=stand.TOON[stand.van(r)["status"]], tekst=stand.LABEL[stand.van(r)["status"]].capitalize()),
+        waarden={k: v for k, v in {"status": stand.LABEL[stand.van(r)["status"]], "werkgebied": r.get("werkgebied_naam") or "",
                                     "gevallen": int(r.get("gevallen") or 0),
                                     "gewijzigd": _datum(r.get("gewijzigd") or "")}.items() if v != ""},
         doel=RijDoel(soort="werkgebied", id=r["werkgebied_id"]) if r.get("werkgebied_id") else None) for r in regels]

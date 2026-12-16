@@ -41,7 +41,7 @@ export const LIJST_COMMANDOS: readonly LijstCommando[] = [
 export const LIJST_ACTIES = LIJST_COMMANDOS.map((c) => c.naam);
 
 export interface Kenmerk { sleutel: string; label: string }
-type LabelToon = "groen" | "geel" | "rood" | "neutraal" | "lint";
+type LabelToon = "groen" | "geel" | "rood" | "neutraal" | "lint" | "gevalideerd";
 /** @public Gelezen door een drift-test buiten de frontend. */
 export interface RijLabel { klasse?: string; toon: LabelToon; tekst: string }
 /** @public Gelezen door een drift-test buiten de frontend. */
@@ -59,7 +59,7 @@ export interface Lijst {
   graaf?: "kennisgraaf";
 }
 
-const TONEN: readonly LabelToon[] = ["groen", "geel", "rood", "neutraal", "lint"];
+const TONEN: readonly LabelToon[] = ["groen", "geel", "rood", "neutraal", "lint", "gevalideerd"];
 const isTekst = (x: unknown): x is string => typeof x === "string";
 const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 

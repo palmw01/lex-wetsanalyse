@@ -14,11 +14,12 @@ import json
 import re
 from typing import Any
 
+from .. import stand
 from .annotatie_tools import _d, schema
 
 SCENARIO_TOOL_NAMEN = frozenset({"get_scenario"})
 TOELICHTING = ("Een juridisch scenario is een analyse-uitkomst van juristen binnen een werkgebied, geen wettekst. Noem de "
-               "status; een concept is nog niet beoordeeld. Een rechtsbetrekking 'nog niet geanalyseerd' is vrije tekst van "
+               "status (te doen, geaccordeerd, gevalideerd); bij te doen zegt `te_doen` wat er nog moet. Een rechtsbetrekking 'nog niet geanalyseerd' is vrije tekst van "
                "de jurist. Citeer de wettekst pas nadat je de bepaling met een brontool hebt opgehaald.")
 #: Een kort id (S01, S2): dan zoekt de tool het scenario in de lijst van het werkgebied.
 _SID = re.compile(r"^[Ss]0*(\d{1,4})$")
@@ -87,12 +88,17 @@ def _stap(x: dict[str, Any]) -> dict[str, Any]:
     return uit
 
 
+def _status(s: dict[str, Any]) -> dict[str, Any]:
+    v = stand.velden(s)
+    return {"scenario_status": v["status"], **({"te_doen": v["te_doen"]} if "te_doen" in v else {})}
+
+
 def compact_scenario(s: dict[str, Any]) -> dict[str, Any]:
     i = s.get("inhoud") or {}
     stappen = i.get("stappen") or []
     uit: dict[str, Any] = {
         "status": "ok", "volledig": len(stappen) <= MAX_STAPPEN, "id": s.get("id", ""), "sid": s.get("sid", ""),
-        "naam": s.get("naam", ""), "scenario_status": s.get("status", ""), "revisie": s.get("revisie"),
+        "naam": s.get("naam", ""), **_status(s), "revisie": s.get("revisie"),
         "happy": bool(s.get("happy")), "werkgebied_id": s.get("werkgebied_id", ""),
         "rechtssubject": {k: v for k, v in (i.get("rechtssubject") or {}).items() if v},
         "stappen": [_stap(x) for x in stappen[:MAX_STAPPEN]], "toelichting": TOELICHTING}

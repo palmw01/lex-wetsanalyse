@@ -47,17 +47,25 @@ class Definitie(BaseModel):
     gebruikt: list["Definitie"] = Field(default_factory=list)
 
 
+def statuswoord(status: str) -> str:
+    """De ene status als woord in de tekst van een antwoord (plan-statussen): `te_doen` is *te doen*."""
+    return status.replace("_", " ")
+
+
 class VastgelegdBegrip(BaseModel):
-    """Een analyse-uitkomst met een status, geen wettelijke definitie en dus geen vindplaats."""
+    """Een analyse-uitkomst met één status, geen wettelijke definitie en dus geen vindplaats."""
 
     id: str
     naam: str
+    #: De ene status van de api (plan-statussen, 16 dec 2026): te_doen, geaccordeerd, gevalideerd of vervangen.
     status: str
+    #: Bij te doen: wat er nog moet (de reden van de api).
+    te_doen: str = ""
     definitie: str = ""
     werkgebied: str = ""
     werkgebied_id: str = ""
+    #: Van vóór de ene status: een ouder bericht droeg herbeoordelen en gevalideerd los. Een nieuw antwoord zet ze niet.
     herbeoordelen: bool = False
-    #: Gevalideerd is een stempel op een geaccordeerd begrip, geen eigen status (G6, K1): met een naspeling of review.
     gevalideerd: bool = False
     #: Een generiek begrip staat boven de werkgebieden (ADR-006): geen werkgebied, wel dit kenmerk.
     generiek: bool = False
@@ -117,7 +125,11 @@ class VastgelegdeRegel(BaseModel):
     werkgebied: str = ""
     naam: str
     uitvoer: str = ""
+    #: De ene status van de api (plan-statussen): te_doen, geaccordeerd, gevalideerd, afgewezen of vervangen.
     status: str
+    te_doen: str = ""
+    #: Geaccordeerd als beleidsregel: een kenmerk, geen eigen status.
+    beleidsregel: bool = False
     soort: str = ""
     gevallen: list[dict[str, str]] = Field(default_factory=list)       # [{label, tekst}], de afgeleide regeltekst
     dragers: list[RegelDrager] = Field(default_factory=list)
@@ -519,7 +531,7 @@ def _definitie_tekst(d: Definitie) -> str:
 
 def _regel_tekst(r: VastgelegdeRegel) -> str:
     """Een regel als lijst, nooit als tabel: naam en status, de opvolging, de gevallen en waarop ze rust."""
-    kop = f"- **{r.naam or r.uitvoer or r.id}** ({r.status}" + (f", werkgebied {r.werkgebied}" if r.werkgebied else "") + ")"
+    kop = f"- **{r.naam or r.uitvoer or r.id}** ({statuswoord(r.status)}" + (f", werkgebied {r.werkgebied}" if r.werkgebied else "") + ")"
     regels = [kop]
     if r.vervangen_door:
         regels.append(f"  - vervangen door {r.vervangen_door.naam or r.vervangen_door.id}")
@@ -574,7 +586,7 @@ def _blok_tekst(b: BaseModel) -> str:
             _definitie_tekst(d) for d in b.items)
     if isinstance(b, Begrippen):
         return "\n".join(
-            f"- **{x.naam}** ({x.status}{', gevalideerd' if x.gevalideerd else ''}{', generiek' if x.generiek else ', ' + x.werkgebied if x.werkgebied else ''})" + (f": {x.definitie}" if x.definitie else "")
+            f"- **{x.naam}** ({statuswoord(x.status)}{', gevalideerd' if x.gevalideerd else ''}{', generiek' if x.generiek else ', ' + x.werkgebied if x.werkgebied else ''})" + (f": {x.definitie}" if x.definitie else "")
             for x in b.items)
     if isinstance(b, Regels):
         return "\n\n".join(_regel_tekst(x) for x in b.items)

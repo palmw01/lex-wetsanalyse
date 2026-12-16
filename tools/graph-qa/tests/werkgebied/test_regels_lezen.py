@@ -160,7 +160,7 @@ def test_het_sjabloon_vult_de_feiten_uit_de_api():
             _trace_regels())
     blok = next(b for b in a.blokken if b.soort == "regels")
     r1, r2 = blok.items
-    assert (r1.naam, r1.status, r1.gelezen, r1.open_punten) == ("bepalen van de vervaldag", "concept", True, 0)
+    assert (r1.naam, r1.status, r1.gelezen, r1.open_punten) == ("bepalen van de vervaldag", "te_doen", True, 0)
     assert r1.vervangt[0].naam == "bepalen van de vervaldag bij betaling ineens" and r1.dragers[0].jci
     assert r1.gevallen == [{"label": "lid 1", "tekst": "zes weken na …"}]
     assert (r2.status, r2.gelezen) == ("vervangen", False)

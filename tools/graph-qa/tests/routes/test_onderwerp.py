@@ -352,7 +352,7 @@ def test_een_scenario_noemt_zijn_stappen_met_rechtsgevolgen():
 
 def test_een_regel_noemt_invoer_dragers_en_gaten():
     blok = _blok({"soort": "regel", "werkgebied_id": "wg1", "id": "r1", "label": "Betaaltermijn"})
-    assert "Afleidingsregel: Betaaltermijn (uitvoer uiterste betaaldatum, status concept, id r1)" in blok
+    assert "Afleidingsregel: Betaaltermijn (uitvoer uiterste betaaldatum, status te doen, id r1)" in blok
     assert "dagtekening plus een maand" in blok and "dagtekening (invoer)" in blok
     assert "art. 9 lid 1 · Tijdsaanduiding · grondslag" in blok and "Voorbeelden: 1" in blok
     assert "Geen geval voor uitstel." in blok

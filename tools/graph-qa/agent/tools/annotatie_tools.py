@@ -226,7 +226,8 @@ def vindplaats_label(iri: str) -> str:
 BEOORDELING = {"voorgesteld": "voorstel van Lex", "proposed": "voorstel van Lex", "human_approved": "akkoord",
                "edited": "door jurist aangepast", "rejected": "verworpen", "published": "gepubliceerd", "reused": "hergebruikt",
                "vervangen": "vervangen door een nieuwe ronde"}
-LAAGSTAND = {"in_review": "in behandeling", "geaccordeerd": "afgerond", "gepromoveerd": "in de graaf"}
+#: De stand van een annotatielaag in de woorden van het scherm (plan-statussen): te doen of geaccordeerd.
+LAAGSTAND = {"in_review": "te doen", "geaccordeerd": "geaccordeerd", "gepromoveerd": "geaccordeerd"}
 
 _ZOEKVELDEN = ("id", "klasse", "tekst", "jas_subtype", "aandacht", "lifecycle", "verouderd", "soort")
 _TEKSTVELDEN = {"toelichting": 300, "review_uitleg": 300}

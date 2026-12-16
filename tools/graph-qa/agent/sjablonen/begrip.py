@@ -136,10 +136,9 @@ def _vastgelegd(begrip: str, trace: Trace) -> list[VastgelegdBegrip]:
             continue
         if rij.get("id") and (not begrip or met_deze_naam(begrip, rij)):
             uit[rij["id"]] = VastgelegdBegrip(
-                id=rij["id"], naam=rij.get("naam", ""), status=rij.get("status", ""), definitie=rij.get("definitie", ""),
-                werkgebied=rij.get("werkgebied", ""), werkgebied_id=rij.get("werkgebied_id", ""), herbeoordelen=bool(rij.get("herbeoordelen")),
-                gevalideerd=bool(rij.get("gevalideerd")),
-                generiek=bool(rij.get("generiek")))
+                id=rij["id"], naam=rij.get("naam", ""), status=rij.get("status", ""), te_doen=rij.get("te_doen", ""),
+                definitie=rij.get("definitie", ""), werkgebied=rij.get("werkgebied", ""),
+                werkgebied_id=rij.get("werkgebied_id", ""), generiek=bool(rij.get("generiek")))
     # `get_begrip` draagt de hele definitie; de zoekrij een ingekorte.
     for data in resultaten(trace, ["get_begrip"]):
         if (b := uit.get(data.get("id", ""))) and data.get("definitie"):

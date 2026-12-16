@@ -65,11 +65,40 @@ describe("vastgelegde begrippen", () => {
     herbeoordelen: false, ...(gevalideerd ? { gevalideerd } : {}),
   });
 
-  it("toont de status als label, en gevalideerd als eigen label ernaast", () => {
+  it("toont één status per begrip, met de reden van te doen als tooltip", () => {
+    render(h(Antwoord, { antwoord: antwoord([{ soort: "begrippen", door: "bron",
+      items: [{ ...begrip("te_doen"), te_doen: "Herbeoordelen: 1 passage gewijzigd." }, begrip("gevalideerd")] }]) }));
+    expect(document.querySelector('[data-stand="te_doen"]')?.getAttribute("title")).toBe("Herbeoordelen: 1 passage gewijzigd.");
+    expect(document.querySelectorAll('[data-stand="gevalideerd"]')).toHaveLength(1);
+    expect(document.querySelectorAll("[data-stand]")).toHaveLength(2);
+  });
+
+  it("een ouder bericht met de opgeslagen status toont dezelfde ene status", () => {
     render(h(Antwoord, { antwoord: antwoord([{ soort: "begrippen", door: "bron",
       items: [begrip("concept"), begrip("geaccordeerd", true)] }]) }));
-    expect(screen.getByText("concept")).toBeTruthy();
-    expect(screen.getByText("geaccordeerd")).toBeTruthy();
-    expect(screen.getAllByText("gevalideerd")).toHaveLength(1);
+    expect(document.querySelector('[data-stand="te_doen"]')).toBeTruthy();
+    expect(document.querySelector('[data-stand="gevalideerd"]')).toBeTruthy();
+    expect(screen.queryByText("concept")).toBeNull();
+  });
+});
+
+describe("vastgelegde regels", () => {
+  const regel = (id: string, over: Record<string, unknown>) => ({
+    id, werkgebied_id: "wg1", werkgebied: "Termijnen", naam: `regel ${id}`, uitvoer: "", status: "geaccordeerd", soort: "",
+    gevallen: [], dragers: [], open_punten: 0, vervangen_door: null, vervangt: [], gelezen: false, ...over,
+  });
+
+  it("toont één status per regel; beleidsregel en open punten zijn tekst, geen tweede pil", () => {
+    render(h(Antwoord, { antwoord: antwoord([{ soort: "regels", door: "bron", items: [
+      regel("r1", { status: "te_doen", te_doen: "Accorderen: eerst 1 open punt besluiten.", open_punten: 1 }),
+      regel("r2", { beleidsregel: true, open_punten: 2 }),
+      regel("r3", { status: "concept" }),
+    ] }]) }));
+    expect(document.querySelectorAll("[data-stand]")).toHaveLength(3);
+    expect(document.querySelector('[data-stand="te_doen"]')?.getAttribute("title")).toBe("Accorderen: eerst 1 open punt besluiten.");
+    expect(screen.getByText("Beleidsregel")).toBeTruthy();
+    expect(screen.getByText("1 open punt")).toBeTruthy();
+    expect(screen.getByText("2 open punten")).toBeTruthy();
+    expect(screen.queryByText("concept")).toBeNull();
   });
 });

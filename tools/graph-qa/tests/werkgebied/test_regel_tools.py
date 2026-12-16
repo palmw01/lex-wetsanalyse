@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 import httpx
+import pytest
 
 from agent import tools
 from agent.regel_read import RegelReadApi
@@ -45,7 +46,7 @@ def test_get_regel_noemt_per_drager_de_weg_naar_de_wettekst():
     assert grond["jci"] == "jci1.3:c:BWBR0004770&artikel=9&lid=1" and grond["vindplaats"].endswith("Lid 1")
     assert ctx["anker"] == "https://wetten.example/x" and "jci" not in ctx
     assert uit["voorbeelden"][0]["waarden"] == [{"begrip": "dagtekening van het aanslagbiljet", "waarde": "10-05-2026"}]
-    assert uit["regel_status"] == "concept" and uit["gaten"] == ["Een gat."]
+    assert uit["regel_status"] == "te_doen" and uit["gaten"] == ["Een gat."]
 
 
 class _Port:
@@ -72,6 +73,26 @@ def test_zoeken_gebruikt_het_werkgebied_van_het_gesprek():
     uit = json.loads(dispatch_regel("get_regel", {"werkgebied_id": "w1", "regel_id": "r1"}, port))
     assert uit["id"] == "r1" and port.gevraagd[1] == ("regel", "w1", "r1")
     assert json.loads(dispatch_regel("search_regels", {}, None))["reden"] == "regels_api_niet_ingesteld"
+
+
+def test_zoeken_geeft_de_ene_status_en_filtert_erop():
+    """Plan-statussen: de ene status van de api, met te_doen als reden; beleidsregel is een kenmerk."""
+    class Port(_Port):
+        def zoek(self, q, status, wg):
+            self.gevraagd.append(("zoek", q, status, wg))
+            return {"status": "ok", "per_stand": {"te_doen": 1, "geaccordeerd": 1}, "resultaten": [
+                {"id": "r1", "naam": "a", "status": "concept", "stand": {"status": "te_doen", "reden": "Accorderen."}},
+                {"id": "r2", "naam": "b", "status": "geaccordeerd_als_beleidsregel",
+                 "stand": {"status": "geaccordeerd", "reden": ""}}]}
+    uit = json.loads(dispatch_regel("search_regels", {}, Port()))
+    per = {r["id"]: r for r in uit["resultaten"]}
+    assert per["r1"]["regel_status"] == "te_doen" and per["r1"]["te_doen"] == "Accorderen."
+    assert per["r2"]["regel_status"] == "geaccordeerd" and per["r2"]["beleidsregel"] is True and "te_doen" not in per["r2"]
+    assert uit["per_status"] == {"te_doen": 1, "geaccordeerd": 1}
+    uit = json.loads(dispatch_regel("search_regels", {"status": ["geaccordeerd"]}, Port()))
+    assert [r["id"] for r in uit["resultaten"]] == ["r2"]
+    with pytest.raises(ValueError, match="Onbekende status"):
+        dispatch_regel("search_regels", {"status": ["concept"]}, Port())
 
 
 def test_de_leesclient_vraagt_alleen_lezen_bij_de_api():

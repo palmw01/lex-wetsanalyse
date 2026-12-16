@@ -29,7 +29,7 @@ export interface AntwoordDefinitie {
 
 /** Een afleidingsregel uit de api (`bronmodel.antwoord.VastgelegdeRegel`): een analyse-uitkomst, geen wettekst. */
 interface AntwoordRegel {
-  id: string; werkgebied_id: string; werkgebied: string; naam: string; uitvoer: string; status: string; soort: string;
+  id: string; werkgebied_id: string; werkgebied: string; naam: string; uitvoer: string; status: string; te_doen?: string; beleidsregel?: boolean; soort: string;
   gevallen: { label: string; tekst: string }[];
   dragers: { element_id?: string; rol: string; geval: string; beoordeling: string; passage: string; vindplaats: string; bron_iri: string; jci: string }[];
   open_punten: number; vervangen_door: { id: string; naam: string } | null; vervangt: { id: string; naam: string }[]; gelezen: boolean;
@@ -38,7 +38,7 @@ interface AntwoordRegel {
 export type AntwoordBlok =
   | { soort: "definities"; door: "bron"; items: AntwoordDefinitie[] }
   | { soort: "regels"; door: "bron"; items: AntwoordRegel[] }
-  | { soort: "begrippen"; door: "bron"; items: { id: string; naam: string; status: string; definitie: string; werkgebied: string; werkgebied_id: string; herbeoordelen: boolean; gevalideerd?: boolean; generiek?: boolean }[] }
+  | { soort: "begrippen"; door: "bron"; items: { id: string; naam: string; status: string; te_doen?: string; definitie: string; werkgebied: string; werkgebied_id: string; herbeoordelen?: boolean; gevalideerd?: boolean; generiek?: boolean }[] }
   | { soort: "wettekst"; door: "bron"; items: ({ tekst: string; vindplaats: AntwoordVindplaats; nog_niet_in_werking?: boolean } & MetRang)[] }
   | { soort: "citaten"; door: "bron"; items: { tekst: string; vindplaats: AntwoordVindplaats; waarom: string }[] }
   | { soort: "verwijzingen"; door: "bron"; items: AntwoordVindplaats[] }

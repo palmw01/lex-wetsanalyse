@@ -3,7 +3,9 @@
 // werkgebied. Zoeken doet de api (`GET /v1/regels`); hier staan de URL-stand van de filters en de labels.
 import { aantal } from "./aantal";
 import { REGEL_STATUS_LABEL, type Regel, type RegelSoort, type RegelStatus } from "./regels";
-import { pastBijFilter, teDoenFilters, type TeDoenFilter } from "./teDoen";
+import {
+  TE_DOEN, filterUitParam, pastBijFilter, teDoenFilters, zetFilterParam, type TeDoenFilter, type TeDoenTelling,
+} from "./teDoen";
 
 export interface RegelOverzichtRij {
   id: string;
@@ -25,19 +27,17 @@ export interface RegelOverzichtRij {
   te_doen_zin?: string;
 }
 
-export interface RegelsOverzicht {
+/** Met de tellers bij de chips (`TeDoenTelling`): dezelfde filters zonder het statusfilter, zodat een teller klopt met
+ *  wat de chip geeft. */
+export interface RegelsOverzicht extends TeDoenTelling<RegelStatus> {
   resultaten: RegelOverzichtRij[];
   totaal: number;
-  /** Dezelfde filters zonder het statusfilter, zodat een teller klopt met wat de knop geeft. */
-  per_status?: Partial<Record<RegelStatus, number>>;
 }
 
-/** De statussen als filterknop. Een beleidsregel telt bij *Geaccordeerd* in de api niet mee: die heeft een eigen knop. */
-export const REGEL_FILTER_STATUSSEN: RegelStatus[] = ["concept", "geaccordeerd", "geaccordeerd_als_beleidsregel", "afgewezen", "vervangen"];
-
+/** Dezelfde chips als de regels van een werkgebied (`KETEN_KEUZES`); de filters staan in de URL. */
 export interface RegelFilters {
   q: string;
-  status: RegelStatus | "";
+  status: KetenFilter;
   werkgebied: string;
   /** *Door mij bewerkt*: alleen regels met een revisie van jou. */
   mijn: boolean;
@@ -45,18 +45,20 @@ export interface RegelFilters {
 
 const ID = /^[A-Za-z0-9-]{1,64}$/;
 
-/** De filters uit de URL; wat niet klopt valt weg in plaats van een fout te geven. */
+/** De filters uit de URL; wat niet klopt valt weg in plaats van een fout te geven. Een oude link op *Concept* opent
+ *  *Te doen*, waarin het concept opging. */
 export function regelFiltersUitParams(p: URLSearchParams): RegelFilters {
-  const status = REGEL_FILTER_STATUSSEN.find((s) => s === p.get("status")) ?? "";
+  const param = p.get("status");
+  const status = param === "concept" ? TE_DOEN : filterUitParam(KETEN_KEUZES, param);
   const werkgebied = p.get("werkgebied") ?? "";
   return { q: (p.get("q") ?? "").slice(0, 200), status, werkgebied: ID.test(werkgebied) ? werkgebied : "", mijn: p.get("mijn") === "1" };
 }
 
-/** De querystring voor de pagina-URL én de api: dezelfde namen, behalve het werkgebied en `mijn`. */
+/** De querystring voor de pagina-URL én de api: dezelfde namen, behalve *Te doen*, het werkgebied en `mijn`. */
 export function regelParamsVan(f: RegelFilters, voor: "pagina" | "api"): URLSearchParams {
   const p = new URLSearchParams();
   if (f.q.trim()) p.set("q", f.q.trim());
-  if (f.status) p.set("status", f.status);
+  zetFilterParam(p, f.status, voor);
   if (f.werkgebied) p.set(voor === "api" ? "werkgebied_id" : "werkgebied", f.werkgebied);
   if (f.mijn) p.set("mijn", voor === "api" ? "true" : "1");
   return p;

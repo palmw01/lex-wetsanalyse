@@ -794,10 +794,12 @@ STATUS_VOLGORDE = {"concept": 0, "geaccordeerd": 1, "geaccordeerd_als_beleidsreg
 
 
 async def overzicht(q: str = "", status: list[str] | None = None, werkgebied_id: str | None = None,
-                    door: str | None = None) -> dict:
+                    door: str | None = None, te_doen: bool = False) -> dict:
     """De regels van alle werkgebieden als lichte rij, voor het overzicht in de zijbalk (zoals `GET /v1/begrippen`).
     Zoeken op de naam, de uitvoer en de regeltekst; `door` beperkt tot regels waarvan deze gebruiker een revisie maakte
-    (*Door mij bewerkt*). De tellers per status gelden voor dezelfde filters zonder het statusfilter."""
+    (*Door mij bewerkt*). De tellers per status en `te_doen` gelden voor dezelfde filters zonder het statusfilter.
+
+    Te doen (16 dec 2026, de chip *Te doen*): elk concept; `te_doen` filtert erop."""
     from .begrippen_overzicht import normaal
     r, w, b, rev = db.regels, db.werkgebieden, db.begrippen, db.regel_revisies
     sel = select(r, w.c.naam.label("wg_naam")).join_from(r, w, r.c.werkgebied_id == w.c.id)
@@ -827,6 +829,7 @@ async def overzicht(q: str = "", status: list[str] | None = None, werkgebied_id:
                       "status": x.status, "revisie": x.revisie, "soort": x.inhoud["soort"],
                       "brontype": x.inhoud.get("brontype", "wet"), "gevallen": len(x.inhoud["gevallen"]),
                       "regeltekst": tekst, "herkomst": x.herkomst, "gewijzigd": _iso(x.gewijzigd),
+                      "te_doen": x.status == "concept",
                       "opvolging": {"vervangen_door": kort_(x.vervangen_door) if x.vervangen_door else None,
                                     "vervangt": [kort_(v) for v in vervangt]}})
     vraag = normaal(q)
@@ -835,10 +838,13 @@ async def overzicht(q: str = "", status: list[str] | None = None, werkgebied_id:
     per_status: dict[str, int] = {}
     for rij in gevonden:
         per_status[rij["status"]] = per_status.get(rij["status"], 0) + 1
+    aantal_te_doen = sum(1 for x in gevonden if x["te_doen"])
     if status:
         gevonden = [x for x in gevonden if x["status"] in status]
+    if te_doen:
+        gevonden = [x for x in gevonden if x["te_doen"]]
     gevonden.sort(key=lambda x: (STATUS_VOLGORDE.get(x["status"], 9), normaal(x["naam"]), x["id"]))
-    return {"resultaten": gevonden, "totaal": len(gevonden), "per_status": per_status}
+    return {"resultaten": gevonden, "totaal": len(gevonden), "per_status": per_status, "te_doen": aantal_te_doen}
 
 
 #: Zoveel regels noemt de samenvatting van een werkgebied (`samenvatting`, voor het dossier van Lex).

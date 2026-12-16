@@ -844,7 +844,10 @@ sidebar blijft staan.
   en eronder één gele regel die zegt wát er te doen is ("Beoordelen: 2 markeringen staan nog open.", "Afronden: …",
   "Herbeoordelen: …", "Accorderen: eerst 1 open punt besluiten."): beide komen van `OverzichtKaart teDoen`, geen kaart
   tekent ze zelf. Geel is daarmee voor te doen: de status zelf (*In behandeling*, een regel in *Concept*) is neutraal.
-  In `/begrippen` en `/afleidingsregels` filtert de api; daar draagt het kaartje het label, maar is er (nog) geen chip.
+  In `/begrippen` en `/afleidingsregels` filtert en telt de api (`te_doen=true`, de teller `te_doen`; een begrip om te
+  herbeoordelen, elk concept van een regel): de chips zijn dezelfde (`BEGRIP_KEUZES`, `KETEN_KEUZES`), in de URL staat
+  `status=te_doen`, en `zetFilterParam`/`apiTellers` in `lib/teDoen.ts` vertalen de chip naar de api en de tellers terug.
+  Een oude link op `status=concept` van de regels opent *Te doen*.
 - **`/annotaties`** (`AnnotatiesClient`) heeft de weergaven *Alle* (per regeling), *Te doen* (eerst wat te beoordelen is,
   rood → geel → langst stil, dan wat alleen nog afgerond moet worden; `sorteerTeDoen`) en *Afgerond* (per regeling). De
   stand staat in de URL (`?weergave=te_doen`, via `replace` – een weergavewissel is geen stap in de geschiedenis); een oude
@@ -1404,7 +1407,7 @@ bestaat los van de gesprekken.
 - **Begrippen over werkgebieden heen** (fase F4; api §*Begrippen lezen*): het sidebar-item *Begrippen*
   opent `/begrippen` (`BegrippenOverzichtClient` in `WerkgebiedSchil`, binnen een `Suspense` omdat de
   filters via `useSearchParams` in de URL staan). Een leesingang in de vorm van de andere overzichten
-  (`OverzichtBalk`): één statuskeuze met tellers (`per_status` van de api), *Door mij bewerkt* (`mijn=1`
+  (`OverzichtBalk`): de chips *Alle · Te doen · <statussen>* met tellers (`per_status` en `te_doen` van de api), *Door mij bewerkt* (`mijn=1`
   in de URL, `mijn=true` naar de api), een compacte werkgebiedkeuze en zoeken (na 300 ms), en kaarten
   (`BegripOverzichtKaart`); `filtersUitParams`/`paramsVan` in `lib/begrippenOverzicht.ts` (de pagina heet
   het `werkgebied`, de api `werkgebied_id`; een oude URL met meer statussen leest als de eerste). Een rij noemt naam, status, werkgebied, alternatieve termen,

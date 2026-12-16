@@ -12,11 +12,11 @@ import { OverzichtRaster, OverzichtSkelet } from "@/components/ui/Pagina";
 import { WerkgebiedSchil } from "@/components/werkgebieden/WerkgebiedSchil";
 import { aantal } from "@/lib/aantal";
 import { foutTekst, lijstWerkgebieden, verwijderRegel, zoekRegels } from "@/lib/api";
-import { REGEL_STATUS_LABEL, type RegelStatus } from "@/lib/regels";
 import {
-  REGEL_FILTER_STATUSSEN, regelFiltersUitParams, regelParamsVan,
-  type RegelFilters, type RegelOverzichtRij, type RegelsOverzicht,
+  KETEN_KEUZES, regelFiltersUitParams, regelParamsVan,
+  type KetenFilter, type RegelFilters, type RegelOverzichtRij, type RegelsOverzicht,
 } from "@/lib/regelsOverzicht";
+import { ALLE, TE_DOEN, apiTellers } from "@/lib/teDoen";
 import type { WerkgebiedSamenvatting } from "@/lib/types";
 import { metSpoor } from "@/lib/uiSpoor";
 
@@ -77,12 +77,9 @@ export function RegelsOverzichtClient() {
     }
   }
 
-  const telling = data?.per_status;
-  const keuzes = [{ waarde: "" as const, label: "Alle",
-      aantal: telling ? Object.values(telling).reduce((a, b) => a + (b ?? 0), 0) : undefined },
-    ...REGEL_FILTER_STATUSSEN.map((s) => ({ waarde: s,
-      // Kort op de knop; de kaart noemt de status voluit.
-      label: s === "geaccordeerd_als_beleidsregel" ? "Beleidsregel" : REGEL_STATUS_LABEL[s], aantal: telling ? telling[s] ?? 0 : undefined }))];
+  // Dezelfde chips als de regels in een werkgebied; een concept gaat op in *Te doen*.
+  const tellers = apiTellers(KETEN_KEUZES, data);
+  const keuzes = KETEN_KEUZES.map((f) => ({ ...f, aantal: tellers[f.waarde] }));
 
   return (
     <WerkgebiedSchil titel="Afleidingsregels" onFout={setFout}>
@@ -94,7 +91,7 @@ export function RegelsOverzichtClient() {
         </p>
       </header>
 
-      <OverzichtBalk<RegelStatus | "">
+      <OverzichtBalk<KetenFilter>
         filters={keuzes}
         gekozen={filters.status}
         onKies={(status) => zet({ ...filters, status })}
@@ -120,7 +117,9 @@ export function RegelsOverzichtClient() {
         <OverzichtSkelet />
       ) : data.resultaten.length === 0 ? (
         <Leeg kader>
-          {filters.q || filters.status || filters.werkgebied || filters.mijn
+          {filters.status === TE_DOEN && !filters.q
+            ? "Niets te doen: elke regel is beoordeeld."
+            : filters.q || filters.status !== ALLE || filters.werkgebied || filters.mijn
             ? "Geen afleidingsregels bij deze filters."
             : "Nog geen afleidingsregels. Afleidingsregels ontstaan in een werkgebied."}
         </Leeg>

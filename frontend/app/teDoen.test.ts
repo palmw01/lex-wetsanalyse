@@ -44,7 +44,15 @@ describe("Te doen is één status met één chip en één label", () => {
     ["lib/annotatieOverzicht.ts", /teDoenFilters</],
     ["lib/begripKader.ts", /teDoenFilters</],
     ["lib/regelsOverzicht.ts", /teDoenFilters</],
+    ["lib/begrippenOverzicht.ts", /teDoenFilters</],
   ])("%s maakt zijn chips met teDoenFilters", (pad, patroon) => {
+    expect(code(pad)).toMatch(patroon);
+  });
+
+  it.each([
+    ["components/begrippen/BegrippenOverzichtClient.tsx", /BEGRIP_KEUZES\.map[\s\S]*apiTellers|apiTellers[\s\S]*BEGRIP_KEUZES\.map/],
+    ["components/regels/RegelsOverzichtClient.tsx", /apiTellers\(KETEN_KEUZES/],
+  ])("%s neemt de chips en tellers van de api via lib/teDoen.ts", (pad, patroon) => {
     expect(code(pad)).toMatch(patroon);
   });
 });

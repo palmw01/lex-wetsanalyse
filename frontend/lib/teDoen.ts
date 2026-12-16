@@ -42,3 +42,32 @@ export function teDoenTellers<S extends string, T>(filters: readonly { waarde: T
 export function teDoenVooraan<T>(items: readonly T[], teDoen: (item: T) => boolean): T[] {
   return [...items.filter(teDoen), ...items.filter((i) => !teDoen(i))];
 }
+
+/** Wat een overzicht van de api (`GET /v1/begrippen`, `GET /v1/regels`) over de chips terugstuurt: de tellers per status
+ *  en het aantal te doen, met dezelfde filters zonder het statusfilter (een oudere api stuurt ze niet). */
+export interface TeDoenTelling<S extends string> {
+  per_status?: Partial<Record<S, number>>;
+  te_doen?: number;
+}
+
+/** De chip in de querystring: op de pagina als `status` (ook *Te doen*), naar de api *Te doen* als `te_doen=true`.
+ *  *Alle* staat er niet in. */
+export function zetFilterParam<S extends string>(p: URLSearchParams, filter: TeDoenFilter<S>, voor: "pagina" | "api") {
+  if (filter === ALLE) return;
+  if (filter === TE_DOEN && voor === "api") p.set("te_doen", "true");
+  else p.set("status", filter);
+}
+
+/** De tellers bij de chips uit het antwoord van de api: *Alle* is de som van de statussen. Een status zonder eigen chip
+ *  (een concept van een regel, dat in *Te doen* opgaat) telt bij *Alle* mee. Zonder antwoord geen tellers. */
+export function apiTellers<S extends string>(filters: readonly { waarde: TeDoenFilter<S> }[],
+  telling: TeDoenTelling<S> | null | undefined): Partial<Record<TeDoenFilter<S>, number>> {
+  const per = telling?.per_status;
+  if (!per) return {};
+  const statussen = Object.values(per) as (number | undefined)[];
+  return Object.fromEntries(filters.map((f) => [f.waarde,
+    f.waarde === ALLE ? statussen.reduce<number>((a, b) => a + (b ?? 0), 0)
+      : f.waarde === TE_DOEN ? telling?.te_doen
+        : per[f.waarde as S] ?? 0]).filter(([, n]) => typeof n === "number")) as
+    Partial<Record<TeDoenFilter<S>, number>>;
+}

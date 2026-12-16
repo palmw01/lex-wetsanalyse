@@ -124,6 +124,8 @@ async def _rijen(conn, ids: list[str] | None = None, werkgebied_id: str | None =
              "definitie_herkomst": x.inhoud.get("definitie_herkomst"),
              "vervangen_door": opvolger.get(x.id), "aantal_dragend": dragend.get(x.id, 0),
              "herbeoordelen": herbeoordelen.get(x.id, 0) if x.status == "geaccordeerd" else 0,
+             # Te doen (16 dec 2026, de chip *Te doen* van het overzicht): een begrip om te herbeoordelen.
+             "te_doen": x.status == "geaccordeerd" and herbeoordelen.get(x.id, 0) > 0,
              # V3, G6: de stempel op een geaccordeerd begrip; het overzicht toont het als *gevalideerd*.
              "gevalideerd": x.status == "geaccordeerd" and bool(x.validatie),
              "geaccordeerd_op": db.aware(x.geaccordeerd_op).isoformat() if x.geaccordeerd_op else None,
@@ -137,6 +139,8 @@ def zoek(rijen: list[dict], vraag: BegripZoekvraag) -> list[dict]:
     uit = []
     for x in rijen:
         if status and x["status"] not in status:
+            continue
+        if vraag.te_doen and not x["te_doen"]:
             continue
         # Een generiek begrip staat al alleen in de rijen als dit werkgebied het gebruikt.
         if vraag.werkgebied_id and x["werkgebied_id"] not in (vraag.werkgebied_id, None):
@@ -156,19 +160,21 @@ async def get_begrippen(q: str = Query("", max_length=200), status: list[BegripS
                         eerst: str | None = Query(None, max_length=64),
                         kader: Literal["generiek", "werkgebied"] | None = None,
                         limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
-                        mijn: bool = False, actor: str = Depends(actieve_userid)):
-    vraag = BegripZoekvraag(q=q, status=status, werkgebied_id=werkgebied_id, eerst=eerst, kader=kader)
+                        mijn: bool = False, te_doen: bool = False, actor: str = Depends(actieve_userid)):
+    vraag = BegripZoekvraag(q=q, status=status, werkgebied_id=werkgebied_id, eerst=eerst, kader=kader, te_doen=te_doen)
     async with db.get_engine().connect() as conn:
         rijen = await _rijen(conn, werkgebied_id=werkgebied_id, door=actor if mijn else None)
     gevonden = zoek(rijen, vraag)
-    # De tellers bij de statusknoppen: dezelfde filters, zonder het statusfilter – zo klopt een teller
-    # met wat je krijgt als je op die knop drukt.
+    # De tellers bij de statusknoppen en *Te doen*: dezelfde filters, zonder het statusfilter en zonder `te_doen` – zo
+    # klopt een teller met wat je krijgt als je op die knop drukt.
     per_status: dict[str, int] = {}
-    for x in zoek(rijen, vraag.model_copy(update={"status": []})):
+    ongefilterd = zoek(rijen, vraag.model_copy(update={"status": [], "te_doen": False}))
+    for x in ongefilterd:
         per_status[x["status"]] = per_status.get(x["status"], 0) + 1
     pagina = gevonden[offset:offset + limit]
     volgende = offset + limit if offset + limit < len(gevonden) else None
-    return {"resultaten": pagina, "totaal": len(gevonden), "volgende_offset": volgende, "per_status": per_status}
+    return {"resultaten": pagina, "totaal": len(gevonden), "volgende_offset": volgende, "per_status": per_status,
+            "te_doen": sum(1 for x in ongefilterd if x["te_doen"])}
 
 
 @router.post("/verifieer")

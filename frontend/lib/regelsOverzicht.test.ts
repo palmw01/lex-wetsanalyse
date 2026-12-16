@@ -55,9 +55,14 @@ describe("regelsOverzicht", () => {
     expect(regelPast(r("concept"), "alle", "boete")).toBe(false);
   });
 
-  it("leest en schrijft de filters", () => {
+  it("leest en schrijft de filters; een oude link op Concept opent Te doen", () => {
     const f = regelFiltersUitParams(new URLSearchParams("q=termijn&status=concept&werkgebied=wg-1&mijn=1"));
-    expect(f).toEqual({ q: "termijn", status: "concept", werkgebied: "wg-1", mijn: true });
-    expect(regelParamsVan(f, "api").toString()).toBe("q=termijn&status=concept&werkgebied_id=wg-1&mijn=true");
+    expect(f).toEqual({ q: "termijn", status: "te_doen", werkgebied: "wg-1", mijn: true });
+    expect(regelParamsVan(f, "api").toString()).toBe("q=termijn&te_doen=true&werkgebied_id=wg-1&mijn=true");
+    expect(regelParamsVan(f, "pagina").toString()).toBe("q=termijn&status=te_doen&werkgebied=wg-1&mijn=1");
+    const g = regelFiltersUitParams(new URLSearchParams("status=afgewezen"));
+    expect(regelParamsVan(g, "api").toString()).toBe("status=afgewezen");
+    expect(regelFiltersUitParams(new URLSearchParams("status=onzin")).status).toBe("alle");
+    expect(regelParamsVan(regelFiltersUitParams(new URLSearchParams("")), "api").toString()).toBe("");
   });
 });

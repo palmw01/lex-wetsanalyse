@@ -142,8 +142,11 @@ await page.route("**/api/**", async (route) => {
     const alle = Object.values(regels).map(rij);
     const per_status = {};
     for (const x of alle) per_status[x.status] = (per_status[x.status] ?? 0) + 1;
-    const resultaten = alle.filter((x) => !status || x.status === status);
-    return route.fulfill({ json: { resultaten, totaal: resultaten.length, per_status } });
+    // Te doen is elk concept (de api, `te_doen`).
+    const teDoen = url.searchParams.get("te_doen") === "true";
+    const resultaten = alle.filter((x) => (!status || x.status === status) && (!teDoen || x.status === "concept"));
+    return route.fulfill({ json: { resultaten, totaal: resultaten.length, per_status,
+      te_doen: alle.filter((x) => x.status === "concept").length } });
   }
   if (p === "/api/werkgebieden" && m === "GET") return route.fulfill({ json: { werkgebieden: [wg] } });
   if (p === "/api/werkgebieden/wg1") return route.fulfill({ json: wg });
@@ -240,13 +243,26 @@ try {
   assert.equal(await overzicht.locator("[data-regel-kaart]").count(), 3);
   await overzicht.locator("[data-regel-kaart=r4]").getByText("moet berekend worden als", { exact: false }).waitFor();
   if (process.env.REGELS_SCREENSHOT) await page.screenshot({ path: `${process.env.REGELS_SCREENSHOT}/overzicht.png` });
-  await page.getByRole("button", { name: "Concept (3)" }).click();
-  await page.waitForURL("**/afleidingsregels?status=concept");
-  for (let i = 0; i < 50 && overzichtVragen.at(-1) !== "?status=concept"; i++) await page.waitForTimeout(100);
-  assert.equal(overzichtVragen.at(-1), "?status=concept", "het filter gaat naar de api");
+  // Dezelfde chips als de regels in een werkgebied (lib/teDoen.ts): een concept gaat op in Te doen.
+  const chips = await page.locator("[data-overzichtbalk] button").allInnerTexts();
+  assert.deepEqual(chips.slice(0, 6), ["Alle (3)", "Te doen (3)", "Geaccordeerd (0)", "Beleidsregel (0)", "Afgewezen (0)", "Vervangen (0)"]);
+  await page.getByRole("button", { name: "Te doen (3)" }).click();
+  await page.waitForURL("**/afleidingsregels?status=te_doen");
+  await totDat(() => overzichtVragen.at(-1) === "?te_doen=true");
+  assert.equal(overzichtVragen.at(-1), "?te_doen=true", "het filter gaat naar de api");
+  assert.equal(await overzicht.locator("[data-te-doen-label]").count(), 3);
+  if (process.env.SCREENSHOT_DIR) {
+    await page.waitForTimeout(400); // de kleurovergang van de chips
+    await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/afleidingsregels-te-doen-1280.png`, fullPage: true });
+  }
   await page.getByRole("button", { name: "Geaccordeerd (0)", exact: true }).click();
   await page.getByText("Geen afleidingsregels bij deze filters.").waitFor();
   await page.getByRole("button", { name: "Alle (3)" }).click();
+  // Een oude link op Concept opent Te doen.
+  await page.goto(`${base}/afleidingsregels?status=concept`);
+  await overzicht.locator("[data-regel-kaart=r2]").waitFor();
+  assert.equal(await page.getByRole("button", { name: /^Te doen/ }).getAttribute("aria-pressed"), "true");
+  await totDat(() => overzichtVragen.at(-1) === "?te_doen=true");
   await overzicht.locator("[data-regel-kaart=r2]").getByRole("link", { name: "bepalen aantal termijnen", exact: true }).click();
   await page.waitForURL("**/werkgebieden/wg1/regels/r2");
   await page.locator("[data-regel-inhoud=r2]").waitFor();

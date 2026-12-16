@@ -1,6 +1,7 @@
 // Het overzicht van de begrippen over werkgebieden heen (spoor D, fase F4). Een leesingang: zoeken,
 // filteren en doorklikken naar de kaart in zijn werkgebied. Wat er gezocht wordt, doet de api
 // (`GET /v1/begrippen`); hier staan de URL-stand van de filters en de labels.
+import { ALLE, filterUitParam, teDoenFilters, zetFilterParam, type TeDoenFilter, type TeDoenTelling } from "./teDoen";
 import type { BegripStatus } from "./types";
 import { begripPad, generiekPad } from "./werkgebiedPaden";
 
@@ -26,13 +27,11 @@ export interface BegripOverzichtRij {
   gewijzigd: string;
 }
 
-export interface BegrippenOverzicht {
+/** Met de tellers bij de chips (`TeDoenTelling`): dezelfde filters zonder het statusfilter. */
+export interface BegrippenOverzicht extends TeDoenTelling<BegripStatus> {
   resultaten: BegripOverzichtRij[];
   totaal: number;
   volgende_offset: number | null;
-  /** De tellers bij de statusknoppen: dezelfde filters zonder het statusfilter (een oudere api stuurt ze
-   *  niet; dan staan er geen tellers). */
-  per_status?: Partial<Record<BegripStatus, number>>;
 }
 
 export const BEGRIP_STATUSSEN: BegripStatus[] = ["geaccordeerd", "concept", "vervangen"];
@@ -43,10 +42,15 @@ export const BEGRIP_STATUS_LABEL: Record<BegripStatus, string> = {
   vervangen: "Vervangen",
 };
 
-/** Eén status of alle (`""`), zoals de filterknoppen van de andere overzichten (`OverzichtBalk`). */
+/** De chips van het overzicht (`lib/teDoen.ts`): *Alle · Te doen*, dan de statussen. Te doen is een begrip om te
+ *  herbeoordelen; dat beslist de api (`te_doen`). */
+export const BEGRIP_KEUZES = teDoenFilters<BegripStatus>(BEGRIP_STATUSSEN.map((s) => ({ waarde: s, label: BEGRIP_STATUS_LABEL[s] })));
+export type BegripFilter = TeDoenFilter<BegripStatus>;
+
+/** Eén chip, zoals de filterknoppen van de andere overzichten (`OverzichtBalk`). */
 export interface OverzichtFilters {
   q: string;
-  status: BegripStatus | "";
+  status: BegripFilter;
   werkgebied: string;
   /** Alleen de generieke begrippen (ADR-006). */
   generiek: boolean;
@@ -59,17 +63,17 @@ const ID = /^[A-Za-z0-9-]{1,64}$/;
 /** De filters uit de URL; wat niet klopt valt weg in plaats van een fout te geven. Een oude URL met meer
  *  statussen leest als de eerste geldige. */
 export function filtersUitParams(p: URLSearchParams): OverzichtFilters {
-  const status = p.getAll("status").find((s): s is BegripStatus => (BEGRIP_STATUSSEN as string[]).includes(s)) ?? "";
+  const status = p.getAll("status").map((s) => filterUitParam(BEGRIP_KEUZES, s)).find((s) => s !== ALLE) ?? ALLE;
   const werkgebied = p.get("werkgebied") ?? "";
   return { q: (p.get("q") ?? "").slice(0, 200), status, werkgebied: ID.test(werkgebied) ? werkgebied : "",
     generiek: p.get("kader") === "generiek", mijn: p.get("mijn") === "1" };
 }
 
-/** De querystring voor de pagina-URL én de api – dezelfde namen, behalve het werkgebied en `mijn`. */
+/** De querystring voor de pagina-URL én de api – dezelfde namen, behalve *Te doen*, het werkgebied en `mijn`. */
 export function paramsVan(f: OverzichtFilters, voor: "pagina" | "api"): URLSearchParams {
   const p = new URLSearchParams();
   if (f.q.trim()) p.set("q", f.q.trim());
-  if (f.status) p.set("status", f.status);
+  zetFilterParam(p, f.status, voor);
   if (f.werkgebied) p.set(voor === "api" ? "werkgebied_id" : "werkgebied", f.werkgebied);
   if (f.generiek) p.set("kader", "generiek");
   if (f.mijn) p.set("mijn", voor === "api" ? "true" : "1");

@@ -36,8 +36,8 @@ def _vorm(regel: dict, vorm: str, drager_id: str | None = None) -> dict:
 @overzicht_router.get("")
 async def get_overzicht(q: str = Query("", max_length=200), status: list[RegelStatusFilter] = Query(default=[]),
                         werkgebied_id: str | None = Query(None, max_length=64), mijn: bool = False,
-                        actor: str = Depends(actieve_userid)):
-    return await store.overzicht(q, list(status), werkgebied_id, actor if mijn else None)
+                        te_doen: bool = False, actor: str = Depends(actieve_userid)):
+    return await store.overzicht(q, list(status), werkgebied_id, actor if mijn else None, te_doen)
 
 
 @router.get("/regels")

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { ALLE, TE_DOEN, filterUitParam, pastBijFilter, teDoenFilters, teDoenTellers, teDoenVooraan } from "./teDoen";
+import {
+  ALLE, TE_DOEN, apiTellers, filterUitParam, pastBijFilter, teDoenFilters, teDoenTellers, teDoenVooraan, zetFilterParam,
+} from "./teDoen";
 
 describe("Te doen als één status", () => {
   const keuzes = teDoenFilters<"open" | "dicht">([{ waarde: "open", label: "Open" }, { waarde: "dicht", label: "Dicht" }]);
@@ -30,5 +32,25 @@ describe("Te doen als één status", () => {
     const items = [{ teDoen: true, status: "open" as const }, { teDoen: false, status: "dicht" as const }];
     expect(teDoenTellers(keuzes, items, (f, i) => pastBijFilter(f, i))).toEqual({ alle: 2, te_doen: 1, open: 1, dicht: 1 });
     expect(teDoenVooraan([1, 2, 3, 4], (n) => n % 2 === 0)).toEqual([2, 4, 1, 3]);
+  });
+
+  it("zet de chip in de querystring: Te doen als te_doen naar de api, Alle nergens", () => {
+    const qs = (f: Parameters<typeof zetFilterParam>[1], voor: "pagina" | "api") => {
+      const p = new URLSearchParams();
+      zetFilterParam(p, f, voor);
+      return p.toString();
+    };
+    expect(qs(ALLE, "api")).toBe("");
+    expect(qs(TE_DOEN, "api")).toBe("te_doen=true");
+    expect(qs(TE_DOEN, "pagina")).toBe("status=te_doen");
+    expect(qs("open", "api")).toBe("status=open");
+  });
+
+  it("leest de tellers uit het antwoord van de api; Alle is de som, ook van een status zonder chip", () => {
+    expect(apiTellers(keuzes, null)).toEqual({});
+    expect(apiTellers(keuzes, { per_status: { open: 2, dicht: 1, ander: 4 } as Record<string, number>, te_doen: 3 }))
+      .toEqual({ alle: 7, te_doen: 3, open: 2, dicht: 1 });
+    // Een oudere api zonder te_doen: geen teller op Te doen; een status zonder rijen telt 0.
+    expect(apiTellers(keuzes, { per_status: { open: 2 } })).toEqual({ alle: 2, open: 2, dicht: 0 });
   });
 });

@@ -293,7 +293,7 @@ async def _open_voorstellen(api: Any, plan: Plan) -> dict[str, int]:
             data = await api.haal_kaartvoorstellen(plan.werkgebied_id, t.begrip_id)
         except WetsanalyseApiFout:
             continue
-        uit[t.begrip_id] = sum(1 for v in data.get("voorstellen") or [] if v.get("status") == "voorgesteld")
+        uit[t.begrip_id] = sum(1 for v in data.get("voorstellen") or [] if v.get("status") == "open")
     return uit
 
 

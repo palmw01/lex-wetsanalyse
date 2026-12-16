@@ -496,6 +496,24 @@ def test_uitwerken_volgt_de_methode():
     assert [c[3] for c in api.calls if c[0] == "start"] == ["brondefinitie"]
 
 
+def test_uitwerken_met_een_letterlijke_definitie_zoekt_geen_brondefinitie():
+    """Acceptatie 16 dec 2026 (ontvanger): met een letterlijk overgenomen definitie vond de brondefinitie alleen nog
+    definities van dezelfde term in andere wetten. De slotzin noemt alleen wat Lex voorstelde."""
+    api = KaartApi([], begrip={"status": "geaccordeerd", "inhoud": {
+        "naam": "Termijn", "definitie": "Een tijdvak.", "definitie_herkomst": "letterlijk", "context": "Niet de dag."}})
+    uit = _taak(api, "uitwerken", begrip_id="b1")
+    assert [c[3] for c in api.calls if c[0] == "start"] == ["uitleg", "voorbeelden"]
+    assert "Nog open: neem de uitleg en de voorbeelden over die je goed vindt." in uit.tekst
+    assert "de toelichting" not in uit.tekst.split("Nog open")[-1]
+
+
+def test_nog_open_noemt_alleen_wat_er_voorgesteld_is():
+    from agent.agents.begrippen import _nog_open
+    assert _nog_open(True, None, [], 0) == "Er is niets nieuws voorgesteld bij de uitleg, de toelichting of de voorbeelden."
+    assert _nog_open(True, None, ["voorbeelden"], 2).endswith(
+        "neem de voorbeelden over die je goed vindt. Leg de 2 voorgestelde relaties vast op de tab Samenhang of de kaart.")
+
+
 def test_een_storing_bij_de_relaties_kost_het_uitwerken_niet():
     class Api(KaartApi):
         async def haal_relaties(self, wid, bid=""):
@@ -527,7 +545,7 @@ def test_uitwerken_zonder_definitie_levert_alles_in_een_beurt_op_de_voorgestelde
     assert [c[3] for c in starts] == ["brondefinitie", "uitleg", "toelichting", "voorbeelden"]
     assert [c[5] for c in starts[1:]] == ["v1", "v1", "v1"]
     assert "neem eerst de definitie over (“Een tijdvak om te betalen.”)" in uit.tekst
-    assert "vervallen ze" in uit.tekst and "Leg de voorgestelde relaties vast" in uit.tekst
+    assert "vervallen ze" in uit.tekst and "Leg de voorgestelde relatie vast" in uit.tekst
     assert uit.meting["op_voorgestelde_definitie"] is True
 
 

@@ -264,7 +264,8 @@ try {
   await termen().waitFor();
   assert.deepEqual(await page.locator("[data-term]").evaluateAll((els) => els.map((e) => e.dataset.term)),
     ["belastingschuldige", "termijn"]);
-  await page.getByText("Beoordeelde termen (1)").waitFor();
+  // Wat beoordeeld is, staat niet als lijst in het kader (16 dec 2026): het besluit staat op de termpagina.
+  assert.equal(await page.getByText(/Beoordeelde termen/).count(), 0);
 
   // 4. belastingschuldige: één passage uitvinken (splitsen); de brondefinitie gaat mee.
   await naarTerm("belastingschuldige");

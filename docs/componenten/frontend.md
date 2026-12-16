@@ -1150,8 +1150,9 @@ bestaat los van de gesprekken.
     die staan vooraan (`teDoenVooraan`) en de chip *Te doen* toont alleen die. Een aandachtspunt zonder iets te doen blijft
     een gele regel zonder label. De rekenkern is `lib/begripKader.ts` (rijen, filter, tellers). Een generiek begrip
     verwijder je niet in het kader. De regelbegrippen staan ingeklapt eronder, en daaronder de *Laatste ronde van Lex*
-    (`BegripVoorstellen` met de `stand` van `useBegripVoorstellen` en `metTermen={false}`: de ronde, losse twijfelvragen,
-    beoordeelde termen, relaties).
+    (`BegripVoorstellen` met de `stand` van `useBegripVoorstellen` en `metTermen={false}`: de ronde, losse twijfelvragen en
+    relaties). Een lijst *Beoordeelde termen* staat er niet (16 dec 2026, besluit gebruiker): wat je overnam of koppelde,
+    is zelf een kaartje, en het besluit per term staat op de termpagina.
   - **Markeringen**: *Nog zonder begrip*, per soort (zie hieronder). Een markering zonder begrip linkt hierheen
     (`begripRegel`); een markering in een voorstel naar de tab Begrippen.
   - **Samenhang**: de graaf met de begrippen.
@@ -1240,7 +1241,7 @@ bestaat los van de gesprekken.
     bepaling, dus er staan geen groepen maar **termen** (`termenVan` in `lib/begripTermen.ts`: dezelfde
     normalisatie als de api, kleine letters zonder lidwoord): één `ObjectRij` per term met omvang, "lijkt op …"
     en *Keuze voor jou*, naar de **termpagina** `artefacten/begrippen/term/<term>` (`termPad`,
-    `BegripTermPagina`). Beoordeelde termen staan ingeklapt; een twijfelvraag die bij geen term meer hoort
+    `BegripTermPagina`). Beoordeelde termen staan niet als lijst (het besluit staat op de termpagina); een twijfelvraag die bij geen term meer hoort
     (`losseVragen`) staat ingeklapt onder *Losse twijfelvragen*, met *Samen*/*Apart*. Naast het gesprek
     dezelfde rijen; een rij opent de pagina.
     - **De termpagina**: de passages van alle open groepen van de term in een `BronBoom` (per passage een

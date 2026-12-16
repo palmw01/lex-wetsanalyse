@@ -90,18 +90,32 @@ def verwijzingen(tekst: str) -> list[Verwijzing]:
     return list(dict.fromkeys(uit))
 
 
-def _zelfde_wet(v: Verwijzing, b: Bron, namen: Namen) -> bool:
+_IRI = re.compile(r"^urn:bwb:(?P<bwb>BWB[RV]\d+)(?::[a-z]+:[^:]+)*?:artikel:(?P<art>[^:]+)(?::lid:(?P<lid>[^:]+))?")
+
+
+def plek(b: Bron) -> tuple[str, str, str] | None:
+    """(regeling, artikel, lid) van een bepaling: uit de bron-IRI (`urn:bwb:BWBR…:artikel:9:lid:5`), anders uit het
+    label. Het label heeft op acceptatie de vorm "Artikel 9 · Lid 5 – Invorderingswet 1990" (meting 16 dec 2026:
+    een labelparser alleen zag art. 9 lid 5 als ongelezen)."""
+    if m := _IRI.match(b.bron_iri):
+        return m.group("bwb"), m.group("art").lower(), (m.group("lid") or "").lower()
+    label = re.sub(r"\s*[·–-]\s*", " ", b.label)
+    if v := verwijzingen(label):
+        return b.regeling, v[0].artikel, v[0].lid
+    return None
+
+
+def _zelfde_wet(v: Verwijzing, regeling: str, namen: Namen) -> bool:
     """Alleen als de naam een regeling aanwijst die anders is dan die van de bron, is het een andere wet."""
-    if not v.wet or not b.regeling:
+    if not v.wet or not regeling:
         return True
     bwb = namen.bwb(v.wet) or namen.bwb(re.sub(r"\s+\d{4}$", "", v.wet))
-    return bwb is None or bwb == b.regeling
+    return bwb is None or bwb == regeling
 
 
 def _past(v: Verwijzing, b: Bron, namen: Namen) -> bool:
-    plek = verwijzingen(b.label)
-    return bool(plek) and plek[0].artikel == v.artikel and (not v.lid or plek[0].lid == v.lid) \
-        and _zelfde_wet(v, b, namen)
+    p = plek(b)
+    return p is not None and p[1] == v.artikel and (not v.lid or p[2] == v.lid) and _zelfde_wet(v, p[0], namen)
 
 
 def _staat_in(t: Termijn, tekst: str) -> bool:

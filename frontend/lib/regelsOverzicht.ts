@@ -1,7 +1,7 @@
 // Het overzicht van de afleidingsregels over werkgebieden heen (ADR-018, de zijbalk), in de vorm van het
 // begrippenoverzicht (`lib/begrippenOverzicht.ts`): een leesingang die zoekt, filtert en doorklikt naar de regel in zijn
 // werkgebied. Zoeken doet de api (`GET /v1/regels`); hier staan de URL-stand van de filters en de labels.
-import type { RegelSoort, RegelStatus } from "./regels";
+import type { Regel, RegelSoort, RegelStatus } from "./regels";
 
 export interface RegelOverzichtRij {
   id: string;
@@ -55,4 +55,14 @@ export function regelParamsVan(f: RegelFilters, voor: "pagina" | "api"): URLSear
   if (f.werkgebied) p.set(voor === "api" ? "werkgebied_id" : "werkgebied", f.werkgebied);
   if (f.mijn) p.set("mijn", voor === "api" ? "true" : "1");
   return p;
+}
+
+/** Een regel van een werkgebied in de vorm van het overzicht, voor hetzelfde kaartje (`RegelOverzichtKaart`). */
+export function overzichtRijVan(r: Regel, werkgebiedNaam = ""): RegelOverzichtRij {
+  return {
+    id: r.id, werkgebied_id: r.werkgebied_id, werkgebied_naam: werkgebiedNaam, naam: r.naam, uitvoer: r.uitvoer,
+    status: r.status, revisie: r.revisie, soort: r.inhoud.soort, brontype: r.inhoud.brontype === "beleid" ? "beleid" : "wet",
+    gevallen: r.inhoud.gevallen.length, regeltekst: r.regeltekst.tekst,
+    herkomst: r.herkomst === "regelspecialist" ? "jurist" : r.herkomst, gewijzigd: r.gewijzigd,
+  };
 }

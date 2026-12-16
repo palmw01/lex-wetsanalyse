@@ -232,8 +232,9 @@ const foto = (naam) => process.env.SCREENSHOT_DIR
 const zie = (tekst) => page.getByText(tekst, { exact: false }).first().waitFor();
 const kaart = () => page.locator("[data-begrip-paneel]");
 try {
-  // 1. Uit Nog zonder begrip (A4): drie termen uit twee regelingen samen één begrip. Wat geen begrip kreeg, haal je terug.
-  await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen`);
+  // 1. Uit Nog zonder begrip (A4), op de tab Markeringen: drie termen uit twee regelingen samen één begrip. Wat geen
+  // begrip kreeg, haal je terug.
+  await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen?deel=markeringen`);
   const nogZonder = page.locator("[data-nog-zonder-begrip]");
   for (const t of ["belastingschuldige", "degene die de belasting verschuldigd is", "belastingplichtige"])
     await nogZonder.getByRole("checkbox", { name: `Kies de term “${t}” voor samen één begrip` }).check();
@@ -253,8 +254,9 @@ try {
   await nogZonder.getByRole("button", { name: "Haal “binnen” terug in behandeling" }).click();
   await nogZonder.locator("[data-term-rij='variabelen:binnen']").waitFor();
   assert.equal(await nogZonder.locator("[data-geen-begrip]").count(), 0);
-  // Spoor N: het begrip heeft een eigen pagina; in het kader is het een rij.
-  await page.locator("[data-begrip-rij]").filter({ hasText: "Belastingschuldige" }).getByRole("link").first().click();
+  // Spoor N: het begrip heeft een eigen pagina; in het kader is het een kaartje (16 dec 2026), op de tab Begrippen.
+  await page.locator("[data-tab=lijst]").click();
+  await page.locator("[data-begrip-kaart]").filter({ hasText: "Belastingschuldige" }).getByRole("link").first().click();
   await page.waitForURL(/\/werkgebieden\/wg1\/begrippen\/b\d+$/);
   await page.locator("[data-begrip-pagina]").waitFor();
   // De knop staat er zodra het begrip geladen is; eerst wachten, dan tellen.
@@ -400,17 +402,22 @@ try {
   await page.keyboard.press("Escape");
   assert.match(href, /^\/annotaties\/node\?bron_iri=.+&element=e\d$/);
   await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen`);
-  assert.equal(await page.locator("[data-begrip-rij] [data-vraag-lex]").count(), 0);
-  await page.locator("[data-begrip-rij]").first().waitFor();
+  assert.equal(await page.locator("[data-begrip-kaart] [data-vraag-lex]").count(), 0);
+  await page.locator("[data-begrip-kaart]").first().waitFor();
+  await foto("begrippenkader");
   assert.equal(await page.locator("[data-paginakop]").getByRole("link", { name: /^Bespreek .* met Lex$/ }).count(), 1);
-  // Zoeken en de status werken op de rijen.
+  // Zoeken en de status werken op de kaartjes.
   await page.getByRole("searchbox", { name: "Begrippen doorzoeken" }).fill("ontvanger");
-  await page.waitForFunction(() => document.querySelectorAll("[data-begrip-rij]").length === 1);
+  await page.waitForFunction(() => document.querySelectorAll("[data-begrip-kaart]").length === 1);
   await page.getByRole("searchbox", { name: "Begrippen doorzoeken" }).fill("");
-  await page.getByRole("group", { name: "Status" }).getByRole("button", { name: "Geaccordeerd" }).click();
-  await page.waitForFunction(() => document.querySelectorAll("[data-begrip-rij]").length === 1);
-  await page.getByRole("group", { name: "Status" }).getByRole("button", { name: "Alle" }).click();
-  // Nog zonder begrip: onder de begrippen, één term per rij, één handeling tegelijk.
+  await page.getByRole("group", { name: "Status" }).getByRole("button", { name: /^Geaccordeerd/ }).click();
+  await page.waitForFunction(() => document.querySelectorAll("[data-begrip-kaart]").length === 1);
+  await page.getByRole("group", { name: "Status" }).getByRole("button", { name: /^Alle/ }).click();
+  // Nog zonder begrip: op de tab Markeringen, één term per rij, één handeling tegelijk.
+  await page.locator("[data-tab=markeringen]").click();
+  await page.waitForURL(/deel=markeringen/);
+  await page.locator("[data-nog-zonder-begrip] [data-landing]").waitFor();
+  await foto("markeringen");
   const zonder = page.locator("[data-nog-zonder-begrip]");
   await zonder.locator("[data-landing]").getByText("4 van 6 markeringen landen bij een begrip").waitFor();
   await zonder.locator("[data-term-rij='variabelen:zes weken'] button[aria-expanded]").click();
@@ -436,14 +443,14 @@ try {
   await kaart().getByText("Historie").click();
   await page.getByRole("list", { name: "Historie van het begrip" }).getByText("Geaccordeerd").waitFor();
 
-  // Het kader verschijnt in één keer: de begrippen wachten op *Te doen*, niet op de trage laatste ronde.
+  // Het kader verschijnt in één keer: de kaartjes wachten op wat te doen is (herbeoordelen), niet op de trage laatste ronde.
   Object.assign(traag, { herbeoordelingen: 800, laatste: 4000 });
   await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen`);
-  await page.locator("[data-kader-laadt]").waitFor();
-  assert.equal(await page.locator("[data-begrip-rij]").first().isVisible(), false, "de lijst wacht op Te doen");
+  await page.locator("[data-overzicht-skelet]").waitFor();
+  assert.equal(await page.locator("[data-begrip-kaart]").first().isVisible(), false, "de lijst wacht op Te doen");
   await page.locator("[data-herbeoordelen]").first().waitFor();
-  assert.ok(await page.locator("[data-begrip-rij]").first().isVisible(), "Te doen en de lijst komen tegelijk");
-  const lijstY = () => page.locator("[data-begrip-rij]").first().evaluate((el) => el.getBoundingClientRect().top);
+  assert.ok(await page.locator("[data-begrip-kaart]").first().isVisible(), "Te doen en de lijst komen tegelijk");
+  const lijstY = () => page.locator("[data-begrip-kaart]").first().evaluate((el) => el.getBoundingClientRect().top);
   const lijstBegin = await lijstY();
   await page.waitForTimeout(300);
   assert.equal(await lijstY(), lijstBegin, "er komt niets meer boven de lijst bij");
@@ -451,9 +458,9 @@ try {
   // Hapert de bron, dan staat de lijst er na de geduldsgrens toch.
   Object.assign(traag, { herbeoordelingen: 6000, laatste: 0 });
   await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen`);
-  await page.locator("[data-kader-laadt]").waitFor();
-  await page.locator("[data-begrip-rij]").first().waitFor({ timeout: 4000 });
-  assert.equal(await page.locator("[data-kader-laadt]").count(), 0);
+  await page.locator("[data-overzicht-skelet]").waitFor();
+  await page.locator("[data-begrip-kaart]").first().waitFor({ timeout: 4000 });
+  assert.equal(await page.locator("[data-overzicht-skelet]").count(), 0);
   Object.assign(traag, { herbeoordelingen: 0 });
   await page.goto(kaartUrl);
 

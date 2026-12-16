@@ -159,15 +159,16 @@ await page.route("**/api/**", async (route) => {
 });
 
 const zie = (tekst) => page.getByText(tekst, { exact: false }).first().waitFor();
-const strook = () => page.locator("[data-begripvoorstellen]");
 const passages = () => page.getByRole("list", { name: "Passages van dit begrip" });
 const blok = (tekst) => passages().getByRole("listitem").filter({ hasText: tekst }).getByRole("group", { name: "Herbeoordelen" });
 try {
-  // 1. De strook en de lijst noemen het begrip; een klik opent het.
+  // 1. Herbeoordelen is Te doen: het kaartje zegt het, de chip telt het; een klik opent het begrip.
   await page.goto(`${base}/werkgebieden/wg1?tab=begrippen`);
-  await strook().getByText("1 begrip herbeoordelen · 2 passages veranderden").waitFor();
-  await page.getByRole("list", { name: "Begrippen in dit werkgebied" }).getByText("Herbeoordelen: 2 passages veranderden").waitFor();
-  await strook().locator("[data-herbeoordelen] a").filter({ hasText: "belastingschuldige" }).click();
+  await page.getByRole("group", { name: "Status" }).getByRole("button", { name: "Te doen (1)" }).click();
+  const teDoen = page.getByTestId("begrippenkader").locator("[data-begrip-kaart]");
+  await teDoen.getByText("Herbeoordelen: 2 passages veranderden").waitFor();
+  assert.equal(await teDoen.count(), 1, "alleen het begrip om te herbeoordelen");
+  await teDoen.getByRole("link", { name: "belastingschuldige" }).click();
   await passages().waitFor();
   await page.waitForURL(/(begrip=|\/werkgebieden\/wg1\/begrippen\/)b1/);
 
@@ -205,9 +206,9 @@ try {
   await passages().getByText("Na een wijziging bevestigd door browser-test").waitFor();
   assert.equal(await passages().getByRole("group", { name: "Herbeoordelen" }).count(), 0);
 
-  // 5. Geen begrip met een reden, en weer terughalen: in het kader, onder Nog zonder begrip (plan
+  // 5. Geen begrip met een reden, en weer terughalen: in het kader, op de tab Markeringen onder Nog zonder begrip (plan
   // annotaties-en-begrippen-scheiden A4; de dekkingsbalk van de oude tab Elementen is weg, de teller zegt hetzelfde).
-  await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen`);
+  await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen?deel=markeringen`);
   const zonder = page.locator("[data-nog-zonder-begrip]");
   await zonder.locator("[data-landing]").getByText(/van 3 markeringen landen bij een begrip/).waitFor();
   await zonder.getByRole("button", { name: "Gamma: markeringen en handelingen" }).click();

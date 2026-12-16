@@ -1,38 +1,41 @@
 "use client";
 
-import { aantal } from "@/lib/aantal";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { BegripOverzichtKaart } from "@/components/begrippen/BegripOverzichtKaart";
 import { Button } from "@/components/ui/Button";
-import { FilterChip, KeuzeRij } from "@/components/ui/FilterChip";
-import { StatusLabel } from "@/components/ui/Lijst";
+import { Leeg } from "@/components/ui/Leeg";
+import { Sectie } from "@/components/ui/Lijst";
 import { Melding } from "@/components/ui/Melding";
-import { Groep, GroepRij } from "@/components/ui/Pagina";
+import { OverzichtBalk } from "@/components/ui/OverzichtBalk";
+import { OverzichtRaster, OverzichtSkelet } from "@/components/ui/Pagina";
 import { Uitklap } from "@/components/ui/Uitklap";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { BEGRIP_STATUS_TOON } from "@/components/werkgebieden/BegripInhoud";
-import { GevalideerdLabel } from "@/components/werkgebieden/BegripKenmerken";
-import { BegripVoorstellen } from "@/components/werkgebieden/BegripVoorstellen";
-import { NogZonderBegrip } from "@/components/werkgebieden/NogZonderBegrip";
+import { BegripVoorstellen, VoorstelKaart, openTermen, useBegripVoorstellen } from "@/components/werkgebieden/BegripVoorstellen";
 import { GeneriekGebruiken } from "@/components/werkgebieden/GeneriekGebruiken";
-import { foutTekst, haalHerbeoordelingen, lijstBegrippen } from "@/lib/api";
-import { filterBegrippen, isGevalideerd, type BegripStatusFilter } from "@/lib/begrippen";
-import { BEGRIP_STATUS_LABEL, BEGRIP_STATUSSEN, kort } from "@/lib/begrippenOverzicht";
-import { geraakteBegrippen, herbeoordelingZin, strookKop } from "@/lib/herbeoordeling";
-import type { BegripSamenvatting, BegrippenLijst, Herbeoordelingen } from "@/lib/types";
-import { begripPad } from "@/lib/werkgebiedPaden";
+import { NogZonderBegrip } from "@/components/werkgebieden/NogZonderBegrip";
+import { foutTekst, haalHerbeoordelingen, lijstBegrippen, verwijderBegrip } from "@/lib/api";
+import { isGevalideerd } from "@/lib/begrippen";
+import {
+  KADER_FILTERS, KADER_FILTER_LABEL, filterKader, kaderBegrippen, kaderTellers, voorstelZichtbaar, type KaderBegrip,
+  type KaderFilter,
+} from "@/lib/begripKader";
+import type { BegrippenLijst, Herbeoordelingen } from "@/lib/types";
+import { metSpoor } from "@/lib/uiSpoor";
 
-/** Hoe lang het kader wacht op *Te doen* voordat de begrippen er toch staan: een haperende bron mag de lijst niet
- *  verbergen. Alleen wat daarna nog binnenkomt, schuift de lijst omlaag. */
+/** Hoe lang het kader wacht op de voorstellen en de herbeoordeling voordat de begrippen er toch staan: een haperende bron
+ *  mag de lijst niet verbergen. Alleen wat daarna nog binnenkomt, komt erbij. */
 const GEDULD_MS = 2500;
 
-/** Het begrippenkader van een werkgebied, in de vorm van de tab Bronnen (spoor N): eerst *Te doen* – de termen die Lex
- *  voorstelt en de begrippen om te herbeoordelen –, dan de begrippen als rijen. Een rij opent de pagina van het begrip,
- *  daar lees en besluit je. Begrippen zijn analyse-uitkomsten, geen wettelijke definities.
+/** Het begrippenkader van een werkgebied, in twee delen (16 dec 2026, vraag gebruiker):
  *
- *  *Te doen* staat boven de lijst en is pas bekend als de bronnen vergeleken zijn. Daarom verschijnt het kader in één
- *  keer; losse rijen die later binnenkomen duwen de lijst omlaag. */
-export function BegrippenKader({ id }: { id: string }) {
+ *  - **Begrippen**: de kaartjes van het begrippenoverzicht (`BegripOverzichtKaart` in `OverzichtRaster`), met dezelfde
+ *    balk (`OverzichtBalk`). *Te doen* is een status: een voorstel van Lex (een term) en een begrip om te herbeoordelen
+ *    zijn kaartjes met een geel label, vooraan, en de chip *Te doen* toont alleen die. Onder het raster de laatste ronde
+ *    van Lex (twijfelvragen, beoordeelde termen, relaties).
+ *  - **Markeringen**: wat nog geen begrip heeft, per JAS-klasse (`NogZonderBegrip`); daar maak je een nieuw begrip.
+ *
+ *  Een kaartje opent de pagina van het begrip of de term; daar lees en besluit je. */
+export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lijst" | "markeringen" | "samenhang" }) {
   const [lijst, setLijst] = useState<BegrippenLijst | null>(null);
   // Herbeoordelen (fase F1) vraagt de bronboom en is dus trager dan de lijst; faalt stil, de lijst staat er gewoon.
   const [herbeoordeling, setHerbeoordeling] = useState<Herbeoordelingen | null>(null);
@@ -41,18 +44,21 @@ export function BegrippenKader({ id }: { id: string }) {
   const [geduldOp, setGeduldOp] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
   const [zoek, setZoek] = useState("");
-  const [status, setStatus] = useState<BegripStatusFilter>("alle");
+  const [filter, setFilter] = useState<KaderFilter>("alle");
   const [gebruiken, setGebruiken] = useState(false);
+  const opMarkeringen = deel === "markeringen";
 
   const laad = useCallback(async () => {
-    void haalHerbeoordelingen(id).then(setHerbeoordeling, () => setHerbeoordeling(null))
-      .finally(() => setHerbeoordelingKlaar(true));
+    if (!opMarkeringen) {
+      void haalHerbeoordelingen(id).then(setHerbeoordeling, () => setHerbeoordeling(null))
+        .finally(() => setHerbeoordelingKlaar(true));
+    }
     try {
       setLijst(await lijstBegrippen(id));
     } catch (e) {
       setFout(foutTekst(e, "De begrippen konden niet worden geladen."));
     }
-  }, [id]);
+  }, [id, opMarkeringen]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void laad();
@@ -60,106 +66,107 @@ export function BegrippenKader({ id }: { id: string }) {
     return () => clearTimeout(klok);
   }, [laad]);
   const voorstellenGeladen = useCallback(() => setVoorstellenKlaar(true), []);
+  const voorstellen = useBegripVoorstellen(id, opMarkeringen ? GEEN_VOORSTELLEN : undefined, voorstellenGeladen);
 
-  const geraakt = geraakteBegrippen(herbeoordeling);
   const begrippen = useMemo(() => lijst?.begrippen ?? [], [lijst]);
-  const getoond = useMemo(() => filterBegrippen(begrippen, { term: zoek, status }), [begrippen, zoek, status]);
-  const teDoen = [...(herbeoordeling?.begrippen ?? []).map((b) => (
-    <GroepRij key={b.begrip_id} href={begripPad(id, b.begrip_id)} data-herbeoordelen={b.begrip_id} titel={b.naam}
-      sub={herbeoordelingZin(b.koppelingen.length, b.relaties?.length ?? 0)}
-      status={<StatusLabel toon="geel">Herbeoordelen</StatusLabel>} />
-  )), ...(herbeoordeling?.generiek ?? []).map((g) => (
-    <GroepRij key={`generiek-${g.begrip_id}`} href={begripPad(id, g.begrip_id)} data-herbeoordelen={g.begrip_id} titel={g.naam}
-      sub={g.opvolger ? `Vervangen door ${g.opvolger.naam}` : "Het generieke begrip veranderde"}
-      status={<StatusLabel toon="geel">Herbeoordelen</StatusLabel>} />
-  ))];
+  const kaarten = useMemo(() => kaderBegrippen(begrippen, herbeoordeling, id, ""), [begrippen, herbeoordeling, id]);
+  const termen = useMemo(() => openTermen(voorstellen.data), [voorstellen.data]);
+
+  if (opMarkeringen) {
+    return (
+      <div className="space-y-5" data-begrippen-kader data-kader-deel="markeringen">
+        {fout && <Melding type="fout">{fout}</Melding>}
+        {/* Geen begrip zonder annotatie (19 nov 2026): een nieuw begrip ontstaat alleen uit markeringen. */}
+        <p className="text-sm text-ink-soft" data-nieuw-begrip-uitleg>
+          Een begrip rust altijd op gemarkeerde passages. Hier staan de markeringen die nog geen begrip hebben, per soort:
+          kies een term, of vink meer termen aan voor <em>Samen één begrip</em>.
+        </p>
+        <NogZonderBegrip id={id} begrippen={begrippen} onGewijzigd={() => void laad()} />
+      </div>
+    );
+  }
 
   const gereed = geduldOp || ((lijst !== null || fout !== null) && herbeoordelingKlaar && voorstellenKlaar);
+  const tellers = kaderTellers(kaarten.filter((k) => !k.begrip.regelbegrip), termen.length);
+  const getoond = filterKader(kaarten, filter, zoek);
+  const gewoon = getoond.filter((k) => !k.begrip.regelbegrip);
+  const regelbegrippen = getoond.filter((k) => k.begrip.regelbegrip);
+  const termKaarten = termen.filter((t) => voorstelZichtbaar(filter, t.naam, zoek));
+  // Te doen vooraan: de voorstellen van Lex, dan de begrippen om te herbeoordelen, dan de rest.
+  const volgorde = [...gewoon.filter((k) => k.teDoen), ...gewoon.filter((k) => !k.teDoen)];
+
+  /** Echt wissen, zoals in het overzicht: het kaartje gaat meteen weg en komt bij een fout terug. */
+  async function verwijder(k: KaderBegrip) {
+    const voor = lijst;
+    setLijst((l) => l && { ...l, begrippen: l.begrippen.filter((b) => b.id !== k.begrip.id) });
+    setFout(null);
+    try {
+      await metSpoor("begrip_verwijderen", () => verwijderBegrip(id, k.begrip.id, k.begrip.revisie));
+    } catch (e) {
+      setLijst(voor);
+      setFout(foutTekst(e, "Het begrip is niet verwijderd."));
+    }
+  }
+
+  const kaart = (k: KaderBegrip) => (
+    <BegripOverzichtKaart key={k.begrip.id} b={k.rij} aandacht={k.aandacht}
+      inKader={{ passages: k.begrip.aantal_koppelingen, gevalideerd: isGevalideerd(k.begrip) }}
+      // Een generiek begrip hoort niet bij dit werkgebied alleen: verwijderen doe je in het overzicht van de begrippen.
+      onVerwijder={k.begrip.kader === "generiek" ? undefined : () => verwijder(k)} />
+  );
 
   return (
     <div className="space-y-5" data-begrippen-kader aria-busy={!gereed}>
       {fout && <Melding type="fout">{fout}</Melding>}
-      {!gereed && (
-        <div className="space-y-2" data-kader-laadt><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
+      <OverzichtBalk<KaderFilter>
+        filters={KADER_FILTERS.map((f) => ({ waarde: f, label: KADER_FILTER_LABEL[f], aantal: gereed ? tellers[f] : undefined }))}
+        gekozen={filter}
+        onKies={setFilter}
+        filterLabel="Status"
+        extra={<Button size="sm" variant="ghost" className="w-full sm:w-auto" onClick={() => setGebruiken(true)}>
+          Generiek begrip gebruiken
+        </Button>}
+        zoekterm={zoek}
+        onZoek={setZoek}
+        zoekLabel="Begrippen doorzoeken"
+        placeholder="Zoek op naam, term of definitie"
+      />
+      {herbeoordeling && !herbeoordeling.volledig && herbeoordeling.begrippen.length > 0 && (
+        <p className="text-xs text-muted">Niet elke bron kon worden opgehaald; wat daar veranderde staat er niet bij.</p>
       )}
 
-      {/* Verborgen in plaats van weg: BegripVoorstellen laadt zijn eigen deel. */}
-      <div className="space-y-5" hidden={!gereed}>
-      <BegripVoorstellen id={id} kop="Te doen" boven={teDoen} onGeladen={voorstellenGeladen}
-        sub={herbeoordeling?.begrippen.length ? <>
-          {strookKop(herbeoordeling)}
-          {!herbeoordeling.volledig && " Niet elke bron kon worden opgehaald; wat daar veranderde staat er niet bij."}
-        </> : undefined} />
-
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <input type="search" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek op naam, term of definitie"
-          aria-label="Begrippen doorzoeken"
-          className="focus-ring min-h-[36px] w-full rounded-field border border-line bg-paper px-3 text-sm sm:max-w-xs" />
-        <KeuzeRij label="Status">
-          {(["alle", ...BEGRIP_STATUSSEN, "gevalideerd"] as const).map((s) => (
-            <FilterChip key={s} gekozen={status === s} onKies={() => setStatus(s)}>
-              {s === "alle" ? "Alle" : s === "gevalideerd" ? "Gevalideerd" : BEGRIP_STATUS_LABEL[s]}
-            </FilterChip>
-          ))}
-        </KeuzeRij>
-        <div className="flex flex-col gap-2 sm:ml-auto sm:flex-row sm:items-center">
-          <Button size="sm" variant="ghost" className="w-full sm:w-auto" onClick={() => setGebruiken(true)}>Generiek begrip gebruiken</Button>
-        </div>
-      </div>
-
-      {/* Geen begrip zonder annotatie (19 nov 2026): een nieuw begrip ontstaat alleen uit markeringen, in *Nog zonder
-          begrip* hieronder (plan annotaties-en-begrippen-scheiden A4). */}
-      <p className="text-sm text-ink-soft" data-nieuw-begrip-uitleg>
-        Een begrip rust altijd op gemarkeerde passages. Een nieuw begrip maak je onder <em>Nog zonder begrip</em>: kies
-        een term, of vink meer termen aan voor <em>Samen één begrip</em>.
-      </p>
-
-      {lijst === null ? (
-        !fout && <div className="space-y-2"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
+      {!gereed || lijst === null ? (
+        !fout && <OverzichtSkelet aantal={4} />
+      ) : termKaarten.length + volgorde.length === 0 ? (
+        <Leeg kader>
+          {begrippen.length || termen.length
+            ? filter === "te_doen" ? "Niets te doen: alle voorstellen zijn beoordeeld." : "Geen begrippen bij deze keuze."
+            : "Nog geen begrippen. Maak er een op de tab Markeringen, of vraag Lex in het gesprek om begrippen voor te stellen."}
+        </Leeg>
       ) : (
-        <Groep kop="Begrippen" telling={getoond.filter((b) => !b.regelbegrip).length} label="Begrippen in dit werkgebied"
-          leeg={begrippen.length
-            ? "Geen begrippen bij deze keuze."
-            : "Nog geen begrippen. Maak er een onder Nog zonder begrip, uit de markeringen."}>
-          {getoond.filter((b) => !b.regelbegrip).map((b) => <BegripRij key={b.id} id={id} begrip={b}
-            aandacht={geraakt.has(b.id)
-              ? `Herbeoordelen: ${herbeoordelingZin(geraakt.get(b.id)!.passages, geraakt.get(b.id)!.relaties)}`
-              : b.aandachtspunten[0]} />)}
-        </Groep>
+        <OverzichtRaster data-testid="begrippenkader">
+          {termKaarten.map((t) => <VoorstelKaart key={t.sleutel} id={id} t={t} />)}
+          {volgorde.map(kaart)}
+        </OverzichtRaster>
       )}
+
       {/* V11: een begrip dat een afleidingsregel benoemt ("bepalen …"), staat bij de regels, niet tussen de begrippen. */}
-      {lijst !== null && getoond.some((b) => b.regelbegrip) && (
-        <Uitklap vorm="sectie" samenvatting={`Regelbegrippen (${getoond.filter((b) => b.regelbegrip).length})`} data-regelbegrippen="">
-          <Groep kop="Begrippen die een regel benoemen" label="Begrippen die een afleidingsregel benoemen" className="mt-2"
-            sub="Het begrip van een regel staat bij de regel; je opent het hier of op de regelkaart.">
-            {getoond.filter((b) => b.regelbegrip).map((b) => <BegripRij key={b.id} id={id} begrip={b}
-              aandacht={b.aandachtspunten[0]} />)}
-          </Groep>
+      {gereed && regelbegrippen.length > 0 && (
+        <Uitklap vorm="sectie" samenvatting={`Regelbegrippen (${regelbegrippen.length})`} data-regelbegrippen="">
+          <p className="mb-2 mt-1 text-xs text-muted">Het begrip van een regel staat bij de regel; je opent het hier of op de regelkaart.</p>
+          <OverzichtRaster>{regelbegrippen.map(kaart)}</OverzichtRaster>
         </Uitklap>
       )}
-      {/* Wat tussen Te doen en de begrippen in valt (plan begrippen-uit-markeringen, S2). Onder de lijst, zodat er niets
-          boven de begrippen bij komt als het later laadt. Het laadt meteen, naast de lijst: de dekking is het trage deel. */}
-      <NogZonderBegrip id={id} begrippen={begrippen} onGewijzigd={() => void laad()} />
+
+      <div hidden={!gereed}>
+        <Sectie titel="Laatste ronde van Lex" niveau={3}>
+          <BegripVoorstellen id={id} stand={voorstellen} metTermen={false} />
+        </Sectie>
       </div>
       {gebruiken && <GeneriekGebruiken id={id} gebruikt={begrippen} onSluit={() => setGebruiken(false)} />}
     </div>
   );
 }
 
-function BegripRij({ id, begrip: b, aandacht }: { id: string; begrip: BegripSamenvatting; aandacht?: string }) {
-  return (
-    <GroepRij href={begripPad(id, b.id)} data-begrip-rij={b.id}
-      titel={<span className={b.status === "vervangen" ? "line-through" : ""}>{b.inhoud.naam}</span>}
-      status={<>
-        {b.kader === "generiek" && <StatusLabel toon="lint">Generiek</StatusLabel>}
-        <StatusLabel toon={BEGRIP_STATUS_TOON[b.status]}>{BEGRIP_STATUS_LABEL[b.status]}</StatusLabel>
-        {isGevalideerd(b) && <GevalideerdLabel />}
-      </>}
-      sub={<>
-        {aantal(b.aantal_koppelingen, "passage", "passages")}
-        {b.inhoud.definitie && ` · ${kort(b.inhoud.definitie)}`}
-        {b.vervangen_door && ` · vervangen door ${b.vervangen_door.naam}`}
-        {aandacht && <span className="mt-0.5 block text-aandacht-geel-tekst">{aandacht}</span>}
-      </>} />
-  );
-}
+/** Op de tab Markeringen zijn de voorstellen niet nodig: een opname laadt niets. */
+const GEEN_VOORSTELLEN = { run: null, groepen: [], passages: {} };

@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { Melding } from "@/components/ui/Melding";
-import { Groep, GroepRij, ObjectRij, ObjectRijen } from "@/components/ui/Pagina";
+import { Groep, GroepRij, ObjectRij, ObjectRijen, OverzichtKaart } from "@/components/ui/Pagina";
 import { VraagRegel } from "@/components/werkgebieden/BegripTerm";
 import { StatusLabel } from "@/components/ui/Lijst";
 import { akkoordGroep, beantwoordVraag, foutTekst, haalGroepen, haalLaatsteBegrippenRun } from "@/lib/api";
@@ -28,27 +28,12 @@ const datum = momentKort;
  *  ronde, de voorstellen **per term** (spoor H4: de keten maakt één groep per term per bepaling, dus
  *  "tijdvak" stond er zeven keer) en de relaties. Beoordelen gebeurt op de pagina van een term
  *  (`BegripTermPagina`). Een voorstel is geen begrip, en geen besluit wijzigt een annotatie. */
-export function BegripVoorstellen({ id, runId, kop = "Voorstellen van Lex", sub, boven, opname, onGeladen }: {
-  id: string;
-  /** De ronde waar een artefact in het gesprek naar wijst. De voorstellen zijn altijd die van de
-   *  laatste ronde – daar wordt verder beoordeeld –, maar is dat een andere, dan zegt de strook dat. */
-  runId?: string;
-  /** De kop van de rijen; op de pagina van het kader staan ze onder *Te doen*. */
-  kop?: string;
-  sub?: React.ReactNode;
-  /** Rijen boven de termen: wat er verder te doen is (de begrippen om te herbeoordelen). */
-  boven?: React.ReactNode[];
-  /** Een oude versie (de versiekiezer): de voorstellen zoals ze toen waren. Alleen lezen: niets ophalen en geen besluiten;
-   *  de rijen naar de termpagina tonen de stand van nu, en dat staat erbij. De aanroeper remount per versie (`key`). */
-  opname?: GroepenAntwoord;
-  /** De voorstellen zijn er, of kwamen er niet: het kader wacht hierop met verschijnen. */
-  onGeladen?: () => void;
-}) {
+/** De voorstellen van de laatste ronde, met de ronde zelf. Eén keer geladen en gedeeld: het kader zet de open termen als
+ *  kaartjes in zijn raster en toont de rest van de ronde eronder (`BegripVoorstellen` met `stand` en `metTermen={false}`). */
+export function useBegripVoorstellen(id: string, opname?: GroepenAntwoord, onGeladen?: () => void) {
   const [data, setData] = useState<GroepenAntwoord | null>(opname ?? null);
   const [laatste, setLaatste] = useState<BegrippenRun | null>(null);
   const [fout, setFout] = useState<string | null>(null);
-  const [bezig, setBezig] = useState(false);
-  const router = useRouter();
 
   const laad = useCallback(async () => {
     // De laatste ronde rekent of ze verouderd is en duurt daardoor seconden; de voorstellen wachten daar niet
@@ -68,6 +53,37 @@ export function BegripVoorstellen({ id, runId, kop = "Voorstellen van Lex", sub,
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void laad();
   }, [laad, opname]);
+
+  return { data, laatste, fout, setFout, laad };
+}
+
+export type VoorstellenStand = ReturnType<typeof useBegripVoorstellen>;
+
+export function BegripVoorstellen({ id, runId, kop = "Voorstellen van Lex", sub, boven, opname, onGeladen, stand,
+  metTermen = true }: {
+  id: string;
+  /** De ronde waar een artefact in het gesprek naar wijst. De voorstellen zijn altijd die van de
+   *  laatste ronde – daar wordt verder beoordeeld –, maar is dat een andere, dan zegt de strook dat. */
+  runId?: string;
+  /** De kop van de rijen; op de pagina van het kader staan ze onder *Te doen*. */
+  kop?: string;
+  sub?: React.ReactNode;
+  /** Rijen boven de termen: wat er verder te doen is (de begrippen om te herbeoordelen). */
+  boven?: React.ReactNode[];
+  /** Een oude versie (de versiekiezer): de voorstellen zoals ze toen waren. Alleen lezen: niets ophalen en geen besluiten;
+   *  de rijen naar de termpagina tonen de stand van nu, en dat staat erbij. De aanroeper remount per versie (`key`). */
+  opname?: GroepenAntwoord;
+  /** De voorstellen zijn er, of kwamen er niet: het kader wacht hierop met verschijnen. */
+  onGeladen?: () => void;
+  /** Al geladen door de aanroeper (`useBegripVoorstellen`); dan laadt dit blok niets zelf. */
+  stand?: VoorstellenStand;
+  /** Zonder de open termen: die staan elders als kaartjes (het kader). */
+  metTermen?: boolean;
+}) {
+  const eigen = useBegripVoorstellen(id, stand ? (opname ?? EEN_LEGE_STAND) : opname, onGeladen);
+  const { data, laatste, fout, setFout, laad } = stand ?? eigen;
+  const [bezig, setBezig] = useState(false);
+  const router = useRouter();
 
   const termen = termenVan(data);
   const open = termen.filter((t) => t.open.length > 0);
@@ -106,13 +122,13 @@ export function BegripVoorstellen({ id, runId, kop = "Voorstellen van Lex", sub,
             </p>
           )}
 
-          {(boven?.length || open.length > 0) ? (
+          {metTermen && (boven?.length || open.length > 0) ? (
             <Groep kop={kop} telling={(boven?.length ?? 0) + open.length} sub={sub} label="Voorstellen van Lex per term">
               {boven}
               {open.map((t) => <TermRij key={t.sleutel} id={id} t={t} />)}
             </Groep>
           ) : null}
-          {data?.run && open.length === 0 && termen.length > 0 && (
+          {metTermen && data?.run && open.length === 0 && termen.length > 0 && (
             <p className="text-sm text-muted">Alle voorstellen van deze ronde zijn beoordeeld.</p>
           )}
           {data?.run && los.length > 0 && !opname && (
@@ -159,6 +175,42 @@ export function BegripVoorstellen({ id, runId, kop = "Voorstellen van Lex", sub,
 
 type Term = ReturnType<typeof termenVan>[number];
 
+/** Met een `stand` van buiten laadt het eigen exemplaar niets: het krijgt een opname, en die laadt nooit. */
+const EEN_LEGE_STAND: GroepenAntwoord = { run: null, groepen: [], passages: {} };
+
+/** De open termen van de laatste ronde, voor het raster van het kader. */
+export function openTermen(data: GroepenAntwoord | null): Term[] {
+  return termenVan(data).filter((t) => t.open.length > 0);
+}
+
+/** Eén term met open voorstellen als kaartje in het raster van het kader (`OverzichtKaart`): de status is *Te doen*,
+ *  de naam opent de termpagina, waar je beoordeelt. Geen *Verwijderen*: een voorstel wijs je af op die pagina. */
+export function VoorstelKaart({ id, t }: { id: string; t: Term }) {
+  return (
+    <OverzichtKaart data-term={t.sleutel} titel={termTitel(t)} href={termPad(id, t.sleutel)}
+      status={<StatusLabel toon="geel">Voorstel van Lex</StatusLabel>}
+      sub={<>
+        {termOmvang(t)} · {aantal(t.passages, "passage", "passages")}
+        {t.vragenBuiten.length > 0 && ` · ${aantal(t.vragenBuiten.length, "vraag", "vragen")} naar een andere term`}
+      </>}>
+      <TermLabels t={t} />
+    </OverzichtKaart>
+  );
+}
+
+function TermLabels({ t, metVoorstel = false }: { t: Term; metVoorstel?: boolean }) {
+  return (
+    <div className="flex min-w-0 flex-wrap gap-1.5">
+      {metVoorstel && <StatusLabel toon="lint">Voorstel van Lex</StatusLabel>}
+      {t.naamTwijfel && <StatusLabel toon="geel">naam nog kiezen</StatusLabel>}
+      {t.hergebruik && <StatusLabel toon={t.hergebruik.aandacht === "geel" ? "geel" : "groen"} rekbaar><span className="truncate">koppelen aan {t.hergebruik.naam}</span></StatusLabel>}
+      {t.operator && <StatusLabel>operator</StatusLabel>}
+      {!t.hergebruik && t.lijktOp.length > 0 && <StatusLabel rekbaar><span className="truncate">lijkt op {t.lijktOp[0].naam}{t.lijktOp[0].generiek ? " (generiek)" : ""}</span></StatusLabel>}
+      {t.open.some((g) => g.aandacht === "geel") && <StatusLabel toon="geel">{AANDACHT_LABEL.geel}</StatusLabel>}
+    </div>
+  );
+}
+
 /** Wat de laatste ronde van Lex opleverde: wanneer, hoeveel, of ze mislukte of verouderd is, en wat niet meeging. */
 function RondeRegel({ run, data, laatste, vragen }: {
   run: BegrippenRun; data: GroepenAntwoord | null; laatste: BegrippenRun | null; vragen: number;
@@ -198,13 +250,6 @@ function TermRij({ id, t }: { id: string; t: Term }) {
                     {termOmvang(t)} · {aantal(t.passages, "passage", "passages")}
                     {t.vragenBuiten.length > 0 && ` · ${aantal(t.vragenBuiten.length, "vraag", "vragen")} naar een andere term`}
                   </>}
-                  status={<>
-                    <StatusLabel toon="lint">Voorstel van Lex</StatusLabel>
-                    {t.naamTwijfel && <StatusLabel toon="geel">naam nog kiezen</StatusLabel>}
-                    {t.hergebruik && <StatusLabel toon={t.hergebruik.aandacht === "geel" ? "geel" : "groen"} rekbaar><span className="truncate">koppelen aan {t.hergebruik.naam}</span></StatusLabel>}
-                    {t.operator && <StatusLabel>operator</StatusLabel>}
-                    {!t.hergebruik && t.lijktOp.length > 0 && <StatusLabel rekbaar><span className="truncate">lijkt op {t.lijktOp[0].naam}{t.lijktOp[0].generiek ? " (generiek)" : ""}</span></StatusLabel>}
-                    {t.open.some((g) => g.aandacht === "geel") && <StatusLabel toon="geel">{AANDACHT_LABEL.geel}</StatusLabel>}
-                  </>} />
+                  status={<TermLabels t={t} metVoorstel />} />
   );
 }

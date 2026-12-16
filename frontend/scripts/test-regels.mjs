@@ -257,19 +257,21 @@ try {
   await kaart.getByText("3 regels").waitFor();
   await kaart.getByText("0 van 3 geaccordeerd").waitFor();
 
-  // De keten.
+  // De keten: de kaartjes van het regeloverzicht (16 dec 2026), in de volgorde van de keten.
   await kaart.click();
   await page.waitForURL("**/werkgebieden/wg1/artefacten/regels");
   const lijst = page.locator("[data-regel-keten-lijst]");
   await lijst.waitFor();
-  await lijst.locator("[data-regel-rij=r4]").waitFor();
-  const volgorde = await lijst.locator("[data-regel-rij]").evaluateAll((els) => els.map((e) => e.getAttribute("data-regel-rij")));
+  await lijst.locator("[data-regel-kaart=r4]").waitFor();
+  const volgorde = await lijst.locator("[data-regel-kaart]").evaluateAll((els) => els.map((e) => e.getAttribute("data-regel-kaart")));
   assert.deepEqual(volgorde, ["r2", "r3", "r4"], "van onder naar boven");
+  if (process.env.REGELS_SCREENSHOT) await page.screenshot({ path: `${process.env.REGELS_SCREENSHOT}/keten.png`, fullPage: true });
   await lijst.locator('[data-keten-signaal="zelfde_uitvoer"]').waitFor();
   await lijst.locator("[data-basisgegevens]").getByText("bedrag van de aanslag").waitFor();
 
   // De regelkaart van R4.
-  await lijst.locator("[data-regel-rij=r4] a").click();
+  await lijst.locator("[data-regel-kaart=r4]").getByText("nr. 3 in de keten", { exact: false }).waitFor();
+  await lijst.locator("[data-regel-kaart=r4] a").first().click();
   await page.waitForURL("**/werkgebieden/wg1/regels/r4");
   const r4 = page.locator("[data-regel-inhoud=r4]");
   await r4.waitFor();

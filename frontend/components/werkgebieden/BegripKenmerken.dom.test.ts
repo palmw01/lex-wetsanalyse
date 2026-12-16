@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Begrip, KaartVoorstel } from "@/lib/types";
 import type { BegripStand } from "@/lib/useBegrip";
 
-import { GevalideerdLabel, KenmerkenBlok, ValiderenBlok } from "./BegripKenmerken";
+import { KenmerkenBlok, ValiderenBlok } from "./BegripKenmerken";
 import { KaartVoorstelKaart } from "./KaartVoorstel";
 
 const NASPELING = { naspeling_id: "n1", werkgebied_id: "wg1", scenario_id: "s1", sid: "S01", scenario: "Ouder vraagt aan",
@@ -62,11 +62,6 @@ describe("valideren", () => {
     unmount();
     render(h(ValiderenBlok, { stand: stand(), begrip: begrip({ status: "concept" }) }));
     expect(screen.queryByText("Valideren")).toBeNull();
-  });
-
-  it("het label heeft een eigen toon", () => {
-    render(h(GevalideerdLabel));
-    expect(screen.getByText("Gevalideerd").className).toContain("bg-aandacht-groen-tekst");
   });
 });
 

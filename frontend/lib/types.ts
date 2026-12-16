@@ -376,6 +376,8 @@ export interface AnnotatieDocument {
   artikel: string;
   lid: string;
   status: DocumentStatus;
+  /** De ene status op het scherm (`lib/status.ts`), van de api. */
+  stand?: import("./status").Stand;
   elementen: AnnotatieElement[];
   /** Gevuld = de gedeelde laag van één artikel (voor iedereen, niet te verwijderen). */
   laag_sleutel?: string;
@@ -384,6 +386,8 @@ export interface AnnotatieDocument {
 /** Eén regel in het annotatie-overzicht: naam, voortgang en de JAS-verdeling voor de kleurstrip,
  *  zodat de lijst zonder tweede call kan tonen wat er nog te beoordelen is. */
 export interface DocumentSamenvatting {
+  /** De ene status op het scherm, met de reden als er iets te doen is (`lib/status.ts`); de api bepaalt hem. */
+  stand?: import("./status").Stand;
   bron_iri?: string;
   label?: string;
   /** De bronnode: Artikel, Lid, Onderdeel of Divisie (`vindplaatsLabel`). */
@@ -1523,6 +1527,8 @@ interface Poort {
 }
 
 interface BegripBasis {
+  /** De ene status op het scherm, met de reden als er iets te doen is (`lib/status.ts`); de api bepaalt hem. */
+  stand?: import("./status").Stand;
   /** V2; een oudere api stuurt het niet. */
   klasse?: BegripKlasse;
   /** `generiek` staat boven de werkgebieden (ADR-006); `werkgebied_id` is dan leeg. Een oudere api stuurt het niet. */

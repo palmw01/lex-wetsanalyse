@@ -13,11 +13,12 @@ import { OverzichtBalk } from "@/components/ui/OverzichtBalk";
 import { WerkgebiedSchil } from "@/components/werkgebieden/WerkgebiedSchil";
 import { foutTekst, lijstWerkgebieden, verwijderBegrip, verwijderGeneriek, zoekBegrippen } from "@/lib/api";
 import {
-  BEGRIP_STATUSSEN, BEGRIP_STATUS_LABEL, filtersUitParams, paramsVan,
-  type BegripOverzichtRij, type BegrippenOverzicht, type OverzichtFilters,
+  BEGRIP_KEUZES, filtersUitParams, paramsVan,
+  type BegripFilter, type BegripOverzichtRij, type BegrippenOverzicht, type OverzichtFilters,
 } from "@/lib/begrippenOverzicht";
+import { ALLE, apiTellers } from "@/lib/status";
 import { metSpoor } from "@/lib/uiSpoor";
-import type { BegripStatus, WerkgebiedSamenvatting } from "@/lib/types";
+import type { WerkgebiedSamenvatting } from "@/lib/types";
 
 
 const GENERIEK = "__generiek";
@@ -83,10 +84,8 @@ export function BegrippenOverzichtClient() {
     }
   }
 
-  const telling = data?.per_status;
-  const filters_ = [{ waarde: "" as const, label: "Alle",
-      aantal: telling ? Object.values(telling).reduce((a, b) => a + (b ?? 0), 0) : undefined },
-    ...BEGRIP_STATUSSEN.map((s) => ({ waarde: s, label: BEGRIP_STATUS_LABEL[s], aantal: telling ? telling[s] ?? 0 : undefined }))];
+  const tellers = apiTellers(BEGRIP_KEUZES, data);
+  const filters_ = BEGRIP_KEUZES.map((f) => ({ ...f, aantal: tellers[f.waarde] }));
 
   return (
     <WerkgebiedSchil titel="Begrippen" onFout={setFout}>
@@ -98,7 +97,7 @@ export function BegrippenOverzichtClient() {
         </p>
       </header>
 
-      <OverzichtBalk<BegripStatus | "">
+      <OverzichtBalk<BegripFilter>
         filters={filters_}
         gekozen={filters.status}
         onKies={(status) => zet({ ...filters, status })}
@@ -131,7 +130,9 @@ export function BegrippenOverzichtClient() {
         <OverzichtSkelet />
       ) : data.resultaten.length === 0 ? (
         <Leeg kader>
-          {filters.q || filters.status || filters.werkgebied || filters.generiek || filters.mijn
+          {filters.status === "te_doen" && !filters.q
+            ? "Niets te doen: geen begrip vraagt herbeoordeling."
+            : filters.q || filters.status !== ALLE || filters.werkgebied || filters.generiek || filters.mijn
             ? "Geen begrippen bij deze filters."
             : "Nog geen begrippen. Begrippen ontstaan in een werkgebied."}
         </Leeg>

@@ -13,13 +13,13 @@ import { BewerkKnop, BewerkVoet, useBewerken } from "@/components/ui/Bewerkbaar"
 import { Button, knopKlasse } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { IcoonBevestig } from "@/components/ui/IcoonBevestig";
-import { Lijst, LijstRij, Regel, Regels, Sectie, StatusLabel } from "@/components/ui/Lijst";
+import { Lijst, LijstRij, Regel, Regels, Sectie, StandLabel } from "@/components/ui/Lijst";
 import { MeerMenu, MenuKnop, MenuVerwijder } from "@/components/ui/MeerMenu";
 import { usePaneelKopVulling } from "@/components/ui/PaneelKop";
 import { Melding } from "@/components/ui/Melding";
 import { ObjectRij, ObjectRijen, SplitDetail } from "@/components/ui/Pagina";
 import { BegripBlok, type BegripWeergaveVorm } from "@/components/werkgebieden/BegripBlok";
-import { GevalideerdLabel, KenmerkenBlok, ValiderenBlok } from "@/components/werkgebieden/BegripKenmerken";
+import { KenmerkenBlok, ValiderenBlok } from "@/components/werkgebieden/BegripKenmerken";
 import { BegripOpvolging } from "@/components/werkgebieden/BegripOpvolging";
 import { BegripPassages } from "@/components/werkgebieden/BegripPassages";
 import { BegripRelaties } from "@/components/werkgebieden/BegripRelaties";
@@ -32,8 +32,7 @@ import { bevestigGebruik, foutTekst, maakGeneriek, neemOpvolgerOver, stopGebruik
 import { conformZin, veldVanPad, type Conformiteit } from "@/lib/begripGraaf";
 import { relatieZin } from "@/lib/begripRelaties";
 import { useOnbewaardPerBlok } from "@/lib/useOnbewaardBewaker";
-import { definitieAard, isGevalideerd, regels, revisieZin, sorteerKoppelingen, uitRegels, volledigeInhoud, voorbeeldenOpOordeel } from "@/lib/begrippen";
-import { BEGRIP_STATUS_LABEL } from "@/lib/begrippenOverzicht";
+import { definitieAard, regels, revisieZin, sorteerKoppelingen, uitRegels, volledigeInhoud, voorbeeldenOpOordeel } from "@/lib/begrippen";
 import { herkomstNaAanpassing } from "@/lib/begripVoorstellen";
 import { geraaktPerKoppeling } from "@/lib/herbeoordeling";
 import { definitieDoor, openPerVeld } from "@/lib/kaartVoorstel";
@@ -42,7 +41,6 @@ import { useBegrip, type BegripContext, type BegripOpname, type BegripStand } fr
 import { VERWIJDER_UITLEG, verwijderLabel, verwijderdZin } from "@/lib/verwijderen";
 import { generiekPad, projectPad } from "@/lib/werkgebiedPaden";
 
-export const BEGRIP_STATUS_TOON = { geaccordeerd: "groen", concept: "neutraal", vervangen: "neutraal" } as const;
 
 const tijd = datumTijd;
 
@@ -225,11 +223,10 @@ export function BegripCompact({ context, begripId, opname, onOnbewaard, onNaarBe
   const { regels, venster } = useBegripMenu({ stand, onNaarBegrip });
   // De stand en het menu ⋯ staan in de kop van het paneel (`PaneelKop`, 8 nov 2026), niet in een eigen rij.
   usePaneelKopVulling(b ? {
-    status: <><StatusLabel toon={BEGRIP_STATUS_TOON[b.status]}>{BEGRIP_STATUS_LABEL[b.status]}</StatusLabel>
-      {isGevalideerd(b) && <GevalideerdLabel />}
+    status: <><StandLabel stand={b.stand} />
       <span className="text-xs text-muted">revisie {b.revisie}</span></>,
     menu: regels ?? undefined,
-  } : null, b ? `${b.status}|${isGevalideerd(b) ? 1 : 0}|${b.revisie}|${b.kader}|${stand.alleenLezen}|${regels ? 1 : 0}` : "");
+  } : null, b ? `${b.stand?.status}|${b.revisie}|${b.kader}|${stand.alleenLezen}|${regels ? 1 : 0}` : "");
   return (
     <div className="space-y-3">
       {venster}
@@ -448,8 +445,7 @@ function BeoordelingBlok({ stand, begrip, weergave, onbewaard, onNaarBegrip }: O
   const { mag, redenen } = begrip.accorderen;
   return (
     <BegripBlok weergave={weergave} titel="Beoordeling" data-blok="beoordeling"
-      acties={isGevalideerd(begrip) ? <GevalideerdLabel />
-        : <StatusLabel toon={BEGRIP_STATUS_TOON[begrip.status]}>{BEGRIP_STATUS_LABEL[begrip.status]}</StatusLabel>}>
+      acties={<StandLabel stand={begrip.stand} />}>
       <div className="space-y-2 text-sm">
         {generiekHier(stand, begrip) && begrip.status !== "vervangen" ? (
           <p className="text-xs text-muted">Een generiek begrip beoordeel je op zijn eigen pagina; de passages hier beoordeel je in dit werkgebied.</p>

@@ -528,7 +528,7 @@ async def test_wijzigen_met_akkoord_houdt_een_geaccordeerd_begrip_geaccordeerd(c
     r = await client.patch(_url(wg, b) + "?vorm=kort", json={"verwachte_revisie": b["revisie"], "inhoud": inhoud,
                                                               "akkoord": True, "reden": "Uitleg toegevoegd."})
     assert r.status_code == 200, r.text
-    assert set(r.json()) == {"id", "status", "revisie", "geaccordeerd_revisie", "accorderen"}
+    assert set(r.json()) == {"id", "status", "revisie", "geaccordeerd_revisie", "accorderen", "stand"}
     assert r.json()["status"] == "geaccordeerd" and r.json()["revisie"] == b["revisie"] + 2
     zonder = await client.patch(_url(wg, r.json()) + "?vorm=kort",
                                 json={"verwachte_revisie": r.json()["revisie"], "inhoud": {**inhoud, "uitleg": "Anders."}})

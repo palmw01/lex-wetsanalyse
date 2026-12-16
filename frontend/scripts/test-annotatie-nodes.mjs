@@ -41,6 +41,7 @@ function volledigeView(iri) {
       : doel(ids[0]),
     snapshot_id: "snapshot", segmenten: ids.map(segment),
     lagen: ids.map((id) => ({ id: `laag${id}`, bron_iri: `urn:lid${id}`, status: "in_review", revisie: 1 })),
+    stand: { status: "te_doen", reden: "Beoordelen: 1 markering staat nog open." },
     elementen: ids.includes(1) ? [{ id: "e1", eigenaar_iri: "urn:lid1", laag_id: "laag1", klasse: "Rechtssubject", tekst: "ontvanger", toelichting: "Voert de handeling uit", lifecycle: "voorgesteld", herkomst: "agent",
       ankers: [{ bron_iri: "urn:lid1", start: 3, eind: 12, tekst: "ontvanger", bron_hash: "hash1" }],
       review_uitleg: "Handelende instantie geverifieerd", aandacht: "groen",
@@ -148,7 +149,7 @@ await page.route("**/api/**", async (route) => {
     werkgebied_id: WG.id, naam: WG.naam, volledig: true, open_punten: [],
     lagen: [{ bron_iri: "urn:lid2", label: "Artikel 9 · Lid 2", snapshot_id: "snapshot", slug: "lid2", bwbId: "BWBR0004770",
       artikel: "9", lid: "2", citeertitel: "Invorderingswet 1990", werkgebied: WG.naam, rol: "analyseren", status: "in_review",
-      aantal_elementen: 1, te_beoordelen: 1, per_aandacht: { geel: 1 }, per_klasse: {}, laatste_model: "", updated: null }],
+      stand: { status: "te_doen", reden: "Beoordelen: 1 markering staat nog open." }, aantal_elementen: 1, te_beoordelen: 1, per_aandacht: { geel: 1 }, per_klasse: {}, laatste_model: "", updated: null }],
     eenheden: [
       { bron_iri: "urn:lid2", label: "Artikel 9, lid 2", regeling: "Invorderingswet 1990", bwb_id: "BWBR0004770", rol: "analyseren",
         stand: { status: "te_beoordelen" }, lagen: ["urn:lid2"] },
@@ -160,9 +161,11 @@ await page.route("**/api/**", async (route) => {
   if (url.pathname.endsWith("/node-lagen")) return route.fulfill({ json: verwijderd.has("urn:lid2") ? [] : [{
     bron_iri: "urn:lid2", label: "Artikel 9 · Lid 2", snapshot_id: "snapshot", slug: "lid2", bwbId: "BWBR0004770", artikel: "9",
     lid: "2", citeertitel: "Invorderingswet 1990", werkgebied: "", status: "in_review", aantal_elementen: 1, te_beoordelen: 1,
+    stand: { status: "te_doen", reden: "Beoordelen: 1 markering staat nog open." }, 
     per_aandacht: { geel: 1 }, per_klasse: {}, laatste_model: "", updated: null }, {
     bron_iri: "urn:lid3", label: "Artikel 9 · Lid 3", snapshot_id: "snapshot", slug: "lid3", bwbId: "BWBR0004770", artikel: "9",
     lid: "3", citeertitel: "Invorderingswet 1990", werkgebied: "", status: "in_review", aantal_elementen: 2, te_beoordelen: 0,
+    stand: { status: "te_doen", reden: "Accorderen: alle markeringen zijn beoordeeld." },
     per_aandacht: {}, per_klasse: {}, laatste_model: "", updated: null }] });
   if (url.pathname.endsWith("/weergave")) body = view(url.searchParams.get("bron_iri"));
   else if (url.pathname.endsWith("/verklaringen")) body = verklaringen;
@@ -407,29 +410,31 @@ try {
   assert.equal(await page.getByText("search_annotaties", { exact: false }).count(), 0);
   assert.equal(await page.getByText("geraadpleegd", { exact: false }).count(), 0);
 
-  // De chips van elk overzicht (`lib/teDoen.ts`): Alle · Te doen · Afgerond. Te doen is beoordelen én afronden; het
-  // kaartje draagt het gele label en zegt wat er te doen is.
+  // De chips van een annotatie (`lib/status.ts`): Alle · Te doen · Geaccordeerd. Te doen is beoordelen én accorderen;
+  // het kaartje draagt het gele label en de reden van de api.
   await page.goto(`${base}/annotaties`);
   await page.getByRole("button", { name: "Alle (2)" }).waitFor();
-  await page.getByRole("button", { name: "Afgerond (0)" }).waitFor();
+  await page.getByRole("button", { name: "Geaccordeerd (0)" }).waitFor();
   assert.deepEqual(await page.locator("[data-overzichtbalk] [data-keuzerij] button").allInnerTexts(),
-    ["Alle (2)", "Te doen (2)", "Afgerond (0)"]);
+    ["Alle (2)", "Te doen (2)", "Geaccordeerd (0)"]);
   await toetsToegankelijkheid(page, "annotaties");
   await page.getByRole("button", { name: "Te doen (2)" }).click();
   await page.waitForURL("**/annotaties?weergave=te_doen");
   assert.equal(await page.locator("article").count(), 2);
-  assert.equal(await page.locator("article [data-te-doen-label]").count(), 2);
-  // Eerst wat te beoordelen is, dan wat alleen nog afgerond moet worden.
+  assert.equal(await page.locator('article [data-stand="te_doen"]').count(), 2);
+  // Eerst wat te beoordelen is, dan wat alleen nog geaccordeerd moet worden.
   await page.locator("article").nth(0).locator("[data-te-doen]").getByText(/^Beoordelen: /).waitFor();
   const klaar = page.locator("article").nth(1);
-  await klaar.getByText("Klaar om af te ronden", { exact: true }).waitFor();
-  await klaar.locator("[data-te-doen]").getByText("Afronden: alle markeringen zijn beoordeeld.").waitFor();
+  await klaar.locator("[data-te-doen]").getByText("Accorderen: alle markeringen zijn beoordeeld.").waitFor();
+  // Eén status per kaartje: alleen Te doen.
+  assert.equal(await klaar.locator("[data-stand]").count(), 1);
   await foto("annotaties-te-doen-1280");
   // Een oude link naar een weergave komt op zijn opvolger uit.
   await page.goto(`${base}/annotaties?weergave=af-te-ronden`);
   await page.getByRole("button", { name: "Te doen (2)", pressed: true }).waitFor();
   await page.getByRole("button", { name: "Alle (2)" }).click();
-  await page.locator("article", { hasText: "art. 9 lid 2" }).getByText("In behandeling", { exact: true }).waitFor();
+  await page.locator("article", { hasText: "art. 9 lid 2" }).locator('[data-stand="te_doen"]').waitFor();
+  assert.equal(await page.locator("article", { hasText: "art. 9 lid 2" }).getByText("In behandeling", { exact: true }).count(), 0);
   await page.getByLabel("Zoeken in annotaties").fill("artikel 9 lid 3");
   await page.locator("article", { hasText: "art. 9 lid 3" }).waitFor();
   assert.equal(await page.locator("article").count(), 1);

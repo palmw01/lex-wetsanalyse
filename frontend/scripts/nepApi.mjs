@@ -97,3 +97,19 @@ export function controleerOnbekend() {
     throw new Error(`De werkplek riep paden aan die de nep-api niet kent (zet ze erbij, of zeg per pad dat ze stil mogen):\n  ${uniek.join("\n  ")}`);
   }
 }
+
+/** De weergavestatus van een begrip zoals de api hem bepaalt (`api/app/weergavestatus.py`), als `stand` op het object:
+ *  een getter, zodat hij meeloopt als het script de status of de validatie verandert. */
+export function metBegripStand(b) {
+  return Object.defineProperty(b, "stand", {
+    enumerable: true,
+    get() {
+      if (this.status === "vervangen") return { status: "vervangen", reden: "" };
+      if (this.status !== "geaccordeerd") {
+        const r = this.accorderen?.mag === false ? this.accorderen.redenen?.[0] : "";
+        return { status: "te_doen", reden: r ? `Accorderen: ${r}` : "Beoordelen en accorderen." };
+      }
+      return { status: this.validatie ? "gevalideerd" : "geaccordeerd", reden: "" };
+    },
+  });
+}

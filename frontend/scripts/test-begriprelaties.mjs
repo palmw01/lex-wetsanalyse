@@ -18,7 +18,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { sessieCookies } from "./sessie.mjs";
-import { SCHIL, controleerOnbekend, onbekend } from "./nepApi.mjs";
+import { SCHIL, controleerOnbekend, metBegripStand, onbekend } from "./nepApi.mjs";
 
 /** Paden die de werkplek hier aanroept en deze test bewust niet nabootst (`nepApi.mjs`); ze krijgen de 404 van
  *  vroeger. Al het andere is een fout. */
@@ -43,7 +43,7 @@ const wg = { id: "wg1", naam: "Termijnen", analysevraag: "", afbakening: "", pei
   aangemaakt_door: "t", aangemaakt: nu, gewijzigd: nu, gearchiveerd: null, bronnen: [] };
 const LEEG = { naam: "", alternatieve_termen: [], context: "", definitie: "",
   definitie_herkomst: null, definitie_door: "", uitleg: "", voorbeelden: [] };
-const begrip = (id, naam, status = "concept", definitie = "") => ({ id, status, revisie: 1, inhoud: { ...LEEG, naam, definitie },
+const begrip = (id, naam, status = "concept", definitie = "") => metBegripStand({ id, status, revisie: 1, inhoud: { ...LEEG, naam, definitie },
   koppelingen: [], vervangen_door: null, vervangt: [] });
 const begrippen = {
   b1: begrip("b1", "belastingaanslag", "geaccordeerd", "de aanslag die de inspecteur vaststelt"),

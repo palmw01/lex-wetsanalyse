@@ -38,7 +38,7 @@ from bronmodel.begrip import eigen_toelichting  # de vindplaatsregel telt niet a
 from fastapi import HTTPException
 from sqlalchemy import and_, delete, func, insert, or_, select, update
 
-from . import annotatie_v2_store as annotaties, db
+from . import annotatie_v2_store as annotaties, db, weergavestatus
 from .annotatie_export import cel
 from .annotatie_v2_contracts import BEOORDEELD, is_vervangen
 from .jas_relaties import als_klassen
@@ -426,7 +426,7 @@ def klasse_van(inhoud: dict, koppelingen: list[dict]) -> dict:
 def _begrip(row, koppelingen: list[dict], opvolging: dict | None = None) -> dict:
     p = poort(row.inhoud, koppelingen)
     o = (opvolging or {}).get(row.id, {})
-    return {"id": row.id, "iri": begrip_iri(row.id), "werkgebied_id": row.werkgebied_id,
+    uit = {"id": row.id, "iri": begrip_iri(row.id), "werkgebied_id": row.werkgebied_id,
             "kader": GENERIEK if row.werkgebied_id is None else "werkgebied", "ontstaan_in": row.ontstaan_in,
             "kader_iri": kader_iri(row.werkgebied_id), "status": row.status, "revisie": row.revisie,
             "inhoud": slank(row.inhoud), "aangemaakt_door": row.aangemaakt_door,
@@ -440,13 +440,15 @@ def _begrip(row, koppelingen: list[dict], opvolging: dict | None = None) -> dict
             "aandachtspunten": [] if row.status == "vervangen" else _aandacht(row.status, p, koppelingen),
             # Opvolging (fase F2): door welk begrip dit vervangen is, en welke dit vervangt.
             "vervangen_door": o.get("vervangen_door"), "vervangt": o.get("vervangt", [])}
+    # De weergavestatus (plan-statussen): één status op het scherm, met de reden als er iets te doen is.
+    return {**uit, "stand": weergavestatus.begrip_kaart(uit)}
 
 
 #: Wat een besluit over een koppeling kan veranderen. De kaart en het bewijs blijven staan.
 _KOPPELSTAND = ("id", "element_id", "rol", "motivatie", "beoordeling", "beoordeeld_door", "beoordeeld_op", "actualiteit",
                 "lifecycle_nu", "annotatie_beoordeeld")
 _BEGRIPSTAND = ("id", "status", "revisie", "gewijzigd", "geaccordeerd_door", "geaccordeerd_op", "geaccordeerd_revisie",
-                "validatie", "accorderen", "aandachtspunten")
+                "validatie", "accorderen", "aandachtspunten", "stand")
 
 
 def koppelstand(begrip: dict) -> dict:
@@ -459,7 +461,7 @@ def koppelstand(begrip: dict) -> dict:
 def begripkort(begrip: dict) -> dict:
     """Het antwoord met `?vorm=kort`: alleen of het lukte – id, status, revisies en de poort. Voor wie veel begrippen na
     elkaar wijzigt (een MCP-client) en de inhoud die hij net stuurde niet terug hoeft te lezen."""
-    return {k: begrip[k] for k in ("id", "status", "revisie", "geaccordeerd_revisie", "accorderen") if k in begrip}
+    return {k: begrip[k] for k in ("id", "status", "revisie", "geaccordeerd_revisie", "accorderen", "stand") if k in begrip}
 
 
 def begripstand(begrip: dict) -> dict:

@@ -17,7 +17,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { sessieCookies } from "./sessie.mjs";
-import { SCHIL, controleerOnbekend, onbekend } from "./nepApi.mjs";
+import { SCHIL, controleerOnbekend, metBegripStand, onbekend } from "./nepApi.mjs";
 import { toetsToegankelijkheid } from "./axe.mjs";
 
 /** Paden die de werkplek hier aanroept en die deze test bewust niet nabootst: ze krijgen een leeg antwoord. */
@@ -48,7 +48,7 @@ const LEEG = { naam: "", alternatieve_termen: [], context: "", definitie: "", de
 const passage = (id, tekst, klasse) => ({ id: `k-${id}`, element_id: id, rol: "duiding", beoordeling: "akkoord", motivatie: "",
   beoordeeld_door: "t", beoordeeld_op: nu, actualiteit: "actueel", lifecycle_nu: "human_approved", annotatie_beoordeeld: true,
   bevestigingen: [], bewijs: { tekst, klasse, ankers: [], vindplaats: "Invorderingswet 1990 – Artikel 9, Lid 5", eigenaar_iri: "" } });
-const begrip = (id, naam, inhoud, koppelingen, klasse, extra = {}) => ({ id, iri: `urn:wa:begrip:${id}`, werkgebied_id: "wg1",
+const begrip = (id, naam, inhoud, koppelingen, klasse, extra = {}) => metBegripStand({ id, iri: `urn:wa:begrip:${id}`, werkgebied_id: "wg1",
   kader: "werkgebied", kader_iri: "urn:wa:kader:wg1", status: "concept", revisie: 1,
   inhoud: { ...LEEG, naam, ...inhoud }, koppelingen, klasse, aangemaakt_door: "t", aangemaakt: nu, gewijzigd: nu,
   geaccordeerd_door: null, geaccordeerd_op: null, geaccordeerd_revisie: null,
@@ -274,14 +274,14 @@ try {
   await beoordeling.getByRole("group", { name: "Valideren" }).getByRole("button", { name: "Valideren" }).click();
   await beoordeling.locator("[data-validatie]").getByText("met een naspeling van scenario S01 (Aanslag in april)", { exact: false }).waitFor();
   assert.deepEqual(validaties.at(-1), { verwachte_revisie: 3, waarmee: { soort: "naspeling", naspeling_id: "n1" } });
-  await beoordeling.locator("[data-gevalideerd]").waitFor();
+  await beoordeling.locator('[data-stand="gevalideerd"]').waitFor();
   await toetsToegankelijkheid(page, "begrip – gevalideerd", { binnen: '[data-blok="beoordeling"]' });
   await beeld("gevalideerd-desktop", beoordeling);
 
-  // Het kader filtert op de stempel.
+  // Het kader filtert op de status Gevalideerd.
   await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen`);
   const kader = page.getByTestId("begrippenkader");
-  await kader.locator("[data-begrip-kaart=b5] [data-gevalideerd]").waitFor();
+  await kader.locator('[data-begrip-kaart=b5] [data-stand="gevalideerd"]').waitFor();
   await page.getByRole("group", { name: "Status" }).getByRole("button", { name: /^Gevalideerd/ }).click();
   await kader.locator("[data-begrip-kaart=b5]").waitFor();
   assert.equal(await kader.locator("[data-begrip-kaart=b1]").count(), 0, "alleen het gevalideerde begrip");

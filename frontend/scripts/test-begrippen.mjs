@@ -11,7 +11,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { sessieCookies } from "./sessie.mjs";
-import { SCHIL, controleerOnbekend, onbekend } from "./nepApi.mjs";
+import { SCHIL, controleerOnbekend, metBegripStand, onbekend } from "./nepApi.mjs";
 
 /** Paden die de werkplek hier aanroept en deze test bewust niet nabootst (`nepApi.mjs`); ze krijgen de 404 van
  *  vroeger. Al het andere is een fout. */
@@ -90,8 +90,10 @@ const uit = (b) => {
   const koppelingen = b.koppelingen.map((k) => ({ ...k, actualiteit: "actueel", lifecycle_nu: elementen[k.element_id].lifecycle,
     annotatie_beoordeeld: elementen[k.element_id].lifecycle === "human_approved" }));
   const p = poort(b);
+  // De weergavestatus zoals de api hem bepaalt (`metBegripStand`), vastgezet op het antwoord.
+  const { stand } = metBegripStand({ ...rest, accorderen: p });
   return { ...rest, iri: `urn:wa:begrip:${b.id}`, werkgebied_id: "wg1", kader_iri: "urn:wa:kader:wg1", koppelingen,
-    accorderen: p, aandachtspunten: b.status === "geaccordeerd" ? [] : p.redenen };
+    accorderen: p, aandachtspunten: b.status === "geaccordeerd" ? [] : p.redenen, stand };
 };
 const primair = () => Object.fromEntries([...begrippen.values()].flatMap((b) =>
   b.koppelingen.filter((k) => k.rol === "duiding").map((k) => [k.element_id, { begrip_id: b.id, naam: b.inhoud.naam }])));

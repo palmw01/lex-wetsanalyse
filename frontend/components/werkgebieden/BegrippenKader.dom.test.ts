@@ -32,7 +32,9 @@ const begrip = (id: string, over: Partial<BegripSamenvatting> = {}) => ({
   element_ids: [], ...over,
 }) as unknown as BegripSamenvatting;
 const BEGRIPPEN = [
-  begrip("aanslag", { status: "geaccordeerd" }), begrip("termijn"), begrip("dag", { kader: "generiek" } as Partial<BegripSamenvatting>),
+  begrip("aanslag", { status: "geaccordeerd", stand: { status: "geaccordeerd", reden: "" } }),
+  begrip("termijn", { stand: { status: "te_doen", reden: "Beoordelen en accorderen." } }),
+  begrip("dag", { kader: "generiek", status: "geaccordeerd", stand: { status: "geaccordeerd", reden: "" } } as Partial<BegripSamenvatting>),
   begrip("bepalen termijnbedrag", { regelbegrip: true } as Partial<BegripSamenvatting>),
 ];
 const HERBEOORDELING = {
@@ -78,7 +80,7 @@ describe("de tab Begrippen", () => {
     fireEvent.click(chip(/^Te doen/));
     await waitFor(() => expect(kaarten().length).toBe(2));
     fireEvent.click(chip(/^Geaccordeerd/));
-    await waitFor(() => expect(kaarten()).toEqual(["aanslag"]));
+    await waitFor(() => expect(kaarten()).toEqual(["aanslag", "dag"]));
     fireEvent.click(chip(/^Vervangen/));
     expect(await screen.findByText("Geen begrippen bij deze keuze.")).toBeTruthy();
   });

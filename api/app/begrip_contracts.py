@@ -448,6 +448,8 @@ class BegripZoekvraag(BaseModel):
     eerst: str | None = Field(default=None, max_length=64)
     # Alleen de generieke begrippen (ADR-006), of alleen die van een werkgebied.
     kader: Literal["generiek", "werkgebied"] | None = None
+    # De weergavestatus (plan-statussen, `weergavestatus.py`): alleen de begrippen met deze ene status op het scherm.
+    stand: Literal["te_doen", "geaccordeerd", "gevalideerd", "afgewezen", "vervangen"] | None = None
 
 
 class BegripVerificatie(BaseModel):

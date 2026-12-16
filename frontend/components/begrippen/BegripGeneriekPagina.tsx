@@ -3,14 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { StatusLabel } from "@/components/ui/Lijst";
+import { StandLabel } from "@/components/ui/Lijst";
 import { Melding } from "@/components/ui/Melding";
 import { KleineActies, PaginaKop, Stip } from "@/components/ui/Pagina";
-import { BEGRIP_STATUS_TOON, BegripInhoud, BegripMenu } from "@/components/werkgebieden/BegripInhoud";
+import { BegripInhoud, BegripMenu } from "@/components/werkgebieden/BegripInhoud";
 import { OnbewaardMelding } from "@/components/werkgebieden/OnbewaardMelding";
 import { WerkgebiedSchil } from "@/components/werkgebieden/WerkgebiedSchil";
 import { definitieAard } from "@/lib/begrippen";
-import { BEGRIP_STATUS_LABEL } from "@/lib/begrippenOverzicht";
 import { useBegrip } from "@/lib/useBegrip";
 import { useOnbewaardBewaker } from "@/lib/useOnbewaardBewaker";
 import { generiekPad } from "@/lib/werkgebiedPaden";
@@ -39,8 +38,8 @@ export function BegripGeneriekPagina({ begripId }: { begripId: string }) {
           titel={naam}
           sub="Eén definitie voor elk werkgebied dat dit begrip gebruikt."
           meta={begrip && <>
-            <StatusLabel toon="lint">Generiek</StatusLabel>
-            <StatusLabel toon={BEGRIP_STATUS_TOON[begrip.status]}>{BEGRIP_STATUS_LABEL[begrip.status]}</StatusLabel>
+            <StandLabel stand={begrip.stand} />
+            <Stip /><span>Generiek begrip</span>
             <Stip /><span>{n === 1 ? "Gebruikt in 1 werkgebied" : `Gebruikt in ${n} werkgebieden`}</span>
             <Stip /><span title={definitieAard(begrip.inhoud).uitleg}>{definitieAard(begrip.inhoud).titel}</span>
             <Stip /><span>revisie {begrip.revisie}</span>

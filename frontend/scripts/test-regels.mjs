@@ -92,7 +92,11 @@ const openPunten = [{
 }];
 const exportVragen = [];
 
+// De weergavestatus zoals de api hem bepaalt (`api/app/weergavestatus.py`): een concept is Te doen, met de reden.
+const standVan = (x) => x.status === "concept" ? { status: "te_doen", reden: "Beoordelen en accorderen." }
+  : { status: x.status === "geaccordeerd_als_beleidsregel" ? "geaccordeerd" : x.status, reden: "" };
 const regel = (id, regelbegrip, uitvoer, invoer, gevallen, voorbeelden, markdown) => ({
+  get stand() { return standVan(this); },
   id, werkgebied_id: "wg1", status: "concept", revisie: 1, herkomst: "import", opvolger_van: null,
   inhoud: { soort: "rekenregel", regelbegrip_id: regelbegrip, uitvoer_begrip_id: uitvoer, onderwerp_begrip_id: "",
     invoer: invoer.map((i) => ({ begrip_id: i, rol: "invoer" })), gevallen, voorbeelden, toelichting: "", brontype: "wet", lidwoord: "het" },
@@ -131,7 +135,7 @@ let botsing = false;
 const overzichtVragen = [];
 const rij = (x) => ({ id: x.id, werkgebied_id: "wg1", werkgebied_naam: "Termijnen", naam: x.naam, uitvoer: x.uitvoer,
   status: x.status, revisie: x.revisie, soort: "rekenregel", brontype: "wet", gevallen: x.inhoud.gevallen.length,
-  regeltekst: x.regeltekst.tekst, herkomst: x.herkomst, gewijzigd: nu });
+  regeltekst: x.regeltekst.tekst, herkomst: x.herkomst, gewijzigd: nu, stand: standVan(x) });
 
 await page.route("**/api/**", async (route) => {
   const req = route.request(), url = new URL(req.url()), p = url.pathname, m = req.method();
@@ -142,8 +146,12 @@ await page.route("**/api/**", async (route) => {
     const alle = Object.values(regels).map(rij);
     const per_status = {};
     for (const x of alle) per_status[x.status] = (per_status[x.status] ?? 0) + 1;
-    const resultaten = alle.filter((x) => !status || x.status === status);
-    return route.fulfill({ json: { resultaten, totaal: resultaten.length, per_status } });
+    // stand: de weergavestatus (de chip); per_stand telt hem, elkaar uitsluitend.
+    const stand = url.searchParams.get("stand");
+    const resultaten = alle.filter((x) => (!status || x.status === status) && (!stand || x.stand.status === stand));
+    const per_stand = {};
+    for (const x of alle) per_stand[x.stand.status] = (per_stand[x.stand.status] ?? 0) + 1;
+    return route.fulfill({ json: { resultaten, totaal: resultaten.length, per_status, per_stand } });
   }
   if (p === "/api/werkgebieden" && m === "GET") return route.fulfill({ json: { werkgebieden: [wg] } });
   if (p === "/api/werkgebieden/wg1") return route.fulfill({ json: wg });
@@ -240,13 +248,28 @@ try {
   assert.equal(await overzicht.locator("[data-regel-kaart]").count(), 3);
   await overzicht.locator("[data-regel-kaart=r4]").getByText("moet berekend worden als", { exact: false }).waitFor();
   if (process.env.REGELS_SCREENSHOT) await page.screenshot({ path: `${process.env.REGELS_SCREENSHOT}/overzicht.png` });
-  await page.getByRole("button", { name: "Concept (3)" }).click();
-  await page.waitForURL("**/afleidingsregels?status=concept");
-  for (let i = 0; i < 50 && overzichtVragen.at(-1) !== "?status=concept"; i++) await page.waitForTimeout(100);
-  assert.equal(overzichtVragen.at(-1), "?status=concept", "het filter gaat naar de api");
+  // Dezelfde chips als de regels in een werkgebied (lib/status.ts): een concept gaat op in Te doen.
+  const chips = await page.locator("[data-overzichtbalk] button").allInnerTexts();
+  assert.deepEqual(chips.slice(0, 6), ["Alle (3)", "Te doen (3)", "Geaccordeerd (0)", "Gevalideerd (0)", "Afgewezen (0)", "Vervangen (0)"]);
+  await page.getByRole("button", { name: "Te doen (3)" }).click();
+  await page.waitForURL("**/afleidingsregels?status=te_doen");
+  await totDat(() => overzichtVragen.at(-1) === "?stand=te_doen");
+  assert.equal(overzichtVragen.at(-1), "?stand=te_doen", "het filter gaat naar de api");
+  assert.equal(await overzicht.locator('[data-stand="te_doen"]').count(), 3);
+  // Eén status per kaartje: een concept draagt alleen Te doen.
+  assert.doesNotMatch(await overzicht.locator("[data-regel-kaart=r4]").innerText(), /Concept/);
+  if (process.env.SCREENSHOT_DIR) {
+    await page.waitForTimeout(400); // de kleurovergang van de chips
+    await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/afleidingsregels-te-doen-1280.png`, fullPage: true });
+  }
   await page.getByRole("button", { name: "Geaccordeerd (0)", exact: true }).click();
   await page.getByText("Geen afleidingsregels bij deze filters.").waitFor();
   await page.getByRole("button", { name: "Alle (3)" }).click();
+  // Een oude link op Concept opent Te doen.
+  await page.goto(`${base}/afleidingsregels?status=concept`);
+  await overzicht.locator("[data-regel-kaart=r2]").waitFor();
+  assert.equal(await page.getByRole("button", { name: /^Te doen/ }).getAttribute("aria-pressed"), "true");
+  await totDat(() => overzichtVragen.at(-1) === "?stand=te_doen");
   await overzicht.locator("[data-regel-kaart=r2]").getByRole("link", { name: "bepalen aantal termijnen", exact: true }).click();
   await page.waitForURL("**/werkgebieden/wg1/regels/r2");
   await page.locator("[data-regel-inhoud=r2]").waitFor();
@@ -267,11 +290,11 @@ try {
   const volgorde = await lijst.locator("[data-regel-kaart]").evaluateAll((els) => els.map((e) => e.getAttribute("data-regel-kaart")));
   assert.deepEqual(volgorde, ["r2", "r3", "r4"], "van onder naar boven");
   if (process.env.REGELS_SCREENSHOT) await page.screenshot({ path: `${process.env.REGELS_SCREENSHOT}/keten.png`, fullPage: true });
-  // De balk van elk overzicht (`lib/teDoen.ts`): Alle · Te doen · …; een concept is te doen, met het gele label en de
+  // De balk van elk overzicht (`lib/status.ts`): Alle · Te doen · …; een concept is te doen, met het gele label en de
   // zin wat accorderen nog vraagt.
   assert.deepEqual(await lijst.locator("[data-overzichtbalk] [data-keuzerij] button").allInnerTexts(),
-    ["Alle (3)", "Te doen (3)", "Geaccordeerd (0)", "Beleidsregel (0)", "Afgewezen (0)", "Vervangen (0)"]);
-  assert.equal(await lijst.locator("[data-regel-kaart] [data-te-doen-label]").count(), 3);
+    ["Alle (3)", "Te doen (3)", "Geaccordeerd (0)", "Gevalideerd (0)", "Afgewezen (0)", "Vervangen (0)"]);
+  assert.equal(await lijst.locator('[data-regel-kaart] [data-stand="te_doen"]').count(), 3);
   assert.equal(await lijst.locator("[data-regel-kaart] [data-te-doen]").count(), 3);
   await lijst.getByRole("button", { name: "Geaccordeerd (0)" }).click();
   await lijst.getByText("Geen afleidingsregels bij deze keuze.").waitFor();

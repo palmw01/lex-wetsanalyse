@@ -29,7 +29,7 @@ from contextlib import asynccontextmanager
 from fastapi import HTTPException
 from sqlalchemy import delete, insert, select, update
 
-from . import annotatie_v2_store as annotaties, begrip_store, db
+from . import annotatie_v2_store as annotaties, begrip_store, db, weergavestatus
 from .begrip_contracts import procent
 from .begrip_store import Resolver
 from .regel_contracts import (  # noqa: F401  (GRONDSLAG_KLASSEN: ook hier te lezen)
@@ -663,7 +663,7 @@ def _regel(row, dragers: list[dict], begrippen: dict[str, dict], open_punten: li
            gaten: list[dict] | None = None, geerfd: list[dict] | None = None, opvolging: dict | None = None) -> dict:
     namen = {i: b["naam"] for i, b in begrippen.items()}
     inhoud = row.inhoud
-    return {"id": row.id, "werkgebied_id": row.werkgebied_id, "status": row.status, "revisie": row.revisie,
+    uit = {"id": row.id, "werkgebied_id": row.werkgebied_id, "status": row.status, "revisie": row.revisie,
             "herkomst": row.herkomst, "opvolger_van": row.opvolger_van, "vervangen_door": row.vervangen_door,
             # De opvolging met de namen erbij (herhaalmeting na #1796): wie deze regel verving en welke regels hij
             # verving, zodat een lezer (Lex) de namen uit het resultaat heeft en niet alleen de id's.
@@ -679,6 +679,8 @@ def _regel(row, dragers: list[dict], begrippen: dict[str, dict], open_punten: li
             "aangemaakt_door": row.aangemaakt_door, "aangemaakt": _iso(row.aangemaakt), "gewijzigd": _iso(row.gewijzigd),
             "geaccordeerd_door": row.geaccordeerd_door, "geaccordeerd_op": _iso(row.geaccordeerd_op),
             "geaccordeerd_revisie": row.geaccordeerd_revisie}
+    # De weergavestatus (plan-statussen): één status op het scherm, met de reden als er iets te doen is.
+    return {**uit, "stand": weergavestatus.regel_kaart(uit)}
 
 
 async def _open_punten_van(conn, werkgebied_id: str, regel_ids: list[str]) -> dict[str, list[dict]]:
@@ -757,7 +759,7 @@ def stand(regel: dict) -> dict:
     return {"id": regel["id"], "revisie": regel["revisie"], "status": regel["status"],
             "vervangen_door": regel.get("vervangen_door"), "opvolger_van": regel.get("opvolger_van"),
             "opvolging": regel.get("opvolging"), "accorderen": regel["accorderen"],
-            "signalen": regel["signalen"], "open_punten": regel["open_punten"]}
+            "signalen": regel["signalen"], "open_punten": regel["open_punten"], "stand": regel.get("stand")}
 
 
 def kort(regel: dict, drager_id: str | None = None) -> dict:
@@ -794,10 +796,12 @@ STATUS_VOLGORDE = {"concept": 0, "geaccordeerd": 1, "geaccordeerd_als_beleidsreg
 
 
 async def overzicht(q: str = "", status: list[str] | None = None, werkgebied_id: str | None = None,
-                    door: str | None = None) -> dict:
+                    door: str | None = None, stand: str | None = None) -> dict:
     """De regels van alle werkgebieden als lichte rij, voor het overzicht in de zijbalk (zoals `GET /v1/begrippen`).
     Zoeken op de naam, de uitvoer en de regeltekst; `door` beperkt tot regels waarvan deze gebruiker een revisie maakte
-    (*Door mij bewerkt*). De tellers per status gelden voor dezelfde filters zonder het statusfilter."""
+    (*Door mij bewerkt*). `stand` filtert op de weergavestatus (plan-statussen). De tellers (`per_status`, de opgeslagen
+    status, voor Lex; `per_stand`, de weergavestatus, die elkaar uitsluit) gelden voor dezelfde filters zonder het status-
+    en het standfilter. De lichte rij kent de poort en de open punten niet: een concept krijgt de algemene reden."""
     from .begrippen_overzicht import normaal
     r, w, b, rev = db.regels, db.werkgebieden, db.begrippen, db.regel_revisies
     sel = select(r, w.c.naam.label("wg_naam")).join_from(r, w, r.c.werkgebied_id == w.c.id)
@@ -827,6 +831,8 @@ async def overzicht(q: str = "", status: list[str] | None = None, werkgebied_id:
                       "status": x.status, "revisie": x.revisie, "soort": x.inhoud["soort"],
                       "brontype": x.inhoud.get("brontype", "wet"), "gevallen": len(x.inhoud["gevallen"]),
                       "regeltekst": tekst, "herkomst": x.herkomst, "gewijzigd": _iso(x.gewijzigd),
+                      "stand": weergavestatus.van_regel(x.status, herkomst=x.herkomst,
+                                                        voorbeelden=x.inhoud.get("voorbeelden") or ()),
                       "opvolging": {"vervangen_door": kort_(x.vervangen_door) if x.vervangen_door else None,
                                     "vervangt": [kort_(v) for v in vervangt]}})
     vraag = normaal(q)
@@ -835,10 +841,13 @@ async def overzicht(q: str = "", status: list[str] | None = None, werkgebied_id:
     per_status: dict[str, int] = {}
     for rij in gevonden:
         per_status[rij["status"]] = per_status.get(rij["status"], 0) + 1
+    per_stand = weergavestatus.tellers(x["stand"] for x in gevonden)
     if status:
         gevonden = [x for x in gevonden if x["status"] in status]
+    if stand:
+        gevonden = [x for x in gevonden if x["stand"]["status"] == stand]
     gevonden.sort(key=lambda x: (STATUS_VOLGORDE.get(x["status"], 9), normaal(x["naam"]), x["id"]))
-    return {"resultaten": gevonden, "totaal": len(gevonden), "per_status": per_status}
+    return {"resultaten": gevonden, "totaal": len(gevonden), "per_status": per_status, "per_stand": per_stand}
 
 
 #: Zoveel regels noemt de samenvatting van een werkgebied (`samenvatting`, voor het dossier van Lex).

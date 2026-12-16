@@ -834,19 +834,23 @@ sidebar blijft staan.
   (`components/ui/Pagina`, 7 nov 2026): twee gelijke helften op elke breedte, even hoog, nooit een knop die met
   `ml-auto` wegspringt. *Door mij bewerkt*
   komt overal uit de audit (de api, `mijn`).
-- **Te doen is één status** (16 dec 2026, vraag gebruiker: "Te doen is gewoon een status, net als geaccordeerd";
-  `lib/teDoen.ts`, vormtest `app/teDoen.test.ts`). Elk overzicht met een werkvoorraad – de annotaties (`/annotaties` en
-  het artefact JAS-annotaties), het begrippenkader en de afleidingsregels van een werkgebied – heeft dezelfde chips in
-  dezelfde volgorde, gemaakt met `teDoenFilters`: *Alle · Te doen · <de statussen van de soort>*, met *Alle* als
-  standaard. Wat te doen is, beslist de soort: een annotatie in behandeling (markeringen te beoordelen, of alles
-  beoordeeld en nog af te ronden), een voorstel van Lex of een begrip om te herbeoordelen, en elk concept van een
-  afleidingsregel (de chip *Concept* gaat daarin op). Op het kaartje staat het gele label `TeDoenLabel` naast de status,
-  en eronder één gele regel die zegt wát er te doen is ("Beoordelen: 2 markeringen staan nog open.", "Afronden: …",
-  "Herbeoordelen: …", "Accorderen: eerst 1 open punt besluiten."): beide komen van `OverzichtKaart teDoen`, geen kaart
-  tekent ze zelf. Geel is daarmee voor te doen: de status zelf (*In behandeling*, een regel in *Concept*) is neutraal.
-  In `/begrippen` en `/afleidingsregels` filtert de api; daar draagt het kaartje het label, maar is er (nog) geen chip.
+- **Eén status per object** (besluit gebruiker 16 dec 2026, `docs/architectuur/plan-statussen.md`; `lib/status.ts`,
+  vormtest `app/status.test.ts`). De api bepaalt de weergavestatus (`api/app/weergavestatus.py`) en geeft hem mee als
+  `stand: {status, reden}`: *Te doen · Geaccordeerd · Gevalideerd · Afgewezen · Vervangen*. Een concept gaat op in *Te
+  doen*, herbeoordelen ook; *Gevalideerd* is de hoogste trede (geen stempel ernaast); *Afgewezen* is neutraal. Een
+  kaartje, rij of kop toont hoogstens één status, met `StandLabel` (`components/ui/Lijst`), en bij *Te doen* de reden als
+  gele regel eronder (`OverzichtKaart stand`): "Beoordelen: 2 markeringen staan nog open.", "Accorderen: eerst 1 open
+  punt besluiten.", "Herbeoordelen: …", "Voorstel van Lex: …". Kenmerken (Generiek, Beleidsregel, context) staan in de
+  ondertitel, niet als tweede label. `lib/status.ts` draagt alleen woord en toon, als kopie van de api
+  (`api/tests/test_weergavestatus.py` bewaakt de drift); de webapp rekent geen status, behalve *Te doen* voor de
+  herbeoordelingen van het kader, die de api apart geeft (`teDoenStand`). De chips van een overzicht zijn *Alle* plus de
+  statussen van de soort (`statusFilters`): een begrip *Te doen · Geaccordeerd · Gevalideerd · Vervangen*, een regel ook
+  *Afgewezen*, een annotatie *Te doen · Geaccordeerd*. Ze sluiten elkaar uit en tellen op tot *Alle*. In `/begrippen` en
+  `/afleidingsregels` filtert en telt de api: de chip gaat als `stand=…`, de tellers komen uit `per_stand`; in de URL
+  staat `status=…` (`zetStatusParam`, `apiTellers`). Een oude link op `status=concept` opent *Te doen*, op de
+  beleidsregel *Geaccordeerd*, en `?weergave=afgerond` van de annotaties *Geaccordeerd*.
 - **`/annotaties`** (`AnnotatiesClient`) heeft de weergaven *Alle* (per regeling), *Te doen* (eerst wat te beoordelen is,
-  rood → geel → langst stil, dan wat alleen nog afgerond moet worden; `sorteerTeDoen`) en *Afgerond* (per regeling). De
+  rood → geel → langst stil, dan wat alleen nog geaccordeerd moet worden; `sorteerTeDoen`) en *Geaccordeerd* (per regeling). De
   stand staat in de URL (`?weergave=te_doen`, via `replace` – een weergavewissel is geen stap in de geschiedenis); een oude
   link (`te-beoordelen`, `af-te-ronden`, `alles`) komt op zijn opvolger uit. De kaart toont een **JAS-kleurstrip**
   (`KleurStrip`) met de klasseverdeling. Sorteer-, groepeer- en zoeklogica staan in
@@ -1405,7 +1409,7 @@ bestaat los van de gesprekken.
 - **Begrippen over werkgebieden heen** (fase F4; api §*Begrippen lezen*): het sidebar-item *Begrippen*
   opent `/begrippen` (`BegrippenOverzichtClient` in `WerkgebiedSchil`, binnen een `Suspense` omdat de
   filters via `useSearchParams` in de URL staan). Een leesingang in de vorm van de andere overzichten
-  (`OverzichtBalk`): één statuskeuze met tellers (`per_status` van de api), *Door mij bewerkt* (`mijn=1`
+  (`OverzichtBalk`): de chips *Alle · Te doen · <statussen>* met tellers (`per_stand` van de api), *Door mij bewerkt* (`mijn=1`
   in de URL, `mijn=true` naar de api), een compacte werkgebiedkeuze en zoeken (na 300 ms), en kaarten
   (`BegripOverzichtKaart`); `filtersUitParams`/`paramsVan` in `lib/begrippenOverzicht.ts` (de pagina heet
   het `werkgebied`, de api `werkgebied_id`; een oude URL met meer statussen leest als de eerste). Een rij noemt naam, status, werkgebied, alternatieve termen,

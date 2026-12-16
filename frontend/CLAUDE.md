@@ -339,7 +339,7 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
       - `rekbaar`: een lange inhoud die afkapt, zoals het onderwerp boven het invoerveld;
       - `KlasseLabel`: een JAS-klasse die alleen informeert;
       - `Tag`: een technische waarde, in monospace.
-      Een eigen label-pil faalt in `app/knoppen.test.ts`. Kleurtabellen zijn tonen (`DOCUMENT_STATUS_TOON`).
+      Een eigen label-pil faalt in `app/knoppen.test.ts`. Kleurtabellen zijn tonen (`STATUS` in `lib/status.ts`).
     - **Knop**: elke maat heeft de rechthoek van *Nieuw gesprek*: `rounded-kaart` (md), `rounded-knop` (sm) en
       `rounded-knop-xs` (xs, 6px, de rijactie, ook `KNOP_XS`). Bij hover wordt de rand lintblauw en de schaduw dieper.
     - **Icoonknop**: `IcoonKnop`/`icoonKnopKlasse`, een vierkant in dezelfde vorm (⋯, ✕). De enige ronde knop is de
@@ -360,10 +360,11 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
     link en kapt af (de volle naam in de tooltip), de status rechtsboven, `sub` eronder, en onderaan `KaartActies`. Het
     raster is `OverzichtRaster`, het laden `OverzichtSkelet` (kaarten in het raster, zodat de pagina niet springt).
     `components/ui/overzicht.test.ts` en `app/uitlijning.test.ts` bewaken het;
-  - **Te doen is één status** (16 dec 2026, `lib/teDoen.ts`; `app/teDoen.test.ts`): de chips van een overzicht met een
-    werkvoorraad komen uit `teDoenFilters` (*Alle · Te doen · <statussen>*), en wat er aan een object te doen is, geeft een
-    kaart aan `OverzichtKaart teDoen` (het gele `TeDoenLabel` en de gele regel). Geen eigen "Te doen"-chip, -label of -sleutel
-    buiten `lib/teDoen.ts`; geel op een kaartje is voor te doen, dus een status die op zich te doen betekent is neutraal;
+  - **een object heeft één status** (besluit gebruiker 16 dec 2026, `lib/status.ts`; `app/status.test.ts`): de api geeft
+    `stand: {status, reden}` en de webapp toont hem met `StandLabel` (op een kaartje via `OverzichtKaart stand`, met de
+    reden van *Te doen* als gele regel). Geen eigen statustabel of tweede statuspil ernaast, geen eigen "Te doen"; een
+    kenmerk (Generiek, Beleidsregel) staat in de ondertitel. De chips komen uit `statusFilters(soort)` en sluiten elkaar
+    uit; de woorden en tonen in `lib/status.ts` zijn een kopie van `api/app/weergavestatus.py` (drift-test);
   - **de actierij van een overzichtskaart is `KaartActies`** (7 nov 2026): *Openen* (`knopKlasse("secondary", "sm")`)
     en `VerwijderKnop maat="sm"` als twee gelijke helften. `VerwijderKnop` deelt vorm en maat met `Button` (`knopVorm`):
     `xs` tussen de kleine gereedschappen van een paneelkop, `sm` op een kaart. `app/uitlijning.test.ts` bewaakt het;

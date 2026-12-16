@@ -3,9 +3,9 @@
 // nooit na, zodat kaart, paneel en export dezelfde tekst tonen.
 
 import { bronHref } from "@/lib/url";
+import type { Stand } from "@/lib/status";
 
 /** Dezelfde tonen als `StatusLabel` (`components/ui/Lijst`); `lib/` importeert geen componenten. */
-type StatusToon = "groen" | "geel" | "rood" | "neutraal";
 
 export type RegelStatus = "concept" | "geaccordeerd" | "geaccordeerd_als_beleidsregel" | "afgewezen" | "vervangen";
 export type RegelSoort = "rekenregel" | "beslisregel" | "specialisatie";
@@ -101,6 +101,8 @@ export interface Regel {
   id: string;
   werkgebied_id: string;
   status: RegelStatus;
+  /** De ene status op het scherm met de reden van *Te doen* (`lib/status.ts`); de api bepaalt hem. */
+  stand?: Stand;
   revisie: number;
   herkomst: "lex" | "jurist" | "import" | "regelspecialist";
   opvolger_van: string | null;
@@ -158,11 +160,6 @@ export const REGEL_STATUS_LABEL: Record<RegelStatus, string> = {
   geaccordeerd_als_beleidsregel: "Geaccordeerd als beleidsregel",
   afgewezen: "Afgewezen",
   vervangen: "Vervangen",
-};
-
-export const REGEL_STATUS_TOON: Record<RegelStatus, StatusToon> = {
-  // Geel is voor *Te doen* (`lib/teDoen.ts`); een concept is te doen, dus de status zelf is neutraal, zoals bij een begrip.
-  concept: "neutraal", geaccordeerd: "groen", geaccordeerd_als_beleidsregel: "groen", afgewezen: "rood", vervangen: "neutraal",
 };
 
 export const REGEL_SOORT_LABEL: Record<RegelSoort, string> = {

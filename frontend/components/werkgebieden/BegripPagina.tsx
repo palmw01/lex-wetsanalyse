@@ -3,13 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-import { StatusLabel } from "@/components/ui/Lijst";
+import { StandLabel } from "@/components/ui/Lijst";
 import { KleineActies, PaginaKop, Stip } from "@/components/ui/Pagina";
-import { BEGRIP_STATUS_TOON, BegripInhoud, BegripMenu } from "@/components/werkgebieden/BegripInhoud";
+import { BegripInhoud, BegripMenu } from "@/components/werkgebieden/BegripInhoud";
 import { useWerkgebied } from "@/components/werkgebieden/WerkgebiedProject";
 import { VraagLexKnop } from "@/components/werkplek/VraagLexKnop";
 import { definitieAard } from "@/lib/begrippen";
-import { BEGRIP_STATUS_LABEL } from "@/lib/begrippenOverzicht";
 import { useBegrip } from "@/lib/useBegrip";
 import { artefactPad, begripPad, projectPad } from "@/lib/werkgebiedPaden";
 
@@ -44,7 +43,7 @@ export function BegripPagina({ begripId }: { begripId: string }) {
         titel={naam}
         sub="Betekenis, voorbeelden, passages, relaties en beoordeling."
         meta={begrip && <>
-          <StatusLabel toon={BEGRIP_STATUS_TOON[begrip.status]}>{BEGRIP_STATUS_LABEL[begrip.status]}</StatusLabel>
+          <StandLabel stand={begrip.stand} />
           <Stip /><span>{begrip.kader === "generiek" ? "Generiek begrip, gebruikt in" : "Begrippenkader"} {wg.naam}</span>
           {(() => {
             // Brondefinitie of analysebegrip: een geformuleerd begrip is geen wettelijke definitie (spoor G5).

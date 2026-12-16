@@ -237,7 +237,7 @@ async def test_combineren_neemt_geen_inhoud_mee_en_zegt_dat(client):
     assert r.status_code == 422
     r = await client.post(_url(wg, a, "combineren") + "?vorm=kort", json={
         "verwachte_revisie": a["revisie"], "ander_begrip_id": b["id"], "ander_revisie": b["revisie"], "reden": "x"})
-    assert r.status_code == 200 and set(r.json()) <= {"id", "status", "revisie", "geaccordeerd_revisie", "accorderen"}
+    assert r.status_code == 200 and set(r.json()) <= {"id", "status", "revisie", "geaccordeerd_revisie", "accorderen", "stand"}
 
 
 async def test_combineren_zonder_de_naam_als_alternatieve_term(client):

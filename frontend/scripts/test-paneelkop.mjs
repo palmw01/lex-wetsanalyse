@@ -35,6 +35,7 @@ const view = { schema_versie: 2, doel: { ...doel, type: "Lid", bwb_id: "BWBR0004
   segmenten: [{ bron_iri: "urn:lid1", parent_iri: "urn:artikel9", type: "Lid", nummer: "1", label: "Lid 1",
     tekst: "Een belastingaanslag is invorderbaar zes weken na de dagtekening van het aanslagbiljet.", bron_hash: "hash1", volgorde: 1 }],
   lagen: [{ id: "laag1", bron_iri: "urn:lid1", status: "in_review", revisie: 1 }],
+  stand: { status: "te_doen", reden: "Accorderen: er staan geen actuele markeringen." },
   elementen: [], verwijzingen: [], dekking: {} };
 const leeg = { denk: "", bronnen: [], annotatie_slug: "", annotatie_titel: "" };
 const berichten = [
@@ -45,7 +46,7 @@ const berichten = [
   { rol: "assistant", tekst: "Deelvraag.", ...leeg, run_id: "d1", artefact: { soort: "deelvraag", titel: "Wie betaalt?", ref: { werkgebied_id: "wg1", deelvraag_id: "d1" } } },
 ];
 const LEEG = { naam: "", alternatieve_termen: [], context: "", definitie: "", definitie_herkomst: null, definitie_door: "", uitleg: "", voorbeelden: [] };
-const termijn = { id: "b9", iri: "urn:wa:begrip:b9", werkgebied_id: "wg1", kader_iri: "urn:wa:kader:wg1", status: "concept", revisie: 3,
+const termijn = { stand: { status: "te_doen", reden: "Beoordelen en accorderen." }, id: "b9", iri: "urn:wa:begrip:b9", werkgebied_id: "wg1", kader_iri: "urn:wa:kader:wg1", status: "concept", revisie: 3,
   inhoud: { ...LEEG, naam: "Termijn", definitie: "Een tijdvak." }, koppelingen: [], aangemaakt_door: "t", aangemaakt: nu, gewijzigd: nu,
   geaccordeerd_door: null, geaccordeerd_op: null, geaccordeerd_revisie: null,
   accorderen: { mag: false, redenen: ["De toelichting ontbreekt."] }, aandachtspunten: [], vervangen_door: null, vervangt: [] };

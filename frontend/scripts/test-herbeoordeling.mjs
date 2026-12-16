@@ -217,7 +217,6 @@ try {
   await zonder.locator("[data-term-handelingen]").getByRole("button", { name: "Geen begrip", exact: true }).click();
   const bb = requests.findLast((r) => r.p === "/api/werkgebieden/wg1/dekking/buiten-behandeling" && r.m === "POST");
   assert.deepEqual(bb.body, { element_ids: ["e4"], reden: "Alleen een tijdsaanduiding." });
-  await zonder.locator("[data-geen-begrip] summary").getByText("Geen begrip (1)").click();
   await zonder.getByText("Geen begrip: Alleen een tijdsaanduiding.").waitFor();
   await zonder.getByRole("button", { name: "Haal “Gamma” terug in behandeling" }).click();
   await zonder.locator("[data-geen-begrip]").waitFor({ state: "detached" });

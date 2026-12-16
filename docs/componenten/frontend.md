@@ -1058,11 +1058,11 @@ bestaat los van de gesprekken.
   begrippen-uit-markeringen S2): alleen wat tussen *Te doen* (de voorstellen van Lex) en de begrippen in valt – de
   markeringen die nergens landen en in geen open voorstel zitten, per term (`termenZonderBegrip`) en per blok in de volgorde
   van de methode (`BLOKKEN`: sokkel, betrekkingen, variabelen/tijd/parameters, regels; brondefinities, voorwaarden en
-  operatoren ingeklapt). Bovenaan de landing en hoeveel begrippen af zijn (`landingTeller`). Een rij klapt uit naar de
+  operatoren als open blokken, niet ingeklapt: besluit gebruiker 16 dec 2026). Bovenaan de landing en hoeveel begrippen af zijn (`landingTeller`). Een rij klapt uit naar de
   markeringen (aan te vinken, zo splits je een homoniem) en één handeling tegelijk: *Begrip maken*, *Koppelen aan begrip*
   (ook *als waarde*, `kan_waarde`) of *Geen begrip* met een reden, elk met `BewerkVoet`. Vink je meer termen aan (het
   vinkje rechts in de rij), dan verschijnt *Samen één begrip* (`samenGekozen`: de markeringen van de gekozen termen, als
-  duiding). Wat bewust geen begrip kreeg, staat ingeklapt onder *Geen begrip (n)* met de reden en *Terughalen*
+  duiding). Wat bewust geen begrip kreeg, staat onder *Geen begrip* met de reden en *Terughalen*
   (`geenBegrip`, `DELETE …/dekking/buiten-behandeling/{id}`). **Dit is de enige plek waar een begrip uit markeringen
   ontstaat** (plan annotaties-en-begrippen-scheiden A4; `app/begripMaken.test.ts`: `maakBegrip` alleen hier, koppelen
   hier en op de begrippagina). Geen filters, geen tabel en geen bulkknoppen: een voorstel beoordelen gebeurt bij *Te
@@ -1158,9 +1158,12 @@ bestaat los van de gesprekken.
     (`VoorstelKaart`, *Voorstel van Lex*, naar de termpagina) en een begrip om te herbeoordelen draagt *Herbeoordelen: …*;
     die staan vooraan (`teDoenVooraan`) en de chip *Te doen* toont alleen die. Een aandachtspunt zonder iets te doen blijft
     een gele regel zonder label. De rekenkern is `lib/begripKader.ts` (rijen, filter, tellers). Een generiek begrip
-    verwijder je niet in het kader. De regelbegrippen staan ingeklapt eronder, en daaronder de *Laatste ronde van Lex*
-    (`BegripVoorstellen` met de `stand` van `useBegripVoorstellen` en `metTermen={false}`: de ronde, losse twijfelvragen en
-    relaties). Een lijst *Beoordeelde termen* staat er niet (16 dec 2026, besluit gebruiker): wat je overnam of koppelde,
+    verwijder je niet in het kader. De regelbegrippen staan ingeklapt eronder. Een losse twijfelvraag van Lex
+    (`losseVragen`) is ook een kaartje met *Te doen* (`TwijfelKaart`, een `OverzichtKaart` zonder `href`): je beantwoordt
+    haar op het kaartje met *Samen* of *Apart*. Over de ronde van Lex zegt het kader alleen iets als ze de voorstellen
+    onvolledig maakt: een melding boven het raster als ze verouderd of mislukt is (`rondeMelding`). Het verslag van de
+    ronde (aantallen, *Lex dacht mee*, de relaties, wat niet meeging) staat er niet (16 dec 2026, besluit gebruiker), alleen
+    naast het gesprek (`BegripVoorstellen`). Een lijst *Beoordeelde termen* staat er niet (16 dec 2026, besluit gebruiker): wat je overnam of koppelde,
     is zelf een kaartje, en het besluit per term staat op de termpagina.
   - **Markeringen**: *Nog zonder begrip*, per soort (zie hieronder). Een markering zonder begrip linkt hierheen
     (`begripRegel`); een markering in een voorstel naar de tab Begrippen.
@@ -1251,7 +1254,8 @@ bestaat los van de gesprekken.
     normalisatie als de api, kleine letters zonder lidwoord): één `ObjectRij` per term met omvang, "lijkt op …"
     en *Keuze voor jou*, naar de **termpagina** `artefacten/begrippen/term/<term>` (`termPad`,
     `BegripTermPagina`). Beoordeelde termen staan niet als lijst (het besluit staat op de termpagina); een twijfelvraag die bij geen term meer hoort
-    (`losseVragen`) staat ingeklapt onder *Losse twijfelvragen*, met *Samen*/*Apart*. Naast het gesprek
+    (`losseVragen`) staat in het kader als kaartje (`TwijfelKaart`), naast het gesprek onder *Losse twijfelvragen*, met
+    *Samen*/*Apart*. Naast het gesprek
     dezelfde rijen; een rij opent de pagina.
     - **De termpagina**: de passages van alle open groepen van de term in een `BronBoom` (per passage een
       blad, `sleutel` = element-id). Standaard staan de passages van de grootste klasse aangevinkt, behalve wat voor

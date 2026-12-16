@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 //
 // Het begrippenkader van een werkgebied (16 dec 2026): de kaartjes van het begrippenoverzicht, Te doen als status (een
-// voorstel van Lex, een begrip om te herbeoordelen) vooraan, de regelbegrippen ingeklapt, en de tab Markeringen.
+// voorstel van Lex, een begrip om te herbeoordelen, een losse twijfelvraag) vooraan, de regelbegrippen ingeklapt, een
+// melding als de ronde van Lex verouderd of mislukt is, en de tab Markeringen.
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createElement as h } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +11,7 @@ import type { Betekenisgroep, BegripSamenvatting, GroepenAntwoord, Herbeoordelin
 
 const api = vi.hoisted(() => ({
   lijstBegrippen: vi.fn(), haalHerbeoordelingen: vi.fn(), verwijderBegrip: vi.fn(), haalGroepen: vi.fn(),
-  haalLaatsteBegrippenRun: vi.fn(),
+  haalLaatsteBegrippenRun: vi.fn(), beantwoordVraag: vi.fn(), akkoordGroep: vi.fn(),
 }));
 vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("@/lib/api")>()), ...api }));
 vi.mock("@/lib/uiSpoor", () => ({ metSpoor: (_n: string, f: () => unknown) => f() }));
@@ -62,6 +63,70 @@ beforeEach(() => {
   api.verwijderBegrip.mockResolvedValue(undefined);
 });
 afterEach(() => cleanup());
+
+const RUN = {
+  id: "r1", werkgebied_id: "wg1", manifest_id: "m", status: "klaar", reden: "", overgeslagen: [], aantal_formuleringen: 3,
+  uitkomst: { groep_ids: ["G1"], relaties: [], meting: {},
+    vragen: [{ kandidaat_id: "V1", van: "p1", naar: "p2", regel: "r", uitleg: [] }] },
+  vragen_besluiten: {}, gestart_door: "a", gestart: "2026-12-15", gewijzigd: "2026-12-15",
+};
+const MET_TWIJFEL = {
+  ...GROEPEN, run: RUN,
+  passages: { p1: { ...lid("p1"), tekst: "de termijn" }, p2: { ...lid("p2"), tekst: "het tijdvak" } },
+} as unknown as GroepenAntwoord;
+
+const twijfelKaart = () => waitFor(() => {
+  const k = document.querySelector<HTMLElement>("[data-twijfel=V1]");
+  expect(k).toBeTruthy();
+  return k!;
+});
+
+describe("de ronde van Lex in het kader", () => {
+  it("zet een losse twijfelvraag als kaartje bij Te doen; Apart beantwoordt haar en laadt opnieuw", async () => {
+    api.haalGroepen.mockResolvedValue(MET_TWIJFEL);
+    api.beantwoordVraag.mockRejectedValueOnce(new Error("mislukt")).mockResolvedValue(RUN);
+    render(h(BegrippenKader, { id: "wg1" }));
+    const kaart = await twijfelKaart();
+    expect(within(kaart).getByText("Eén begrip of twee?").tagName).toBe("SPAN");
+    expect(within(kaart).queryByRole("link", { name: "Openen" })).toBeNull();
+    expect(kaart.querySelector('[data-stand="te_doen"]')).toBeTruthy();
+    expect(chip(/^Te doen/).textContent).toContain("3");
+    expect(screen.queryByText(/Laatste ronde van Lex|ter informatie/)).toBeNull();
+    fireEvent.click(within(kaart).getByRole("button", { name: /^Apart:/ }));
+    expect(await screen.findByText("mislukt")).toBeTruthy();
+    fireEvent.click(within(kaart).getByRole("button", { name: /^Apart:/ }));
+    await waitFor(() => expect(api.beantwoordVraag).toHaveBeenLastCalledWith("wg1", "r1", "V1", "apart"));
+    await waitFor(() => expect(api.haalGroepen).toHaveBeenCalledTimes(2));
+  });
+
+  it("Samen maakt één begrip van de twee passages", async () => {
+    api.haalGroepen.mockResolvedValue(MET_TWIJFEL);
+    api.akkoordGroep.mockResolvedValue({ begrip: { id: "nieuw" } });
+    render(h(BegrippenKader, { id: "wg1" }));
+    const kaart = await twijfelKaart();
+    fireEvent.click(within(kaart).getByRole("button", { name: /^Samen:/ }));
+    fireEvent.change(within(kaart).getByRole("textbox"), { target: { value: "termijn" } });
+    fireEvent.click(within(kaart).getByRole("button", { name: "Eén begrip maken" }));
+    await waitFor(() => expect(api.akkoordGroep).toHaveBeenCalled());
+  });
+
+  it("meldt boven het raster als de ronde verouderd is, en als ze mislukte", async () => {
+    api.haalLaatsteBegrippenRun.mockResolvedValue({ ...RUN, verouderd: true });
+    render(h(BegrippenKader, { id: "wg1" }));
+    expect(await screen.findByText(/van een oudere stand van het werkgebied/)).toBeTruthy();
+    cleanup();
+    api.haalLaatsteBegrippenRun.mockResolvedValue({ ...RUN, status: "mislukt", reden: "time-out" });
+    render(h(BegrippenKader, { id: "wg1" }));
+    expect(await screen.findByText(/De laatste ronde van Lex mislukte \(time-out\)/)).toBeTruthy();
+  });
+
+  it("zegt niets over een ronde die klopt", async () => {
+    api.haalLaatsteBegrippenRun.mockResolvedValue({ ...RUN, verouderd: false });
+    render(h(BegrippenKader, { id: "wg1" }));
+    await waitFor(() => expect(kaarten().length).toBe(4));
+    expect(document.querySelector("[data-ronde-melding]")).toBeNull();
+  });
+});
 
 describe("de tab Begrippen", () => {
   it("zet Te doen vooraan: het voorstel van Lex, dan het begrip om te herbeoordelen, dan de rest", async () => {

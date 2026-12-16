@@ -84,7 +84,9 @@ describe("samen één begrip en geen begrip (A4)", () => {
   it("toont geen begrip met de reden, en haalt een markering terug", async () => {
     api.zetTerugInBehandeling.mockRejectedValueOnce(new Error("x")).mockResolvedValue({ element_id: "x" });
     const c = await blok();
-    expect(c.querySelector("[data-geen-begrip] summary")!.textContent).toBe("Geen begrip (1)");
+    // Geen uitklap: het blok staat open, met de kop en de telling zoals elk blok (vraag gebruiker 16 dec 2026).
+    expect(c.querySelector("[data-geen-begrip] summary")).toBeNull();
+    expect(c.querySelector("[data-geen-begrip]")!.textContent).toContain("Geen begrip");
     expect(screen.getByText("Geen begrip: alleen een voorzetsel")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Haal “binnen” terug in behandeling" }));
     expect(await screen.findByText("Terughalen is niet gelukt.")).toBeTruthy();

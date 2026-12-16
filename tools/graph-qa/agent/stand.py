@@ -44,6 +44,20 @@ def velden(rij: dict[str, Any]) -> dict[str, str]:
     return {"status": s["status"], **({"te_doen": s["reden"]} if s["status"] == "te_doen" and s["reden"] else {})}
 
 
+_ALS_ZOEKTERM = {"te doen": "te_doen", "nog te doen": "te_doen", "concept": "te_doen", "concepten": "te_doen",
+                 "geaccordeerd": "geaccordeerd", "gevalideerd": "gevalideerd", "afgewezen": "afgewezen",
+                 "vervangen": "vervangen", "besloten": "besloten"}
+
+
+def zoekterm_als_status(zoekterm: str, statussen: list[str], soort: str) -> tuple[str, list[str]]:
+    """Een zoekterm die alleen een status noemt ("te doen"), is een filter, geen woord om op te zoeken: het model gaf hem
+    soms mee naast het filter, en vond dan niets (meting acceptatie, 16 dec 2026). Code beslist, niet het model."""
+    status = _ALS_ZOEKTERM.get(" ".join((zoekterm or "").casefold().split()).strip(" .?!"))
+    if status is None or status not in PER_SOORT[soort]:
+        return zoekterm, statussen
+    return "", statussen if status in statussen else [*statussen, status]
+
+
 def filter_schema(soort: str) -> dict[str, Any]:
     keuzes = PER_SOORT[soort]
     return {"type": "array", "items": {"type": "string", "enum": list(keuzes)}, "maxItems": len(keuzes),

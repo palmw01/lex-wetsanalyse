@@ -185,7 +185,7 @@ export function StandLabel({ stand, klein, uitleg }: { stand: Stand | undefined;
   const s = parseStand(stand);
   if (!s) return null;
   const { label, toon } = STATUS[s.status];
-  return <StatusLabel toon={toon} klein={klein} uitleg={uitleg} data-stand={s.status}
+  return <StatusLabel toon={toon} klein={klein} uitleg={uitleg ?? (s.reden || undefined)} data-stand={s.status}
     className={s.status === "vervangen" ? "line-through" : ""}>{label}</StatusLabel>;
 }
 

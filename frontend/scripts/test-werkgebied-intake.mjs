@@ -33,7 +33,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { sessieCookies } from "./sessie.mjs";
-import { SCHIL, controleerOnbekend, onbekend, sse } from "./nepApi.mjs";
+import { SCHIL, controleerOnbekend, onbekend, sse, bronselectieStand } from "./nepApi.mjs";
 
 /** Paden die de werkplek hier aanroept en deze test bewust niet nabootst (`nepApi.mjs`); al het andere is een fout. */
 const NIET_NAGEBOOTST = [];
@@ -108,7 +108,7 @@ const wg = { id: "wg5", naam: "Box 3", analysevraag: "Wie is belastingplichtig v
 const BRONSELECTIE = { werkgebied_id: "wg5", naam: "Box 3", revisie: 1, modus: "deelvragen", actief: null, volgende: "d1",
   alle_klaar: false, zonder_deelvraag: [], zoekdekking: { gezocht: false, verouderd: false, volledig: true, onvolledig: [], reden: "" },
   deelvragen: [{ id: "d1", nr: 1, vraag: DV1, status: "niet_gestart", fase: "kern", open_punten: [], revisie: 0,
-    opnieuw_bekijken: false, klaar: false, bronnen: [], kandidaten: [],
+    opnieuw_bekijken: false, klaar: false, bronnen: [], kandidaten: [], stand: bronselectieStand("niet_gestart"),
     telling: { voorgesteld: 0, niet_gekozen: 0, uitgesloten: 0, opgenomen: 0 }, beoordelen: { mag: false, redenen: [] } }] };
 
 const beurt = (run, tekst, k) => [{ type: "token", content: tekst }, { type: "vraagkaart", vraagkaart: k },
@@ -299,7 +299,7 @@ try {
   // F2: het hele dossier en de deelvragen met hun voortgang (spoor K), ook naast het gesprek.
   await paneel.locator("[data-dossier-veld=context]").getByText("De aangifte 2026 moet blijven werken.").waitFor();
   await paneel.locator("[data-dossier-veld=doel]").getByText("Nog geen doel.").waitFor();
-  await paneel.locator("[data-samenvatting=deelvragen]").getByText("Nog niet gestart").waitFor();
+  await paneel.locator("[data-samenvatting=deelvragen]").getByText("Te doen", { exact: true }).waitFor();
   await paneel.locator("[data-samenvatting=deelvragen]").getByText("0 van 1 deelvraag afgerond", { exact: false }).waitFor();
   assert.equal(await paneel.getByRole("link", { name: "Open het werkgebied" }).first().getAttribute("href"), "/werkgebieden/wg5");
   for (let i = 0; i < 40 && new URL(page.url()).searchParams.get("werkgebied") !== "wg5"; i++) await page.waitForTimeout(50);

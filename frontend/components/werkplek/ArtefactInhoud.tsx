@@ -442,7 +442,7 @@ export function AnnotatieKop({ doc, opschrift, pagina, opPagina = false, opnemen
   doc: AnnotatieDocument;
   opschrift: string;
   pagina?: string;
-  /** Op de eigen pagina (`/annotaties/node`): *Annotatie afronden* in de maat van *Bespreek met Lex* ernaast. */
+  /** Op de eigen pagina (`/annotaties/node`): *Annotatie accorderen* in de maat van *Bespreek met Lex* ernaast. */
   opPagina?: boolean;
   /** De bronnode voor *Opnemen in werkgebied…* in het menu ⋯ (op de eigen pagina). */
   opnemen?: string;
@@ -520,7 +520,7 @@ function StatusKnop({
       data-status-knop
       className={`${knopKlasse("secondary", maat)} ${maat === "sm" ? "w-full sm:w-auto" : ""}`}
     >
-      {bezig ? "Bezig…" : afgerond ? "Heropenen" : "Annotatie afronden"}
+      {bezig ? "Bezig…" : afgerond ? "Heropenen" : "Annotatie accorderen"}
     </button>
   );
 }

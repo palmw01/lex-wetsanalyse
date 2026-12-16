@@ -7,14 +7,15 @@ import { Field, Select } from "@/components/ui/Field";
 import { LaadStand } from "@/components/ui/LaadStand";
 import { Leeg } from "@/components/ui/Leeg";
 import { Lijst } from "@/components/ui/Lijst";
+import { ALLE, statusFilters, type Status } from "@/lib/status";
 import { Kaart } from "@/components/ui/Pagina";
 import { PuntRij } from "@/components/werkgebieden/OpenPunten";
 import { VraagLexKnop } from "@/components/werkplek/VraagLexKnop";
 import { foutTekst, lijstOpenPunten } from "@/lib/api";
 import { aantal } from "@/lib/aantal";
 import {
-  AAN_LABEL, ADRES_LABEL, OPEN_PUNT_STATUS_LABEL, SOORT_KEUZES, aanSoorten, filterPunten, ordenPunten, telPer, vraagOnderwerp,
-  type AanSoort, type Adres, type OpenPunt, type OpenPuntSoort, type OpenPuntStatus, type PuntFilter,
+  AAN_LABEL, ADRES_LABEL, SOORT_KEUZES, aanSoorten, filterPunten, ordenPunten, telPer, vraagOnderwerp,
+  type AanSoort, type Adres, type OpenPunt, type OpenPuntSoort, type PuntFilter,
 } from "@/lib/openPunten";
 
 const WAT = "De lijst van open punten";
@@ -72,11 +73,9 @@ export function OpenPuntenLijst({ werkgebiedId, naam, alleenLezen = false }: {
             </Select>
           </Field>
           <Field label="Stand">
-            <Select value={f.status ?? ""} onChange={(e) => zet({ status: e.target.value as OpenPuntStatus | "" })} data-filter-stand>
+            <Select value={f.status ?? ""} onChange={(e) => zet({ status: e.target.value as Status | "" })} data-filter-stand>
               <option value="">Elke stand</option>
-              {(Object.keys(OPEN_PUNT_STATUS_LABEL) as OpenPuntStatus[]).map((s) => (
-                <option key={s} value={s}>{OPEN_PUNT_STATUS_LABEL[s]}</option>
-              ))}
+              {statusFilters("open_punt").filter((s) => s.waarde !== ALLE).map((s) => <option key={s.waarde} value={s.waarde}>{s.label}</option>)}
             </Select>
           </Field>
           <Field label="Waar het aan hangt">

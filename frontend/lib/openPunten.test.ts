@@ -11,7 +11,8 @@ import {
 
 const punt = (over: Partial<OpenPunt> & { id: string }, inhoud: Partial<OpenPunt["inhoud"]> = {}): OpenPunt => ({
   werkgebied_id: "w", status: "open", revisie: 1, soort: "interpretatiekeuze", soort_naam: "interpretatiekeuze",
-  keuze: null, herkomst: "jurist", ...over,
+  keuze: null, herkomst: "jurist",
+  stand: { status: (over.status ?? "open") === "open" ? "te_doen" : "besloten", reden: "" }, ...over,
   inhoud: { soort: over.soort ?? "interpretatiekeuze", vraag: "Telt een deelbetaling?", toelichting: "",
     hangt_aan: [{ soort: "regel", id: "r4", geval: "" }],
     lezingen: [{ label: "A", omschrijving: "Ja", grondslag: [] }, { label: "B", omschrijving: "Nee", grondslag: [] }],
@@ -126,7 +127,8 @@ describe("de lijst van het werkgebied (G1, G2)", () => {
     const ids = (f: Parameters<typeof filterPunten>[1]) => filterPunten(alle, f).map((p) => p.id);
     expect(ids({})).toEqual(["p1", "p2", "p3"]);
     expect(ids({ adres: "intern" })).toEqual(["p3"]);
-    expect(ids({ adres: "wetgever", status: "gesignaleerd" })).toEqual(["p2"]);
+    expect(ids({ adres: "wetgever", status: "besloten" })).toEqual(["p2"]);
+    expect(ids({ status: "te_doen" })).toEqual(["p1"]);
     expect(ids({ soort: "ontbrekend_uitvoeringsbeleid" })).toEqual(["p1"]);
     expect(ids({ aan: "regel" })).toEqual(["p2"]);
     expect(ids({ aan: "deelvraag", adres: "beleid" })).toEqual([]);

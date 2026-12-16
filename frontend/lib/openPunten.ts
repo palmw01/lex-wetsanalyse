@@ -3,6 +3,7 @@
 // Het besluit is van de jurist en gaat via één route (`…/open-punten/{id}/besluit`), op de regelkaart én, later, vanuit
 // de keuzekaart in het gesprek.
 
+import { parseStand, type Stand, type Status } from "./status";
 import type { GeciteerdeBron, InterpretatieSoort } from "./types";
 
 export type OpenPuntSoort = "interpretatiekeuze" | "ontbrekend_uitvoeringsbeleid" | "onderzoekspunt" | "gat_in_de_annotatie";
@@ -46,6 +47,8 @@ export interface OpenPunt {
   id: string;
   werkgebied_id: string;
   status: OpenPuntStatus;
+  /** De ene status op het scherm (`api/app/weergavestatus.van_open_punt`): Te doen of Besloten. */
+  stand?: Stand;
   revisie: number;
   soort: OpenPuntSoort;
   /** De naam zoals de skill hem schrijft ("ontbrekend uitvoeringsbeleid"). */
@@ -68,9 +71,6 @@ export const ADRES_LABEL: Record<Adres, string> = { beleid: "Voor het beleid", w
  *  open staat, van elke soort, ook een onderzoekspunt (besluit gebruiker 20 nov 2026, "Ja, blokkeren"). */
 export const BLOKKERENDE_STANDEN: readonly OpenPuntStatus[] = ["open"];
 
-export const OPEN_PUNT_STATUS_LABEL: Record<OpenPuntStatus, string> = {
-  open: "Open", gesignaleerd: "Gesignaleerd", gekozen: "Gekozen", getoetst: "Getoetst",
-};
 
 /** De soorten in de volgorde van de skill, met een naam voor een keuzelijst. */
 export const SOORT_KEUZES: { waarde: OpenPuntSoort; label: string }[] = [
@@ -187,13 +187,13 @@ export const AAN_LABEL: Record<AanSoort, string> = {
   regel: "Een regel", begrip: "Een begrip", markering: "Een markering", deelvraag: "Een deelvraag", werkgebied: "Het werkgebied",
 };
 
-export interface PuntFilter { soort?: OpenPuntSoort | ""; status?: OpenPuntStatus | ""; adres?: Adres | ""; aan?: AanSoort | "" }
+export interface PuntFilter { soort?: OpenPuntSoort | ""; status?: Status | ""; adres?: Adres | ""; aan?: AanSoort | "" }
 
 const aanSoort = (a: Aanhaking): AanSoort => (a.soort === "geval" ? "regel" : a.soort);
 
 /** De punten die door alle gekozen filters komen; een leeg filter laat alles door. */
 export function filterPunten(punten: OpenPunt[], f: PuntFilter): OpenPunt[] {
-  return punten.filter((p) => (!f.soort || p.soort === f.soort) && (!f.status || p.status === f.status)
+  return punten.filter((p) => (!f.soort || p.soort === f.soort) && (!f.status || parseStand(p.stand)?.status === f.status)
     && (!f.adres || (p.geadresseerde ?? "intern") === f.adres)
     && (!f.aan || p.inhoud.hangt_aan.some((a) => aanSoort(a) === f.aan)));
 }

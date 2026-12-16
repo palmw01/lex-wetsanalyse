@@ -22,7 +22,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { sessieCookies } from "./sessie.mjs";
-import { SCHIL, controleerOnbekend, onbekend, sse } from "./nepApi.mjs";
+import { SCHIL, controleerOnbekend, onbekend, sse, bronselectieStand } from "./nepApi.mjs";
 
 /** Paden die de werkplek hier aanroept en deze test bewust niet nabootst (`nepApi.mjs`); al het andere is een fout. */
 const NIET_NAGEBOOTST = [];
@@ -60,6 +60,7 @@ function overzicht() {
     const open = kandidaten.filter((k) => k.stand === "voorgesteld").length;
     return { id, nr: i + 1, vraag: VRAGEN[i], status: s.status, fase: s.fase, open_punten: s.open_punten, revisie: s.revisie,
       gewijzigd_door: s.revisie ? "t" : null, gewijzigd: s.revisie ? nu : null, opnieuw_bekijken: false,
+      stand: bronselectieStand(s.status),
       klaar: ["voorlopig_afgerond", "beoordeeld"].includes(s.status),
       bronnen: [...s.opgenomen.map((kid) => ({ selectie_id: `s-${kid}`, bron_iri: kand[id].find((k) => k[0] === kid)[1],
         label: kand[id].find((k) => k[0] === kid)[2], rol: "analyseren" })),
@@ -262,8 +263,9 @@ try {
   assert.ok(await page.locator("[data-vragenkaart]").count() >= 1, "de antwoorden staan in een Vragen-kaart");
   // De tabs van het gesprek komen terug (het bronvenster, PR 3b): de bronselectie staat weer open, zonder de balk.
   await paneel().waitFor();
-  await deelvraagInPaneel("d2").getByText("In behandeling").waitFor();
-  await deelvraagInPaneel("d1").getByText("Voorlopig afgerond").waitFor();
+  // Eén status per deelvraag (lib/status.ts): Te doen, met wat er nog moet in de tooltip.
+  await deelvraagInPaneel("d2").locator('[data-stand="te_doen"][title="Bronselectie afmaken."]').waitFor();
+  await deelvraagInPaneel("d1").locator('[data-stand="te_doen"][title="Beoordelen."]').waitFor();
 
   // --- Hervatten: het kaartje van deelvraag 4 beantwoorden ---
   await dock("bs_bepalingen").getByRole("option", { name: /^Artikel 19/ }).click();

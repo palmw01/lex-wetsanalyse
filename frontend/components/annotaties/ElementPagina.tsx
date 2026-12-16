@@ -34,12 +34,12 @@ const REDENEN: { waarde: ReviewReason; label: string }[] = [
 ];
 
 const AANDACHT: Record<string, { label: string; toon: "groen" | "geel" }> = {
-  groen: { label: "Bevestigd door review", toon: "groen" },
+  groen: { label: "Nagekeken door Lex", toon: "groen" },
   geel: { label: "Keuze voor jou", toon: "geel" },
 };
 
 const BESLISSING: Record<string, string> = {
-  markering: "gemarkeerd", approve: "akkoord", reject: "verworpen", heropen: "heropend", edit: "aangepast", comment: "opmerking", grens: "andere grens",
+  markering: "gemarkeerd", approve: "akkoord", reject: "afgewezen", heropen: "heropend", edit: "aangepast", comment: "opmerking", grens: "andere grens",
 };
 
 function kort(tekst: string, max = 60): string {
@@ -82,7 +82,7 @@ export function ElementPagina({ id, werkgebiedId }: {
     try {
       await metSpoor("review_beslissing", () => beslisElement(d, { type, ...(review_reason ? { review_reason } : {}) }));
       setAfwijzen(false);
-      setMelding(type === "approve" ? "Akkoord vastgelegd." : type === "reject" ? "Verworpen." : "Heropend: het element staat weer ter beoordeling.");
+      setMelding(type === "approve" ? "Akkoord vastgelegd." : type === "reject" ? "Afgewezen." : "Heropend: het element staat weer ter beoordeling.");
       await laad();
     } catch (e) {
       setFout(foutTekst(e));

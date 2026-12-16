@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Field";
 import { MeerMenu, MenuKeuze, MenuKnop, MenuVerwijder } from "@/components/ui/MeerMenu";
-import { StatusLabel } from "@/components/ui/Lijst";
+import { StandLabel, StatusLabel } from "@/components/ui/Lijst";
 import { Melding, MeldingActie } from "@/components/ui/Melding";
 import { Groep, GroepRij } from "@/components/ui/Pagina";
 import { useOpenBron } from "@/components/werkplek/ContextPaneel";
@@ -183,7 +183,7 @@ export function BronnenBijDeelvraag({ werkgebiedId, revisie = 0, deelvraagId, in
               kop={o.modus === "deelvragen" && !deelvraagId && !inGesprek
                 ? <Link href={deelvraagPad(o.werkgebied_id, d.id)} className="focus-ring rounded hover:underline">{titel}</Link> : titel}
               telling={telling}
-              status={v && <StatusLabel toon={v.toon}>{v.label}</StatusLabel>}
+              status={<StandLabel stand={v} />}
               sub={!kort ? opnieuwZin(d) ?? undefined : undefined}
               label={o.modus === "analysevraag" ? "Bronnen bij de analysevraag" : `Bronnen bij deelvraag ${d.nr}`}
               leeg={kort ? undefined : `Er hoort nog geen bron bij ${o.modus === "analysevraag" ? "de analysevraag" : "deze deelvraag"}. `

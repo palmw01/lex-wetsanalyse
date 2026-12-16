@@ -40,7 +40,7 @@ from typing import Any, cast
 from fastapi import HTTPException
 from sqlalchemy import delete, insert, select, update
 
-from . import bronnen_run_store, db, werkgebied_deelvragen, werkgebied_store
+from . import bronnen_run_store, db, werkgebied_deelvragen, weergavestatus, werkgebied_store
 from .bronnen_run_contracts import ROL_VOLGORDE, Opnemen
 from .bronselectie_contracts import ANALYSEVRAAG, Fase, KandidaatBesluit, StatusActie, Voortgang
 from .werkgebied_contracts import DeelvraagStatus
@@ -342,6 +342,7 @@ def _vraag(werkgebied: dict, lees: dict, nr: int, vraag: dict, gekoppeld: dict, 
     redenen = _beoordelen_redenen(gehad, voortgang, bronnen)
     return {"id": did, "nr": nr, "vraag": vraag["vraag"], **voortgang, "opnieuw_bekijken": opnieuw,
             "opnieuw_reden": opnieuw_reden,
+            "stand": weergavestatus.van_bronselectie(voortgang["status"], opnieuw_bekijken=opnieuw, opnieuw_reden=opnieuw_reden),
             "klaar": voortgang["status"] in KLAAR and not opnieuw,
             "bronnen": bronnen, "kandidaten": lijst, "telling": telling, "_scope_nu": stand_nu,
             "beoordelen": {"mag": not redenen, "redenen": redenen}}
@@ -460,7 +461,7 @@ def _zoekdekking(run: dict | None) -> dict:
 
 
 #: Wat er van een andere deelvraag overblijft in de compacte vorm (B-1): de stand, niet de lijsten.
-SLANK = ("id", "nr", "vraag", "status", "fase", "revisie", "klaar", "opnieuw_bekijken", "opnieuw_reden", "telling",
+SLANK = ("id", "nr", "vraag", "status", "stand", "fase", "revisie", "klaar", "opnieuw_bekijken", "opnieuw_reden", "telling",
          "beoordelen")
 
 

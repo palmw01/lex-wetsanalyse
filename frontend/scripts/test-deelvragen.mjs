@@ -18,7 +18,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { sessieCookies } from "./sessie.mjs";
-import { SCHIL, controleerOnbekend, onbekend } from "./nepApi.mjs";
+import { SCHIL, controleerOnbekend, onbekend, bronselectieStand } from "./nepApi.mjs";
 
 /** Paden die de werkplek hier aanroept en deze test bewust niet nabootst (`nepApi.mjs`); al het andere is een fout. */
 const NIET_NAGEBOOTST = [];
@@ -52,6 +52,7 @@ const bronselectie = () => ({
   deelvragen: wg.deelvragen.filter((d) => d.status === "actief").map((d, i) => ({
     id: d.id, nr: i + 1, vraag: d.vraag, status: d.bronnen.length ? "in_behandeling" : "niet_gestart", fase: "kern",
     open_punten: [], revisie: 0, opnieuw_bekijken: false, klaar: false, kandidaten: [],
+    stand: bronselectieStand(d.bronnen.length ? "in_behandeling" : "niet_gestart"),
     bronnen: d.bronnen.map((id) => ({ selectie_id: id, bron_iri: A9, label: "Artikel 9", rol: "analyseren" })),
     telling: { voorgesteld: 0, niet_gekozen: 0, uitgesloten: 0, opgenomen: d.bronnen.length }, beoordelen: { mag: false, redenen: [] },
   })),
@@ -116,7 +117,7 @@ try {
   await sectie().getByRole("button", { name: "Opslaan" }).click();
   await rij("Wanneer is een aanslag invorderbaar?").waitFor();
   assert.equal(requests.find((r) => r.m === "POST" && r.p.endsWith("/deelvragen/samen")).body.verwachte_revisie, 1);
-  await page.waitForFunction(() => document.querySelector("[data-stand]")?.textContent === "Nog niet gestart");
+  await page.waitForFunction(() => document.querySelector("[data-stand]")?.textContent === "Te doen");
   await sectie().getByText("0 van 1 deelvraag afgerond", { exact: false }).waitFor();
   assert.equal(await sectie().getByText(/geaccordeerd begrip/).count(), 0, "begrippen horen bij het werkgebied (spoor K)");
 
@@ -161,7 +162,7 @@ try {
   await page.goto(`${base}/werkgebieden/wg1/bronnen`);
   const groep1 = page.locator(`[data-bronnen-groep="${d1.id}"]`);
   await groep1.locator('[data-bron="s9"]').getByText("Geselecteerd").waitFor();
-  await groep1.getByText("In behandeling").waitFor();
+  await groep1.locator('[data-stand="te_doen"][title="Bronselectie afmaken."]').waitFor();
   const groep2 = page.locator(`[data-bronnen-groep="${wg.deelvragen.find((x) => x.vraag === "Wie is de belastingschuldige?").id}"]`);
   await groep2.getByText("Er hoort nog geen bron bij deze deelvraag", { exact: false }).waitFor();
   assert.equal(await page.locator('[data-bronnen-groep="zonder"]').count(), 0, "s9 hoort bij een deelvraag");

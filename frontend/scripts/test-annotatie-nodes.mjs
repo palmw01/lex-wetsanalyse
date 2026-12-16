@@ -236,10 +236,10 @@ try {
   await page.goto(`${base}/annotaties/node?bron_iri=urn:lid1&snapshot_id=snapshot`);
   await wettekst().getByText("ontvanger", { exact: false }).waitFor();
   assert.equal(await page.getByText("UITSLUITEND TWEE", { exact: false }).count(), 0);
-  // Het vertrouwde paneel: kop met statuspil, en op de pagina de blauwe *Bespreek met Lex* met *Annotatie afronden* ernaast,
+  // Het vertrouwde paneel: kop met statuspil, en op de pagina de blauwe *Bespreek met Lex* met *Annotatie accorderen* ernaast,
   // even hoog (9 dec 2026), zoals op elke detailpagina.
   await page.getByText("Invorderingswet 1990 – art. 9 lid 1", { exact: true }).waitFor();
-  const afronden = page.getByRole("button", { name: "Annotatie afronden", exact: true });
+  const afronden = page.getByRole("button", { name: "Annotatie accorderen", exact: true });
   await afronden.waitFor();
   const bespreek = page.locator("[data-paneel-kop] [data-vraag-lex]").first();
   assert.equal((await bespreek.textContent()).trim(), "Bespreek met Lex");
@@ -359,12 +359,12 @@ try {
     assert.equal(await page.getByRole("menuitem", { name: "Annotatie verwijderen", exact: true }).count(), 0);
     await page.keyboard.press("Escape");
   }
-  assert.equal(await page.getByRole("button", { name: "Annotatie afronden", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Annotatie accorderen", exact: true }).count(), 0);
   // Terugzetten: het item uit de prullenbak, en de annotatie staat er weer.
   await inBak.locator("[data-terugzetten]").click();
   await verzoek((r) => r.path.endsWith("/prullenbak/p-urn%3Aartikel9/terugzetten") || r.path.endsWith("/prullenbak/p-urn:artikel9/terugzetten"));
   await inBak.waitFor({ state: "detached" });
-  await page.getByRole("button", { name: "Annotatie afronden", exact: true }).first().waitFor();
+  await page.getByRole("button", { name: "Annotatie accorderen", exact: true }).first().waitFor();
   await page.goto(`${base}/workbench?gesprek=g1`);
   // Na herladen staat wat Lex over de annotatie zei boven de kaart; in een gesprek is de header compact.
   // `textContent`, niet `innerText`: de rij kan buiten beeld staan, en `content-visibility: auto`

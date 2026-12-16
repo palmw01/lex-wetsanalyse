@@ -72,7 +72,8 @@ export interface NodeDekking {
   bereik?: string[];
   structureel?: Record<string, StructureleDekking>;
 }
-export interface NodeLaag { id: string; bron_iri: string; revisie: number; status: string }
+/** Een laag van de weergave; `stand` is de ene status van die bepaling (`weergavestatus.van_annotatie`). */
+export interface NodeLaag { id: string; bron_iri: string; revisie: number; status: string; stand?: unknown }
 /** Eén kant van een relatie, zoals de api hem vraagt (ADR-011): een markering, een impliciete partij, of een hele
  *  bepaling (`bron`, M-1-1: de bron-IRI, ook als niemand haar annoteerde). */
 export interface NodeEindpuntRef { soort: "element" | "impliciet" | "bron"; id: string }

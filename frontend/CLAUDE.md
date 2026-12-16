@@ -179,7 +179,7 @@ stand komt uit `lib/herkomst.ts`.
   labels; `lib/diagram2c.ts`), dus hetzelfde plaatje als de PDF, met kiesbare knopen en lijnen; ook het ingeklapte diagram
   onder *Relaties* op de reviewkaart gebruikt hem. Een knoop of lijn kiezen toont ernaast (`TekstEnLijst`, met een eigen
   verdeling) het blok *Relaties* van die markering – verbinden, beoordelen en wissen gaan dus langs dezelfde weg als op de
-  kaart; een ontbrekende rol (`ontbreekt_rollen`) opent *Verbind met…* met het type voorgekozen. *Annotatie afronden*
+  kaart; een ontbrekende rol (`ontbreekt_rollen`) opent *Verbind met…* met het type voorgekozen. *Annotatie accorderen*
   opent eerst deze tab (één keer per paneel): na het afronden is een laag dicht en leg je geen relatie meer.
   De bediening is die van de graaf, uit één hook (`lib/useBeeld.ts`, voor elke SVG-tekening die je verschuift): het
   muiswiel zoomt rond de cursor, slepen verschuift, twee vingers knijpen en verschuiven tegelijk (op mobiel), rechtsonder
@@ -413,7 +413,7 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
       knoppen van de plek (zie *De bediening van een paneel* hieronder). De pagina staat als *Openen als pagina*
       (`data-naar-pagina`) bovenaan in ⋯;
     - rij 2, alleen als er iets is: de status links (`status`: een `StatusLabel`, eventueel met "revisie n") en
-      hoogstens één hoofdactie rechts (`hoofdactie`, `knopKlasse("secondary", "xs")`; de annotatie: *Annotatie afronden*);
+      hoogstens één hoofdactie rechts (`hoofdactie`, `knopKlasse("secondary", "xs")`; de annotatie: *Annotatie accorderen*);
     - in het menu ⋯ (`menu`): de zeldzame handelingen van de soort, onderaan rood *Verwijderen* (`MenuVerwijder`). In een
       paneel van 360 px passen ze niet naast de status. Zonder pagina en zonder handeling is er geen ⋯ (geen leeg menu);
     - een inhoud die zijn eigen object laadt (`WerkgebiedInhoud`, `BegripCompact`) zet zijn stand en menu in de kop met
@@ -421,7 +421,7 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
     - de slots `onder` (één regel: de reeks, de versie) en `balk` (de weergaven Tekst | Graaf) staan eronder;
     - de annotatie heeft die kop via `AnnotatieKop` (in `ArtefactInhoud`) op de tab Tekst én op de graaf, dus hij springt
       niet bij een tabwissel; de annotatiepagina `/annotaties/node` is hetzelfde paneel. Op die pagina (`opPagina`) is
-      *Vraag Lex* de blauwe *Bespreek met Lex* (`VraagLexKnop primair`) en *Annotatie afronden* even groot (`sm`), zoals de
+      *Vraag Lex* de blauwe *Bespreek met Lex* (`VraagLexKnop primair`) en *Annotatie accorderen* even groot (`sm`), zoals de
       kop van elke andere detailpagina (9 dec 2026). Een pagina met `PaginaKop` houdt `KleineActies` (⋯ met verwijderen;
       de regel, het scenario en het begrip).
     `app/paneelKop.test.ts` bewaakt het; `scripts/test-paneelkop.mjs` meet elk paneel op 375, 400, 768, 800 en 1280 px en

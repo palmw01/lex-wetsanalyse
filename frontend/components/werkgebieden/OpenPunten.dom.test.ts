@@ -18,7 +18,7 @@ import { OpenPunten } from "./OpenPunten";
 
 const punt = (over: Partial<OpenPunt> & { id: string }, inhoud: Partial<OpenPunt["inhoud"]> = {}): OpenPunt => ({
   werkgebied_id: "wg1", status: "open", revisie: 3, soort: "interpretatiekeuze", soort_naam: "interpretatiekeuze",
-  keuze: null, herkomst: "jurist", ...over,
+  keuze: null, herkomst: "jurist", stand: { status: (over.status ?? "open") === "open" ? "te_doen" : "besloten", reden: "" }, ...over,
   inhoud: { soort: over.soort ?? "interpretatiekeuze", vraag: "Telt een deelbetaling?", toelichting: "",
     hangt_aan: [{ soort: "regel", id: "r1", geval: "" }],
     lezingen: [
@@ -54,7 +54,7 @@ describe("de lijst", () => {
     fireEvent.click(rij("p1").getByText("Waarop lezing A rust (2)"));
     expect(rij("p1").getByText("art. 9 lid 1").getAttribute("href")).toContain("e1");
     expect(rij("p2").getByText("geval 2")).toBeTruthy();
-    expect(rij("p2").getByText("Gekozen")).toBeTruthy();
+    expect(rij("p2").getByText("Besloten")).toBeTruthy();
     expect(rij("p2").getByText("Vragen bij de kennisgroep")).toBeTruthy();
     expect(rij("p2").getByText("Nog te toetsen: wetsgeschiedenis (MvT)")).toBeTruthy();
     expect(rij("p2").getByText("Getoetst: jurisprudentie: bevestigd")).toBeTruthy();

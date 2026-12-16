@@ -31,7 +31,7 @@ const INTERACTIE_BEVESTIGING: Record<BeslissingType, string> = {
   markering: "je markering is vastgelegd",
   approve: "Beoordeeld. De volgende die aandacht vraagt staat al klaar.",
   edit: "Aangepast. Wat jij wijzigt komt zo in het auditspoor terecht.",
-  reject: "Verworpen. Het voorstel blijft zichtbaar, met jouw reden erbij.",
+  reject: "Afgewezen. Het voorstel blijft zichtbaar, met jouw reden erbij.",
   comment: "Opmerking vastgelegd bij deze markering.",
   heropen: "Heropend. De markering staat weer in de review.",
   grens: "Andere grens gekozen. De markering volgt nu het voorstel van de keten.",

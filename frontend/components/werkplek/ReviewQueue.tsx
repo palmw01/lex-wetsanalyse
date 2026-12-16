@@ -44,7 +44,7 @@ const REDENEN: { waarde: ReviewReason; label: string }[] = [
 // De achtergrond staat op volle sterkte terwijl de kaart eronder dezelfde tint op 40% draagt – dat
 // verschil plus de rand maakt de badge zichtbaar binnen zijn eigen kleurfamilie.
 const AANDACHT: Record<string, { toon: "groen" | "geel" | "rood"; label: string; rand: string; tint: string }> = {
-  groen: { toon: "groen", label: "Bevestigd door review", rand: "border-l-aandacht-groen-rand", tint: "bg-aandacht-groen-bg/40" },
+  groen: { toon: "groen", label: "Nagekeken door Lex", rand: "border-l-aandacht-groen-rand", tint: "bg-aandacht-groen-bg/40" },
   geel: { toon: "geel", label: "Keuze voor jou", rand: "border-l-aandacht-geel-rand", tint: "bg-aandacht-geel-bg/40" },
   rood: { toon: "rood", label: "Waarschijnlijk fout", rand: "border-l-aandacht-rood-rand", tint: "bg-aandacht-rood-bg/40" },
 };

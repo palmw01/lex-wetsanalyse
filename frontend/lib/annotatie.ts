@@ -374,7 +374,7 @@ export const LIFECYCLE_LABEL: Record<Lifecycle, string> = {
   voorgesteld: "voorstel van Lex",
   human_approved: "akkoord",
   edited: "door jurist aangepast",
-  rejected: "verworpen",
+  rejected: "afgewezen",
   published: "gepubliceerd",
   reused: "hergebruikt",
   vervangen: "vervangen door een nieuwe ronde",

@@ -113,3 +113,11 @@ export function metBegripStand(b) {
     },
   });
 }
+
+/** De stand van de bronselectie van één deelvraag, zoals de api hem bepaalt (`weergavestatus.van_bronselectie`). */
+export function bronselectieStand(status, opnieuwBekijken = false) {
+  if (opnieuwBekijken) return { status: "te_doen", reden: "Opnieuw bekijken: er veranderde iets na het beoordelen." };
+  if (status === "beoordeeld") return { status: "geaccordeerd", reden: "" };
+  const reden = { in_behandeling: "Bronselectie afmaken.", voorlopig_afgerond: "Beoordelen." }[status] ?? "Bronnen selecteren.";
+  return { status: "te_doen", reden };
+}

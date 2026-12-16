@@ -9,14 +9,14 @@ import { ButtonRow } from "@/components/ui/ButtonRow";
 import { Field, Select } from "@/components/ui/Field";
 import { IcoonBevestig } from "@/components/ui/IcoonBevestig";
 import { LaadRegel } from "@/components/ui/LaadStand";
-import { Lijst, LijstRij, StatusLabel, Voorstel } from "@/components/ui/Lijst";
+import { Lijst, LijstRij, StandLabel, StatusLabel, Voorstel } from "@/components/ui/Lijst";
 import { Melding } from "@/components/ui/Melding";
 import { Kaart } from "@/components/ui/Pagina";
 import { Uitklap } from "@/components/ui/Uitklap";
 import { besluitOpenPunt, foutTekst, haalRegel, lijstOpenPunten, maakOpenPunt, omhangOpenPunt, verwijderOpenPunt, wijzigOpenPunt } from "@/lib/api";
 import { aantal } from "@/lib/aantal";
 import {
-  ADRES_LABEL, BRONSOORT_LABEL, METHODE_LABEL, OPEN_PUNT_STATUS_LABEL, SOORT_KEUZES, VORM_LABEL, aanhaking, aanhakingTekst,
+  ADRES_LABEL, BRONSOORT_LABEL, METHODE_LABEL, SOORT_KEUZES, VORM_LABEL, aanhaking, aanhakingTekst,
   besluitFout, blokkeert, inhoudMetToets, kanOnderbouwen, keuzeZin, nieuwePuntInhoud, nieuwFout, onderbouwOnderwerp, ordenPunten,
   soortLabel, uitkomstUitVondsten, vondstenVoor,
   type BesluitInvoer, type Geadresseerde, type Grondslag, type Methode, type OpenPunt, type OpenPuntNieuw, type PuntDoel,
@@ -274,7 +274,7 @@ export function PuntRij({ punt: p, werkgebiedId, alleenLezen, onGewijzigd, regel
   }
   return (
     <LijstRij data-open-punt={p.id} data-status={p.status} titel={<>{kop}<p className="mt-1">{p.inhoud.vraag}</p></>}
-      status={<StatusLabel toon={p.status === "open" || p.status === "gesignaleerd" ? "geel" : "groen"}>{OPEN_PUNT_STATUS_LABEL[p.status]}</StatusLabel>}>
+      status={<StandLabel stand={p.stand} />}>
       {inhoud}
     </LijstRij>
   );

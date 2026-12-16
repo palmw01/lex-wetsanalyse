@@ -5,7 +5,7 @@ import { tijdOfDag } from "@/lib/datum";
 import { LeegWaarde } from "@/components/ui/Leeg";
 import Link from "next/link";
 
-import { Regel, Regels, StatusLabel } from "@/components/ui/Lijst";
+import { Regel, Regels, StandLabel, StatusLabel } from "@/components/ui/Lijst";
 import { Melding } from "@/components/ui/Melding";
 import { Kaart, ObjectRij, ObjectRijen, Teller, Tellers } from "@/components/ui/Pagina";
 import { ProjectKop } from "@/components/werkgebieden/ProjectKop";
@@ -69,7 +69,7 @@ export function OverzichtTab() {
                   <ObjectRij key={d.id} href={deelvraagPad(wg.id, d.id)} voor={`${i + 1}.`} titel={d.vraag}
                     data-deelvraag-rij={d.id}
                     sub={bronnenZin(d.bronnen.length)}
-                    status={s && <StatusLabel toon={s.toon}>{s.label}</StatusLabel>} />
+                    status={<StandLabel stand={s} />} />
                 );
               })}
             </ObjectRijen>

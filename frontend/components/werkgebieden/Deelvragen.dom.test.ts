@@ -35,7 +35,8 @@ beforeEach(() => {
   api.wijzigDeelvraag.mockResolvedValue({});
   api.haalScenarioControle.mockResolvedValue(null);
   api.haalBronselectie.mockResolvedValue({
-    modus: "deelvragen", deelvragen: [{ id: "d1", klaar: true, status: "beoordeeld", opnieuw_bekijken: false }, { id: "d2", klaar: false, status: "niet_gestart" }],
+    modus: "deelvragen", deelvragen: [{ id: "d1", klaar: true, status: "beoordeeld", opnieuw_bekijken: false, stand: { status: "geaccordeerd", reden: "" } },
+      { id: "d2", klaar: false, status: "niet_gestart", stand: { status: "te_doen", reden: "Bronnen selecteren." } }],
   });
 });
 afterEach(() => cleanup());

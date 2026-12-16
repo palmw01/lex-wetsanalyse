@@ -175,7 +175,7 @@ export const DRAGER_BEOORDELING_LABEL: Record<DragerBeoordeling, string> = {
 };
 
 export const VOORBEELD_OORDEEL_LABEL: Record<VoorbeeldOordeel, string> = {
-  open: "Nog niet beoordeeld", juist: "Juridisch juist", onjuist: "Niet juist", kan_niet: "Kan zich niet voordoen",
+  open: "Nog niet beoordeeld", juist: "Juist", onjuist: "Niet juist", kan_niet: "Kan zich niet voordoen",
 };
 
 export const HERKOMST_LABEL: Record<Regel["herkomst"], string> = {

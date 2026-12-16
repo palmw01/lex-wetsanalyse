@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { bronselectieVanKaart } from "./artefact";
 import {
   deelvraagInhoud, ledenVan, ordenVoorstellen, paneelTelling, voorstellenBij,
-  bronnenZin, deelvraagStand, parseBronselectie, zoekvraagZin, slotZin, voortgangToon, voortgangZin, zoekBeperkingen,
+  bronnenZin, deelvraagStand, parseBronselectie, zoekvraagZin, slotZin, voortgangZin, zoekBeperkingen,
 } from "./bronselectie";
 import { parseVraagkaart } from "./vraagkaart";
 
@@ -61,12 +61,6 @@ describe("bronselectie", () => {
     expect(slotZin(klaar)).toMatch(/geen oordeel dat de analyse juridisch volledig is/);
   });
 
-  it("kleur alleen bij een oordeel", () => {
-    expect(voortgangToon({ status: "beoordeeld", opnieuw_bekijken: false })).toBe("groen");
-    expect(voortgangToon({ status: "beoordeeld", opnieuw_bekijken: true })).toBe("geel");
-    expect(voortgangToon({ status: "in_behandeling", opnieuw_bekijken: false })).toBe("neutraal");
-  });
-
   it("een kaartje van de bronselectie wijst naar het paneel van zijn werkgebied", () => {
     const k = parseVraagkaart({ intake_id: "bs-wg1", modus: "bronselectie", stap: "bs_afronden", deelvraag_id: "d2",
       vraag: "Hoe rond je deelvraag 2 af?" });
@@ -109,10 +103,9 @@ describe("voorstellenBij: de uitgesloten voorstellen (verzoek gebruiker 9 dec 20
 
 describe("de stand van een deelvraag in een rij (spoor K)", () => {
   it("is de voortgang van de bronselectie, geen begrip", () => {
-    expect(deelvraagStand(undefined)).toBeNull();
-    expect(deelvraagStand({ status: "voorlopig_afgerond", opnieuw_bekijken: false })).toEqual({ label: "Voorlopig afgerond", toon: "neutraal" });
-    expect(deelvraagStand({ status: "beoordeeld", opnieuw_bekijken: false })).toEqual({ label: "Beoordeeld", toon: "groen" });
-    expect(deelvraagStand({ status: "beoordeeld", opnieuw_bekijken: true })).toEqual({ label: "Opnieuw bekijken", toon: "geel" });
+    expect(deelvraagStand(undefined)).toBeUndefined();
+    const stand = { status: "te_doen", reden: "Beoordelen." } as const;
+    expect(deelvraagStand({ stand })).toBe(stand);
   });
 
   it("telt bronnen in gewone woorden", () => {

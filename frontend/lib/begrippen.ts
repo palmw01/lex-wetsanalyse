@@ -100,7 +100,7 @@ export const BEOORDELING_LABEL: Record<KoppelBeoordeling, string> = {
 export const ACTUALITEIT_LABEL: Record<Actualiteit, string> = {
   actueel: "actueel",
   gewijzigd: "annotatie gewijzigd sinds koppelen",
-  verworpen: "annotatie verworpen",
+  verworpen: "markering afgewezen",
   verdwenen: "annotatie bestaat niet meer",
 };
 

@@ -204,6 +204,9 @@ async function selecteer(van, tot) {
     blokken[tot[0]].dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
   }, [van, tot]);
 }
+// Met SCREENSHOT_DIR legt het script het overzicht Te doen vast (voor de PR).
+const foto = (naam) => process.env.SCREENSHOT_DIR
+  ? page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/${naam}.png`, fullPage: true }) : null;
 // Met PRULLENBAK_SCREENSHOT=<map>: een beeld van de bevestiging en de prullenbak, breed en op 390 px (voor de PR).
 async function schermBreedEnSmal(naam, inBeeld) {
   const map = process.env.PRULLENBAK_SCREENSHOT;
@@ -404,18 +407,28 @@ try {
   assert.equal(await page.getByText("search_annotaties", { exact: false }).count(), 0);
   assert.equal(await page.getByText("geraadpleegd", { exact: false }).count(), 0);
 
-  // De weergaven volgen de weg van een annotatie: wat alleen nog afgerond moet, heeft een eigen knop en een eigen label.
+  // De chips van elk overzicht (`lib/teDoen.ts`): Alle · Te doen · Afgerond. Te doen is beoordelen én afronden; het
+  // kaartje draagt het gele label en zegt wat er te doen is.
   await page.goto(`${base}/annotaties`);
-  await page.getByRole("button", { name: "Te beoordelen (1)" }).waitFor();
+  await page.getByRole("button", { name: "Alle (2)" }).waitFor();
   await page.getByRole("button", { name: "Afgerond (0)" }).waitFor();
-  await page.getByRole("button", { name: "Alles (2)" }).waitFor();
+  assert.deepEqual(await page.locator("[data-overzichtbalk] [data-keuzerij] button").allInnerTexts(),
+    ["Alle (2)", "Te doen (2)", "Afgerond (0)"]);
   await toetsToegankelijkheid(page, "annotaties");
-  assert.equal(await page.getByText("Klaar om af te ronden", { exact: true }).count(), 0);
-  await page.getByRole("button", { name: "Af te ronden (1)" }).click();
-  await page.waitForURL("**/annotaties?weergave=af-te-ronden");
-  await page.locator("article", { hasText: "art. 9 lid 3" }).getByText("Klaar om af te ronden", { exact: true }).waitFor();
-  assert.equal(await page.locator("article").count(), 1);
-  await page.getByRole("button", { name: "Alles (2)" }).click();
+  await page.getByRole("button", { name: "Te doen (2)" }).click();
+  await page.waitForURL("**/annotaties?weergave=te_doen");
+  assert.equal(await page.locator("article").count(), 2);
+  assert.equal(await page.locator("article [data-te-doen-label]").count(), 2);
+  // Eerst wat te beoordelen is, dan wat alleen nog afgerond moet worden.
+  await page.locator("article").nth(0).locator("[data-te-doen]").getByText(/^Beoordelen: /).waitFor();
+  const klaar = page.locator("article").nth(1);
+  await klaar.getByText("Klaar om af te ronden", { exact: true }).waitFor();
+  await klaar.locator("[data-te-doen]").getByText("Afronden: alle markeringen zijn beoordeeld.").waitFor();
+  await foto("annotaties-te-doen-1280");
+  // Een oude link naar een weergave komt op zijn opvolger uit.
+  await page.goto(`${base}/annotaties?weergave=af-te-ronden`);
+  await page.getByRole("button", { name: "Te doen (2)", pressed: true }).waitFor();
+  await page.getByRole("button", { name: "Alle (2)" }).click();
   await page.locator("article", { hasText: "art. 9 lid 2" }).getByText("In behandeling", { exact: true }).waitFor();
   await page.getByLabel("Zoeken in annotaties").fill("artikel 9 lid 3");
   await page.locator("article", { hasText: "art. 9 lid 3" }).waitFor();
@@ -434,14 +447,14 @@ try {
   await open.getByText("Artikel 9, lid 4", { exact: true }).waitFor();
   assert.equal(await open.locator('[data-vraag-lex="bepaling"]').count(), 1);
   assert.equal(await page.locator("article").count(), 1);
-  await page.getByRole("button", { name: "Alles (3)" }).click();
+  await page.getByRole("button", { name: "Alle (3)" }).click();
   await page.locator('[data-open-eenheid="leeg"]').getByText("Geen markeringen", { exact: true }).waitFor();
   const href = await page.locator("article", { hasText: "art. 9 lid 2" }).getByRole("link", { name: "Openen" }).getAttribute("href");
   assert.equal(new URL(href, base).searchParams.get("werkgebied"), "wg-1");
   await toetsToegankelijkheid(page, "annotaties van een werkgebied");
   // Terug naar alle werkgebieden: Nog niet geannoteerd is er dan niet.
   await page.locator("select[data-werkgebied-filter]").selectOption("");
-  await page.waitForURL("**/annotaties?weergave=alles");
+  await page.waitForURL((url) => url.pathname === "/annotaties" && url.search === "");
   assert.equal(await page.getByRole("button", { name: /^Nog niet geannoteerd/ }).count(), 0);
 
   // De verwijzing van markering naar begrip (A5): vanuit het werkgebied noemt de reviewkaart het begrip, met een link

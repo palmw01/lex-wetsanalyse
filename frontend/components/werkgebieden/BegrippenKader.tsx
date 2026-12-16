@@ -16,9 +16,10 @@ import { NogZonderBegrip } from "@/components/werkgebieden/NogZonderBegrip";
 import { foutTekst, haalHerbeoordelingen, lijstBegrippen, verwijderBegrip } from "@/lib/api";
 import { isGevalideerd } from "@/lib/begrippen";
 import {
-  KADER_FILTERS, KADER_FILTER_LABEL, filterKader, kaderBegrippen, kaderTellers, voorstelZichtbaar, type KaderBegrip,
+  KADER_KEUZES, filterKader, kaderBegrippen, kaderTellers, voorstelZichtbaar, type KaderBegrip,
   type KaderFilter,
 } from "@/lib/begripKader";
+import { TE_DOEN, teDoenVooraan } from "@/lib/teDoen";
 import type { BegrippenLijst, Herbeoordelingen } from "@/lib/types";
 import { metSpoor } from "@/lib/uiSpoor";
 
@@ -93,7 +94,7 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
   const regelbegrippen = getoond.filter((k) => k.begrip.regelbegrip);
   const termKaarten = termen.filter((t) => voorstelZichtbaar(filter, t.naam, zoek));
   // Te doen vooraan: de voorstellen van Lex, dan de begrippen om te herbeoordelen, dan de rest.
-  const volgorde = [...gewoon.filter((k) => k.teDoen), ...gewoon.filter((k) => !k.teDoen)];
+  const volgorde = teDoenVooraan(gewoon, (k) => k.teDoen);
 
   /** Echt wissen, zoals in het overzicht: het kaartje gaat meteen weg en komt bij een fout terug. */
   async function verwijder(k: KaderBegrip) {
@@ -109,7 +110,7 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
   }
 
   const kaart = (k: KaderBegrip) => (
-    <BegripOverzichtKaart key={k.begrip.id} b={k.rij} aandacht={k.aandacht}
+    <BegripOverzichtKaart key={k.begrip.id} b={k.rij} aandacht={k.aandacht} teDoen={k.teDoen}
       inKader={{ passages: k.begrip.aantal_koppelingen, gevalideerd: isGevalideerd(k.begrip) }}
       // Een generiek begrip hoort niet bij dit werkgebied alleen: verwijderen doe je in het overzicht van de begrippen.
       onVerwijder={k.begrip.kader === "generiek" ? undefined : () => verwijder(k)} />
@@ -119,7 +120,7 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
     <div className="space-y-5" data-begrippen-kader aria-busy={!gereed}>
       {fout && <Melding type="fout">{fout}</Melding>}
       <OverzichtBalk<KaderFilter>
-        filters={KADER_FILTERS.map((f) => ({ waarde: f, label: KADER_FILTER_LABEL[f], aantal: gereed ? tellers[f] : undefined }))}
+        filters={KADER_KEUZES.map((f) => ({ ...f, aantal: gereed ? tellers[f.waarde] : undefined }))}
         gekozen={filter}
         onKies={setFilter}
         filterLabel="Status"
@@ -140,7 +141,7 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
       ) : termKaarten.length + volgorde.length === 0 ? (
         <Leeg kader>
           {begrippen.length || termen.length
-            ? filter === "te_doen" ? "Niets te doen: alle voorstellen zijn beoordeeld." : "Geen begrippen bij deze keuze."
+            ? filter === TE_DOEN ? "Niets te doen: alle voorstellen zijn beoordeeld." : "Geen begrippen bij deze keuze."
             : "Nog geen begrippen. Maak er een op de tab Markeringen, of vraag Lex in het gesprek om begrippen voor te stellen."}
         </Leeg>
       ) : (

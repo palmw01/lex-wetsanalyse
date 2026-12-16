@@ -448,7 +448,7 @@ try {
   await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen`);
   await page.locator("[data-overzicht-skelet]").waitFor();
   assert.equal(await page.locator("[data-begrip-kaart]").first().isVisible(), false, "de lijst wacht op Te doen");
-  await page.locator("[data-herbeoordelen]").first().waitFor();
+  await page.locator("[data-te-doen]").first().waitFor();
   assert.ok(await page.locator("[data-begrip-kaart]").first().isVisible(), "Te doen en de lijst komen tegelijk");
   const lijstY = () => page.locator("[data-begrip-kaart]").first().evaluate((el) => el.getBoundingClientRect().top);
   const lijstBegin = await lijstY();

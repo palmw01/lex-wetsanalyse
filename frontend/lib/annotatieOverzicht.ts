@@ -8,27 +8,33 @@ import { aantal } from "./aantal";
 import type { DocumentSamenvatting, WerkgebiedEenheid } from "./types";
 import { bepalingKort } from "./herkomst";
 
-export type Weergave = "te-beoordelen" | "af-te-ronden" | "afgerond" | "niet-geannoteerd" | "alles";
+import { ALLE, TE_DOEN, filterUitParam, teDoenFilters, type TeDoenFilter } from "./teDoen";
 
-/** De weergaven volgen de weg van een annotatie: eerst beoordelen, dan afronden. "Te doen" heette de eerste vroeger,
- *  maar afronden is ook nog te doen. De eerste drie sluiten elkaar uit; *Alles* telt ook een laag zonder markeringen. */
-export const WEERGAVEN: { waarde: Weergave; label: string }[] = [
-  { waarde: "te-beoordelen", label: "Te beoordelen" },
-  { waarde: "af-te-ronden", label: "Af te ronden" },
+/** De statussen van een annotatie naast *Alle* en *Te doen* (`lib/teDoen.ts`): *Afgerond*, en in een werkgebied
+ *  *Nog niet geannoteerd*. */
+type AnnotatieStatus = "afgerond" | "niet-geannoteerd";
+export type Weergave = TeDoenFilter<AnnotatieStatus>;
+
+/** De weergaven volgen de chips van elk overzicht (16 dec 2026): *Alle · Te doen · Afgerond*. Te doen is wat in behandeling
+ *  is: markeringen die je nog beoordeelt, en een annotatie waarvan alles beoordeeld is maar die je nog afrondt. Vroeger
+ *  waren dat twee weergaven, *Te beoordelen* en *Af te ronden*. */
+export const WEERGAVEN: { waarde: Weergave; label: string }[] = teDoenFilters<AnnotatieStatus>([
   { waarde: "afgerond", label: "Afgerond" },
-  { waarde: "alles", label: "Alles" },
-];
+]);
 
-/** In een werkgebied komt *Nog niet geannoteerd* erbij, vóór *Alles* (keuze 1 van het plan annotaties-en-begrippen-
+/** In een werkgebied komt *Nog niet geannoteerd* erbij, achteraan (keuze 1 van het plan annotaties-en-begrippen-
  *  scheiden): de werkvoorraad weet wat er ligt, dus een nieuw werkgebied is geen leeg overzicht. Buiten een werkgebied is
  *  er geen selectie en dus niets dat nog niet geannoteerd is. */
 export function weergavenVoor(metWerkgebied: boolean): { waarde: Weergave; label: string }[] {
   if (!metWerkgebied) return WEERGAVEN;
-  return [...WEERGAVEN.slice(0, 3), { waarde: "niet-geannoteerd", label: "Nog niet geannoteerd" }, WEERGAVEN[3]];
+  return [...WEERGAVEN, { waarde: "niet-geannoteerd", label: "Nog niet geannoteerd" }];
 }
 
+/** De weergave uit de URL. Een oude link (`te-beoordelen`, `af-te-ronden`, `alles`) komt op zijn opvolger uit. */
+const VROEGER: Record<string, Weergave> = { "te-beoordelen": TE_DOEN, "af-te-ronden": TE_DOEN, alles: ALLE };
+
 export function weergaveUitParam(param: string | null | undefined, metWerkgebied = false): Weergave {
-  return weergavenVoor(metWerkgebied).find((w) => w.waarde === param)?.waarde ?? "te-beoordelen";
+  return filterUitParam(weergavenVoor(metWerkgebied), param ? VROEGER[param] ?? param : param);
 }
 
 /** Een eenheid van het werkgebied zonder laag: nog niet geannoteerd, of geannoteerd zonder dat er iets uit kwam. Een
@@ -48,10 +54,10 @@ export function openEenheden(eenheden: readonly WerkgebiedEenheid[]): OpenEenhei
       soort: e.stand.status === "nieuw" ? "nieuw" as const : "leeg" as const }));
 }
 
-/** Welke open eenheden een weergave toont: *Nog niet geannoteerd* de nieuwe, *Alles* ook wat zonder markeringen bleef. */
+/** Welke open eenheden een weergave toont: *Nog niet geannoteerd* de nieuwe, *Alle* ook wat zonder markeringen bleef. */
 export function openInWeergave(e: OpenEenheid, weergave: Weergave): boolean {
   if (weergave === "niet-geannoteerd") return e.soort === "nieuw";
-  return weergave === "alles";
+  return weergave === ALLE;
 }
 
 /** Zoeken in de open eenheden op dezelfde manier als in de kaarten: regeling, label en BWB-id, woord voor woord. */
@@ -89,28 +95,38 @@ export function isKlaarOmAfTeRonden(
   return d.status === "in_review" && d.aantal_elementen > 0 && d.te_beoordelen === 0;
 }
 
+/** Is er aan deze annotatie iets te doen: beoordelen of afronden? */
+export function isTeDoen(d: DocumentSamenvatting): boolean {
+  return isTeBeoordelen(d) || isKlaarOmAfTeRonden(d);
+}
+
+/** De gele regel op het kaartje: wát er te doen is. */
+export function teDoenZin(d: DocumentSamenvatting): string | undefined {
+  if (isTeBeoordelen(d)) return `Beoordelen: ${aantal(d.te_beoordelen, "markering staat", "markeringen staan")} nog open.`;
+  if (isKlaarOmAfTeRonden(d)) return "Afronden: alle markeringen zijn beoordeeld.";
+  return undefined;
+}
+
 /** Hoort dit document bij de weergave? */
 export function inWeergave(d: DocumentSamenvatting, weergave: Weergave): boolean {
-  if (weergave === "te-beoordelen") return isTeBeoordelen(d);
-  if (weergave === "af-te-ronden") return isKlaarOmAfTeRonden(d);
+  if (weergave === TE_DOEN) return isTeDoen(d);
   if (weergave === "afgerond") return d.status !== "in_review";
   if (weergave === "niet-geannoteerd") return false;
   return true;
 }
 
 const UITLEG: Record<Weergave, string> = {
-  "te-beoordelen": "Bepalingen met markeringen die je nog moet beoordelen, rood eerst.",
-  "af-te-ronden": "Alle markeringen zijn beoordeeld; alleen het afronden ontbreekt. Dat doe je in de annotatie zelf.",
+  te_doen: "Bepalingen met markeringen die je nog moet beoordelen, rood eerst; daarna wat alleen nog afgerond moet worden.",
   afgerond: "Bepalingen waarvan een jurist de annotatie heeft afgerond, per regeling.",
   "niet-geannoteerd": "Bepalingen uit de analysebronnen van het werkgebied waar nog geen annotatie op ligt. Annoteren vraag je Lex.",
-  alles: "Alle bepalingen met een annotatie, per regeling.",
+  alle: "Alle bepalingen met een annotatie, per regeling.",
 };
 
 /** De zin onder de weergaveknoppen. De aantallen tellen kaarten: één annotatie hoort bij één artikel, lid of onderdeel
  *  (een lid met onderdelen kan er dus meer hebben), en in een werkgebied één kaart per bepaling zonder annotatie. Nooit
  *  markeringen. */
 export function uitlegWeergave(weergave: Weergave, metWerkgebied = false): string {
-  const uitleg = metWerkgebied && weergave === "alles"
+  const uitleg = metWerkgebied && weergave === ALLE
     ? "Alle bepalingen van het werkgebied, per regeling: met een annotatie, nog niet geannoteerd of zonder markeringen."
     : UITLEG[weergave];
   return `${uitleg} De aantallen tellen annotaties, niet markeringen; een lid met onderdelen kan meer annotaties hebben.`;
@@ -129,8 +145,7 @@ export function werkgebiedTelling(wg: { eenheden: { rol: "analyseren" | "context
 
 /** De lege staat van een weergave. Alleen voor als er wel annotaties zijn, maar geen in deze weergave. */
 export function legeWeergave(weergave: Weergave): string {
-  if (weergave === "te-beoordelen") return "Niets meer te beoordelen.";
-  if (weergave === "af-te-ronden") return "Niets af te ronden.";
+  if (weergave === TE_DOEN) return "Niets te doen: alles is beoordeeld en afgerond.";
   if (weergave === "afgerond") return "Nog niets afgerond.";
   if (weergave === "niet-geannoteerd") return "Alles in de analysebronnen is geannoteerd.";
   return "Geen annotatie die hierop past.";
@@ -157,6 +172,12 @@ export function sorteerTeBeoordelen(docs: DocumentSamenvatting[]): DocumentSamen
       aandacht(b, "geel") - aandacht(a, "geel") ||
       tijd(a) - tijd(b),
   );
+}
+
+/** De volgorde van *Te doen*: eerst wat te beoordelen is (rood, geel, het langst stil), dan wat alleen nog afgerond moet
+ *  worden. */
+export function sorteerTeDoen(docs: DocumentSamenvatting[]): DocumentSamenvatting[] {
+  return [...sorteerTeBeoordelen(docs.filter(isTeBeoordelen)), ...sorteerTeBeoordelen(docs.filter((d) => !isTeBeoordelen(d)))];
 }
 
 /** Alles-volgorde binnen een regeling: op artikel (numeriek, want '10' hoort ná '2'), dan lid, dan het
@@ -274,7 +295,7 @@ export function groepeerMetOpen(docs: DocumentSamenvatting[], open: readonly Ope
 /** De URL van `/annotaties` bij een weergave en een werkgebied; de standaard blijft weg. */
 export function overzichtUrl(weergave: Weergave, werkgebiedId?: string): string {
   const qs = new URLSearchParams();
-  if (weergave !== "te-beoordelen") qs.set("weergave", weergave);
+  if (weergave !== ALLE) qs.set("weergave", weergave);
   if (werkgebiedId) qs.set("werkgebied", werkgebiedId);
   return qs.size ? `/annotaties?${qs}` : "/annotaties";
 }

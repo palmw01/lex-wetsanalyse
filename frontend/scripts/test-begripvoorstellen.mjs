@@ -214,6 +214,11 @@ try {
   await page.getByRole("group", { name: "Status" }).getByRole("button", { name: "Te doen (3)" }).waitFor();
   assert.deepEqual(await page.locator("[data-term]").evaluateAll((els) => els.map((e) => e.dataset.term)),
     ["aanslag", "belastingschuldige", "termijn"]);
+  // Te doen is het gele label van elk overzicht (`OverzichtKaart teDoen`), met de regel wat er te doen is.
+  assert.equal(await page.locator("[data-term] [data-te-doen-label]").count(), 3);
+  await page.locator('[data-term="aanslag"] [data-te-doen]').getByText(/^Beoordelen: \d+ voorstel/).waitFor();
+  await page.waitForTimeout(300);  // de overgang van de chips
+  await foto("begrippenkader-te-doen-1280");
   // Labels duwen de titel nooit tot een letterkolom: ze gaan een regel omlaag.
   for (const width of [1040, 720, 390]) {
     await page.setViewportSize({ width, height: 900 });

@@ -296,8 +296,8 @@ try {
   assert.equal(await page.locator("select[data-werkgebied-filter]").count(), 0);
   assert.equal(await page.getByRole("button", { name: /Nieuw begrip/ }).count(), 0);
   assert.equal(await page.getByRole("checkbox", { name: /^Kies/ }).count(), 0);
-  // Alles: per regeling de lagen en wat zonder laag is; een contextbron draagt het label.
-  await overzicht.getByRole("button", { name: "Alles (4)" }).waitFor();
+  // Alle: per regeling de lagen en wat zonder laag is; een contextbron draagt het label.
+  await overzicht.getByRole("button", { name: "Alle (4)" }).waitFor();
   await overzicht.locator('[data-regeling="BWBR0004770"]').getByText("art. 9 lid 1", { exact: false }).first().waitFor();
   await overzicht.locator('[data-open-eenheid="leeg"]').getByText("Geen markeringen", { exact: true }).waitFor();
   await overzicht.locator('[data-regeling="BWBR0002320"]').getByText("context", { exact: true }).waitFor();
@@ -312,11 +312,11 @@ try {
   assert.equal(vraag.searchParams.get("vraag"), "bepaling");
   assert.equal(vraag.searchParams.get("werkgebied"), "wg1");
   assert.equal(await overzicht.locator("article").count(), 1);
-  await overzicht.getByRole("button", { name: "Alles (4)" }).click();
+  await overzicht.getByRole("button", { name: "Alle (4)" }).click();
   await toetsToegankelijkheid(page, "artefact JAS-annotaties");
   await foto("werkgebied-annotaties-1280");
   await page.setViewportSize({ width: 390, height: 844 });
-  await overzicht.getByRole("button", { name: "Alles (4)" }).waitFor();
+  await overzicht.getByRole("button", { name: "Alle (4)" }).waitFor();
   await foto("werkgebied-annotaties-390");
   await page.setViewportSize({ width: 1280, height: 900 });
 

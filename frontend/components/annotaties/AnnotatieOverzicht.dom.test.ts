@@ -46,21 +46,21 @@ const kaart = () => waitFor(() => { const a = document.querySelector("article");
 describe("AnnotatieOverzicht", () => {
   it("zonder werkgebied de gedeelde lagen; zonder lagen een lege zin", async () => {
     api.lijstLagen.mockResolvedValueOnce([]);
-    const { unmount } = render(h(AnnotatieOverzicht, { weergave: "alles", onWeergave: vi.fn() }));
+    const { unmount } = render(h(AnnotatieOverzicht, { weergave: "alle", onWeergave: vi.fn() }));
     expect(await screen.findByText(/Nog geen annotaties/)).toBeTruthy();
     unmount();
     api.lijstLagen.mockResolvedValue([doc()]);
     const onWeergave = vi.fn();
-    render(h(AnnotatieOverzicht, { weergave: "te-beoordelen", onWeergave }));
+    render(h(AnnotatieOverzicht, { weergave: "te_doen", onWeergave }));
     expect(await kaart()).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Nog niet geannoteerd/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Alles/ }));
-    expect(onWeergave).toHaveBeenCalledWith("alles");
+    fireEvent.click(screen.getByRole("button", { name: /^Alle/ }));
+    expect(onWeergave).toHaveBeenCalledWith("alle");
   });
 
   it("met een werkgebied: per regeling de lagen, nog niet geannoteerd en zonder markeringen, en het open punt", async () => {
     api.lijstWerkgebiedLagen.mockResolvedValue(WG);
-    const { container } = render(h(AnnotatieOverzicht, { werkgebiedId: "wg", weergave: "alles", onWeergave: vi.fn() }));
+    const { container } = render(h(AnnotatieOverzicht, { werkgebiedId: "wg", weergave: "alle", onWeergave: vi.fn() }));
     await screen.findByText("Artikel 9, lid 4");
     expect(api.lijstWerkgebiedLagen).toHaveBeenCalledWith("wg", { mijn: false });
     expect(container.querySelector("[data-onvolledig]")!.textContent).toContain("Regeling X was niet te lezen.");
@@ -74,17 +74,17 @@ describe("AnnotatieOverzicht", () => {
 
   it("een werkgebied zonder bronnen zegt waar je begint, en een fout staat als melding", async () => {
     api.lijstWerkgebiedLagen.mockResolvedValueOnce({ ...WG, lagen: [], eenheden: [], volledig: true });
-    const { unmount } = render(h(AnnotatieOverzicht, { werkgebiedId: "wg", weergave: "alles", onWeergave: vi.fn() }));
+    const { unmount } = render(h(AnnotatieOverzicht, { werkgebiedId: "wg", weergave: "alle", onWeergave: vi.fn() }));
     expect(await screen.findByText(/nog geen bronnen om te annoteren/)).toBeTruthy();
     unmount();
     api.lijstWerkgebiedLagen.mockRejectedValueOnce({ status: 503, detail: "graaf weg" });
-    render(h(AnnotatieOverzicht, { werkgebiedId: "wg", weergave: "alles", onWeergave: vi.fn() }));
+    render(h(AnnotatieOverzicht, { werkgebiedId: "wg", weergave: "alle", onWeergave: vi.fn() }));
     expect(await screen.findByText("graaf weg (503)")).toBeTruthy();
   });
 
   it("met Door mij bewerkt geen open eenheden: die heeft niemand bewerkt", async () => {
     api.lijstWerkgebiedLagen.mockResolvedValue(WG);
-    const { container } = render(h(AnnotatieOverzicht, { werkgebiedId: "wg", weergave: "alles", onWeergave: vi.fn() }));
+    const { container } = render(h(AnnotatieOverzicht, { werkgebiedId: "wg", weergave: "alle", onWeergave: vi.fn() }));
     await screen.findByText("Artikel 9, lid 4");
     fireEvent.click(screen.getByRole("checkbox", { name: /Door mij bewerkt/ }));
     await waitFor(() => expect(container.querySelector("[data-open-eenheid]")).toBeNull());
@@ -93,7 +93,7 @@ describe("AnnotatieOverzicht", () => {
 
   it("met Door mij bewerkt en niets van jou: geen zin over ontbrekende bronnen", async () => {
     api.lijstWerkgebiedLagen.mockResolvedValue({ ...WG, lagen: [], totaal: 0, eenheden: [], volledig: true });
-    render(h(AnnotatieOverzicht, { werkgebiedId: "wg", weergave: "alles", onWeergave: vi.fn() }));
+    render(h(AnnotatieOverzicht, { werkgebiedId: "wg", weergave: "alle", onWeergave: vi.fn() }));
     await screen.findByText(/nog geen bronnen om te annoteren/);
     fireEvent.click(screen.getByRole("checkbox", { name: /Door mij bewerkt/ }));
     expect(await screen.findByText("Je bewerkte in dit werkgebied nog geen annotatie.")).toBeTruthy();
@@ -103,7 +103,7 @@ describe("AnnotatieOverzicht", () => {
     api.lijstWerkgebiedLagen.mockResolvedValueOnce(WG).mockResolvedValueOnce({ ...WG, lagen: [], totaal: 0 });
     node.verwijderImpact.mockResolvedValue({ lagen: 1, markeringen: 2, beoordeeld: 0, historie: 0, relaties: 0, begrippen: [], regels: [], bewaartermijn_dagen: 30 });
     node.verwijderAnnotatie.mockResolvedValue({ prullenbak: { id: "p1", bewaartermijn_dagen: 30 } });
-    render(h(AnnotatieOverzicht, { werkgebiedId: "wg", weergave: "alles", onWeergave: vi.fn() }));
+    render(h(AnnotatieOverzicht, { werkgebiedId: "wg", weergave: "alle", onWeergave: vi.fn() }));
     await kaart();
     fireEvent.click(screen.getByRole("button", { name: "Annotatie verwijderen" }));
     const dialoog = await screen.findByRole("dialog");
@@ -113,7 +113,7 @@ describe("AnnotatieOverzicht", () => {
 
   it("zoeken zonder treffer zegt het", async () => {
     api.lijstLagen.mockResolvedValue([doc()]);
-    render(h(AnnotatieOverzicht, { weergave: "alles", onWeergave: vi.fn() }));
+    render(h(AnnotatieOverzicht, { weergave: "alle", onWeergave: vi.fn() }));
     await kaart();
     fireEvent.change(screen.getByLabelText("Zoeken in annotaties"), { target: { value: "zzz" } });
     expect(screen.getByText("Geen annotatie die hierop past.")).toBeTruthy();
@@ -124,7 +124,7 @@ describe("AnnotatieOverzicht", () => {
     node.verwijderImpact.mockResolvedValue({ lagen: 1, markeringen: 2, beoordeeld: 0, historie: 0, relaties: 0, begrippen: [], regels: [], bewaartermijn_dagen: 30 });
     node.verwijderAnnotatie.mockResolvedValue({ prullenbak: { id: "p1", bewaartermijn_dagen: 30 } });
     node.terugzetten.mockResolvedValue({});
-    const { container } = render(h(AnnotatieOverzicht, { weergave: "alles", onWeergave: vi.fn() }));
+    const { container } = render(h(AnnotatieOverzicht, { weergave: "alle", onWeergave: vi.fn() }));
     await kaart();
     fireEvent.click(screen.getByRole("button", { name: "Annotatie verwijderen" }));
     const dialoog = await screen.findByRole("dialog");
@@ -142,11 +142,11 @@ describe("AnnotatiesClient", () => {
     api.lijstWerkgebieden.mockResolvedValue([{ id: "wg", naam: "Invordering" }]);
     api.lijstLagen.mockResolvedValue([doc()]);
     api.lijstWerkgebiedLagen.mockResolvedValue(WG);
-    render(h(AnnotatiesClient, { beginWeergave: "alles" }));
+    render(h(AnnotatiesClient, { beginWeergave: "alle" }));
     const keuze = await screen.findByLabelText("Werkgebied");
     await screen.findByRole("option", { name: "Invordering" });
     fireEvent.change(keuze, { target: { value: "wg" } });
-    expect(router.replace).toHaveBeenLastCalledWith("/annotaties?weergave=alles&werkgebied=wg", { scroll: false });
+    expect(router.replace).toHaveBeenLastCalledWith("/annotaties?werkgebied=wg", { scroll: false });
     fireEvent.click(await screen.findByRole("button", { name: /^Nog niet geannoteerd/ }));
     expect(router.replace).toHaveBeenLastCalledWith("/annotaties?weergave=niet-geannoteerd&werkgebied=wg", { scroll: false });
     fireEvent.change(screen.getByLabelText("Werkgebied"), { target: { value: "" } });
@@ -156,7 +156,7 @@ describe("AnnotatiesClient", () => {
   it("een werkgebied dat niet in de lijst staat heet *Dit werkgebied*; de lijst faalt stil", async () => {
     api.lijstWerkgebieden.mockRejectedValue(new Error("weg"));
     api.lijstWerkgebiedLagen.mockResolvedValue(WG);
-    render(h(AnnotatiesClient, { beginWeergave: "alles", beginWerkgebied: "ander" }));
+    render(h(AnnotatiesClient, { beginWeergave: "alle", beginWerkgebied: "ander" }));
     expect(await screen.findByRole("option", { name: "Dit werkgebied" })).toBeTruthy();
   });
 });

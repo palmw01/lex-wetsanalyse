@@ -5,15 +5,16 @@
 import { filterBegrippen, isGevalideerd } from "./begrippen";
 import { BEGRIP_STATUS_LABEL, BEGRIP_STATUSSEN, type BegripOverzichtRij } from "./begrippenOverzicht";
 import { herbeoordelingZin } from "./herbeoordeling";
+import { ALLE, TE_DOEN, pastBijFilter, teDoenFilters, teDoenTellers, type TeDoenFilter } from "./teDoen";
 import type { BegripSamenvatting, BegripStatus, Herbeoordelingen } from "./types";
 
-export type KaderFilter = "alle" | "te_doen" | BegripStatus | "gevalideerd";
+export type KaderFilter = TeDoenFilter<BegripStatus | "gevalideerd">;
 
-export const KADER_FILTERS: KaderFilter[] = ["alle", "te_doen", ...BEGRIP_STATUSSEN, "gevalideerd"];
-
-export const KADER_FILTER_LABEL: Record<KaderFilter, string> = {
-  alle: "Alle", te_doen: "Te doen", ...BEGRIP_STATUS_LABEL, gevalideerd: "Gevalideerd",
-};
+/** De chips van elk overzicht met een werkvoorraad (`lib/teDoen.ts`): *Alle · Te doen*, dan de statussen. */
+export const KADER_KEUZES = teDoenFilters<BegripStatus | "gevalideerd">([
+  ...BEGRIP_STATUSSEN.map((s) => ({ waarde: s, label: BEGRIP_STATUS_LABEL[s] })),
+  { waarde: "gevalideerd", label: "Gevalideerd" },
+]);
 
 /** Eén begrip van het kader met wat het kaartje zegt. */
 export interface KaderBegrip {
@@ -57,20 +58,18 @@ export function kaderBegrippen(begrippen: readonly BegripSamenvatting[], h: Herb
 /** Wat de chip en de zoekterm overlaten. Een voorstel van Lex (een term) telt alleen bij *Alle* en *Te doen*. */
 export function filterKader(kaarten: readonly KaderBegrip[], filter: KaderFilter, term: string): KaderBegrip[] {
   const gezocht = new Set(filterBegrippen(kaarten.map((k) => k.begrip), { term, status: "alle" }).map((b) => b.id));
-  return kaarten.filter((k) => gezocht.has(k.begrip.id) && (filter === "alle" || (filter === "te_doen" ? k.teDoen
-    : filter === "gevalideerd" ? isGevalideerd(k.begrip) : k.begrip.status === filter)));
+  return kaarten.filter((k) => gezocht.has(k.begrip.id) && pastBijFilter(filter, {
+    teDoen: k.teDoen, status: isGevalideerd(k.begrip) ? [k.begrip.status, "gevalideerd"] : k.begrip.status,
+  }));
 }
 
 export function voorstelZichtbaar(filter: KaderFilter, naam: string, term: string): boolean {
   const t = term.trim().toLowerCase();
-  return (filter === "alle" || filter === "te_doen") && (!t || naam.toLowerCase().includes(t));
+  return (filter === ALLE || filter === TE_DOEN) && (!t || naam.toLowerCase().includes(t));
 }
 
 /** De tellers bij de chips, zonder zoekterm: zoals in het overzicht telt een chip wat hij toont. */
 export function kaderTellers(kaarten: readonly KaderBegrip[], voorstellen: number): Record<KaderFilter, number> {
-  const tel = (f: KaderFilter) => filterKader(kaarten, f, "").length;
-  return {
-    alle: tel("alle") + voorstellen, te_doen: tel("te_doen") + voorstellen,
-    geaccordeerd: tel("geaccordeerd"), concept: tel("concept"), vervangen: tel("vervangen"), gevalideerd: tel("gevalideerd"),
-  };
+  const tellers = teDoenTellers(KADER_KEUZES, kaarten, (f, k) => filterKader([k], f, "").length > 0);
+  return { ...tellers, alle: tellers.alle + voorstellen, te_doen: tellers.te_doen + voorstellen };
 }

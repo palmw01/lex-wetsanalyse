@@ -7,7 +7,9 @@ import { Melding } from "@/components/ui/Melding";
 import { Kaart, ObjectRij, ObjectRijen, OverzichtRaster } from "@/components/ui/Pagina";
 import { RegelOverzichtKaart } from "@/components/regels/RegelOverzichtKaart";
 import { foutTekst, verwijderRegel } from "@/lib/api";
-import { overzichtRijVan } from "@/lib/regelsOverzicht";
+import { KETEN_KEUZES, overzichtRijVan, regelPast, type KetenFilter } from "@/lib/regelsOverzicht";
+import { OverzichtBalk } from "@/components/ui/OverzichtBalk";
+import { ALLE, TE_DOEN, teDoenTellers } from "@/lib/teDoen";
 import { metSpoor } from "@/lib/uiSpoor";
 import { useState } from "react";
 import { aantal } from "@/lib/aantal";
@@ -31,11 +33,18 @@ export function RegelKeten({ werkgebiedId, onOpen, opname }: {
 }) {
   const { regels, keten, fout, laad } = useRegelKeten(werkgebiedId, opname);
   const [verwijderFout, setVerwijderFout] = useState<string | null>(null);
+  const [filter, setFilter] = useState<KetenFilter>(ALLE);
+  const [term, setTerm] = useState("");
   const alsKaarten = !onOpen && !opname;
   if (!regels) return <LaadStand wat="De afleidingsregels" fout={fout} onOpnieuw={laad} skelet={alsKaarten ? "kaart" : "rijen"} />;
 
-  const actief = regels.filter((r) => r.status !== "afgewezen" && r.status !== "vervangen");
-  const weg = regels.filter((r) => !actief.includes(r));
+  // Op de pagina dezelfde balk als elk overzicht (`lib/teDoen.ts`): *Alle · Te doen · …* en zoeken. In het smalle paneel
+  // naast het gesprek staat de hele keten, zonder balk.
+  const getoond = alsKaarten ? regels.filter((r) => regelPast(r, filter, term)) : regels;
+  const tellers = teDoenTellers(KETEN_KEUZES, regels, (f, r) => regelPast(r, f, ""));
+  const gefilterd = alsKaarten && (filter !== ALLE || term.trim() !== "");
+  const actief = getoond.filter((r) => r.status !== "afgewezen" && r.status !== "vervangen");
+  const weg = getoond.filter((r) => !actief.includes(r));
 
   async function verwijder(r: Regel) {
     setVerwijderFout(null);
@@ -72,6 +81,18 @@ export function RegelKeten({ werkgebiedId, onOpen, opname }: {
 
   return (
     <div className="space-y-4" data-regel-keten-lijst>
+      {alsKaarten && regels.length > 0 && (
+        <OverzichtBalk<KetenFilter>
+          filters={KETEN_KEUZES.map((f) => ({ ...f, aantal: tellers[f.waarde] }))}
+          gekozen={filter}
+          onKies={setFilter}
+          filterLabel="Status"
+          zoekterm={term}
+          onZoek={setTerm}
+          zoekLabel="Afleidingsregels doorzoeken"
+          placeholder="Zoek op naam, uitvoer of regeltekst"
+        />
+      )}
       {verwijderFout && <Melding type="fout">{verwijderFout}</Melding>}
       {keten?.signalen.map((s, i) => <Melding key={i} type="waarschuwing" data-keten-signaal={s.soort}>{s.melding}</Melding>)}
       <Blok titel="Regels in de volgorde van de keten" telling={actief.length}
@@ -80,7 +101,9 @@ export function RegelKeten({ werkgebiedId, onOpen, opname }: {
           ? alsKaarten
             ? <OverzichtRaster data-regel-kaarten>{inKetenVolgorde(actief, keten).map((r, i) => kaart(r, i))}</OverzichtRaster>
             : <ObjectRijen label="Afleidingsregels">{inKetenVolgorde(actief, keten).map((r, i) => rij(r, i))}</ObjectRijen>
-          : <Leeg kader>Nog geen afleidingsregels. Vraag Lex in het gesprek om ze op te stellen.</Leeg>}
+          : <Leeg kader>{gefilterd
+            ? filter === TE_DOEN && !term.trim() ? "Niets te doen: elke regel is beoordeeld." : "Geen afleidingsregels bij deze keuze."
+            : "Nog geen afleidingsregels. Vraag Lex in het gesprek om ze op te stellen."}</Leeg>}
       </Blok>
       {keten && keten.basisgegevens.length > 0 && (
         <Kaart titel="Basisgegevens" telling={keten.basisgegevens.length}

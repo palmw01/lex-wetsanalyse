@@ -90,15 +90,17 @@ def verwijzingen(tekst: str) -> list[Verwijzing]:
     return list(dict.fromkeys(uit))
 
 
-_IRI = re.compile(r"^urn:bwb:(?P<bwb>BWB[RV]\d+)(?::[a-z]+:[^:]+)*?:artikel:(?P<art>[^:]+)(?::lid:(?P<lid>[^:]+))?")
 
 
 def plek(b: Bron) -> tuple[str, str, str] | None:
     """(regeling, artikel, lid) van een bepaling: uit de bron-IRI (`urn:bwb:BWBR…:artikel:9:lid:5`), anders uit het
     label. Het label heeft op acceptatie de vorm "Artikel 9 · Lid 5 – Invorderingswet 1990" (meting 16 dec 2026:
     een labelparser alleen zag art. 9 lid 5 als ongelezen)."""
-    if m := _IRI.match(b.bron_iri):
-        return m.group("bwb"), m.group("art").lower(), (m.group("lid") or "").lower()
+    delen = b.bron_iri.split(":")
+    if delen[:2] == ["urn", "bwb"] and len(delen) > 2 and re.fullmatch(r"BWB[RV]\d+", delen[2]):
+        paren = dict(zip(delen[3::2], delen[4::2], strict=False))
+        if paren.get("artikel"):
+            return delen[2], paren["artikel"].lower(), paren.get("lid", "").lower()
     label = re.sub(r"\s*[·–-]\s*", " ", b.label)
     if v := verwijzingen(label):
         return b.regeling, v[0].artikel, v[0].lid

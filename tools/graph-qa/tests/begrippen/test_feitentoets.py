@@ -73,3 +73,16 @@ def test_het_schema_vraagt_fragmenten_per_voorbeeld():
     item = ka.schema_voorbeelden(["k"], frs)["input_schema"]["properties"]["voorbeelden"]["items"]
     assert "fragmenten" in item["required"]
     assert item["properties"]["fragmenten"]["items"]["enum"] == [f.id for f in frs]
+
+
+def test_artikel_en_lid_komen_uit_de_iri_ook_met_het_label_van_acceptatie():
+    """Meting 16 dec 2026: het label heet "Artikel 9 · Lid 5 – Invorderingswet 1990"; alleen het label lezen
+    maakte van 31 van 41 voorbeelden een ongelezen verwijzing."""
+    lid5 = Bron(bron_iri=f"urn:bwb:{IW}:artikel:9:lid:5", bron_hash="", tekst="…",
+                label="Artikel 9 · Lid 5 – Invorderingswet 1990")
+    assert ft.plek(lid5) == (IW, "9", "5")
+    zonder_iri = lid5.model_copy(update={"bron_iri": "urn:x", "regeling": IW})
+    assert ft.plek(zonder_iri) == (IW, "9", "5")
+    for tekst in ("art. 9 lid 5 Iw", "artikel 9, vijfde lid, Invorderingswet 1990", "art. 9 lid 5"):
+        assert ft.toets(tekst, [], [lid5]).codes == []
+    assert ft.toets("art. 9 lid 5 AWR", [], [lid5]).codes == ["VERWIJZING_NIET_GELEZEN"]

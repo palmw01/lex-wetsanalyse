@@ -3,7 +3,7 @@
 import { LaadStand } from "@/components/ui/LaadStand";
 import { useCallback, useEffect, useState } from "react";
 
-import { Lijst, Sectie, StatusLabel } from "@/components/ui/Lijst";
+import { Lijst, Sectie, StandLabel } from "@/components/ui/Lijst";
 import { Melding, MeldingActie } from "@/components/ui/Melding";
 import { BronnenBijDeelvraag } from "@/components/werkgebieden/BronnenBijDeelvraag";
 import { DeelvraagVoorstel } from "@/components/werkgebieden/Deelvragen";
@@ -56,7 +56,7 @@ function DeelvraagOpname({ opname, deelvraagId, opPagina = false }: {
           {" · "}{herkomstZin(d)}
         </p>
         {!opPagina && <p className="font-medium" data-deelvraag-vraag>{d.vraag}</p>}
-        {stand && <StatusLabel toon={stand.toon} data-stand={hier?.status}>{stand.label}</StatusLabel>}
+        {stand && <span data-stand={hier?.status}><StandLabel stand={stand} /></span>}
       </div>
       {opname.bronselectie && opname.werkgebied && (
         <BronnenBijDeelvraag werkgebiedId={opname.werkgebied.id} deelvraagId={deelvraagId} inGesprek opname={opname.bronselectie} />
@@ -134,7 +134,7 @@ function DeelvraagLive({ werkgebiedId, deelvraagId, onKies, onGewijzigd, opPagin
           {" · "}{herkomstZin(detail)}
         </p>
         {!opPagina && <p className="font-medium" data-deelvraag-vraag>{detail.vraag}</p>}
-        {stand && <StatusLabel toon={stand.toon} data-stand={hier?.status}>{stand.label}</StatusLabel>}
+        {stand && <span data-stand={hier?.status}><StandLabel stand={stand} /></span>}
       </div>
 
       {melding && <Melding type={melding.type} compact>{melding.tekst}</Melding>}

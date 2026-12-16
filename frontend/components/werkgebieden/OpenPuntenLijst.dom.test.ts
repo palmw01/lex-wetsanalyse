@@ -15,7 +15,7 @@ import { OpenPuntenLijst } from "./OpenPuntenLijst";
 
 const punt = (id: string, over: Partial<OpenPunt>, hangt_aan: OpenPunt["inhoud"]["hangt_aan"]): OpenPunt => ({
   id, werkgebied_id: "wg1", status: "open", revisie: 1, soort: "onderzoekspunt", soort_naam: "onderzoekspunt", keuze: null,
-  herkomst: "jurist", geadresseerde: "intern", ...over,
+  herkomst: "jurist", geadresseerde: "intern", stand: { status: (over.status ?? "open") === "open" ? "te_doen" : "besloten", reden: "" }, ...over,
   inhoud: { soort: over.soort ?? "onderzoekspunt", vraag: `Vraag ${id}`, toelichting: "", hangt_aan, lezingen: [], te_toetsen: [] },
 } as OpenPunt);
 const PUNTEN = [
@@ -90,7 +90,7 @@ describe("de lijst", () => {
     fireEvent.click(screen.getByText("Alles (3)"));
     fireEvent.change(document.querySelector("[data-filter-aan]") as HTMLElement, { target: { value: "markering" } });
     expect(rijen()).toEqual(["p3"]);
-    fireEvent.change(document.querySelector("[data-filter-stand]") as HTMLElement, { target: { value: "open" } });
+    fireEvent.change(document.querySelector("[data-filter-stand]") as HTMLElement, { target: { value: "te_doen" } });
     expect(rijen()).toEqual([]);
     expect(screen.getByText("Geen open punten met deze filters.")).toBeTruthy();
     fireEvent.change(document.querySelector("[data-filter-aan]") as HTMLElement, { target: { value: "" } });

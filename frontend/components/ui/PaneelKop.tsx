@@ -69,7 +69,7 @@ export function usePaneelKopVulling(vulling: KopVulling | null, sleutel: string)
  *     die volgorde. **De kop is de enige bediening van het paneel** (besluit gebruiker 23 nov 2026): een paneel zegt wat
  *     het is, de plek bepaalt de knoppen. Op een pagina staat alleen ⋯. De pagina zelf (een link om te delen) staat als
  *     *Openen als pagina* bovenaan in ⋯, met het gesprek erbij (`?vanuit=`, `lib/terugNaarGesprek.ts`);
- *  2. alleen als er iets is: de status links en één hoofdactie rechts (de annotatie: *Annotatie afronden*).
+ *  2. alleen als er iets is: de status links en één hoofdactie rechts (de annotatie: *Annotatie accorderen*).
  *
  *  Verwijderen en de zeldzame bewerkingen van een soort staan in het menu ⋯ (eerst wat de
  *  schil geeft, dan wat de inhoud via `usePaneelKopVulling` toevoegt; *Verwijderen* onderaan): in een paneel van 360 px

@@ -12,7 +12,7 @@ import { Field, Input, Select } from "@/components/ui/Field";
 import { Plus } from "@/components/ui/Icoon";
 import { LaadStand } from "@/components/ui/LaadStand";
 import { Leeg, LeegWaarde } from "@/components/ui/Leeg";
-import { Lijst, LijstRij, Regel as Veld, Regels, StatusLabel } from "@/components/ui/Lijst";
+import { Lijst, LijstRij, Regel as Veld, Regels, StandLabel, StatusLabel } from "@/components/ui/Lijst";
 import { MeerMenu, MenuKnop, MenuVerwijder } from "@/components/ui/MeerMenu";
 import { Melding } from "@/components/ui/Melding";
 import { Kaart, SplitDetail } from "@/components/ui/Pagina";
@@ -21,7 +21,7 @@ import { VolgordeInvoer, nieuweSleutel, type VolgordeRegel } from "@/components/
 import { accordeerScenario, foutTekst, haalScenarioRevisies, heropenScenario, lijstBegrippen, wijzigScenario } from "@/lib/api";
 import { datumTijd } from "@/lib/datum";
 import {
-  EFFECT_LABEL, EFFECT_RELATIE, SCENARIO_STATUS_LABEL, SCENARIO_STATUS_TOON, STAP_SOORT_LABEL, betrekkingTekst, isGeanalyseerd, rustOpVoorstel,
+  EFFECT_LABEL, EFFECT_RELATIE, STAP_SOORT_LABEL, betrekkingTekst, isGeanalyseerd, rustOpVoorstel,
   nieuweStap, scenarioSoort, verschuif,
   type Effect, type Rechtsbetrekking, type Rechtsgevolg, type Scenario, type ScenarioInhoud as Inhoud, type ScenarioRevisie,
   type Stap, type StapSoort, type Verwijzing,
@@ -36,7 +36,7 @@ import { begripPad, elementPad, scenarioPad } from "@/lib/werkgebiedPaden";
 /** De stand van een scenario in een kop: status, soort en revisie. */
 export function ScenarioStatus({ scenario }: { scenario: Scenario }) {
   return <>
-    <StatusLabel toon={SCENARIO_STATUS_TOON[scenario.status]}>{SCENARIO_STATUS_LABEL[scenario.status]}</StatusLabel>
+    <StandLabel stand={scenario.stand} />
     <span className="text-xs text-muted">{scenarioSoort(scenario)} · revisie {scenario.revisie}</span>
   </>;
 }
@@ -512,7 +512,7 @@ function Beoordeling({ stand, scenario }: { stand: ScenarioStand; scenario: Scen
   return (
     <Kaart titel="Beoordeling" data-scenario-beoordeling>
       <Regels className="text-sm">
-        <Veld naam="Status"><StatusLabel toon={SCENARIO_STATUS_TOON[scenario.status]}>{SCENARIO_STATUS_LABEL[scenario.status]}</StatusLabel></Veld>
+        <Veld naam="Status"><StandLabel stand={scenario.stand} /></Veld>
         <Veld naam="Herkomst">{scenario.herkomst === "lex" ? "Opgesteld met Lex" : "Door de jurist"}</Veld>
         <Veld naam="Gewijzigd">{datumTijd(scenario.gewijzigd)}</Veld>
         {scenario.besluit && (

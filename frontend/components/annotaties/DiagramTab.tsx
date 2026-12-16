@@ -82,8 +82,8 @@ export function DiagramTab({ view, haal, gebruiker, bediening, impliciet, afrond
     <div className="space-y-4 p-4" data-diagram-tab>
       {afronden && (
         <Melding type="uitleg" compact>
-          Bekijk eerst de samenhang: klopt elk diagram en staat erin wat de methode verwacht? Rond daarna af met
-          <span className="font-medium"> Annotatie afronden</span> bovenaan.
+          Bekijk eerst de samenhang: klopt elk diagram en staat erin wat de methode verwacht? Accordeer daarna met
+          <span className="font-medium"> Annotatie accorderen</span> bovenaan.
         </Melding>
       )}
       {fout && <Melding type="fout" compact>{fout}</Melding>}

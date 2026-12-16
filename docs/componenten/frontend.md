@@ -836,7 +836,7 @@ sidebar blijft staan.
   komt overal uit de audit (de api, `mijn`).
 - **Eén status per object** (besluit gebruiker 16 dec 2026, `docs/architectuur/plan-statussen.md`; `lib/status.ts`,
   vormtest `app/status.test.ts`). De api bepaalt de weergavestatus (`api/app/weergavestatus.py`) en geeft hem mee als
-  `stand: {status, reden}`: *Te doen · Geaccordeerd · Gevalideerd · Afgewezen · Vervangen*. Een concept gaat op in *Te
+  `stand: {status, reden}`: *Te doen · Geaccordeerd · Gevalideerd · Besloten · Afgewezen · Vervangen*. Een concept gaat op in *Te
   doen*, herbeoordelen ook; *Gevalideerd* is de hoogste trede (geen stempel ernaast); *Afgewezen* is neutraal. Een
   kaartje, rij of kop toont hoogstens één status, met `StandLabel` (`components/ui/Lijst`), en bij *Te doen* de reden als
   gele regel eronder (`OverzichtKaart stand`): "Beoordelen: 2 markeringen staan nog open.", "Accorderen: eerst 1 open
@@ -845,7 +845,11 @@ sidebar blijft staan.
   (`api/tests/test_weergavestatus.py` bewaakt de drift); de webapp rekent geen status, behalve *Te doen* voor de
   herbeoordelingen van het kader, die de api apart geeft (`teDoenStand`). De chips van een overzicht zijn *Alle* plus de
   statussen van de soort (`statusFilters`): een begrip *Te doen · Geaccordeerd · Gevalideerd · Vervangen*, een regel ook
-  *Afgewezen*, een annotatie *Te doen · Geaccordeerd*. Ze sluiten elkaar uit en tellen op tot *Alle*. In `/begrippen` en
+  *Afgewezen*, een annotatie *Te doen · Geaccordeerd*, een juridisch scenario *Te doen · Geaccordeerd · Gevalideerd*
+  (gevalideerd na een naspeling op deze inhoud waarin elke stap klopte), een open punt *Te doen · Besloten*, en de
+  bronselectie van een deelvraag *Te doen · Geaccordeerd*. Eén woord voor één ding: *Annotatie accorderen*, een markering
+  is *afgewezen*, een regelvoorbeeld *Juist*, en wat Lex zelf naliep heet *Nagekeken door Lex* (een signaal, geen oordeel
+  van een mens). Een waarschuwing bij een deelvraag (*Nog zonder gebeurtenis.*) staat in de tekst, niet als tweede pil. Ze sluiten elkaar uit en tellen op tot *Alle*. In `/begrippen` en
   `/afleidingsregels` filtert en telt de api: de chip gaat als `stand=…`, de tellers komen uit `per_stand`; in de URL
   staat `status=…` (`zetStatusParam`, `apiTellers`). Een oude link op `status=concept` opent *Te doen*, op de
   beleidsregel *Geaccordeerd*, en `?weergave=afgerond` van de annotaties *Geaccordeerd*.
@@ -939,7 +943,7 @@ want de `Dialog`-schil is er niet altijd. `NodeAnnotatiePaneel` geeft `Dialog` d
 `onEscape`; reageert die ook, dan springt Escape in één klap door alle lagen heen.
 
 **Het kruisje staat altijd rechtsboven.** De kop van `ArtefactInhoud` is de vaste `PaneelKop` (`AnnotatieKop`): titel
-met ↗ ⋯ ✕, daaronder de status links en *Annotatie afronden* rechts; verwijderen staat in het menu ⋯. In één
+met ↗ ⋯ ✕, daaronder de status links en *Annotatie accorderen* rechts; verwijderen staat in het menu ⋯. In één
 wrappende rij verhuist het kruisje mee zodra de ruimte krap wordt. Sluiten zit op dezelfde plek en met
 hetzelfde icoon (viewBox 20, `strokeWidth` 1.6) als in `InstellingenDialog`, `DisclaimerDialog`,
 `FeedbackDialoog` en de gesprekkendrawer.
@@ -1125,8 +1129,9 @@ bestaat los van de gesprekken.
     *Formuleer scherper* / *Splits* via *Bespreek met Lex* op de deelvraagpagina). Een voorstel staat hier geel met
     *Overnemen* of *Afwijzen…* (reden optioneel; Lex stelt het niet opnieuw voor).
   - De stand per deelvraag is de voortgang van haar bronselectie (spoor K; `GET …/bronselectie` per revisie,
-    faalt stil, via `useBronselectieStand`): *Nog niet gestart*, *In behandeling*, *Voorlopig afgerond*,
-    *Beoordeeld* (groen) of *Opnieuw bekijken* (geel) – `deelvraagStand` in `lib/bronselectie.ts`, met het
+    faalt stil, via `useBronselectieStand`), als één status van de api (`weergavestatus.van_bronselectie`, 16 dec 2026):
+    *Geaccordeerd* zodra ze beoordeeld is, anders *Te doen* met de reden in de tooltip (bronnen selecteren, afmaken,
+    beoordelen, opnieuw bekijken) – `deelvraagStand` in `lib/bronselectie.ts`, met het
     aantal bronnen (`bronnenZin`). Geen begrip: begrippen horen bij het werkgebied, niet bij een deelvraag, en
     het koppelvenster koppelt alleen bronnen (bestaande begripskoppelingen blijven staan).
   - Een kandidaat die Lex bij een deelvraag vond, zegt dat (`bewijsZin`: "gevonden bij de deelvraag …");
@@ -1904,7 +1909,7 @@ die erover gaat, zet je in `TekstEnLijst`; bouw geen eigen kolommen of eigen hoo
 ### De reviewkaart
 
 - **Geen badge is een gewoon voorstel.** De annotatieketen zet `aandacht` alleen als er iets te
-  zeggen valt: **groen = "Bevestigd door review"** (een twijfelgeval dat de gerichte review besliste),
+  zeggen valt: **groen = "Nagekeken door Lex"** (een twijfelgeval dat de gerichte review besliste),
   **geel = "Keuze voor jou"** (twijfel die de reviewer niet besliste). De UI kent ook **rood =
   "Waarschijnlijk fout"**, maar de keten zet dat niet: de resolver in graph-qa geeft alleen groen of
   geel. Het veld `review_uitleg` draagt de uitleg van de review en staat uitgeklapt als "Review: …".

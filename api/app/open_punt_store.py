@@ -28,7 +28,7 @@ from bronmodel.vindplaats import plek_label
 from fastapi import HTTPException
 from sqlalchemy import delete, insert, select, update
 
-from . import db
+from . import db, weergavestatus
 from .open_punt_contracts import (
     MAX_ONDERBOUWING, Besluit, Omhangen, Onderbouwing, OnderbouwingInvoer, OpenPuntAanmaak, OpenPuntInhoud,
     OpenPuntWijziging, Soort, SOORT_NAMEN,
@@ -143,7 +143,7 @@ async def _toets_aanhakingen(conn, werkgebied_id: str, inhoud: dict) -> None:
 def _punt(row, er: set[tuple[str, str]]) -> dict:
     inhoud = row.inhoud
     return {"id": row.id, "werkgebied_id": row.werkgebied_id, "status": row.status, "revisie": row.revisie,
-            "soort": inhoud["soort"], "soort_naam": SOORT_NAMEN[Soort(inhoud["soort"])],
+            "stand": weergavestatus.van_open_punt(row.status), "soort": inhoud["soort"], "soort_naam": SOORT_NAMEN[Soort(inhoud["soort"])],
             "geadresseerde": geadresseerde_van(inhoud["soort"], row.status, row.keuze),
             "inhoud": {**inhoud, "hangt_aan": [{**a, "bestaat": _sleutel(a) in er} for a in inhoud["hangt_aan"]]},
             "keuze": row.keuze, "herkomst": row.herkomst, "aangemaakt_door": row.aangemaakt_door,
@@ -194,7 +194,7 @@ def kort(p: dict) -> dict:
     keuze = p.get("keuze") or {}
     lezing = next((x for x in p["inhoud"].get("lezingen") or [] if x["label"] == keuze.get("gekozen")), None)
     return {"id": p["id"], "soort": p["soort"], "soort_naam": p["soort_naam"], "status": p["status"],
-            "vraag": p["inhoud"]["vraag"],
+            "stand": p["stand"], "vraag": p["inhoud"]["vraag"],
             "hangt_aan": [{k: a[k] for k in ("soort", "id", "geval", "rol", "scenario") if a.get(k)} for a in p["inhoud"]["hangt_aan"]],
             "gekozen": keuze.get("gekozen", ""), "gekozen_lezing": lezing["omschrijving"] if lezing else "",
             "methode": keuze.get("methode") or "",

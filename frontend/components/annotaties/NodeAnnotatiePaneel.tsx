@@ -50,6 +50,8 @@ import { VraagLexKnop } from "@/components/werkplek/VraagLexKnop";
 import { MenuOpnemen, OpnemenVenster } from "@/components/werkgebieden/OpnemenInWerkgebied";
 import { useBijWissel } from "@/lib/useBijWissel";
 import type { Onderwerp } from "@/lib/vraagLex";
+import { StandLabel } from "@/components/ui/Lijst";
+import type { Stand } from "@/lib/status";
 
 // sigma zit in `GraafTekenaar`, dat `Graaf` zelf lui laadt: pas als de tab opengaat.
 /** Tekst | Graaf | Diagram: de graaf alleen met een kennisgraaf (of de eigen graafbron van een opslag, zoals in de
@@ -659,7 +661,7 @@ function NodeExtra({ view, doel, onKies, historie, prullenbak }: {
             {view.lagen.map((l) => (
               <li key={l.id} className="flex items-baseline justify-between gap-3 text-xs">
                 <span className="min-w-0 truncate text-ink">{labelVan(l.bron_iri)}</span>
-                <span className="shrink-0 text-muted">{l.status === "geaccordeerd" ? "Afgerond" : "In review"}</span>
+                <span className="shrink-0"><StandLabel klein stand={l.stand as Stand | undefined} /></span>
               </li>
             ))}
           </ul>

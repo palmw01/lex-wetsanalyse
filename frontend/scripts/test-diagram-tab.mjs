@@ -7,7 +7,7 @@
  * De data is art. 9 lid 1 Invorderingswet 1990 zoals in het werkgebied Termijnen op acceptatie; de diagrammen in
  * `diagram-art9.json` zijn uitgerekend door de api-code zelf (`diagram.diagrammen`, `annotatie_v2._diagram_json`), vóór en
  * na het leggen van de voorwerp-relatie. Bewaakt:
- *  - *Annotatie afronden* opent eerst de tab Diagram (zonder af te ronden); daarna rondt dezelfde knop wél af;
+ *  - *Annotatie accorderen* opent eerst de tab Diagram (zonder af te ronden); daarna rondt dezelfde knop wél af;
  *  - het diagram rond de rechtsbetrekking met wat nog ontbreekt (rechthebbende, plichthebbende, voorwerp);
  *  - een lijn kiezen toont de relatie bovenaan in het blok *Relaties* van haar kant in deze bepaling;
  *  - *+ voorwerp* opent *Verbind met…* met alleen de markeringen die die rol kunnen hebben, het type voorgekozen; verbinden
@@ -79,7 +79,7 @@ try {
   assert.deepEqual(await tabs.allInnerTexts(), ["Tekst", "Diagram"], "zonder kennisgraaf: Tekst en Diagram");
 
   // Afronden opent eerst het diagram, en rondt nog niet af.
-  await page.getByRole("button", { name: "Annotatie afronden" }).click();
+  await page.getByRole("button", { name: "Annotatie accorderen" }).click();
   const kaart = page.locator('[data-diagram-kaart="rb"]');
   await kaart.waitFor();
   assert.equal(verzoeken.filter((v) => v.p.endsWith("/status")).length, 0, "afronden wacht op het diagram");
@@ -195,7 +195,7 @@ try {
 
   // Nu rondt dezelfde knop af.
   await Promise.all([page.waitForResponse((r) => r.url().endsWith("/v2/lagen/laag1/status")),
-    page.getByRole("button", { name: "Annotatie afronden" }).click()]);
+    page.getByRole("button", { name: "Annotatie accorderen" }).click()]);
   // Afgerond: alleen te lezen, geen aanvulknoppen meer (wel nog wat ontbreekt).
   await page.waitForFunction(() => !document.querySelector("[data-ontbreekt] button"));
   assert.equal(await kaart.locator("[data-ontbreekt]").count(), 1);

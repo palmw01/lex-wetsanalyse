@@ -317,7 +317,8 @@ async def test_lex_leest_mee_en_de_momentopname(client):
     w = (await client.get(f"/v1/werkgebieden/{wg['id']}")).json()
     assert w["scenarios"]["telling"] == {"concept": 1, "geaccordeerd": 0}
     assert w["scenarios"]["scenarios"][0] == {
-        "id": s["id"], "sid": "S01", "naam": "Uitstel verleend", "happy": True, "status": "concept", "variant_van": "",
+        "id": s["id"], "sid": "S01", "naam": "Uitstel verleend", "happy": True, "status": "concept",
+        "stand": {"status": "te_doen", "reden": "Beoordelen en accorderen."}, "variant_van": "",
         "praktijkvoorbeeld_id": wg["praktijkvoorbeelden"][0]["id"], "rechtssubject": "de belastingschuldige",
         "stappen": 2, "buiten_werkgebied": 0}
 

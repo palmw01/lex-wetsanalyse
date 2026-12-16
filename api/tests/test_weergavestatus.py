@@ -72,3 +72,28 @@ def test_samenloop_volgt_de_voorrang():
     assert w.samen([w.stand("geaccordeerd"), w.stand("te_doen", "a"), w.stand("te_doen", "b")]) == w.stand("te_doen", "a")
     assert w.samen([w.stand("te_doen", "a"), w.stand("vervangen")])["status"] == "vervangen"
     assert w.samen([w.stand("geaccordeerd"), w.stand("gevalideerd")])["status"] == "gevalideerd"
+
+
+def test_een_scenario_is_gevalideerd_na_een_naspeling_waarin_elke_stap_klopte():
+    klopt = {"afgerond": "2026-12-16", "opnieuw_naspelen": False,
+             "telling": {"klopt": 3, "klopt_niet": 0, "onduidelijk": 0, "open": 0}}
+    assert w.van_scenario("concept") == {"status": "te_doen", "reden": w.BEOORDELEN_EN_ACCORDEREN}
+    assert w.van_scenario("concept", open_signalen=2)["reden"] == "Accorderen: eerst 2 signalen besluiten."
+    assert w.van_scenario("geaccordeerd")["status"] == "geaccordeerd"
+    assert w.van_scenario("geaccordeerd", naspeling=klopt)["status"] == "gevalideerd"
+    assert w.van_scenario("geaccordeerd", naspeling={**klopt, "telling": {**klopt["telling"], "klopt_niet": 1}})["status"] == "geaccordeerd"
+    assert w.van_scenario("geaccordeerd", naspeling={**klopt, "afgerond": None})["status"] == "geaccordeerd"
+    assert w.van_scenario("geaccordeerd", naspeling={**klopt, "opnieuw_naspelen": True})["reden"].startswith("Opnieuw naspelen")
+
+
+def test_een_open_punt_is_te_doen_of_besloten():
+    assert w.van_open_punt("open")["status"] == "te_doen"
+    for s in ("gekozen", "getoetst", "gesignaleerd"):
+        assert w.van_open_punt(s) == {"status": "besloten", "reden": ""}
+
+
+def test_de_bronselectie_van_een_deelvraag_is_te_doen_tot_ze_beoordeeld_is():
+    assert w.van_bronselectie("niet_gestart") == {"status": "te_doen", "reden": "Bronnen selecteren."}
+    assert w.van_bronselectie("voorlopig_afgerond")["reden"] == "Beoordelen."
+    assert w.van_bronselectie("beoordeeld") == {"status": "geaccordeerd", "reden": ""}
+    assert w.van_bronselectie("beoordeeld", opnieuw_bekijken=True, opnieuw_reden="voorstel")["reden"].startswith("Opnieuw bekijken")

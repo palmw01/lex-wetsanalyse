@@ -101,6 +101,11 @@ Regels voor het tonen:
 - **De herbeoordelingen van het begrippenkader** vragen de bronboom en komen apart van de api
   (`…/herbeoordelingen`); het kader maakt daar *Te doen* van (`teDoenStand`), behalve bij een vervangen begrip. Dat is
   de enige plek waar de webapp een stand samenstelt.
+- **PR 2** (16 dec 2026): het juridisch scenario (`van_scenario`), het open punt (`van_open_punt`, met de status
+  *Besloten*, groen) en de bronselectie van een deelvraag (`van_bronselectie`) dragen ook `stand`; de woorden
+  *Annotatie accorderen*, *afgewezen* (markering), *Juist* en *Nagekeken door Lex*. De reden van *Te doen* staat op een
+  rij zonder gele regel als tooltip op het label. De deelvraag zelf (voorgesteld, actief, afgewezen) houdt haar eigen
+  levensloop: die toont het scherm als voorstel van Lex, niet als status.
 - **Gevalideerd** heeft de bestaande eigen toon (groen gevuld), in api en webapp gelijk (`TOON`, drift-test).
 
 ## Volgorde van bouwen

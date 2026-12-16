@@ -1,4 +1,5 @@
 import { aantal } from "./aantal";
+import { parseStand, type Stand } from "./status";
 
 // De bronselectie per deelvraag (spoor J; api `app/bronselectie.py`, `GET /v1/werkgebieden/{id}/bronselectie`).
 //
@@ -73,6 +74,8 @@ export interface DeelvraagSelectie {
   /** Waarom opnieuw bekijken: de tekst van analysevraag, afbakening of deelvraag veranderde, of er kwam een
    *  voorstel bij deze deelvraag bij. `null` als er niets opnieuw te bekijken is (of bij een oudere api). */
   opnieuw_reden: "tekst" | "voorstel" | null;
+  /** De ene status van de deelvraag (`api/app/weergavestatus.van_bronselectie`). */
+  stand?: Stand;
   klaar: boolean;
   bronnen: BronHier[];
   kandidaten: KandidaatHier[];
@@ -108,18 +111,11 @@ const VOORTGANG_LABEL: Record<Voortgang, string> = {
   beoordeeld: "Beoordeeld",
 };
 
-/** Kleur alleen waar de stand een oordeel draagt: beoordeeld is groen, opnieuw bekijken geel. */
-export function voortgangToon(d: Pick<DeelvraagSelectie, "status" | "opnieuw_bekijken">): "groen" | "geel" | "neutraal" {
-  if (d.opnieuw_bekijken) return "geel";
-  return d.status === "beoordeeld" ? "groen" : "neutraal";
-}
-
-/** De stand van één deelvraag in een rij (spoor K): de voortgang van haar bronselectie, met kleur alleen als die
- *  een oordeel draagt. Zonder overzicht (nog niet geladen, of een storing) geen label. */
-export function deelvraagStand(d: Pick<DeelvraagSelectie, "status" | "opnieuw_bekijken"> | undefined):
-  { label: string; toon: "groen" | "geel" | "neutraal" } | null {
-  if (!d) return null;
-  return { label: d.opnieuw_bekijken ? "Opnieuw bekijken" : VOORTGANG_LABEL[d.status], toon: voortgangToon(d) };
+/** De status van één deelvraag in een rij: die van haar bronselectie, zoals de api hem bepaalt
+ *  (`weergavestatus.van_bronselectie`: beoordeeld is Geaccordeerd, de rest Te doen met de reden). Zonder overzicht (nog
+ *  niet geladen, of een storing) geen label. */
+export function deelvraagStand(d: Pick<DeelvraagSelectie, "stand"> | undefined): Stand | undefined {
+  return d?.stand;
 }
 
 /** "3 bronnen", "1 bron", "nog geen bronnen". */
@@ -176,7 +172,7 @@ export function parseBronselectie(ruw: unknown): BronselectieOverzicht | undefin
       fase: een(d.fase, ["kern", "afhankelijkheden", "afronden"] as const, "kern"),
       open_punten: Array.isArray(d.open_punten) ? d.open_punten.flatMap((p) => tekst(obj(p).tekst) ? [{ tekst: tekst(obj(p).tekst) }] : []) : [],
       revisie: getal(d.revisie), gewijzigd_door: tekst(d.gewijzigd_door) || null, gewijzigd: tekst(d.gewijzigd) || null,
-      opnieuw_bekijken: d.opnieuw_bekijken === true, klaar: d.klaar === true,
+      opnieuw_bekijken: d.opnieuw_bekijken === true, klaar: d.klaar === true, stand: parseStand(d.stand),
       opnieuw_reden: d.opnieuw_bekijken === true && (d.opnieuw_reden === "tekst" || d.opnieuw_reden === "voorstel") ? d.opnieuw_reden : null,
       bronnen: Array.isArray(d.bronnen) ? d.bronnen.flatMap((y): BronHier[] => {
         const s = obj(y);

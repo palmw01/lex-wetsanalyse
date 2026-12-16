@@ -4,6 +4,7 @@
 // relatie (creëert, wijzigt, beëindigt), geen eigen element.
 
 import { aantal as aantalTekst } from "./aantal";
+import type { Stand } from "./status";
 
 /** Dezelfde tonen als `StatusLabel` (`components/ui/Lijst`); `lib/` importeert geen componenten. */
 type StatusToon = "groen" | "geel" | "rood" | "neutraal";
@@ -12,8 +13,6 @@ export type ScenarioStatus = "concept" | "geaccordeerd";
 export type StapSoort = "handeling" | "gebeurtenis" | "tijdsverloop";
 export type Effect = "ontstaat" | "wijzigt" | "eindigt";
 
-export const SCENARIO_STATUS_LABEL: Record<ScenarioStatus, string> = { concept: "Concept", geaccordeerd: "Geaccordeerd" };
-export const SCENARIO_STATUS_TOON: Record<ScenarioStatus, StatusToon> = { concept: "geel", geaccordeerd: "groen" };
 export const STAP_SOORT_LABEL: Record<StapSoort, string> = {
   handeling: "Handeling", gebeurtenis: "Gebeurtenis", tijdsverloop: "Tijdsverloop",
 };
@@ -88,6 +87,8 @@ export interface Scenario {
   nr: number;
   volgorde: number;
   status: ScenarioStatus;
+  /** De ene status op het scherm (`api/app/weergavestatus.van_scenario`): Te doen, Geaccordeerd of Gevalideerd. */
+  stand?: Stand;
   revisie: number;
   naam: string;
   happy: boolean;

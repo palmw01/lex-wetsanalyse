@@ -4,7 +4,7 @@
 // kaartje of rij toont hoogstens één status (`StandLabel`), en de reden van *Te doen* als gele regel eronder. De chips van
 // een overzicht zijn *Alle* plus de statussen van de soort; ze sluiten elkaar uit en tellen op tot *Alle*.
 
-export type Status = "te_doen" | "geaccordeerd" | "gevalideerd" | "afgewezen" | "vervangen";
+export type Status = "te_doen" | "geaccordeerd" | "gevalideerd" | "besloten" | "afgewezen" | "vervangen";
 export type StatusToon = "geel" | "groen" | "gevalideerd" | "neutraal";
 
 /** De weergavestatus van één object, zoals de api hem geeft. `reden` alleen bij te doen. */
@@ -17,6 +17,7 @@ export const STATUS: Record<Status, { label: string; toon: StatusToon }> = {
   te_doen: { label: "Te doen", toon: "geel" },
   geaccordeerd: { label: "Geaccordeerd", toon: "groen" },
   gevalideerd: { label: "Gevalideerd", toon: "gevalideerd" },
+  besloten: { label: "Besloten", toon: "groen" },
   afgewezen: { label: "Afgewezen", toon: "neutraal" },
   vervangen: { label: "Vervangen", toon: "neutraal" },
 };
@@ -26,6 +27,9 @@ export const STATUSSEN_PER_SOORT = {
   begrip: ["te_doen", "geaccordeerd", "gevalideerd", "vervangen"],
   regel: ["te_doen", "geaccordeerd", "gevalideerd", "afgewezen", "vervangen"],
   annotatie: ["te_doen", "geaccordeerd"],
+  scenario: ["te_doen", "geaccordeerd", "gevalideerd"],
+  open_punt: ["te_doen", "besloten"],
+  bronselectie: ["te_doen", "geaccordeerd"],
 } as const satisfies Record<string, readonly Status[]>;
 
 export type Soort = keyof typeof STATUSSEN_PER_SOORT;

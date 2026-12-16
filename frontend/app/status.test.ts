@@ -25,12 +25,18 @@ describe("één status per object", () => {
   });
 
   it("geen eigen statustabel of tweede statuspil naast StandLabel", () => {
-    const verboden = /\b(REGEL_STATUS_TOON|BEGRIP_STATUS_TOON|DOCUMENT_STATUS_TOON|GevalideerdLabel|TeDoenLabel|teDoenFilters)\b/;
+    const verboden = /\b(REGEL_STATUS_TOON|BEGRIP_STATUS_TOON|DOCUMENT_STATUS_TOON|SCENARIO_STATUS_LABEL|SCENARIO_STATUS_TOON|OPEN_PUNT_STATUS_LABEL|voortgangToon|GevalideerdLabel|TeDoenLabel|teDoenFilters)\b/;
     expect(BRONNEN.filter((p) => verboden.test(code(p)))).toEqual([]);
     // STATUS (de woorden en tonen) leest alleen het label zelf; de rest geeft een stand door.
     expect(BRONNEN.filter((p) => p !== "lib/status.ts" && p !== "components/ui/Lijst.tsx")
       .filter((p) => /\bSTATUS\[/.test(code(p)))).toEqual([]);
     expect(code("components/ui/Lijst.tsx")).toMatch(/export function StandLabel[\s\S]*STATUS\[s\.status\]/);
+  });
+
+  it("één woord voor één ding (besluit gebruiker 16 dec 2026)", () => {
+    // De annotatie accordeer je, een markering wijs je af, en wat Lex zelf naliep is geen oordeel van een mens.
+    const verboden = /Annotatie afronden|Bevestigd door review|"Verworpen\.|reject: "verworpen"|"Juridisch juist"/;
+    expect(BRONNEN.filter((p) => verboden.test(code(p)))).toEqual([]);
   });
 
   it("een kaartje heeft één status: OverzichtKaart toont de stand, of anders één fase", () => {

@@ -6,7 +6,7 @@ import { useContext } from "react";
 
 import { themaLabel } from "@/lib/tooiThemas";
 import { bronHref } from "@/lib/url";
-import { Lijst, LijstRij, Regel, Regels, StatusLabel } from "@/components/ui/Lijst";
+import { Lijst, LijstRij, Regel, Regels, StandLabel } from "@/components/ui/Lijst";
 import { VraagLexContext } from "@/components/werkplek/VraagLexKnop";
 import { bronnenZin, deelvraagStand, voortgangZin } from "@/lib/bronselectie";
 import { splits } from "@/lib/deelvragen";
@@ -81,7 +81,7 @@ export function WerkgebiedSamenvatting({ wg, bronselectie, className = "" }: {
                         {d.vraag}
                       </button>
                     ) : <Link href={deelvraagPad(wg.id, d.id)} className={DEELVRAAG_LINK}>{d.vraag}</Link>}
-                    status={s && <StatusLabel toon={s.toon} data-samenvatting-stand={stand.get(d.id)?.status}>{s.label}</StatusLabel>} />
+                    status={s && <span data-samenvatting-stand={stand.get(d.id)?.status}><StandLabel stand={s} /></span>} />
                 );
               })}
             </Lijst>

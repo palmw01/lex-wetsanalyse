@@ -23,15 +23,16 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Literal
 
-Status = Literal["te_doen", "geaccordeerd", "gevalideerd", "afgewezen", "vervangen"]
+Status = Literal["te_doen", "geaccordeerd", "gevalideerd", "besloten", "afgewezen", "vervangen"]
 
 #: De statussen in de volgorde van de chips (na *Alle*).
-STATUSSEN: tuple[Status, ...] = ("te_doen", "geaccordeerd", "gevalideerd", "afgewezen", "vervangen")
+STATUSSEN: tuple[Status, ...] = ("te_doen", "geaccordeerd", "gevalideerd", "besloten", "afgewezen", "vervangen")
 
 LABEL: dict[str, str] = {
     "te_doen": "Te doen",
     "geaccordeerd": "Geaccordeerd",
     "gevalideerd": "Gevalideerd",
+    "besloten": "Besloten",
     "afgewezen": "Afgewezen",
     "vervangen": "Vervangen",
 }
@@ -42,6 +43,7 @@ TOON: dict[str, str] = {
     "te_doen": "geel",
     "geaccordeerd": "groen",
     "gevalideerd": "gevalideerd",
+    "besloten": "groen",
     "afgewezen": "neutraal",
     "vervangen": "neutraal",
 }
@@ -51,6 +53,9 @@ PER_SOORT: dict[str, tuple[Status, ...]] = {
     "begrip": ("te_doen", "geaccordeerd", "gevalideerd", "vervangen"),
     "regel": ("te_doen", "geaccordeerd", "gevalideerd", "afgewezen", "vervangen"),
     "annotatie": ("te_doen", "geaccordeerd"),
+    "scenario": ("te_doen", "geaccordeerd", "gevalideerd"),
+    "open_punt": ("te_doen", "besloten"),
+    "bronselectie": ("te_doen", "geaccordeerd"),
 }
 
 BEOORDELEN_EN_ACCORDEREN = "Beoordelen en accorderen."
@@ -137,7 +142,48 @@ def van_annotatie(status: str, *, markeringen: int, te_beoordelen: int) -> dict:
 
 
 #: De voorrang bij samenloop: wat het eerst staat, wint.
-VOORRANG: tuple[Status, ...] = ("vervangen", "afgewezen", "te_doen", "gevalideerd", "geaccordeerd")
+def van_scenario(status: str, *, naspeling: dict | None = None, open_signalen: int = 0) -> dict:
+    """Een juridisch scenario: een concept is te doen; geaccordeerd is gevalideerd zodra de laatste naspeling op deze inhoud
+    is afgerond en elke stap klopte (besluit gebruiker 16 dec 2026: Gevalideerd is de hoogste trede, ook hier)."""
+    opnieuw = bool(naspeling and naspeling.get("opnieuw_naspelen"))
+    if status != "geaccordeerd":
+        if open_signalen:
+            return stand("te_doen", f"Accorderen: eerst {open_signalen} {'signaal' if open_signalen == 1 else 'signalen'} besluiten.")
+        return stand("te_doen", BEOORDELEN_EN_ACCORDEREN)
+    if opnieuw:
+        return stand("te_doen", "Opnieuw naspelen: het scenario veranderde na de laatste naspeling.")
+    telling = (naspeling or {}).get("telling") or {}
+    klopt = bool(naspeling and naspeling.get("afgerond")) and telling.get("klopt", 0) > 0 and not any(
+        telling.get(k, 0) for k in ("klopt_niet", "onduidelijk", "open"))
+    return stand("gevalideerd" if klopt else "geaccordeerd")
+
+
+_BRONSELECTIE_TE_DOEN = {
+    "niet_gestart": "Bronnen selecteren.",
+    "in_behandeling": "Bronselectie afmaken.",
+    "voorlopig_afgerond": "Beoordelen.",
+}
+_OPNIEUW = {
+    "voorstel": "Opnieuw bekijken: er kwam een nieuw voorstel bij.",
+    "tekst": "Opnieuw bekijken: de vraag of de afbakening veranderde.",
+}
+
+
+def van_bronselectie(status: str, *, opnieuw_bekijken: bool = False, opnieuw_reden: str | None = None) -> dict:
+    """De bronselectie van één deelvraag: beoordeeld is geaccordeerd, al het andere te doen met wat er nog moet."""
+    if opnieuw_bekijken:
+        return stand("te_doen", _OPNIEUW.get(opnieuw_reden or "", "Opnieuw bekijken: er veranderde iets na het beoordelen."))
+    if status == "beoordeeld":
+        return stand("geaccordeerd")
+    return stand("te_doen", _BRONSELECTIE_TE_DOEN.get(status, "Bronnen selecteren."))
+
+
+def van_open_punt(status: str) -> dict:
+    """Een open punt: open is te doen, elk besluit erover (gekozen, getoetst, gesignaleerd) is *Besloten*."""
+    return stand("te_doen", "Besluiten.") if status == "open" else stand("besloten")
+
+
+VOORRANG: tuple[Status, ...] = ("vervangen", "afgewezen", "te_doen", "gevalideerd", "besloten", "geaccordeerd")
 
 
 def samen(standen: Iterable[dict]) -> dict | None:

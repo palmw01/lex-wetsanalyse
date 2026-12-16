@@ -23,7 +23,7 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy import delete, func, insert, select, update
 
-from . import db, jas_relaties, scenario_controle, scenario_naspelen
+from . import db, jas_relaties, scenario_controle, scenario_naspelen, weergavestatus
 from .annotatie_v2_contracts import Lifecycle
 from .scenario_contracts import RELATIETYPE, Besluit, Effect, ScenarioAanmaak, ScenarioWijziging, Volgorde
 from .werkgebied_store import _audit as werkgebied_audit, toets_revisie, werkgebied_rij
@@ -231,6 +231,8 @@ async def _lees(conn, werkgebied_id: str, rows) -> list[dict]:
         # G10e: de signalen van 3c (open en besloten) en de laatste naspeling, met `opnieuw_naspelen`.
         sc["signalen"] = signalen.get(sc["id"], {"open": [], "besloten": []})
         sc["naspeling"] = naspelingen.get(sc["id"])
+        sc["stand"] = weergavestatus.van_scenario(sc["status"], naspeling=sc["naspeling"],
+                                                  open_signalen=len(sc["signalen"]["open"]))
     return uit
 
 
@@ -345,7 +347,7 @@ def kort(s: dict) -> dict:
     """Een scenario in één regel, voor het werkgebied (de context van Lex) en het artefactoverzicht."""
     stappen = s["inhoud"].get("stappen", [])
     return {"id": s["id"], "sid": s["sid"], "naam": s["naam"], "happy": s["happy"], "status": s["status"],
-            "variant_van": s["variant_van_sid"], "praktijkvoorbeeld_id": s["inhoud"].get("praktijkvoorbeeld_id", ""),
+            "stand": s["stand"], "variant_van": s["variant_van_sid"], "praktijkvoorbeeld_id": s["inhoud"].get("praktijkvoorbeeld_id", ""),
             "rechtssubject": (s["inhoud"].get("rechtssubject") or {}).get("rol", ""),
             "stappen": len(stappen), "buiten_werkgebied": sum(1 for x in stappen if x.get("buiten_werkgebied"))}
 
@@ -354,6 +356,7 @@ async def samenvatting(werkgebied_id: str) -> dict:
     """De scenario's in het kort, met een telling per status; het happy scenario eerst."""
     alle = await lijst(werkgebied_id)
     return {"telling": {st: sum(1 for s in alle if s["status"] == st) for st in ("concept", "geaccordeerd")},
+            "per_stand": weergavestatus.tellers(s["stand"] for s in alle),
             "scenarios": [kort(s) for s in alle[:MAX_SAMENVATTING]], "afgekapt": max(0, len(alle) - MAX_SAMENVATTING)}
 
 

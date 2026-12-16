@@ -178,7 +178,7 @@ function MarkeringKop({ knoop }: { knoop: Knoop }) {
       {toonHerkomst && <StatusLabel>
         {knoop.herkomst === "mens" ? "door een jurist" : "voorstel van Lex"}</StatusLabel>}
       {knoop.aandacht === "geel" && <StatusLabel toon="geel">Keuze voor jou</StatusLabel>}
-      {knoop.aandacht === "groen" && <StatusLabel toon="groen">Bevestigd door review</StatusLabel>}
+      {knoop.aandacht === "groen" && <StatusLabel toon="groen">Nagekeken door Lex</StatusLabel>}
     </div>
   );
 }

@@ -9,7 +9,7 @@ import { BewerkKnop, BewerkVoet, useBewerken } from "@/components/ui/Bewerkbaar"
 import { Prullenbak } from "@/components/ui/Icoon";
 import { Button, IcoonKnop } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Field";
-import { Lijst, LijstRij, Sectie, StatusLabel, Voorstel as VoorstelRij } from "@/components/ui/Lijst";
+import { Lijst, LijstRij, Sectie, StandLabel, Voorstel as VoorstelRij } from "@/components/ui/Lijst";
 import { BUITEN_SCENARIO_STANDAARD, RedenKnop, useScenarioControle } from "@/components/werkgebieden/ScenarioKoppeling";
 import type { Mutatie } from "@/components/werkgebieden/WerkgebiedProject";
 import { haalDeelvraagOnderwerpen, slaDeelvragenOp, wijzigDeelvraag } from "@/lib/api";
@@ -270,14 +270,10 @@ function DeelvraagRij({ nummer, wg, deelvraag: d, selectie, muteer, stappen, zon
             ))}
           </span>
         )}
+        {zonderGebeurtenis && <span className="mt-0.5 block text-aandacht-geel-tekst" data-zonder-gebeurtenis>Nog zonder gebeurtenis.</span>}
         {d.buiten_scenario && <span className="mt-0.5 block" data-buiten-scenario>{d.buiten_scenario === BUITEN_SCENARIO_STANDAARD ? "Valt buiten het scenario." : `Buiten het scenario: ${d.buiten_scenario}`}</span>}
       </>}
-      status={(st || zonderGebeurtenis) && (
-        <span className="flex flex-wrap justify-end gap-1">
-          {zonderGebeurtenis && <StatusLabel toon="geel" data-zonder-gebeurtenis>zonder gebeurtenis</StatusLabel>}
-          {st && <StatusLabel toon={st.toon} data-stand={selectie?.status}>{st.label}</StatusLabel>}
-        </span>
-      )}
+      status={st && <span data-stand={selectie?.status}><StandLabel stand={st} /></span>}
       acties={zonderGebeurtenis && (
         <RedenKnop tekst="Buiten het scenario…" wat={`deelvraag ${nummer}`} bezig={false} data-deelvraag-buiten={d.id}
           onReden={(reden) => muteer((r) => wijzigDeelvraag(wg.id, d.id, { buiten_scenario: reden || BUITEN_SCENARIO_STANDAARD }, r),

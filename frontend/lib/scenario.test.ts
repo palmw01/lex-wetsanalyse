@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  EFFECT_LABEL, SCENARIO_STATUS_LABEL, STAP_SOORT_LABEL, betrekkingTekst, isGeanalyseerd, nieuweStap, rustOpVoorstel, opVolgorde,
+  EFFECT_LABEL, STAP_SOORT_LABEL, betrekkingTekst, isGeanalyseerd, nieuweStap, rustOpVoorstel, opVolgorde,
   scenarioSoort, teBewaren, verschuif, type Scenario,
   controleZin, signalenVoor, stapDeelvragenNa, stapKeuzes, stapLabel, type ScenarioControle,
   OORDELEN, OORDEEL_LABEL, naspelingZin, signalenVan, metVoorstel, voorstelZin, type ScenarioVoorstel, type StapDeel,
@@ -46,7 +46,6 @@ function scenario(over: Partial<Scenario> = {}): Scenario {
 
 describe("scenario", () => {
   it("kent dezelfde statussen, soorten en effecten als de api (drift)", () => {
-    expect(Object.keys(SCENARIO_STATUS_LABEL).sort()).toEqual(enumWaarden("Status"));
     expect(Object.keys(STAP_SOORT_LABEL).sort()).toEqual(enumWaarden("Soort"));
     expect(Object.keys(EFFECT_LABEL).sort()).toEqual(enumWaarden("Effect"));
   });

@@ -1,0 +1,282 @@
+[
+ {
+  "nr": 1,
+  "begrip": "aanslag",
+  "definitie": "beschikking waarbij de inspecteur de belastingschuld van een belastingplichtige voor het eerst definitief vaststelt",
+  "voorbeeld": "De inspecteur stelt na afloop van het belastingjaar de definitieve inkomstenbelastingschuld vast van een particuliere belastingplichtige. Dit is de eerste en enige vaststellingsbeschikking voor dat tijdvak.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 2,
+  "begrip": "winningsvergunning",
+  "definitie": "een vergunning voor het winnen van delfstoffen, alsmede voor het opsporen van delfstoffen",
+  "voorbeeld": "Winningsvergunning: BV DeltaMijn heeft één vergunning die haar zowel recht geeft op het winnen van steenzout als op het opsporen van aanvullende delfstoffen in hetzelfde blok.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 3,
+  "begrip": "kalendermaand",
+  "definitie": "maand van de gregoriaanse kalender",
+  "voorbeeld": "Een tijdvak wordt aangeduid als 'de vierde week van november': dat is een aaneengesloten reeks van zeven dagen binnen november, maar geen volledige maand van de gregoriaanse kalender.",
+  "oordeel_lex": "niet"
+ },
+ {
+  "nr": 4,
+  "begrip": "dagtekening van het aanslagbiljet",
+  "definitie": "datum die het aanslagbiljet als zijn datum vermeldt",
+  "voorbeeld": "Dagtekening van het aanslagbiljet: Het aanslagbiljet van Pieter Jansen voor de inkomstenbelasting 2024 vermeldt als datum 15 maart 2025. Die datum staat gedrukt op het biljet.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 5,
+  "begrip": "aantal termijnen",
+  "definitie": "aantal gelijke termijnen waarin een belastingaanslag als bedoeld in artikel 9, vijfde, zesde of zevende lid, Invorderingswet 1990 invorderbaar is",
+  "voorbeeld": "Een voorlopige aanslag IB met dagtekening in het lopende jaar (bijv. maart), zodat er na die maand nog 9 maanden overblijven: de aanslag is invorderbaar in 9 gelijke termijnen.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 6,
+  "begrip": "winningsvergunning",
+  "definitie": "een vergunning voor het winnen van delfstoffen, alsmede voor het opsporen van delfstoffen",
+  "voorbeeld": "Winningsvergunning: BV BodemScan houdt een opsporingsvergunning (uitsluitend) voor het opsporen van aardolie in een bepaald blok op het continentaal plat; een afzonderlijke winningsvergunning heeft zij niet.",
+  "oordeel_lex": "niet"
+ },
+ {
+  "nr": 7,
+  "begrip": "belastingschuld",
+  "definitie": "verplichting tot betaling van belasting die op grond van de belastingwet ontstaat, los van de vaststelling van de grootte ervan bij aanslag",
+  "voorbeeld": "Een natuurlijk persoon geniet in een kalenderjaar loon uit dienstbetrekking. Op grond van de Wet inkomstenbelasting 2001 is daarmee aan het einde van het tijdvak een betalingsverplichting ontstaan, ook al is nog geen aanslag opgelegd.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 8,
+  "begrip": "kalendermaand",
+  "definitie": "maand van de gregoriaanse kalender",
+  "voorbeeld": "Kalendermaand: een uitnodiging tot betaling van importeur BV Schippers is vastgesteld op grond van een aanvullende aangifte over de maand oktober 2025 (een kalendermaand) als bedoeld in artikel 167, eerste lid, van het Douanewetboek van de Unie; de uitnodiging is invorderbaar vijftien dagen na oktober 2025.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 9,
+  "begrip": "aantal termijnen",
+  "definitie": "aantal gelijke termijnen waarin een belastingaanslag als bedoeld in artikel 9, vijfde, zesde of zevende lid, Invorderingswet 1990 invorderbaar is",
+  "voorbeeld": "Aantal termijnen: Aarav Singh ontvangt een voorlopige aanslag inkomstenbelasting met dagtekening 1 maart 2026 (gelegen in het jaar 2026 waarover de aanslag is vastgesteld). Na maart blijven er nog 9 maanden van 2026 over, zodat het aantal gelijke termijnen 9 bedraagt.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 10,
+  "begrip": "ontvanger",
+  "definitie": "de functionaris die als zodanig bij ministeriële regeling is aangewezen",
+  "voorbeeld": "Een belastingdeurwaarder van de Belastingdienst voert invorderingshandelingen uit maar is bij ministeriële regeling aangewezen als deurwaarder, niet als ontvanger.",
+  "oordeel_lex": "niet"
+ },
+ {
+  "nr": 11,
+  "begrip": "aanslag",
+  "definitie": "beschikking waarbij de inspecteur de belastingschuld van een belastingplichtige voor het eerst definitief vaststelt",
+  "voorbeeld": "Nadat de definitieve aanslag inkomstenbelasting is opgelegd, blijkt dat de belastingplichtige te weinig belasting heeft betaald. De inspecteur legt een navorderingsaanslag op om het verschil alsnog te heffen.",
+  "oordeel_lex": "niet"
+ },
+ {
+  "nr": 12,
+  "begrip": "ontvanger",
+  "definitie": "de functionaris die als zodanig bij ministeriële regeling is aangewezen",
+  "voorbeeld": "Ontvanger: een gemeenteambtenaar die door het college van burgemeester en wethouders is aangewezen om de gemeentelijke belastingen te innen, verrekent een teruggaaf rioolheffing met een openstaande aanslag parkeerbelasting van Thijs Verburg.",
+  "oordeel_lex": "niet"
+ },
+ {
+  "nr": 13,
+  "begrip": "belastingschuld",
+  "definitie": "verplichting tot betaling van belasting die op grond van de belastingwet ontstaat, los van de vaststelling van de grootte ervan bij aanslag",
+  "voorbeeld": "Belastingschuld: Hamid Karimi drijft een eenmanszaak en geniet in 2025 belastbare winst uit onderneming. Zijn inkomstenbelastingschuld over 2025 ontstaat van rechtswege op het moment dat het belastbare feit zich voordoet, nog voordat de inspecteur een (voorlopige) aanslag oplegt.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 14,
+  "begrip": "aantal termijnen",
+  "definitie": "aantal gelijke termijnen waarin een belastingaanslag als bedoeld in artikel 9, vijfde, zesde of zevende lid, Invorderingswet 1990 invorderbaar is",
+  "voorbeeld": "Een voorlopige aanslag IB met dagtekening in december (de enige resterende maand), zodat de eerste volzin van lid 5 niet tot meer dan één termijn leidt; het eerste lid van artikel 9 vindt toepassing in plaats van lid 5.",
+  "oordeel_lex": "niet"
+ },
+ {
+  "nr": 15,
+  "begrip": "aantal termijnen",
+  "definitie": "aantal gelijke termijnen waarin een belastingaanslag als bedoeld in artikel 9, vijfde, zesde of zevende lid, Invorderingswet 1990 invorderbaar is",
+  "voorbeeld": "Een navorderingsaanslag die ingevolge artikel 9, derde lid, Invorderingswet 1990 invorderbaar is één maand na dagtekening (dus in één enkele termijn, maar gebaseerd op lid 3, niet lid 5, 6 of 7).",
+  "oordeel_lex": "niet"
+ },
+ {
+  "nr": 16,
+  "begrip": "belastingschuld",
+  "definitie": "verplichting tot betaling van belasting die op grond van de belastingwet ontstaat, los van de vaststelling van de grootte ervan bij aanslag",
+  "voorbeeld": "Belastingschuld: Stichting Vrienden van het Klimaat ontvangt een beschikking waarbij haar een bestuurlijke boete wordt opgelegd wegens het niet tijdig doen van aangifte. De beschikking is met een belastingaanslag gelijkgesteld.",
+  "oordeel_lex": "niet"
+ },
+ {
+  "nr": 17,
+  "begrip": "termijnbedrag",
+  "definitie": "bedrag dat per termijn van een belastingaanslag wordt ingevorderd of uitbetaald",
+  "voorbeeld": "Termijnbedrag: Sofie de Graaf ontvangt een voorlopige teruggaaf IB 2025 van € 480, die ineens wordt uitbetaald omdat het maandelijkse termijnbedrag (€ 40) niet groter is dan € 49; het ineens uitbetaalde bedrag wordt als termijnbedrag aangemerkt.",
+  "oordeel_lex": "niet"
+ },
+ {
+  "nr": 18,
+  "begrip": "aanslag",
+  "definitie": "beschikking waarbij de inspecteur de belastingschuld van een belastingplichtige voor het eerst definitief vaststelt",
+  "voorbeeld": "Ambtshalve aanslag: belastingplichtige Daan Verhoeven heeft geen aangifte inkomstenbelasting 2023 gedaan; inspecteur stelt de aanslag ambtshalve vast op € 5.000 (dagtekening 15 juni 2025). Dit is de eerste definitieve vaststelling voor dat jaar.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 19,
+  "begrip": "termijnbedrag",
+  "definitie": "bedrag dat per termijn van een belastingaanslag wordt ingevorderd of uitbetaald",
+  "voorbeeld": "Termijnbedrag: Bouwbedrijf Verhoeven BV ontvangt een naheffingsaanslag loonheffingen van € 12.000 met dagtekening 1 mei 2025, invorderbaar veertien dagen na dagtekening in één bedrag; er zijn geen betalingstermijnen vastgesteld.",
+  "oordeel_lex": "niet"
+ },
+ {
+  "nr": 20,
+  "begrip": "aanslag",
+  "definitie": "beschikking waarbij de inspecteur de belastingschuld van een belastingplichtige voor het eerst definitief vaststelt",
+  "voorbeeld": "Voorlopige aanslag: inspecteur legt aan Roos Bakker over belastingjaar 2024 een voorlopige aanslag inkomstenbelasting op van € 2.000, dagtekening 1 maart 2025. De definitieve vaststelling van de belastingschuld moet nog plaatsvinden.",
+  "oordeel_lex": "niet"
+ },
+ {
+  "nr": 21,
+  "begrip": "dagtekening van het aanslagbiljet",
+  "definitie": "datum die het aanslagbiljet als zijn datum vermeldt",
+  "voorbeeld": "Dagtekening van het aanslagbiljet: Het aanslagbiljet van Sandra Meijer voor de inkomstenbelasting 2024 vermeldt als datum 28 februari 2025 (geen schrikkeljaar), maar Sandra ontvangt het biljet pas op 7 maart 2025.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 22,
+  "begrip": "kalendermaand",
+  "definitie": "maand van de gregoriaanse kalender",
+  "voorbeeld": "Kalendermaand: februari in een schrikkeljaar. Een aanslag van Nora Bakker heeft dagtekening 28 februari 2028 (schrikkeljaar); de betalingstermijn van één maand vervalt op 28 maart 2028, niet op 31 maart.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 23,
+  "begrip": "winningsvergunning",
+  "definitie": "een vergunning voor het winnen van delfstoffen, alsmede voor het opsporen van delfstoffen",
+  "voorbeeld": "Een bedrijf heeft een vergunning verkregen om aardgas te winnen uit een gasveld onder de Noordzee.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 24,
+  "begrip": "kalendermaand",
+  "definitie": "maand van de gregoriaanse kalender",
+  "voorbeeld": "Een belastingdienst hanteert een betalingstermijn uitgedrukt in een maand van de juliaanse kalender, die in sommige jaren één dag afwijkt van de gregoriaanse kalender.",
+  "oordeel_lex": "niet"
+ },
+ {
+  "nr": 25,
+  "begrip": "aantal termijnen",
+  "definitie": "aantal gelijke termijnen waarin een belastingaanslag als bedoeld in artikel 9, vijfde, zesde of zevende lid, Invorderingswet 1990 invorderbaar is",
+  "voorbeeld": "Aantal termijnen: Dagmar Stein ontvangt een voorlopige aanslag inkomstenbelasting met dagtekening 1 mei 2026 (in het jaar waarover de aanslag is vastgesteld) en die aanslag behelst een uit te betalen bedrag. Met inbegrip van mei blijven er nog 8 maanden van 2026 over, zodat het aantal gelijke termijnen 8 bedraagt.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 26,
+  "begrip": "kalendermaand",
+  "definitie": "maand van de gregoriaanse kalender",
+  "voorbeeld": "Een aangifte heeft betrekking op 'maand 2' van het islamitische (Hidjri-)kalenderjaar; de inspecteur wil dit als kalendermaand aanmerken bij de berekening van de invorderingstermijn.",
+  "oordeel_lex": "niet"
+ },
+ {
+  "nr": 27,
+  "begrip": "voorlopige teruggaaf",
+  "definitie": "voorlopige aanslag tot een negatief bedrag die voor of in de loop van het tijdvak wordt vastgesteld",
+  "voorbeeld": "De inspecteur stelt vóór aanvang van het tijdvak een voorlopige aanslag vast tot een positief bedrag; de belastingplichtige moet bijbetalen.",
+  "oordeel_lex": "niet"
+ },
+ {
+  "nr": 28,
+  "begrip": "winningsvergunning",
+  "definitie": "een vergunning voor het winnen van delfstoffen, alsmede voor het opsporen van delfstoffen",
+  "voorbeeld": "Een bedrijf heeft een omgevingsvergunning om een mijn te exploiteren als bouwwerk, maar de vergunning geeft geen toestemming tot het winnen of opsporen van delfstoffen.",
+  "oordeel_lex": "niet"
+ },
+ {
+  "nr": 29,
+  "begrip": "termijnbedrag",
+  "definitie": "bedrag dat per termijn van een belastingaanslag wordt ingevorderd of uitbetaald",
+  "voorbeeld": "Een belastingplichtige heeft een openstaande aanslag inkomstenbelasting van € 1.200. De ontvanger int dit bedrag in twaalf gelijke maandelijkse termijnen van € 100 per maand.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 30,
+  "begrip": "kalendermaand",
+  "definitie": "maand van de gregoriaanse kalender",
+  "voorbeeld": "Kalendermaand: november is de elfde maand van de gregoriaanse kalender. Een aanslag van Lars Visser heeft dagtekening 15 november 2025; de betalingstermijn van één maand vervalt op 15 december 2025.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 31,
+  "begrip": "dagtekening van het aanslagbiljet",
+  "definitie": "datum die het aanslagbiljet als zijn datum vermeldt",
+  "voorbeeld": "Een aanslagbiljet waarop de datum '15 maart 2024' is gedrukt.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 32,
+  "begrip": "voorlopige teruggaaf",
+  "definitie": "voorlopige aanslag tot een negatief bedrag die voor of in de loop van het tijdvak wordt vastgesteld",
+  "voorbeeld": "De inspecteur stelt in maart een voorlopige aanslag inkomstenbelasting vast over het lopende kalenderjaar (het tijdvak), waarbij het vastgestelde bedrag negatief is (de belastingplichtige krijgt geld terug).",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 33,
+  "begrip": "kalendermaand",
+  "definitie": "maand van de gregoriaanse kalender",
+  "voorbeeld": "Januari, maart, juli en december zijn maanden die voorkomen in de gregoriaanse kalender en worden gebruikt als eenheid voor betalingstermijnen in de Leidraad Invordering 2008.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 34,
+  "begrip": "betalingstermijn",
+  "definitie": "periode, te rekenen vanaf de dagtekening van het aanslagbiljet, na afloop waarvan een belastingaanslag invorderbaar is",
+  "voorbeeld": "Betalingstermijn: Karin Visser ontvangt een aanmaning om een belastingschuld te betalen, met een betalingstermijn van twee weken. Die twee weken lopen niet vanaf de dagtekening van een aanslagbiljet, maar vanaf de datum van de aanmaning.",
+  "oordeel_lex": "niet"
+ },
+ {
+  "nr": 35,
+  "begrip": "aantal termijnen",
+  "definitie": "aantal gelijke termijnen waarin een belastingaanslag als bedoeld in artikel 9, vijfde, zesde of zevende lid, Invorderingswet 1990 invorderbaar is",
+  "voorbeeld": "Een voorlopige aanslag VPB met dagtekening vóór het belastingjaar (bijv. dagtekening 15 december 2024 voor het jaar 2025), invorderbaar in 12 gelijke maandelijkse termijnen op grond van artikel 9, zevende lid.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 36,
+  "begrip": "aantal termijnen",
+  "definitie": "aantal gelijke termijnen waarin een belastingaanslag als bedoeld in artikel 9, vijfde, zesde of zevende lid, Invorderingswet 1990 invorderbaar is",
+  "voorbeeld": "Een voorlopige aanslag IB met dagtekening in het lopende jaar die een uit te betalen bedrag behelst (teruggaaf), invorderbaar in een aantal gelijke termijnen op grond van artikel 9, zesde lid.",
+  "oordeel_lex": "wel"
+ },
+ {
+  "nr": 37,
+  "begrip": "ontvanger",
+  "definitie": "de functionaris die als zodanig bij ministeriële regeling is aangewezen",
+  "voorbeeld": "De 'ontvanger' in de zin van artikel 54, onderdeel g, Mijnbouwwet is aangewezen bij ministeriële regeling voor die afdeling, maar valt buiten het bereik van de Invorderingswet 1990.",
+  "oordeel_lex": "onzeker"
+ },
+ {
+  "nr": 38,
+  "begrip": "ontvanger",
+  "definitie": "de functionaris die als zodanig bij ministeriële regeling is aangewezen",
+  "voorbeeld": "Ontvanger: een medewerker van de Belastingdienst die feitelijk betalingen ontvangt en verwerkt maar niet bij ministeriële regeling als ontvanger is aangewezen, stelt zich op het standpunt bevoegd te zijn tot verrekening ten aanzien van Riana Bosman.",
+  "oordeel_lex": "niet"
+ },
+ {
+  "nr": 39,
+  "begrip": "ontvanger",
+  "definitie": "de functionaris die als zodanig bij ministeriële regeling is aangewezen",
+  "voorbeeld": "Ontvanger: de inspecteur van de Belastingdienst/Toeslagen die bij de Algemene wet inzake rijksbelastingen als 'ontvanger' wordt aangeduid (art. 2, lid 3, onderdeel b, AWR), handelt bij de invordering van een toeslagschuld van Meral Demir op grond van de Invorderingswet 1990.",
+  "oordeel_lex": "onzeker"
+ },
+ {
+  "nr": 40,
+  "begrip": "aantal termijnen",
+  "definitie": "aantal gelijke termijnen waarin een belastingaanslag als bedoeld in artikel 9, vijfde, zesde of zevende lid, Invorderingswet 1990 invorderbaar is",
+  "voorbeeld": "Aantal termijnen: Chen & Partners BV ontvangt een voorlopige aanslag vennootschapsbelasting met dagtekening 15 december 2025, die ligt vóór het jaar 2026 waarover de aanslag is vastgesteld. Het aantal gelijke termijnen bedraagt 12, één per maand van het jaar 2026.",
+  "oordeel_lex": "wel"
+ }
+]

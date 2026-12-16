@@ -1,6 +1,6 @@
 # Meetlogboek
 
-Soort: *meting* (zie [`../../README.md`](../../README.md)) · Bijgewerkt: 8 december 2026
+Soort: *meting* (zie [`../../README.md`](../../README.md)) · Bijgewerkt: 16 december 2026
 
 Hier staat per datum wat er gemeten is, op welke code, wat eruit kwam en waar de gegevens staan.
 Nieuwste bovenaan. De meetbestanden zelf zijn bewijs: **wijzig ze niet achteraf**. Een correctie
@@ -17,6 +17,7 @@ of herhaling krijgt een eigen map of rij. Hoe de keten nu werkt, staat in
 
 | Datum | Meting | Code | Uitkomst in één regel | Gegevens |
 |---|---|---|---|---|
+| 16 dec | **Begripvoorbeelden en uitleg** (licht, ADR-010): de nieuwe voorbeeld- en uitlegprompt op tien begrippen van Termijnen tegen de voorstellen uit de regie, met een telling in code en een blinde toets van 20+20 voorbeelden door een agent-jurist | `fdf912bf` → `ded2ce81` (#2306) | Concreet (naam én datum/bedrag) 1/53 → 32/43, begrip vooraan 0 → 38, *onzeker* 10 → 4, fragment-id's 7 → 0; blind bruikbaar 11/20 → 15/20, oordeel 19 → 18/20 en feiten 16 → 16/20 juist (concrete gevallen noemen meer feiten, soms fout: art. 9 IW-termijnen); uitleg minder lijdende vorm, vaker een onverklaarde vakterm | [`begrip-voorbeelden-2026-12-16/`](begrip-voorbeelden-2026-12-16/README.md) |
 | 10 dec | **Begrippen uit markeringen na bundel 2** (S7, licht): *Stel begrippen voor* op Termijnen, keten groeperen 3 + landing 1 | `afee54f5` (#2264, #2265) | Landingsvoorstel 45 % → 58 % (146 van 250: 126 als lid, 20 als waarde), doel 80 % niet gehaald; 53 groepen waarvan 33 van één, 3 operatoren. Steekproef 15 groepen: 5 ongewijzigd, 3 aanpassen, 7 fout (was 3/6/6). Waarden zoeken soms het verkeerde anker, groepen van één met een naam uit een fragment staan groen, de dekking telt waarden nog als te verwerken. Eerste poging las de oude run (ketenversiebug, #2265). Geen modeltokens | [begrippen-bundel2-2026-12-10/](begrippen-bundel2-2026-12-10/README.md) |
 | 9 dec | **Vierde nameting scenario aanvullen** (fase 5c, na fixronde 4: relatie als drempel, licht) | `c027b48b` (#2245) | A opgelost: met een relatie *creëert* vanuit het rechtsfeit van art. 11 zet de code het dwangbevel zonder modelstap op de kaart, met voorbehoud en reden; na de keuze `voorstel: true`. De taakbepaling bij S01.1 blijft weg, de oude punten blijven opgelost. Bijvangst: de toelichting op de kaart spreekt de reden tegen; een klik zonder `deelvraag_id` meldt "opgeslagen" zonder te schrijven. 4.426 tokens (incl. één beurt door een meetfout) | [scenario-aanvullen-2026-12-09-nameting4/](scenario-aanvullen-2026-12-09-nameting4/README.md) |
 | 9 dec | **Derde nameting scenario aanvullen** (fase 5c, na fixronde 3: voorsortering in code, licht) | `d15caf8f` (#2243) | A niet opgelost: de enige passende kandidaat (dwangbevel, art. 12 lid 1) is nog een voorstel, dus niet *sterk*; het model laat ook een lijst van één id leeg (0 van 6 modelstappen). Een niet-passende kandidaat blijft weg, de oude punten blijven opgelost. 4.473 tokens | [scenario-aanvullen-2026-12-09-nameting3/](scenario-aanvullen-2026-12-09-nameting3/README.md) |

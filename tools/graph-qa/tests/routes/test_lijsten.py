@@ -144,7 +144,7 @@ def test_de_regels_komen_van_de_api():
     lijst = lijsten.bouw(Bouw(api=NepApi()), {"user_id": "u1"}, "regels", vandaag=VANDAAG)
     [r] = lijst.rijen
     assert (r.id, r.titel, r.sub) == ("r1", "bepalen termijnbedrag", "termijnbedrag")
-    assert r.waarden["status"] == "concept" and r.waarden["gevallen"] == 2
+    assert r.waarden["status"] == "te doen" and r.label.tekst == "Te doen" and r.label.toon == "geel" and r.waarden["gevallen"] == 2
     assert r.doel and (r.doel.soort, r.doel.id) == ("werkgebied", "wg1")
 
 

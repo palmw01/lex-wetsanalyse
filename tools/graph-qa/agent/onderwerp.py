@@ -19,6 +19,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from . import stand
 from .agent_common import truncate
 
 logger = logging.getLogger("graph_qa.onderwerp")
@@ -146,7 +147,7 @@ def scenario_regels(scenario: dict[str, Any]) -> list[str]:
     c = compact_scenario(scenario)
     soort = "het happy scenario" if c.get("happy") else (f"een variant van {c['variant_van']}" if c.get("variant_van")
                                                           else "een scenario")
-    regels = [f"Juridisch scenario {c.get('sid', '')}: {c.get('naam', '')} – {soort}, status {c.get('scenario_status', '')}, "
+    regels = [f"Juridisch scenario {c.get('sid', '')}: {c.get('naam', '')} – {soort}, status {stand.LABEL.get(c.get('scenario_status', ''), '')}, "
               f"id {c.get('id', '')}. Een analyse-uitkomst, geen wettekst."]
     if c.get("afwijking"):
         regels.append(f"Wat er anders is: {c['afwijking']}")
@@ -174,7 +175,7 @@ def regel_regels(regel: dict[str, Any]) -> list[str]:
 
     c = compact_regel(regel)
     regels = [f"Afleidingsregel: {c.get('naam') or c.get('uitvoer', '')} (uitvoer {c.get('uitvoer', '')}, status "
-              f"{c.get('regel_status', '')}, id {c.get('id', '')}). Een analyse-uitkomst, geen wettekst."]
+              f"{stand.LABEL.get(c.get('regel_status', ''), '')}, id {c.get('id', '')}). Een analyse-uitkomst, geen wettekst."]
     tekst = c.get("regeltekst")
     if isinstance(tekst, list):
         _lijst(regels, "Gevallen", [f"{g.get('geval', '')}: {truncate(g.get('tekst', ''), 300)}" for g in tekst])

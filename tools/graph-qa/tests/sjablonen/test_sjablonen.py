@@ -1259,14 +1259,16 @@ def test_een_generiek_begrip_draagt_dat_kenmerk_in_blok_en_tekst():
                [definitie(), begrip()]).blokken[1].items[0].generiek is False
 
 
-def test_concept_geaccordeerd_en_gevalideerd_staan_in_blok_en_tekst():
-    """Acceptatie, 10 dec 2026: elke stand van een vastgelegd begrip staat in het antwoord, gevalideerd naast de status."""
-    for rij, tekst in (({"status": "concept"}, "(concept, Rekeningafspraak)"),
+def test_te_doen_geaccordeerd_en_gevalideerd_staan_in_blok_en_tekst():
+    """Acceptatie, 10 dec 2026: elke stand van een vastgelegd begrip staat in het antwoord; sinds 16 dec 2026 als één
+    status (plan-statussen), met de reden van te doen in het blok."""
+    for rij, tekst in (({"status": "te_doen", "te_doen": "Beoordelen en accorderen."}, "(te doen, Rekeningafspraak)"),
                        ({}, "(geaccordeerd, Rekeningafspraak)"),
-                       ({"gevalideerd": True}, "(geaccordeerd, gevalideerd, Rekeningafspraak)")):
+                       ({"status": "gevalideerd"}, "(gevalideerd, Rekeningafspraak)")):
         a = vul("antwoord_begrip", {"begrip": "belastingschuldige", "toelichting": ""}, [definitie(), begrip(**rij)])
         [b] = a.blokken[1].items
-        assert b.gevalideerd is bool(rij.get("gevalideerd"))
+        assert b.status == rij.get("status", "geaccordeerd") and b.te_doen == rij.get("te_doen", "")
+        assert b.gevalideerd is False and b.herbeoordelen is False
         assert tekst in antwoord_tekst(a)
 
 

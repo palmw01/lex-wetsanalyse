@@ -47,7 +47,7 @@ def test_de_scenariotool_is_afgeleide_duiding_van_wetsanalyse():
 
 def test_get_scenario_toont_elke_stap_met_wat_er_juridisch_verandert():
     uit = compact_scenario(SCENARIO)
-    assert uit["sid"] == "S01" and uit["scenario_status"] == "concept" and uit["happy"] is True
+    assert uit["sid"] == "S01" and uit["scenario_status"] == "te_doen" and uit["happy"] is True
     assert uit["rechtssubject"] == {"rol": "belastingschuldige"} and uit["praktijkvoorbeeld_id"] == "pv1"
     [stap] = uit["stappen"]
     assert stap["rechtsfeit"] == ["markering aanslag opleggen", "begrip aanslag (bestaat niet meer)"]

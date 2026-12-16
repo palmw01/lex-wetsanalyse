@@ -14,26 +14,28 @@ import json
 import re
 from typing import Any
 
+from .. import stand
 from .annotatie_tools import _d, schema
 
 REGEL_TOOL_NAMEN = frozenset({"search_regels", "get_regel"})
-STATUSSEN = ("concept", "geaccordeerd", "geaccordeerd_als_beleidsregel", "afgewezen", "vervangen")
+STATUSSEN = stand.PER_SOORT["regel"]
 MAX_RESULTATEN = 50
 TOELICHTING = ("Afleidingsregels zijn analyse-uitkomsten van juristen binnen een werkgebied, geen wettekst. Noem bij "
-               "elke regel de status en het werkgebied; een concept is nog niet beoordeeld. Citeer de wettekst waarop een "
+               "elke regel de status (te doen, geaccordeerd, gevalideerd, afgewezen, vervangen) en het werkgebied; bij te doen "
+               "zegt `te_doen` wat er nog moet. Een beleidsregel is een kenmerk, geen status. Citeer de wettekst waarop een "
                "regel rust pas nadat je die bepaling met een brontool hebt opgehaald.")
 
 S = {"type": "string"}
 
 REGEL_TOOLS = [
     schema("search_regels", "Zoek afleidingsregels die juristen in werkgebieden vastlegden (activiteit 3b): op naam, "
-           "uitvoer of regeltekst, over alle werkgebieden of in één. Een regel is een analyse-uitkomst met een status "
-           "(concept, geaccordeerd, geaccordeerd als beleidsregel, afgewezen, vervangen), geen wettekst. Nul treffers "
-           "is geen bewijs dat een regel ontbreekt. GEEFT TERUG: per regel id, naam, uitvoer, status, soort, werkgebied, "
+           "uitvoer of regeltekst, over alle werkgebieden of in één. Een regel is een analyse-uitkomst met één status "
+           "(te doen, geaccordeerd, gevalideerd, afgewezen, vervangen), geen wettekst. Nul treffers "
+           "is geen bewijs dat een regel ontbreekt. GEEFT TERUG: per regel id, naam, uitvoer, regel_status (bij te doen met "
+           "te_doen: wat er nog moet), soort, werkgebied, "
            "aantal gevallen en de regeltekst (ingekort). Gebruik get_regel voor de gevallen, de dragers en de poort.",
            {"zoekterm": _d(S, "Woord of woorden uit naam, uitvoer of regeltekst; leeg = alles."),
-            "status": {"type": "array", "items": {"type": "string", "enum": list(STATUSSEN)}, "maxItems": 5,
-                       "description": "Alleen deze statussen (meerdere = of)."},
+            "status": stand.filter_schema("regel"),
             "werkgebied_id": _d(S, "Alleen regels uit dit werkgebied; leeg = het werkgebied van het gesprek, of alle."),
             "limit": {"type": "integer", "minimum": 1, "maximum": MAX_RESULTATEN,
                       "description": f"Max. aantal regels (1-{MAX_RESULTATEN}, standaard 25)."}}),
@@ -53,11 +55,20 @@ def _kort(tekst: str, n: int) -> str:
 
 def _rij(r: dict[str, Any]) -> dict[str, Any]:
     return {"id": r.get("id", ""), "naam": r.get("naam", ""), "uitvoer": r.get("uitvoer", ""),
-            "regel_status": r.get("status", ""), "soort": r.get("soort", ""), "brontype": r.get("brontype", ""),
+            **_status(r), "soort": r.get("soort", ""), "brontype": r.get("brontype", ""),
             "werkgebied": r.get("werkgebied_naam", ""), "werkgebied_id": r.get("werkgebied_id", ""),
             "gevallen": r.get("gevallen", 0), "regeltekst": _kort(r.get("regeltekst", ""), 600),
             # Dezelfde opvolging als `get_regel` (slotmeting na #1798): wie de regel verving en welke regels hij verving.
             **_opvolging(r)}
+
+
+def _status(r: dict[str, Any]) -> dict[str, Any]:
+    """De ene status van de api (`regel_status`, met `te_doen`); *beleidsregel* is een kenmerk, geen eigen status."""
+    v = stand.velden(r)
+    uit: dict[str, Any] = {"regel_status": v["status"], **({"te_doen": v["te_doen"]} if "te_doen" in v else {})}
+    if r.get("status") == "geaccordeerd_als_beleidsregel":
+        uit["beleidsregel"] = True
+    return uit
 
 
 def _opvolging(r: dict[str, Any]) -> dict[str, Any]:
@@ -76,12 +87,15 @@ def _opvolging(r: dict[str, Any]) -> dict[str, Any]:
 def zoek(args: dict[str, Any], port) -> dict[str, Any]:
     wg = str(args.get("werkgebied_id") or "") or (getattr(port, "werkgebied_id", "") or "")
     limit = int(args.get("limit") or 25)
-    antwoord = port.zoek(str(args.get("zoekterm") or ""), list(args.get("status") or []), wg)
+    statussen = list(args.get("status") or [])
+    # Gefilterd op de ene status van de api (`stand`), niet op de opgeslagen: "te doen" is ook een geaccordeerde regel
+    # die opnieuw beoordeeld moet worden.
+    antwoord = port.zoek(str(args.get("zoekterm") or ""), [], wg)
     if antwoord.get("status") != "ok":
         return {k: antwoord[k] for k in ("status", "volledig", "reden", "detail") if k in antwoord}
-    rijen = antwoord.get("resultaten") or []
+    rijen = [r for r in antwoord.get("resultaten") or [] if stand.past(r, statussen)]
     return {"status": "ok", "volledig": len(rijen) <= limit, "aantal": min(len(rijen), limit),
-            "resultaten": [_rij(r) for r in rijen[:limit]], "per_status": antwoord.get("per_status") or {},
+            "resultaten": [_rij(r) for r in rijen[:limit]], "per_status": antwoord.get("per_stand") or {},
             **({"werkgebied_id": wg} if wg else {}), "toelichting": TOELICHTING}
 
 
@@ -103,7 +117,7 @@ def _drager(d: dict[str, Any]) -> dict[str, Any]:
 def compact_regel(r: dict[str, Any]) -> dict[str, Any]:
     i, namen = r.get("inhoud") or {}, {k: v.get("naam", "") for k, v in (r.get("begrippen") or {}).items()}
     uit: dict[str, Any] = {
-        "status": "ok", "volledig": True, "id": r.get("id", ""), "regel_status": r.get("status", ""),
+        "status": "ok", "volledig": True, "id": r.get("id", ""), **_status(r),
         "revisie": r.get("revisie"), "naam": r.get("naam", ""), "uitvoer": r.get("uitvoer", ""),
         "soort": i.get("soort", ""), "brontype": i.get("brontype", ""), "werkgebied_id": r.get("werkgebied_id", ""),
         "regeltekst": [{"geval": g.get("label", ""), "tekst": g.get("tekst", "")}
@@ -135,7 +149,7 @@ def dispatch_regel(name: str, args: dict[str, Any], port) -> str:
             if type(value) is not int or not 1 <= value <= MAX_RESULTATEN:
                 raise ValueError("Ongeldige limit")
         elif key == "status":
-            if not isinstance(value, list) or len(value) > 5 or set(value) - set(STATUSSEN):
+            if not stand.geldig(value, "regel"):
                 raise ValueError("Onbekende status")
         elif not isinstance(value, str) or len(value) > 200:
             raise ValueError(f"Ongeldige waarde voor {key}")

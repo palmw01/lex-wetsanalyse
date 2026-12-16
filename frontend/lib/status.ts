@@ -50,6 +50,17 @@ export function teDoenStand(reden: string): Stand {
   return { status: "te_doen", reden };
 }
 
+/** De stand van een begrip of regel in een antwoord van Lex (`bronmodel.antwoord`): `status` is sinds 16 dec 2026 de
+ *  ene status van de api, met `te_doen` als reden. Een ouder bericht droeg de opgeslagen status met losse vlaggen; die
+ *  vertaling staat hier, zodat ook een oud gesprek één status toont. */
+export function standUitAntwoord(item: { status: string; te_doen?: string; herbeoordelen?: boolean; gevalideerd?: boolean }): Stand | undefined {
+  if (item.status === "geaccordeerd" && item.gevalideerd && !item.herbeoordelen) return { status: "gevalideerd", reden: "" };
+  if (BEKEND.has(item.status) && !(item.status === "geaccordeerd" && item.herbeoordelen)) return { status: item.status as Status, reden: item.status === "te_doen" ? item.te_doen ?? "" : "" };
+  if (item.status === "concept" || item.herbeoordelen) return { status: "te_doen", reden: item.herbeoordelen ? "Herbeoordelen." : "" };
+  if (item.status === "geaccordeerd_als_beleidsregel") return { status: "geaccordeerd", reden: "" };
+  return undefined;
+}
+
 // --- de chips van een overzicht ------------------------------------------------------------------------------------
 
 export const ALLE = "alle" as const;

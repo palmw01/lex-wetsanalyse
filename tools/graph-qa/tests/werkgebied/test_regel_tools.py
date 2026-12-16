@@ -45,7 +45,7 @@ def test_get_regel_noemt_per_drager_de_weg_naar_de_wettekst():
     assert grond["jci"] == "jci1.3:c:BWBR0004770&artikel=9&lid=1" and grond["vindplaats"].endswith("Lid 1")
     assert ctx["anker"] == "https://wetten.example/x" and "jci" not in ctx
     assert uit["voorbeelden"][0]["waarden"] == [{"begrip": "dagtekening van het aanslagbiljet", "waarde": "10-05-2026"}]
-    assert uit["regel_status"] == "concept" and uit["gaten"] == ["Een gat."]
+    assert uit["regel_status"] == "te_doen" and uit["gaten"] == ["Een gat."]
 
 
 class _Port:

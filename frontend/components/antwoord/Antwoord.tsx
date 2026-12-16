@@ -9,7 +9,8 @@ import Link from "next/link";
 import { StandMelding } from "@/components/ui/StandMelding";
 import { NOG_NIET_IN_WERKING, TEKSTSTAND_LABEL, WETTEKST_LIVE, tekstBijMeldingen, tekstPeriode } from "@/lib/herkomst";
 import { Citaat } from "@/components/ui/Citaat";
-import { StatusLabel } from "@/components/ui/Lijst";
+import { StandLabel, StatusLabel } from "@/components/ui/Lijst";
+import { standUitAntwoord } from "@/lib/status";
 import { StukVindplaats, Vindplaats } from "./Vindplaats";
 import { ContenttoetsBlok } from "./ContenttoetsBlok";
 import { ConnectorTekst } from "@/components/wettekst/ConnectorTekst";
@@ -54,8 +55,6 @@ function beleidsrang(rangen: (Rang | null | undefined)[]): Rang | null {
   return rangen.find((r): r is Rang => !!r && r !== 1) ?? null;
 }
 
-const STATUS_TOON: Record<string, "groen" | "neutraal"> = { geaccordeerd: "groen" };
-
 const BLOKKEN: { [S in BlokSoort]: (p: Props<S>) => React.ReactNode } = {
   definities: ({ blok }) => (
     <Sectie kop={blok.items.length === 1 ? "Wettelijke definitie" : "Wettelijke definities"}>
@@ -89,10 +88,8 @@ const BLOKKEN: { [S in BlokSoort]: (p: Props<S>) => React.ReactNode } = {
           <li key={b.id} className="space-y-0.5">
             <p className="flex flex-wrap items-center gap-2">
               <Link href={b.werkgebied_id ? begripPad(b.werkgebied_id, b.id) : generiekPad(b.id)} className="focus-ring rounded font-medium text-lint underline underline-offset-2">{b.naam}</Link>
-              <StatusLabel toon={STATUS_TOON[b.status] ?? "neutraal"} klein>{b.status}</StatusLabel>
-              {b.gevalideerd && <StatusLabel toon="gevalideerd" klein data-gevalideerd>gevalideerd</StatusLabel>}
-              {b.herbeoordelen && <StatusLabel toon="geel" klein>herbeoordelen</StatusLabel>}
-              {b.generiek && <StatusLabel toon="lint" klein>Generiek</StatusLabel>}
+              <StandLabel klein stand={standUitAntwoord(b)} />
+              {b.generiek && <span className="text-xs text-muted">Generiek</span>}
             </p>
             {b.definitie && <p>{b.definitie}</p>}
             {b.generiek
@@ -113,8 +110,9 @@ const BLOKKEN: { [S in BlokSoort]: (p: Props<S>) => React.ReactNode } = {
               {r.werkgebied_id
                 ? <Link href={regelPad(r.werkgebied_id, r.id)} className="focus-ring rounded font-medium text-lint underline underline-offset-2">{r.naam || r.uitvoer || r.id}</Link>
                 : <span className="font-medium">{r.naam || r.uitvoer || r.id}</span>}
-              <StatusLabel toon={STATUS_TOON[r.status] ?? "neutraal"} klein>{r.status}</StatusLabel>
-              {r.open_punten > 0 && <StatusLabel toon="geel" klein>{r.open_punten} open {r.open_punten === 1 ? "punt" : "punten"}</StatusLabel>}
+              <StandLabel klein stand={standUitAntwoord(r)} />
+              {r.beleidsregel && <span className="text-xs text-muted">Beleidsregel</span>}
+              {r.open_punten > 0 && <span className="text-xs text-muted">{r.open_punten} open {r.open_punten === 1 ? "punt" : "punten"}</span>}
             </p>
             {r.vervangen_door && <p className="text-xs text-muted">Vervangen door {r.vervangen_door.naam || r.vervangen_door.id}</p>}
             {r.vervangt.length > 0 && <p className="text-xs text-muted">Vervangt {r.vervangt.map((v) => v.naam || v.id).join(", ")}</p>}

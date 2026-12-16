@@ -2297,7 +2297,8 @@ en werkgebied, geen aanhalingstekens om een begripsdefinitie, wettekst apart oph
   `q_begrippen` vraagt kandidaat-id's uit de NL-SBB-projectie (`urn:wa:graph:werkgebied:*`: `prefLabel`,
   `altLabel`, `definition`, `wa:status`), `Q_REGISTER` de projectiehash per werkgebied; daarna
   `POST /v1/begrippen/verifieer` (`agent/begrip_read.py`). Wat de api niet meer kent valt af, status en
-  werkgebied gelden zoals de api ze nu kent, en wijkt de hash van een werkgebied af van wat de api nu zou
+  werkgebied gelden zoals de api ze nu kent (de status is de ene status van de api, `agent/stand.py`, met `te_doen`
+  als reden; het filter `status` zet de tool voor de graaf om naar de opgeslagen status, plan-statussen), en wijkt de hash van een werkgebied af van wat de api nu zou
   projecteren, dan is het resultaat `partial`/`volledig: false`. Een haperende graaf of api is nooit een
   lege lijst (`begrens_begrippen_antwoord`). **Nul treffers is geen bewijs**: het resultaat draagt `geen_treffers` (wat
   er gezocht is, en hoeveel begrippen er wél liggen), en die zin vervangt het antwoord als de beurt verder niets las

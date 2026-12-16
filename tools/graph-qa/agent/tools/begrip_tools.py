@@ -213,7 +213,7 @@ def _rij(r: dict[str, Any]) -> dict[str, Any]:
 
 def _geen_treffers(zoekterm: str, statussen: list[str], graph, eerst: str) -> str:
     """De zin die het antwoord draagt bij nul treffers: wat er gezocht is, en wat er wél ligt (uit de graaf)."""
-    gezocht = " · ".join(x for x in (f"“{zoekterm}”" if zoekterm else "", ", ".join(statussen)) if x)
+    gezocht = " · ".join(x for x in (f"“{zoekterm}”" if zoekterm else "", ", ".join(stand.LABEL.get(s, s) for s in statussen)) if x)
     zin = f"Ik vond er geen met deze zoekopdracht ({gezocht or 'zonder filter'}). Dat zegt niet dat ze er niet zijn."
     try:
         aantal = len({r["c"] for r in parse_select(graph.sparql(q_begrippen("", [], eerst, MAX_KANDIDATEN)))})
@@ -224,7 +224,7 @@ def _geen_treffers(zoekterm: str, statussen: list[str], graph, eerst: str) -> st
 
 
 def zoek(args: dict[str, Any], graph, port) -> dict[str, Any]:
-    zoekterm, statussen = str(args.get("zoekterm") or ""), list(args.get("status") or [])
+    zoekterm, statussen = stand.zoekterm_als_status(str(args.get("zoekterm") or ""), list(args.get("status") or []), "begrip")
     wg, limit = str(args.get("werkgebied_id") or ""), int(args.get("limit") or 25)
     eerst = getattr(port, "werkgebied_id", "") or ""
     try:

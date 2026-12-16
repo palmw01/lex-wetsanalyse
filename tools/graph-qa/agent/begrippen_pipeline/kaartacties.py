@@ -591,7 +591,7 @@ def voorbeelden(llm: Any, model: str, manifest: Manifest, k: Kant, meting: dict[
 def promptversie(actie: str) -> str:
     """Wat een uitkomst reproduceerbaar maakt: systeemprompt, schema en de toetsen."""
     vast = {"scherper": (SYSTEEM_SCHERPER, schema_scherper([])), "betekenisverschil": (SYSTEEM_VERSCHIL, schema_verschil([])),
-            "voorbeelden": (SYSTEEM_VOORBEELDEN, schema_voorbeelden()),
+            "voorbeelden": (SYSTEEM_VOORBEELDEN, schema_voorbeelden(), feitentoets.VERSIE),
             "uitleg": (SYSTEEM_UITLEG, schema_uitleg([])),
             "toelichting": (SYSTEEM_TOELICHTING, schema_toelichting([]))}.get(actie)
     return _hash([VERSIE, toetsen.VERSIE, betekenis.VERSIE, *(vast or ("graaf",))])

@@ -87,10 +87,10 @@ def _opvolging(r: dict[str, Any]) -> dict[str, Any]:
 def zoek(args: dict[str, Any], port) -> dict[str, Any]:
     wg = str(args.get("werkgebied_id") or "") or (getattr(port, "werkgebied_id", "") or "")
     limit = int(args.get("limit") or 25)
-    statussen = list(args.get("status") or [])
+    zoekterm, statussen = stand.zoekterm_als_status(str(args.get("zoekterm") or ""), list(args.get("status") or []), "regel")
     # Gefilterd op de ene status van de api (`stand`), niet op de opgeslagen: "te doen" is ook een geaccordeerde regel
     # die opnieuw beoordeeld moet worden.
-    antwoord = port.zoek(str(args.get("zoekterm") or ""), [], wg)
+    antwoord = port.zoek(zoekterm, [], wg)
     if antwoord.get("status") != "ok":
         return {k: antwoord[k] for k in ("status", "volledig", "reden", "detail") if k in antwoord}
     rijen = [r for r in antwoord.get("resultaten") or [] if stand.past(r, statussen)]

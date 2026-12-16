@@ -81,3 +81,24 @@ describe("vastgelegde begrippen", () => {
     expect(screen.queryByText("concept")).toBeNull();
   });
 });
+
+describe("vastgelegde regels", () => {
+  const regel = (id: string, over: Record<string, unknown>) => ({
+    id, werkgebied_id: "wg1", werkgebied: "Termijnen", naam: `regel ${id}`, uitvoer: "", status: "geaccordeerd", soort: "",
+    gevallen: [], dragers: [], open_punten: 0, vervangen_door: null, vervangt: [], gelezen: false, ...over,
+  });
+
+  it("toont één status per regel; beleidsregel en open punten zijn tekst, geen tweede pil", () => {
+    render(h(Antwoord, { antwoord: antwoord([{ soort: "regels", door: "bron", items: [
+      regel("r1", { status: "te_doen", te_doen: "Accorderen: eerst 1 open punt besluiten.", open_punten: 1 }),
+      regel("r2", { beleidsregel: true, open_punten: 2 }),
+      regel("r3", { status: "concept" }),
+    ] }]) }));
+    expect(document.querySelectorAll("[data-stand]")).toHaveLength(3);
+    expect(document.querySelector('[data-stand="te_doen"]')?.getAttribute("title")).toBe("Accorderen: eerst 1 open punt besluiten.");
+    expect(screen.getByText("Beleidsregel")).toBeTruthy();
+    expect(screen.getByText("1 open punt")).toBeTruthy();
+    expect(screen.getByText("2 open punten")).toBeTruthy();
+    expect(screen.queryByText("concept")).toBeNull();
+  });
+});

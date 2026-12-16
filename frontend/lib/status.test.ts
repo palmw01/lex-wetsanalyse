@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { standUitAntwoord } from "./status";
 
 import {
   ALLE, STATUS, STATUSSEN_PER_SOORT, apiTellers, filterUitParam, parseStand, pastBijStatus, statusFilters, statusTellers,
@@ -60,5 +61,23 @@ describe("één status per object (lib/status.ts)", () => {
     expect(apiTellers(f, { per_status: { concept: 2 } })).toEqual({});
     expect(apiTellers(f, { per_stand: { te_doen: 3, afgewezen: 1 } }))
       .toEqual({ alle: 4, te_doen: 3, geaccordeerd: 0, gevalideerd: 0, afgewezen: 1, vervangen: 0 });
+  });
+});
+
+describe("standUitAntwoord", () => {
+  it("leest de ene status van een nieuw antwoord, met de reden alleen bij te doen", () => {
+    expect(standUitAntwoord({ status: "te_doen", te_doen: "Accorderen." })).toEqual({ status: "te_doen", reden: "Accorderen." });
+    expect(standUitAntwoord({ status: "te_doen" })).toEqual({ status: "te_doen", reden: "" });
+    expect(standUitAntwoord({ status: "vervangen", te_doen: "x" })).toEqual({ status: "vervangen", reden: "" });
+  });
+
+  it("vertaalt een ouder bericht met de opgeslagen status en losse vlaggen", () => {
+    expect(standUitAntwoord({ status: "concept" })).toEqual({ status: "te_doen", reden: "" });
+    expect(standUitAntwoord({ status: "geaccordeerd", herbeoordelen: true, gevalideerd: true }))
+      .toEqual({ status: "te_doen", reden: "Herbeoordelen." });
+    expect(standUitAntwoord({ status: "geaccordeerd", gevalideerd: true })).toEqual({ status: "gevalideerd", reden: "" });
+    expect(standUitAntwoord({ status: "geaccordeerd" })).toEqual({ status: "geaccordeerd", reden: "" });
+    expect(standUitAntwoord({ status: "geaccordeerd_als_beleidsregel" })).toEqual({ status: "geaccordeerd", reden: "" });
+    expect(standUitAntwoord({ status: "onbekend" })).toBeUndefined();
   });
 });

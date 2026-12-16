@@ -5,12 +5,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { BegripOverzichtKaart } from "@/components/begrippen/BegripOverzichtKaart";
 import { Button } from "@/components/ui/Button";
 import { Leeg } from "@/components/ui/Leeg";
-import { Sectie } from "@/components/ui/Lijst";
 import { Melding } from "@/components/ui/Melding";
 import { OverzichtBalk } from "@/components/ui/OverzichtBalk";
 import { OverzichtRaster, OverzichtSkelet } from "@/components/ui/Pagina";
 import { Uitklap } from "@/components/ui/Uitklap";
-import { BegripVoorstellen, VoorstelKaart, openTermen, useBegripVoorstellen } from "@/components/werkgebieden/BegripVoorstellen";
+import {
+  TwijfelKaart, VoorstelKaart, losseTwijfels, openTermen, rondeMelding, useBegripVoorstellen,
+} from "@/components/werkgebieden/BegripVoorstellen";
 import { GeneriekGebruiken } from "@/components/werkgebieden/GeneriekGebruiken";
 import { NogZonderBegrip } from "@/components/werkgebieden/NogZonderBegrip";
 import { foutTekst, haalHerbeoordelingen, lijstBegrippen, verwijderBegrip } from "@/lib/api";
@@ -30,8 +31,9 @@ const GEDULD_MS = 2500;
  *
  *  - **Begrippen**: de kaartjes van het begrippenoverzicht (`BegripOverzichtKaart` in `OverzichtRaster`), met dezelfde
  *    balk (`OverzichtBalk`). *Te doen* is een status: een voorstel van Lex (een term) en een begrip om te herbeoordelen
- *    zijn kaartjes met een geel label, vooraan, en de chip *Te doen* toont alleen die. Onder het raster de laatste ronde
- *    van Lex (twijfelvragen, beoordeelde termen, relaties).
+ *    zijn kaartjes met een geel label, vooraan, en de chip *Te doen* toont alleen die; een losse twijfelvraag van Lex
+ *    ook, en die beantwoord je op het kaartje. Over de ronde van Lex zegt het kader alleen iets als ze de voorstellen
+ *    onvolledig maakt (verouderd of mislukt), boven het raster; het verslag van de ronde staat naast het gesprek.
  *  - **Markeringen**: wat nog geen begrip heeft, per JAS-klasse (`NogZonderBegrip`); daar maak je een nieuw begrip.
  *
  *  Een kaartje opent de pagina van het begrip of de term; daar lees en besluit je. */
@@ -71,6 +73,7 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
   const begrippen = useMemo(() => lijst?.begrippen ?? [], [lijst]);
   const kaarten = useMemo(() => kaderBegrippen(begrippen, herbeoordeling, id, ""), [begrippen, herbeoordeling, id]);
   const termen = useMemo(() => openTermen(voorstellen.data), [voorstellen.data]);
+  const twijfels = useMemo(() => losseTwijfels(voorstellen.data), [voorstellen.data]);
 
   if (opMarkeringen) {
     return (
@@ -87,11 +90,14 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
   }
 
   const gereed = geduldOp || ((lijst !== null || fout !== null) && herbeoordelingKlaar && voorstellenKlaar);
-  const tellers = kaderTellers(kaarten.filter((k) => !k.begrip.regelbegrip), termen.length);
+  const tellers = kaderTellers(kaarten.filter((k) => !k.begrip.regelbegrip), termen.length + twijfels.length);
   const getoond = filterKader(kaarten, filter, zoek);
   const gewoon = getoond.filter((k) => !k.begrip.regelbegrip);
   const regelbegrippen = getoond.filter((k) => k.begrip.regelbegrip);
   const termKaarten = termen.filter((t) => voorstelZichtbaar(filter, t.naam, zoek));
+  const twijfelKaarten = twijfels.filter((v) => voorstelZichtbaar(filter, [v.van, v.naar].map((p) =>
+    voorstellen.data?.passages[p]?.tekst ?? "").join(" "), zoek));
+  const melding = rondeMelding(voorstellen);
   // Te doen vooraan: de voorstellen van Lex, dan de begrippen om te herbeoordelen, dan de rest.
   const volgorde = teDoenVooraan(gewoon, (k) => k.stand);
 
@@ -134,10 +140,12 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
       {herbeoordeling && !herbeoordeling.volledig && herbeoordeling.begrippen.length > 0 && (
         <p className="text-xs text-muted">Niet elke bron kon worden opgehaald; wat daar veranderde staat er niet bij.</p>
       )}
+      {voorstellen.fout && <Melding type="fout" compact>{voorstellen.fout}</Melding>}
+      {gereed && melding && <Melding type="waarschuwing" compact data-ronde-melding="">{melding}</Melding>}
 
       {!gereed || lijst === null ? (
         !fout && <OverzichtSkelet aantal={4} />
-      ) : termKaarten.length + volgorde.length === 0 ? (
+      ) : termKaarten.length + twijfelKaarten.length + volgorde.length === 0 ? (
         <Leeg kader>
           {begrippen.length || termen.length
             ? filter === "te_doen" ? "Niets te doen: alle voorstellen zijn beoordeeld." : "Geen begrippen bij deze keuze."
@@ -146,6 +154,7 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
       ) : (
         <OverzichtRaster data-testid="begrippenkader">
           {termKaarten.map((t) => <VoorstelKaart key={t.sleutel} id={id} t={t} />)}
+          {twijfelKaarten.map((v) => <TwijfelKaart key={v.kandidaat_id} id={id} vraag={v} stand={voorstellen} />)}
           {volgorde.map(kaart)}
         </OverzichtRaster>
       )}
@@ -158,11 +167,6 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
         </Uitklap>
       )}
 
-      <div hidden={!gereed}>
-        <Sectie titel="Laatste ronde van Lex" niveau={3}>
-          <BegripVoorstellen id={id} stand={voorstellen} metTermen={false} />
-        </Sectie>
-      </div>
       {gebruiken && <GeneriekGebruiken id={id} gebruikt={begrippen} onSluit={() => setGebruiken(false)} />}
     </div>
   );

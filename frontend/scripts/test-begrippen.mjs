@@ -250,8 +250,7 @@ try {
   assert.equal(gemaakt.body.rol, "duiding");
   await samen.waitFor({ state: "detached" });
   await nogZonder.locator("[data-term-rij='sokkel:belastingschuldige']").waitFor({ state: "detached" });
-  // Geen begrip (1): de reden, en Terughalen zet de markering weer bij de termen.
-  await nogZonder.locator("[data-geen-begrip] summary").click();
+  // Geen begrip: een open blok met de reden, en Terughalen zet de markering weer bij de termen.
   await nogZonder.getByText("Geen begrip: Alleen een voorzetsel.").waitFor();
   await nogZonder.getByRole("button", { name: "Haal “binnen” terug in behandeling" }).click();
   await nogZonder.locator("[data-term-rij='variabelen:binnen']").waitFor();

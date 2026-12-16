@@ -314,7 +314,9 @@ function KaartActies({ children }: { children: React.ReactNode }) {
  *  `app/uitlijning.test.ts` bewaakt dat een overzichtskaart geen eigen vorm heeft. */
 export function OverzichtKaart({ titel, href, stand, fase, sub, verwijder, children, ...data }: {
   titel: string;
-  href: string;
+  /** Wat *Openen* en de titel openen. Zonder `href` beslis je op het kaartje zelf (een twijfelvraag van Lex): dan is de
+   *  titel geen link en staat er geen *Openen*. */
+  href?: string;
   /** De ene status van het object (besluit gebruiker 16 dec 2026, `lib/status.ts`): het label rechtsboven, en bij *Te doen*
    *  de reden als gele regel onder de inhoud. Kenmerken (Generiek, Beleidsregel) horen in `sub`, niet hier. */
   stand?: Stand;
@@ -330,7 +332,8 @@ export function OverzichtKaart({ titel, href, stand, fase, sub, verwijder, child
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="truncate font-display text-sm font-semibold text-lint">
-            <Link href={href} title={titel} className="focus-ring rounded hover:underline">{titel}</Link>
+            {href ? <Link href={href} title={titel} className="focus-ring rounded hover:underline">{titel}</Link>
+              : <span title={titel}>{titel}</span>}
           </h3>
           {sub && <p className="text-xs text-muted">{sub}</p>}
         </div>
@@ -339,10 +342,12 @@ export function OverzichtKaart({ titel, href, stand, fase, sub, verwijder, child
       </div>
       {children}
       {stand?.reden && <p className="text-xs text-aandacht-geel-tekst" data-te-doen>{stand.reden}</p>}
-      <KaartActies>
-        <Link href={href} className={`focus-ring ${knopKlasse("secondary", "sm")}`}>Openen</Link>
-        {verwijder}
-      </KaartActies>
+      {(href || verwijder) && (
+        <KaartActies>
+          {href && <Link href={href} className={`focus-ring ${knopKlasse("secondary", "sm")}`}>Openen</Link>}
+          {verwijder}
+        </KaartActies>
+      )}
     </article>
   );
 }

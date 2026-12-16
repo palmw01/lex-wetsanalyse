@@ -15,7 +15,7 @@ import { akkoordGroep, beantwoordVraag, foutTekst, haalGroepen, haalLaatsteBegri
 import { hypotheseZin } from "@/lib/begripRelaties";
 import { losseVragen, termenVan, termOmvang, termTitel } from "@/lib/begripTermen";
 import { AANDACHT_LABEL, openVragen, passageTekst, samenAkkoord } from "@/lib/begripVoorstellen";
-import type { BegrippenRun, GroepenAntwoord } from "@/lib/types";
+import type { BegrippenRun, GroepenAntwoord, TwijfelVraag } from "@/lib/types";
 import { begripPad, termPad } from "@/lib/werkgebiedPaden";
 
 
@@ -29,8 +29,9 @@ const datum = momentKort;
  *  ronde, de voorstellen **per term** (spoor H4: de keten maakt één groep per term per bepaling, dus
  *  "tijdvak" stond er zeven keer) en de relaties. Beoordelen gebeurt op de pagina van een term
  *  (`BegripTermPagina`). Een voorstel is geen begrip, en geen besluit wijzigt een annotatie. */
-/** De voorstellen van de laatste ronde, met de ronde zelf. Eén keer geladen en gedeeld: het kader zet de open termen als
- *  kaartjes in zijn raster en toont de rest van de ronde eronder (`BegripVoorstellen` met `stand` en `metTermen={false}`). */
+/** De voorstellen van de laatste ronde, met de ronde zelf. Het kader zet de open termen en de losse twijfelvragen als
+ *  kaartjes in zijn raster (`VoorstelKaart`, `TwijfelKaart`) en meldt boven het raster als de ronde verouderd of mislukt
+ *  is (`rondeMelding`); het verslag van de ronde staat alleen naast het gesprek (`BegripVoorstellen`). */
 export function useBegripVoorstellen(id: string, opname?: GroepenAntwoord, onGeladen?: () => void) {
   const [data, setData] = useState<GroepenAntwoord | null>(opname ?? null);
   const [laatste, setLaatste] = useState<BegrippenRun | null>(null);
@@ -60,8 +61,7 @@ export function useBegripVoorstellen(id: string, opname?: GroepenAntwoord, onGel
 
 export type VoorstellenStand = ReturnType<typeof useBegripVoorstellen>;
 
-export function BegripVoorstellen({ id, runId, kop = "Voorstellen van Lex", sub, boven, opname, onGeladen, stand,
-  metTermen = true }: {
+export function BegripVoorstellen({ id, runId, kop = "Voorstellen van Lex", sub, boven, opname, onGeladen }: {
   id: string;
   /** De ronde waar een artefact in het gesprek naar wijst. De voorstellen zijn altijd die van de
    *  laatste ronde – daar wordt verder beoordeeld –, maar is dat een andere, dan zegt de strook dat. */
@@ -76,13 +76,8 @@ export function BegripVoorstellen({ id, runId, kop = "Voorstellen van Lex", sub,
   opname?: GroepenAntwoord;
   /** De voorstellen zijn er, of kwamen er niet: het kader wacht hierop met verschijnen. */
   onGeladen?: () => void;
-  /** Al geladen door de aanroeper (`useBegripVoorstellen`); dan laadt dit blok niets zelf. */
-  stand?: VoorstellenStand;
-  /** Zonder de open termen: die staan elders als kaartjes (het kader). */
-  metTermen?: boolean;
 }) {
-  const eigen = useBegripVoorstellen(id, stand ? (opname ?? EEN_LEGE_STAND) : opname, onGeladen);
-  const { data, laatste, fout, setFout, laad } = stand ?? eigen;
+  const { data, laatste, fout, setFout, laad } = useBegripVoorstellen(id, opname, onGeladen);
   const [bezig, setBezig] = useState(false);
   const router = useRouter();
 
@@ -122,13 +117,13 @@ export function BegripVoorstellen({ id, runId, kop = "Voorstellen van Lex", sub,
             </p>
           )}
 
-          {metTermen && (boven?.length || open.length > 0) ? (
+          {(boven?.length || open.length > 0) ? (
             <Groep kop={kop} telling={(boven?.length ?? 0) + open.length} sub={sub} label="Voorstellen van Lex per term">
               {boven}
               {open.map((t) => <TermRij key={t.sleutel} id={id} t={t} />)}
             </Groep>
           ) : null}
-          {metTermen && data?.run && open.length === 0 && termen.length > 0 && (
+          {data?.run && open.length === 0 && termen.length > 0 && (
             <p className="text-sm text-muted">Alle voorstellen van deze ronde zijn beoordeeld.</p>
           )}
           {data?.run && los.length > 0 && !opname && (
@@ -165,12 +160,57 @@ export function BegripVoorstellen({ id, runId, kop = "Voorstellen van Lex", sub,
 
 type Term = ReturnType<typeof termenVan>[number];
 
-/** Met een `stand` van buiten laadt het eigen exemplaar niets: het krijgt een opname, en die laadt nooit. */
-const EEN_LEGE_STAND: GroepenAntwoord = { run: null, groepen: [], passages: {} };
-
 /** De open termen van de laatste ronde, voor het raster van het kader. */
 export function openTermen(data: GroepenAntwoord | null): Term[] {
   return termenVan(data).filter((t) => t.open.length > 0);
+}
+
+/** De losse twijfelvragen van de laatste ronde (`losseVragen`), voor het raster van het kader. */
+export function losseTwijfels(data: GroepenAntwoord | null): TwijfelVraag[] {
+  return losseVragen(data, termenVan(data));
+}
+
+/** Wat het kader boven zijn raster meldt over de laatste ronde: alleen wat de voorstellen onvolledig maakt. */
+export function rondeMelding(stand: Pick<VoorstellenStand, "data" | "laatste">): string | null {
+  const run = stand.laatste ?? stand.data?.run ?? null;
+  if (!run) return null;
+  if (run.status === "mislukt") {
+    return `De laatste ronde van Lex mislukte${run.reden ? ` (${run.reden})` : ""}. Vraag Lex in het gesprek opnieuw om begrippen voor te stellen.`;
+  }
+  if (stand.laatste?.verouderd) {
+    return "De voorstellen van Lex zijn van een oudere stand van het werkgebied: er kwamen passages of bronnen bij. "
+      + "Vraag Lex in het gesprek opnieuw om begrippen voor te stellen om ze mee te nemen.";
+  }
+  return null;
+}
+
+/** Een losse twijfelvraag als kaartje in het raster van het kader: ze vraagt een beslissing van jou, dus de status is
+ *  *Te doen*. Ze hoort bij geen term en heeft dus geen pagina: je beslist op het kaartje (*Samen* of *Apart*). */
+export function TwijfelKaart({ id, vraag, stand }: { id: string; vraag: TwijfelVraag; stand: VoorstellenStand }) {
+  const [bezig, setBezig] = useState(false);
+  const router = useRouter();
+  const { data, laad, setFout } = stand;
+  if (!data?.run) return null;
+  const run = data.run;
+  async function voer(actie: () => Promise<unknown>) {
+    setBezig(true);
+    setFout(null);
+    try { await actie(); await laad(); } catch (e) { setFout(foutTekst(e)); } finally { setBezig(false); }
+  }
+  return (
+    <OverzichtKaart data-twijfel={vraag.kandidaat_id} titel="Eén begrip of twee?"
+      stand={teDoenStand("Twijfelvraag van Lex: beslis of deze passages bij hetzelfde begrip horen.")}
+      sub="Hoort bij geen voorstel">
+      <ul aria-label="Twijfelvraag">
+        <VraagRegel vraag={vraag} data={data} bezig={bezig}
+          onApart={() => void voer(() => beantwoordVraag(id, run.id, vraag.kandidaat_id, "apart"))}
+          onSamen={(naam) => void voer(async () => {
+            const uit = await akkoordGroep(id, samenAkkoord(vraag, data.groepen, data.passages, naam));
+            router.push(begripPad(id, uit.begrip.id));
+          })} />
+      </ul>
+    </OverzichtKaart>
+  );
 }
 
 /** Eén term met open voorstellen als kaartje in het raster van het kader (`OverzichtKaart`): het is te doen, dus de

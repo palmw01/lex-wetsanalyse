@@ -203,15 +203,15 @@ const naarTerm = async (t) => {
 try {
   // 1. Zonder voorstellen: de uitleg wijst naar het gesprek; geen Lex-knoppen op de pagina (F3e).
   await page.goto(kader);
-  await zie("Vraag Lex in het gesprek om begrippen voor te stellen.");
-  await zie("Een voorstel is een vraag aan jou, geen begrip.");
+  await page.getByText(/vraag Lex in het gesprek om begrippen voor te stellen/).waitFor();
   for (const naam of ["Stel begrippen voor", "Opnieuw voorstellen", /^Laat Lex meedenken/])
     assert.equal(await page.getByRole("button", { name: naam }).count(), 0, String(naam));
   // Lex stelde in het gesprek begrippen voor: per term één kaartje, de meeste passages eerst, en ze zijn Te doen.
   run = ronde();
   await page.reload();
   await termen().waitFor();
-  await zie("1 passage niet meegenomen");
+  // Het verslag van de ronde staat niet in het kader (16 dec 2026): alleen wat te doen is, als kaartje.
+  assert.equal(await page.getByText(/Laatste ronde van Lex|niet meegenomen|ter informatie/).count(), 0);
   await page.getByRole("group", { name: "Status" }).getByRole("button", { name: "Te doen (3)" }).waitFor();
   assert.deepEqual(await page.locator("[data-term]").evaluateAll((els) => els.map((e) => e.dataset.term)),
     ["aanslag", "belastingschuldige", "termijn"]);
@@ -231,8 +231,8 @@ try {
   // Geen reviewlijst, geen knoppen per voorstel.
   assert.equal(await page.locator("[data-review-item]").count(), 0);
   assert.equal(await termen().getByRole("button").count(), 0);
-  await page.getByText("Relaties (1)").click();
-  await zie("“de aansprakelijkgestelde” (Artikel 24 · Lid 1 – IW 1990) geldt als “de belastingschuldige”");
+  // De relaties van de ronde staan niet in het kader: een relatie beoordeel je op het begrip (16 dec 2026).
+  assert.equal(await page.getByText(/^Relaties \(/).count(), 0);
   await foto("kader-per-term");
 
   // 2. De term "aanslag": twee groepen op drie artikelen in één boom, alles aangevinkt.
@@ -302,15 +302,15 @@ try {
   await balk().getByText("1 passage gekozen").waitFor();
   assert.equal(groepen[0].besluit, "open");
 
-  // 7. Verouderd na een nieuwe annotatie: de strook zegt het.
+  // 7. Verouderd na een nieuwe annotatie: een melding boven het raster zegt het.
   verouderd = true;
   await page.goto(kader);
-  await zie("Gebaseerd op een oudere stand van het werkgebied");
+  await page.locator("[data-ronde-melding]").getByText(/van een oudere stand van het werkgebied/).waitFor();
 
   // 8. Een mislukte ronde van Lex is zichtbaar.
   run = ronde({ status: "mislukt", reden: "De begrippenketen liep vast." });
   await page.reload();
-  await zie("mislukt: De begrippenketen liep vast.");
+  await page.locator("[data-ronde-melding]").getByText("De laatste ronde van Lex mislukte (De begrippenketen liep vast.)", { exact: false }).waitFor();
 
   // 9. Smal scherm, ook op een termpagina.
   run = ronde();

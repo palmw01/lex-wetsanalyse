@@ -1,7 +1,7 @@
 // Wat nog zonder begrip is (plan begrippen-uit-markeringen, S2): de markeringen die nergens landen en niet in een
 // voorstel van Lex zitten, per term, en per blok in de volgorde van de methode. Eerst de sokkel (subjecten en objecten),
 // dan betrekkingen en feiten, dan variabelen, tijd en parameters, dan de regels; wat geen eigen begrip krijgt
-// (brondefinities, voorwaarden, operatoren) staat ingeklapt eronder. De voorstellen staan bij *Te doen*, de begrippen in
+// (brondefinities, voorwaarden, operatoren) staat eronder, in een eigen blok. De voorstellen staan bij *Te doen*, de begrippen in
 // de lijst: hier staat alleen wat daartussen valt. Zuiver, zodat vitest het zonder DOM toetst.
 
 import { jasVolgorde } from "./jas";
@@ -14,28 +14,26 @@ export interface Blok {
   id: BlokId;
   kop: string;
   uitleg: string;
-  /** Een blok zonder eigen begrip staat ingeklapt. */
-  ingeklapt: boolean;
   klassen: readonly string[];
 }
 
 /** De volgorde van de methode: eerst de sokkel, dan wat erop rust. */
 export const BLOKKEN: readonly Blok[] = [
-  { id: "sokkel", kop: "Subjecten en objecten", uitleg: "Wie en waarover: hier begin je.", ingeklapt: false,
+  { id: "sokkel", kop: "Subjecten en objecten", uitleg: "Wie en waarover: hier begin je.",
     klassen: ["Rechtssubject", "Rechtsobject"] },
   { id: "betrekkingen", kop: "Rechtsbetrekkingen en rechtsfeiten", uitleg: "Wat tussen de subjecten geldt, en wat het doet ontstaan of eindigen.",
-    ingeklapt: false, klassen: ["Rechtsbetrekking", "Rechtsfeit"] },
+    klassen: ["Rechtsbetrekking", "Rechtsfeit"] },
   { id: "variabelen", kop: "Variabelen, tijd en parameters", uitleg: "Een waarde of duur koppel je als waarde aan haar begrip.",
-    ingeklapt: false, klassen: ["Variabele en variabelewaarde", "Tijdsaanduiding", "Parameter en parameterwaarde", "Plaatsaanduiding"] },
+    klassen: ["Variabele en variabelewaarde", "Tijdsaanduiding", "Parameter en parameterwaarde", "Plaatsaanduiding"] },
   { id: "regels", kop: "Regels", uitleg: "Het begrip van een regel werk je uit bij de afleidingsregels.",
-    ingeklapt: false, klassen: ["Afleidingsregel", "Delegatiebevoegdheid en delegatie-invulling"] },
-  { id: "definities", kop: "Brondefinities", uitleg: "Een brondefinitie is de definitie van een begrip, geen eigen begrip.", ingeklapt: true,
+    klassen: ["Afleidingsregel", "Delegatiebevoegdheid en delegatie-invulling"] },
+  { id: "definities", kop: "Brondefinities", uitleg: "Een brondefinitie is de definitie van een begrip, geen eigen begrip.",
     klassen: ["Brondefinitie"] },
-  { id: "voorwaarden", kop: "Voorwaarden", uitleg: "Een voorwaarde krijgt een omschrijving bij haar drager.", ingeklapt: true,
+  { id: "voorwaarden", kop: "Voorwaarden", uitleg: "Een voorwaarde krijgt een omschrijving bij haar drager.",
     klassen: ["Voorwaarde"] },
-  { id: "operatoren", kop: "Operatoren", uitleg: "Een operator is een generiek begrip, of krijgt geen begrip.", ingeklapt: true,
+  { id: "operatoren", kop: "Operatoren", uitleg: "Een operator is een generiek begrip, of krijgt geen begrip.",
     klassen: ["Operator"] },
-  { id: "overig", kop: "Zonder klasse", uitleg: "Markeringen zonder bekende klasse.", ingeklapt: false, klassen: [] },
+  { id: "overig", kop: "Zonder klasse", uitleg: "Markeringen zonder bekende klasse.", klassen: [] },
 ];
 
 export function blokVan(klasse: string | undefined): BlokId {
@@ -114,7 +112,7 @@ export function samenGekozen(rijen: readonly TermRij[], gekozen: ReadonlySet<str
   return { naam: termen[0]?.naam ?? "", elementIds: ids };
 }
 
-/** *Geen begrip (n)*: de markeringen die bewust buiten behandeling staan, met hun reden, op tekst. */
+/** *Geen begrip*: de markeringen die bewust buiten behandeling staan, met hun reden, op tekst. */
 export function geenBegrip(d: Dekking | null): (DekkingElement & { buiten_behandeling: NonNullable<DekkingElement["buiten_behandeling"]> })[] {
   if (!d) return [];
   return d.elementen

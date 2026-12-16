@@ -110,7 +110,6 @@ const zie = (tekst, pg = page) => pg.getByText(tekst, { exact: false }).first().
 try {
   // --- De tab Begrippen: geen aanbod en geen knop; meedenken vraag je Lex in het gesprek ---
   await page.goto(`${base}/werkgebieden/wg1?tab=begrippen`);
-  await page.locator("[data-begripvoorstellen]").waitFor();
   await page.locator("[data-term]").first().waitFor();
   assert.equal(await page.locator("[data-meedenk-aanbod]").count(), 0);
   assert.equal(await page.getByRole("button", { name: /^Laat Lex meedenken/ }).count(), 0);
@@ -132,10 +131,11 @@ try {
 
   // --- Na het meedenken: de termen, en de vraag die open bleef los in het kader, met het advies van Lex ---
   await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen`);
-  await zie("Lex dacht mee");
+  await page.locator('[data-term="aanslagbiljet"]').waitFor();
   assert.deepEqual(await page.locator("[data-term]").evaluateAll((els) => els.map((e) => e.dataset.term)),
     ["aanslag", "aanslagbiljet"]);
-  await page.getByText("Losse twijfelvragen (1)").click();
+  // De vraag die bij geen term hoort, is een kaartje met Te doen; je beantwoordt haar op het kaartje.
+  await page.locator('[data-twijfel] [data-stand="te_doen"]').waitFor();
   await zie("Advies van Lex: verwant, maar een ander begrip");
   await zie("Lid 10 noemt alle termijnen.");
   assert.equal(await page.locator("[data-advies]").count(), 1);

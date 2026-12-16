@@ -10,7 +10,6 @@ import { BewerkVoet } from "@/components/ui/Bewerkbaar";
 import { Input, Select } from "@/components/ui/Field";
 import { KlasseLabel } from "@/components/ui/Lijst";
 import { Groep, GroepRij } from "@/components/ui/Pagina";
-import { Uitklap } from "@/components/ui/Uitklap";
 import {
   foutTekst, haalBegrip, haalDekking, haalGroepen, koppelElementen, maakBegrip, zetBuitenBehandeling, zetTerugInBehandeling,
 } from "@/lib/api";
@@ -24,7 +23,7 @@ import { isRevisieConflict } from "@/lib/werkgebied";
  *  begrippen in valt – de markeringen die nergens landen, per term en per blok in de volgorde van de methode. Bovenaan
  *  hoeveel er landt en hoeveel begrippen af zijn. Per term drie handelingen, één tegelijk: een begrip maken, koppelen aan
  *  een begrip (ook als waarde), of geen begrip met een reden. Vink je meer termen aan, dan maak je er *Samen één begrip*
- *  van; wat geen begrip kreeg, staat ingeklapt onder *Geen begrip (n)* met *Terughalen* (plan
+ *  van; wat geen begrip kreeg, staat onder *Geen begrip* met *Terughalen* (plan
  *  annotaties-en-begrippen-scheiden A4). Dit is de enige plek waar een begrip uit markeringen ontstaat. Wat Lex moet
  *  doen, vraag je in het gesprek.
  *
@@ -86,7 +85,7 @@ export function NogZonderBegrip({ id, begrippen, onGewijzigd }: {
       {gekozen.size > 1 && <SamenEenBegrip id={id} {...samenGekozen(termen, gekozen)} aantalTermen={gekozen.size}
         onWis={() => setGekozen(new Set())} onKlaar={klaar} />}
       {blokken.map(({ blok, rijen }) => {
-        const groep = (
+        return (
           <Groep key={blok.id} kop={blok.kop} telling={rijen.length} sub={blok.uitleg} label={blok.kop} data-blok={blok.id}>
             {rijen.map((r) => (
               <TermRijItem key={r.sleutel} id={id} rij={r} doelen={doelen} open={open === r.sleutel}
@@ -99,9 +98,6 @@ export function NogZonderBegrip({ id, begrippen, onGewijzigd }: {
             ))}
           </Groep>
         );
-        return blok.ingeklapt
-          ? <Uitklap key={blok.id} vorm="sectie" samenvatting={`${blok.kop} (${rijen.length})`}>{groep}</Uitklap>
-          : groep;
       })}
       {geen.length > 0 && <GeenBegrip id={id} elementen={geen} onKlaar={klaar} />}
     </section>
@@ -289,7 +285,7 @@ function SamenEenBegrip({ id, naam: voorstel, elementIds, aantalTermen, onWis, o
   );
 }
 
-/** *Geen begrip (n)*, ingeklapt: per markering de reden, en *Terughalen* zet haar weer bij *Nog zonder begrip*. */
+/** *Geen begrip*: per markering de reden, en *Terughalen* zet haar weer bij *Nog zonder begrip*. */
 function GeenBegrip({ id, elementen, onKlaar }: {
   id: string;
   elementen: ReturnType<typeof geenBegrip>;
@@ -311,8 +307,7 @@ function GeenBegrip({ id, elementen, onKlaar }: {
   }
 
   return (
-    <Uitklap vorm="sectie" samenvatting={`Geen begrip (${elementen.length})`} data-geen-begrip="">
-      <Groep kop="Geen begrip" telling={elementen.length} label="Markeringen zonder begrip"
+    <Groep kop="Geen begrip" data-geen-begrip="" telling={elementen.length} label="Markeringen zonder begrip"
         sub={fout ?? "Bewust buiten behandeling gezet, met een reden. Terughalen zet een markering weer bij de termen hierboven."}>
         {elementen.map((e) => (
           <GroepRij key={e.element_id} data-geen-begrip-rij={e.element_id} titel={`“${e.tekst}”`}
@@ -321,7 +316,6 @@ function GeenBegrip({ id, elementen, onKlaar }: {
             eind={<Button size="sm" variant="secondary" disabled={bezig !== null} onClick={() => void haalTerug(e.element_id)}
               aria-label={`Haal “${e.tekst}” terug in behandeling`}>Terughalen</Button>} />
         ))}
-      </Groep>
-    </Uitklap>
+    </Groep>
   );
 }

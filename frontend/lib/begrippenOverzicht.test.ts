@@ -14,7 +14,7 @@ describe("begrippenoverzicht", () => {
   it("schrijft dezelfde filters terug, met de api-namen voor werkgebied en mijn", () => {
     const f = { q: " termijn ", status: "geaccordeerd" as const, werkgebied: "wg-1", generiek: false, mijn: true };
     expect(paramsVan(f, "pagina").toString()).toBe("q=termijn&status=geaccordeerd&werkgebied=wg-1&mijn=1");
-    expect(paramsVan(f, "api").toString()).toBe("q=termijn&status=geaccordeerd&werkgebied_id=wg-1&mijn=true");
+    expect(paramsVan(f, "api").toString()).toBe("q=termijn&status=geaccordeerd&te_doen=false&werkgebied_id=wg-1&mijn=true");
     expect(paramsVan({ q: "", status: ALLE, werkgebied: "", generiek: false, mijn: false }, "api").toString()).toBe("");
     // Heen en terug: de URL geeft dezelfde filters.
     expect(filtersUitParams(paramsVan(f, "pagina"))).toEqual({ ...f, q: "termijn" });

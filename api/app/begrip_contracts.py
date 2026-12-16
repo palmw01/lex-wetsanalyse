@@ -448,8 +448,9 @@ class BegripZoekvraag(BaseModel):
     eerst: str | None = Field(default=None, max_length=64)
     # Alleen de generieke begrippen (ADR-006), of alleen die van een werkgebied.
     kader: Literal["generiek", "werkgebied"] | None = None
-    # Alleen wat te doen is (de chip *Te doen*): een geaccordeerd begrip om te herbeoordelen.
-    te_doen: bool = False
+    # Te doen (de chip *Te doen*): een geaccordeerd begrip om te herbeoordelen. `True` alleen die, `False` juist niet
+    # (een statuschip: te doen telt niet ook bij zijn status), `None` allebei.
+    te_doen: bool | None = None
 
 
 class BegripVerificatie(BaseModel):

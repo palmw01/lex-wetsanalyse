@@ -4,6 +4,10 @@
 // als standaard. Wat te doen is, beslist de soort (`lib/annotatieOverzicht.ts`, `lib/begripKader.ts`,
 // `lib/regelsOverzicht.ts`); hoe het heet en in welke volgorde het staat, staat alleen hier. Het kaartje draagt het
 // gele label en de gele regel met wát er te doen is (`OverzichtKaart teDoen`). Zuiver, zodat vitest het zonder DOM toetst.
+//
+// **Te doen sluit de statussen uit** (16 dec 2026, melding gebruiker: "een kaartje heeft één status"). Wat te doen is,
+// draagt alleen het label *Te doen* (geen *Geaccordeerd* of *Concept* ernaast) en telt alleen bij de chip *Te doen*;
+// een statuschip toont wat níet te doen is. Zo zijn de chips samen *Alle*. De gele regel zegt waarom het te doen is.
 
 export const ALLE = "alle" as const;
 export const TE_DOEN = "te_doen" as const;
@@ -24,10 +28,12 @@ export function filterUitParam<S extends string>(filters: readonly { waarde: TeD
   return filters.find((f) => f.waarde === param)?.waarde ?? ALLE;
 }
 
-/** Past een item bij een chip? `teDoen` zegt of er iets te doen is, `status` bij welke statuschip het hoort. */
+/** Past een item bij een chip? `teDoen` zegt of er iets te doen is, `status` bij welke statuschip het hoort. Wat te doen
+ *  is, past alleen bij *Alle* en *Te doen*: de chips sluiten elkaar uit. */
 export function pastBijFilter<S extends string>(filter: TeDoenFilter<S>, item: { teDoen: boolean; status: S | S[] }): boolean {
   if (filter === ALLE) return true;
   if (filter === TE_DOEN) return item.teDoen;
+  if (item.teDoen) return false;
   return Array.isArray(item.status) ? item.status.includes(filter) : item.status === filter;
 }
 
@@ -43,31 +49,33 @@ export function teDoenVooraan<T>(items: readonly T[], teDoen: (item: T) => boole
   return [...items.filter(teDoen), ...items.filter((i) => !teDoen(i))];
 }
 
-/** Wat een overzicht van de api (`GET /v1/begrippen`, `GET /v1/regels`) over de chips terugstuurt: de tellers per status
- *  en het aantal te doen, met dezelfde filters zonder het statusfilter (een oudere api stuurt ze niet). */
+/** Wat een overzicht van de api (`GET /v1/begrippen`, `GET /v1/regels`) over de chips terugstuurt, met dezelfde filters
+ *  zonder het statusfilter: `per_status` telt de status zelf (voor Lex), `per_chip` de chips, die elkaar uitsluiten (wat
+ *  te doen is telt alleen bij te doen). Een oudere api stuurt `per_chip` niet; dan staan er geen tellers. */
 export interface TeDoenTelling<S extends string> {
   per_status?: Partial<Record<S, number>>;
-  te_doen?: number;
+  per_chip?: Partial<Record<TeDoenFilter<S>, number>>;
 }
 
-/** De chip in de querystring: op de pagina als `status` (ook *Te doen*), naar de api *Te doen* als `te_doen=true`.
- *  *Alle* staat er niet in. */
+/** De chip in de querystring: op de pagina als `status` (ook *Te doen*); naar de api *Te doen* als `te_doen=true` en een
+ *  status met `te_doen=false`, want wat te doen is hoort niet ook bij zijn status. *Alle* staat er niet in. */
 export function zetFilterParam<S extends string>(p: URLSearchParams, filter: TeDoenFilter<S>, voor: "pagina" | "api") {
   if (filter === ALLE) return;
-  if (filter === TE_DOEN && voor === "api") p.set("te_doen", "true");
-  else p.set("status", filter);
+  if (voor === "pagina") p.set("status", filter);
+  else if (filter === TE_DOEN) p.set(TE_DOEN, "true");
+  else {
+    p.set("status", filter);
+    p.set(TE_DOEN, "false");
+  }
 }
 
-/** De tellers bij de chips uit het antwoord van de api: *Alle* is de som van de statussen. Een status zonder eigen chip
- *  (een concept van een regel, dat in *Te doen* opgaat) telt bij *Alle* mee. Zonder antwoord geen tellers. */
+/** De tellers bij de chips uit het antwoord van de api: elke chip telt zijn eigen deel, *Alle* is de som. Een status zonder
+ *  eigen chip telt bij *Alle* mee. Zonder `per_chip` geen tellers. */
 export function apiTellers<S extends string>(filters: readonly { waarde: TeDoenFilter<S> }[],
   telling: TeDoenTelling<S> | null | undefined): Partial<Record<TeDoenFilter<S>, number>> {
-  const per = telling?.per_status;
+  const per = telling?.per_chip;
   if (!per) return {};
-  const statussen = Object.values(per) as (number | undefined)[];
-  return Object.fromEntries(filters.map((f) => [f.waarde,
-    f.waarde === ALLE ? statussen.reduce<number>((a, b) => a + (b ?? 0), 0)
-      : f.waarde === TE_DOEN ? telling?.te_doen
-        : per[f.waarde as S] ?? 0]).filter(([, n]) => typeof n === "number")) as
+  const som = (Object.values(per) as (number | undefined)[]).reduce<number>((a, b) => a + (b ?? 0), 0);
+  return Object.fromEntries(filters.map((f) => [f.waarde, f.waarde === ALLE ? som : per[f.waarde] ?? 0])) as
     Partial<Record<TeDoenFilter<S>, number>>;
 }

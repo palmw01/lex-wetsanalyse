@@ -315,8 +315,8 @@ export function OverzichtKaart({ titel, href, status, teDoen, sub, verwijder, ch
   titel: string;
   href: string;
   status?: React.ReactNode;
-  /** Wat er aan dit object te doen is (16 dec 2026, `lib/teDoen.ts`): het gele label *Te doen* naast de status, en deze
-   *  zin als gele regel onder de inhoud. Leeg of weg: niets te doen. */
+  /** Wat er aan dit object te doen is (16 dec 2026, `lib/teDoen.ts`): het gele label *Te doen* in plaats van de status
+   *  (één status per kaartje), en deze zin als gele regel onder de inhoud die zegt waarom. Leeg of weg: niets te doen. */
   teDoen?: string;
   sub?: React.ReactNode;
   /** De `VerwijderKnop maat="sm"`, of niets. */
@@ -332,9 +332,8 @@ export function OverzichtKaart({ titel, href, status, teDoen, sub, verwijder, ch
           </h3>
           {sub && <p className="text-xs text-muted">{sub}</p>}
         </div>
-        {teDoen ? (
-          <span className="flex max-w-[50%] flex-wrap justify-end gap-1.5" data-kaart-labels>{status}<TeDoenLabel /></span>
-        ) : status}
+        {/* Eén status per kaartje: wat te doen is, draagt alleen *Te doen* (`lib/teDoen.ts`). */}
+        {teDoen ? <TeDoenLabel /> : status}
       </div>
       {children}
       {teDoen && <p className="text-xs text-aandacht-geel-tekst" data-te-doen>{teDoen}</p>}

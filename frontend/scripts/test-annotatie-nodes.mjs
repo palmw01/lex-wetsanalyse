@@ -422,14 +422,16 @@ try {
   // Eerst wat te beoordelen is, dan wat alleen nog afgerond moet worden.
   await page.locator("article").nth(0).locator("[data-te-doen]").getByText(/^Beoordelen: /).waitFor();
   const klaar = page.locator("article").nth(1);
-  await klaar.getByText("Klaar om af te ronden", { exact: true }).waitFor();
   await klaar.locator("[data-te-doen]").getByText("Afronden: alle markeringen zijn beoordeeld.").waitFor();
+  // Eén status per kaartje: alleen Te doen, niet ook Klaar om af te ronden of In behandeling.
+  assert.equal(await klaar.getByText("Klaar om af te ronden", { exact: true }).count(), 0);
   await foto("annotaties-te-doen-1280");
   // Een oude link naar een weergave komt op zijn opvolger uit.
   await page.goto(`${base}/annotaties?weergave=af-te-ronden`);
   await page.getByRole("button", { name: "Te doen (2)", pressed: true }).waitFor();
   await page.getByRole("button", { name: "Alle (2)" }).click();
-  await page.locator("article", { hasText: "art. 9 lid 2" }).getByText("In behandeling", { exact: true }).waitFor();
+  await page.locator("article", { hasText: "art. 9 lid 2" }).locator("[data-te-doen-label]").waitFor();
+  assert.equal(await page.locator("article", { hasText: "art. 9 lid 2" }).getByText("In behandeling", { exact: true }).count(), 0);
   await page.getByLabel("Zoeken in annotaties").fill("artikel 9 lid 3");
   await page.locator("article", { hasText: "art. 9 lid 3" }).waitFor();
   assert.equal(await page.locator("article").count(), 1);

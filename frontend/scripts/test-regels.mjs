@@ -143,10 +143,16 @@ await page.route("**/api/**", async (route) => {
     const per_status = {};
     for (const x of alle) per_status[x.status] = (per_status[x.status] ?? 0) + 1;
     // Te doen is elk concept (de api, `te_doen`).
-    const teDoen = url.searchParams.get("te_doen") === "true";
-    const resultaten = alle.filter((x) => (!status || x.status === status) && (!teDoen || x.status === "concept"));
-    return route.fulfill({ json: { resultaten, totaal: resultaten.length, per_status,
-      te_doen: alle.filter((x) => x.status === "concept").length } });
+    // te_doen: true alleen de concepten, false juist niet; per_chip sluit elkaar uit.
+    const teDoen = url.searchParams.get("te_doen");
+    const resultaten = alle.filter((x) => (!status || x.status === status)
+      && (teDoen === null || (x.status === "concept") === (teDoen === "true")));
+    const per_chip = {};
+    for (const x of alle) {
+      const chip = x.status === "concept" ? "te_doen" : x.status;
+      per_chip[chip] = (per_chip[chip] ?? 0) + 1;
+    }
+    return route.fulfill({ json: { resultaten, totaal: resultaten.length, per_status, per_chip } });
   }
   if (p === "/api/werkgebieden" && m === "GET") return route.fulfill({ json: { werkgebieden: [wg] } });
   if (p === "/api/werkgebieden/wg1") return route.fulfill({ json: wg });
@@ -251,6 +257,8 @@ try {
   await totDat(() => overzichtVragen.at(-1) === "?te_doen=true");
   assert.equal(overzichtVragen.at(-1), "?te_doen=true", "het filter gaat naar de api");
   assert.equal(await overzicht.locator("[data-te-doen-label]").count(), 3);
+  // Eén status per kaartje: een concept draagt alleen Te doen.
+  assert.doesNotMatch(await overzicht.locator("[data-regel-kaart=r4]").innerText(), /Concept/);
   if (process.env.SCREENSHOT_DIR) {
     await page.waitForTimeout(400); // de kleurovergang van de chips
     await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/afleidingsregels-te-doen-1280.png`, fullPage: true });

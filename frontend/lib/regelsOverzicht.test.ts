@@ -61,7 +61,7 @@ describe("regelsOverzicht", () => {
     expect(regelParamsVan(f, "api").toString()).toBe("q=termijn&te_doen=true&werkgebied_id=wg-1&mijn=true");
     expect(regelParamsVan(f, "pagina").toString()).toBe("q=termijn&status=te_doen&werkgebied=wg-1&mijn=1");
     const g = regelFiltersUitParams(new URLSearchParams("status=afgewezen"));
-    expect(regelParamsVan(g, "api").toString()).toBe("status=afgewezen");
+    expect(regelParamsVan(g, "api").toString()).toBe("status=afgewezen&te_doen=false");
     expect(regelFiltersUitParams(new URLSearchParams("status=onzin")).status).toBe("alle");
     expect(regelParamsVan(regelFiltersUitParams(new URLSearchParams("")), "api").toString()).toBe("");
   });

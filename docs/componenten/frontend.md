@@ -840,13 +840,17 @@ sidebar blijft staan.
   dezelfde volgorde, gemaakt met `teDoenFilters`: *Alle · Te doen · <de statussen van de soort>*, met *Alle* als
   standaard. Wat te doen is, beslist de soort: een annotatie in behandeling (markeringen te beoordelen, of alles
   beoordeeld en nog af te ronden), een voorstel van Lex of een begrip om te herbeoordelen, en elk concept van een
-  afleidingsregel (de chip *Concept* gaat daarin op). Op het kaartje staat het gele label `TeDoenLabel` naast de status,
-  en eronder één gele regel die zegt wát er te doen is ("Beoordelen: 2 markeringen staan nog open.", "Afronden: …",
-  "Herbeoordelen: …", "Accorderen: eerst 1 open punt besluiten."): beide komen van `OverzichtKaart teDoen`, geen kaart
-  tekent ze zelf. Geel is daarmee voor te doen: de status zelf (*In behandeling*, een regel in *Concept*) is neutraal.
-  In `/begrippen` en `/afleidingsregels` filtert en telt de api (`te_doen=true`, de teller `te_doen`; een begrip om te
-  herbeoordelen, elk concept van een regel): de chips zijn dezelfde (`BEGRIP_KEUZES`, `KETEN_KEUZES`), in de URL staat
-  `status=te_doen`, en `zetFilterParam`/`apiTellers` in `lib/teDoen.ts` vertalen de chip naar de api en de tellers terug.
+  afleidingsregel (de chip *Concept* gaat daarin op). **Te doen sluit de statussen uit** (melding gebruiker 16 dec 2026:
+  "een kaartje heeft één status"): wat te doen is, draagt alleen het gele label `TeDoenLabel` (geen *Geaccordeerd*,
+  *Concept* of *In behandeling* ernaast) en telt alleen bij de chip *Te doen*; een statuschip toont wat níet te doen is,
+  dus de chips samen zijn *Alle* (`pastBijFilter`). Onder de inhoud zegt één gele regel waarom het te doen is
+  ("Beoordelen: 2 markeringen staan nog open.", "Afronden: …", "Herbeoordelen: …", "Voorstel van Lex: …", "Accorderen:
+  eerst 1 open punt besluiten."): label en regel komen van `OverzichtKaart teDoen`, geen kaart tekent ze zelf. Geel is
+  daarmee voor te doen: de status zelf (*In behandeling*, een regel in *Concept*) is neutraal.
+  In `/begrippen` en `/afleidingsregels` filtert en telt de api (een begrip om te herbeoordelen, elk concept van een
+  regel): *Te doen* gaat als `te_doen=true`, een statuschip als `status=…&te_doen=false`, en de tellers komen uit
+  `per_chip`, dat elkaar uitsluit (`per_status` blijft de status zelf, voor Lex). De chips zijn dezelfde (`BEGRIP_KEUZES`,
+  `KETEN_KEUZES`), in de URL staat `status=te_doen`, en `zetFilterParam`/`apiTellers` in `lib/teDoen.ts` vertalen.
   Een oude link op `status=concept` van de regels opent *Te doen*.
 - **`/annotaties`** (`AnnotatiesClient`) heeft de weergaven *Alle* (per regeling), *Te doen* (eerst wat te beoordelen is,
   rood → geel → langst stil, dan wat alleen nog afgerond moet worden; `sorteerTeDoen`) en *Afgerond* (per regeling). De
@@ -1407,7 +1411,7 @@ bestaat los van de gesprekken.
 - **Begrippen over werkgebieden heen** (fase F4; api §*Begrippen lezen*): het sidebar-item *Begrippen*
   opent `/begrippen` (`BegrippenOverzichtClient` in `WerkgebiedSchil`, binnen een `Suspense` omdat de
   filters via `useSearchParams` in de URL staan). Een leesingang in de vorm van de andere overzichten
-  (`OverzichtBalk`): de chips *Alle · Te doen · <statussen>* met tellers (`per_status` en `te_doen` van de api), *Door mij bewerkt* (`mijn=1`
+  (`OverzichtBalk`): de chips *Alle · Te doen · <statussen>* met tellers (`per_chip` van de api), *Door mij bewerkt* (`mijn=1`
   in de URL, `mijn=true` naar de api), een compacte werkgebiedkeuze en zoeken (na 300 ms), en kaarten
   (`BegripOverzichtKaart`); `filtersUitParams`/`paramsVan` in `lib/begrippenOverzicht.ts` (de pagina heet
   het `werkgebied`, de api `werkgebied_id`; een oude URL met meer statussen leest als de eerste). Een rij noemt naam, status, werkgebied, alternatieve termen,

@@ -282,10 +282,11 @@ async def test_het_overzicht_over_werkgebieden_heen(client):
     assert (await client.get("/v1/regels", params={"q": "bestaat-niet"})).json()["totaal"] == 0
     # Het statusfilter laat de tellers staan.
     geen = (await client.get("/v1/regels", params={"status": "geaccordeerd", "werkgebied_id": wg["id"]})).json()
-    assert geen["totaal"] == 0 and geen["per_status"] == {"concept": 1} and geen["te_doen"] == 1
-    # Te doen (de chip *Te doen*): elk concept.
+    assert geen["totaal"] == 0 and geen["per_status"] == {"concept": 1} and geen["per_chip"] == {"te_doen": 1}
+    # Te doen (de chip *Te doen*): elk concept; het telt niet ook bij zijn status.
     te_doen = (await client.get("/v1/regels", params={"te_doen": "true", "werkgebied_id": wg["id"]})).json()
     assert [x["id"] for x in te_doen["resultaten"]] == [regel["id"]] and te_doen["resultaten"][0]["te_doen"]
+    assert (await client.get("/v1/regels", params={"te_doen": "false", "werkgebied_id": wg["id"]})).json()["totaal"] == 0
     assert (await client.get("/v1/regels", params={"werkgebied_id": "onbekend"})).json()["totaal"] == 0
     assert regel["id"] in [x["id"] for x in (await client.get("/v1/regels", params={"mijn": "true"})).json()["resultaten"]]
     assert (await client.get("/v1/regels", params={"status": "onzin"})).status_code == 422

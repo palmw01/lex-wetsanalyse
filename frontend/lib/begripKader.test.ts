@@ -48,8 +48,11 @@ describe("het begrippenkader als kaartjes", () => {
     expect(ids("alle", "de ontvanger")).toEqual(["ontvanger"]);
   });
 
-  it("telt de voorstellen van Lex mee bij Alle en Te doen, en alleen daar", () => {
-    expect(kaderTellers(kaarten, 3)).toEqual({ alle: 7, te_doen: 5, geaccordeerd: 3, concept: 1, vervangen: 0, gevalideerd: 1 });
+  it("telt de voorstellen van Lex mee bij Alle en Te doen, en alleen daar; te doen telt niet ook bij zijn status", () => {
+    const t = kaderTellers(kaarten, 3);
+    expect(t).toEqual({ alle: 7, te_doen: 5, geaccordeerd: 1, concept: 1, vervangen: 0, gevalideerd: 1 });
+    expect(t.te_doen + t.geaccordeerd + t.concept + t.vervangen).toBe(t.alle);
+    expect(filterKader(kaarten, "geaccordeerd", "").map((k) => k.begrip.id)).toEqual(["aanslag"]);
     expect(voorstelZichtbaar("te_doen", "Termijnbedrag", "")).toBe(true);
     expect(voorstelZichtbaar("geaccordeerd", "Termijnbedrag", "")).toBe(false);
     expect(voorstelZichtbaar("alle", "Termijnbedrag", "bedrag")).toBe(true);

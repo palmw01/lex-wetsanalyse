@@ -189,7 +189,8 @@ await page.route("**/api/**", async (route) => {
 const foto = (naam) => process.env.SCREENSHOT_DIR
   ? page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/${naam}.png`, fullPage: true }) : null;
 const zie = (tekst) => page.getByText(tekst, { exact: false }).first().waitFor();
-// De voorstellen per term zijn kaartjes in het raster van het kader (16 dec 2026), met de status *Voorstel van Lex*.
+// De voorstellen per term zijn kaartjes in het raster van het kader (16 dec 2026), met de status *Te doen* en de gele regel
+// *Voorstel van Lex: …*.
 const termen = () => page.getByTestId("begrippenkader");
 const laatsteBody = (pad) => requests.filter((r) => r.p.endsWith(pad) && r.m === "POST").at(-1)?.body;
 const balk = () => page.locator("[data-actiebalk]");
@@ -216,7 +217,7 @@ try {
     ["aanslag", "belastingschuldige", "termijn"]);
   // Te doen is het gele label van elk overzicht (`OverzichtKaart teDoen`), met de regel wat er te doen is.
   assert.equal(await page.locator("[data-term] [data-te-doen-label]").count(), 3);
-  await page.locator('[data-term="aanslag"] [data-te-doen]').getByText(/^Beoordelen: \d+ voorstel/).waitFor();
+  await page.locator('[data-term="aanslag"] [data-te-doen]').getByText(/^Voorstel van Lex: \d+ voorstel/).waitFor();
   await page.waitForTimeout(300);  // de overgang van de chips
   await foto("begrippenkader-te-doen-1280");
   // Labels duwen de titel nooit tot een letterkolom: ze gaan een regel omlaag.

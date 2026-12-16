@@ -54,12 +54,17 @@ await page.route("**/api/**", async (route) => {
     // Zoals de api: dezelfde filters, met de tellers per status zonder het statusfilter.
     const zonderStatus = BEGRIPPEN.filter((b) => (!q || b.naam.toLowerCase().includes(q) || b.definitie.toLowerCase().includes(q))
       && (!wg || b.werkgebied_id === wg) && (!mijn || b.id === "b2"));
-    const teDoen = url.searchParams.get("te_doen") === "true";
-    const res = zonderStatus.filter((b) => (!status.length || status.includes(b.status)) && (!teDoen || b.te_doen));
-    const per_status = {};
-    for (const b of zonderStatus) per_status[b.status] = (per_status[b.status] ?? 0) + 1;
-    return route.fulfill({ json: { resultaten: res, totaal: res.length, volgende_offset: null, per_status,
-      te_doen: zonderStatus.filter((b) => b.te_doen).length } });
+    // te_doen: true alleen wat te doen is, false juist niet (een statuschip); per_chip sluit elkaar uit.
+    const teDoen = url.searchParams.get("te_doen");
+    const res = zonderStatus.filter((b) => (!status.length || status.includes(b.status))
+      && (teDoen === null || !!b.te_doen === (teDoen === "true")));
+    const per_status = {}, per_chip = {};
+    for (const b of zonderStatus) {
+      per_status[b.status] = (per_status[b.status] ?? 0) + 1;
+      const chip = b.te_doen ? "te_doen" : b.status;
+      per_chip[chip] = (per_chip[chip] ?? 0) + 1;
+    }
+    return route.fulfill({ json: { resultaten: res, totaal: res.length, volgende_offset: null, per_status, per_chip } });
   }
   if (p === "/api/werkgebieden") return route.fulfill({ json: { werkgebieden: [
     { id: "wg1", naam: "Termijnen", analysevraag: "", afbakening: "", peildatum: null, status: "in_voorbereiding", revisie: 1,
@@ -82,7 +87,9 @@ try {
   assert.equal(await lijst.locator("article").count(), 3);
   assert.equal(await page.getByRole("link", { name: "Begrippen", exact: true }).getAttribute("aria-current"), "page");
   const termijn = lijst.locator("article", { hasText: "Termijn" }).first();
-  assert.match(await termijn.innerText(), /Geaccordeerd/);
+  // Termijn is te doen (herbeoordelen): het kaartje draagt alleen Te doen, niet ook Geaccordeerd.
+  assert.match(await termijn.innerText(), /Te doen/);
+  assert.doesNotMatch(await termijn.innerText(), /Geaccordeerd/);
   assert.match(await termijn.innerText(), /Termijnen · ook: tijdvak/);
   assert.match(await lijst.locator("article", { hasText: "Belastingschuldige" }).innerText(), /Vervangen door Belastingschuldige \(ruim\)/);
   // Geaccordeerd, maar een dragende passage veranderde: het overzicht zegt het.
@@ -92,7 +99,11 @@ try {
   // Te doen is één chip (lib/teDoen.ts): Alle · Te doen · de statussen, met de teller van de api; naar de api als
   // te_doen=true, in de URL als status=te_doen.
   const chips = await page.locator("[data-overzichtbalk] button").allInnerTexts();
-  assert.deepEqual(chips.slice(0, 5), ["Alle (3)", "Te doen (1)", "Geaccordeerd (1)", "Concept (1)", "Vervangen (1)"]);
+  // De chips sluiten elkaar uit: Termijn is te doen en telt niet ook bij Geaccordeerd.
+  assert.deepEqual(chips.slice(0, 5), ["Alle (3)", "Te doen (1)", "Geaccordeerd (0)", "Concept (1)", "Vervangen (1)"]);
+  // Eén status per kaartje: alleen Te doen, geen Geaccordeerd ernaast.
+  const termijnKaart = lijst.locator("article", { hasText: "Termijn" }).first();
+  assert.doesNotMatch(await termijnKaart.innerText(), /Geaccordeerd/);
   await page.getByRole("button", { name: /^Te doen/ }).click();
   await page.waitForURL(/status=te_doen/);
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="begrippen-overzicht"] article').length === 1);

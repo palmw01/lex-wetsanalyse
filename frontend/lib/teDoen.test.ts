@@ -19,18 +19,24 @@ describe("Te doen als één status", () => {
     expect(filterUitParam(keuzes, null)).toBe("alle");
   });
 
-  it("past een item bij Alle, bij Te doen als er iets te doen is, en bij zijn status (ook meer dan één)", () => {
+  it("past een item bij Alle, bij Te doen als er iets te doen is, en anders bij zijn status (ook meer dan één)", () => {
     const item = { teDoen: true, status: "open" as const };
     expect(pastBijFilter(ALLE, item)).toBe(true);
     expect(pastBijFilter(TE_DOEN, item)).toBe(true);
     expect(pastBijFilter(TE_DOEN, { ...item, teDoen: false })).toBe(false);
+    // De chips sluiten elkaar uit: wat te doen is, hoort niet ook bij zijn status.
+    expect(pastBijFilter<"open" | "dicht">("open", item)).toBe(false);
+    expect(pastBijFilter<"open" | "dicht">("open", { ...item, teDoen: false })).toBe(true);
     expect(pastBijFilter<"open" | "dicht">("dicht", item)).toBe(false);
     expect(pastBijFilter<"open" | "dicht">("dicht", { teDoen: false, status: ["open", "dicht"] })).toBe(true);
   });
 
-  it("telt per chip wat hij toont, en zet te doen vooraan", () => {
-    const items = [{ teDoen: true, status: "open" as const }, { teDoen: false, status: "dicht" as const }];
-    expect(teDoenTellers(keuzes, items, (f, i) => pastBijFilter(f, i))).toEqual({ alle: 2, te_doen: 1, open: 1, dicht: 1 });
+  it("telt per chip wat hij toont: de chips samen zijn Alle; en zet te doen vooraan", () => {
+    const items = [{ teDoen: true, status: "open" as const }, { teDoen: false, status: "dicht" as const },
+      { teDoen: false, status: "open" as const }];
+    const t = teDoenTellers(keuzes, items, (f, i) => pastBijFilter(f, i));
+    expect(t).toEqual({ alle: 3, te_doen: 1, open: 1, dicht: 1 });
+    expect(t.te_doen + t.open + t.dicht).toBe(t.alle);
     expect(teDoenVooraan([1, 2, 3, 4], (n) => n % 2 === 0)).toEqual([2, 4, 1, 3]);
   });
 
@@ -43,14 +49,16 @@ describe("Te doen als één status", () => {
     expect(qs(ALLE, "api")).toBe("");
     expect(qs(TE_DOEN, "api")).toBe("te_doen=true");
     expect(qs(TE_DOEN, "pagina")).toBe("status=te_doen");
-    expect(qs("open", "api")).toBe("status=open");
+    expect(qs("open", "api")).toBe("status=open&te_doen=false");
+    expect(qs("open", "pagina")).toBe("status=open");
   });
 
-  it("leest de tellers uit het antwoord van de api; Alle is de som, ook van een status zonder chip", () => {
+  it("leest de tellers per chip uit het antwoord van de api; Alle is de som, ook van een status zonder chip", () => {
     expect(apiTellers(keuzes, null)).toEqual({});
-    expect(apiTellers(keuzes, { per_status: { open: 2, dicht: 1, ander: 4 } as Record<string, number>, te_doen: 3 }))
-      .toEqual({ alle: 7, te_doen: 3, open: 2, dicht: 1 });
-    // Een oudere api zonder te_doen: geen teller op Te doen; een status zonder rijen telt 0.
-    expect(apiTellers(keuzes, { per_status: { open: 2 } })).toEqual({ alle: 2, open: 2, dicht: 0 });
+    // Een oudere api zonder per_chip: geen tellers (per_status telt de status zelf, met te doen dubbel).
+    expect(apiTellers(keuzes, { per_status: { open: 2 } })).toEqual({});
+    expect(apiTellers(keuzes, { per_chip: { te_doen: 3, open: 2, dicht: 1, ander: 4 } as Record<string, number> }))
+      .toEqual({ alle: 10, te_doen: 3, open: 2, dicht: 1 });
+    expect(apiTellers(keuzes, { per_chip: { open: 2 } })).toEqual({ alle: 2, te_doen: 0, open: 2, dicht: 0 });
   });
 });

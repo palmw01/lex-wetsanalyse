@@ -363,7 +363,9 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
   - **Te doen is één status** (16 dec 2026, `lib/teDoen.ts`; `app/teDoen.test.ts`): de chips van een overzicht met een
     werkvoorraad komen uit `teDoenFilters` (*Alle · Te doen · <statussen>*), en wat er aan een object te doen is, geeft een
     kaart aan `OverzichtKaart teDoen` (het gele `TeDoenLabel` en de gele regel). Geen eigen "Te doen"-chip, -label of -sleutel
-    buiten `lib/teDoen.ts`; geel op een kaartje is voor te doen, dus een status die op zich te doen betekent is neutraal;
+    buiten `lib/teDoen.ts`; geel op een kaartje is voor te doen, dus een status die op zich te doen betekent is neutraal.
+    **Een kaartje heeft één status**: wat te doen is, draagt alleen *Te doen* (geen statuslabel ernaast) en telt niet ook
+    bij een statuschip (`pastBijFilter`, en `te_doen=false`/`per_chip` bij de api), zodat de chips samen *Alle* zijn;
   - **de actierij van een overzichtskaart is `KaartActies`** (7 nov 2026): *Openen* (`knopKlasse("secondary", "sm")`)
     en `VerwijderKnop maat="sm"` als twee gelijke helften. `VerwijderKnop` deelt vorm en maat met `Button` (`knopVorm`):
     `xs` tussen de kleine gereedschappen van een paneelkop, `sm` op een kaart. `app/uitlijning.test.ts` bewaakt het;

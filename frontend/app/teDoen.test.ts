@@ -33,6 +33,17 @@ describe("Te doen is één status met één chip en één label", () => {
     expect(code("components/ui/Pagina.tsx")).toMatch(/teDoen && <p className="text-xs text-aandacht-geel-tekst" data-te-doen>/);
   });
 
+  it("een kaartje heeft één status: wat te doen is, draagt alleen Te doen, geen tweede statuslabel ernaast", () => {
+    // Melding gebruiker 16 dec 2026: "Geaccordeerd" én "Te doen" op één kaartje kan niet.
+    const kaart = code("components/ui/Pagina.tsx").match(/export function OverzichtKaart[\s\S]*?\n}\n/)?.[0] ?? "";
+    expect(kaart).toMatch(/\{teDoen \? <TeDoenLabel \/> : status\}/);
+    expect(kaart.match(/\{status\}/g) ?? []).toEqual([]);
+  });
+
+  it("de chips sluiten elkaar uit: een statuschip toont niets wat te doen is", () => {
+    expect(code("lib/teDoen.ts")).toMatch(/if \(filter === TE_DOEN\) return item\.teDoen;\s*if \(item\.teDoen\) return false;/);
+  });
+
   it.each([
     "components/annotaties/AnnotatieKaart.tsx", "components/begrippen/BegripOverzichtKaart.tsx",
     "components/regels/RegelOverzichtKaart.tsx", "components/werkgebieden/BegripVoorstellen.tsx",

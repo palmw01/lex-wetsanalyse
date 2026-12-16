@@ -140,7 +140,7 @@ def zoek(rijen: list[dict], vraag: BegripZoekvraag) -> list[dict]:
     for x in rijen:
         if status and x["status"] not in status:
             continue
-        if vraag.te_doen and not x["te_doen"]:
+        if vraag.te_doen is not None and x["te_doen"] != vraag.te_doen:
             continue
         # Een generiek begrip staat al alleen in de rijen als dit werkgebied het gebruikt.
         if vraag.werkgebied_id and x["werkgebied_id"] not in (vraag.werkgebied_id, None):
@@ -160,21 +160,32 @@ async def get_begrippen(q: str = Query("", max_length=200), status: list[BegripS
                         eerst: str | None = Query(None, max_length=64),
                         kader: Literal["generiek", "werkgebied"] | None = None,
                         limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
-                        mijn: bool = False, te_doen: bool = False, actor: str = Depends(actieve_userid)):
+                        mijn: bool = False, te_doen: bool | None = None, actor: str = Depends(actieve_userid)):
     vraag = BegripZoekvraag(q=q, status=status, werkgebied_id=werkgebied_id, eerst=eerst, kader=kader, te_doen=te_doen)
     async with db.get_engine().connect() as conn:
         rijen = await _rijen(conn, werkgebied_id=werkgebied_id, door=actor if mijn else None)
     gevonden = zoek(rijen, vraag)
-    # De tellers bij de statusknoppen en *Te doen*: dezelfde filters, zonder het statusfilter en zonder `te_doen` – zo
-    # klopt een teller met wat je krijgt als je op die knop drukt.
+    # De tellers: dezelfde filters, zonder het statusfilter en zonder `te_doen` – zo klopt een teller met wat je krijgt als
+    # je op die knop drukt. `per_status` telt de status zelf (Lex); `per_chip` de chips van de webapp, die elkaar
+    # uitsluiten: wat te doen is, telt alleen bij `te_doen` (`chips`).
+    ongefilterd = zoek(rijen, vraag.model_copy(update={"status": [], "te_doen": None}))
     per_status: dict[str, int] = {}
-    ongefilterd = zoek(rijen, vraag.model_copy(update={"status": [], "te_doen": False}))
     for x in ongefilterd:
         per_status[x["status"]] = per_status.get(x["status"], 0) + 1
     pagina = gevonden[offset:offset + limit]
     volgende = offset + limit if offset + limit < len(gevonden) else None
     return {"resultaten": pagina, "totaal": len(gevonden), "volgende_offset": volgende, "per_status": per_status,
-            "te_doen": sum(1 for x in ongefilterd if x["te_doen"])}
+            "per_chip": chips(ongefilterd)}
+
+
+def chips(rijen: list[dict]) -> dict[str, int]:
+    """De tellers bij de chips van een overzicht (16 dec 2026): een rij die te doen is telt bij `te_doen` en niet ook bij
+    zijn status, zodat de chips samen *Alle* zijn. Ook voor `GET /v1/regels`."""
+    uit: dict[str, int] = {}
+    for x in rijen:
+        sleutel = "te_doen" if x["te_doen"] else x["status"]
+        uit[sleutel] = uit.get(sleutel, 0) + 1
+    return uit
 
 
 @router.post("/verifieer")

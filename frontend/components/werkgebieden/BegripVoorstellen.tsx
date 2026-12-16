@@ -7,13 +7,13 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { Melding } from "@/components/ui/Melding";
-import { Groep, GroepRij, ObjectRij, ObjectRijen, OverzichtKaart } from "@/components/ui/Pagina";
+import { Groep, GroepRij, OverzichtKaart } from "@/components/ui/Pagina";
 import { VraagRegel } from "@/components/werkgebieden/BegripTerm";
 import { StatusLabel } from "@/components/ui/Lijst";
 import { akkoordGroep, beantwoordVraag, foutTekst, haalGroepen, haalLaatsteBegrippenRun } from "@/lib/api";
 import { hypotheseZin } from "@/lib/begripRelaties";
 import { losseVragen, termenVan, termOmvang, termTitel } from "@/lib/begripTermen";
-import { AANDACHT_LABEL, BESLUIT_LABEL, openVragen, passageTekst, samenAkkoord } from "@/lib/begripVoorstellen";
+import { AANDACHT_LABEL, openVragen, passageTekst, samenAkkoord } from "@/lib/begripVoorstellen";
 import type { BegrippenRun, GroepenAntwoord } from "@/lib/types";
 import { begripPad, termPad } from "@/lib/werkgebiedPaden";
 
@@ -87,7 +87,6 @@ export function BegripVoorstellen({ id, runId, kop = "Voorstellen van Lex", sub,
 
   const termen = termenVan(data);
   const open = termen.filter((t) => t.open.length > 0);
-  const besloten = termen.filter((t) => t.open.length === 0);
   const los = losseVragen(data, termen);
 
   async function voer(actie: () => Promise<unknown>) {
@@ -143,16 +142,6 @@ export function BegripVoorstellen({ id, runId, kop = "Voorstellen van Lex", sub,
                     })} />
                 ))}
               </ul>
-            </Uitklap>
-          )}
-          {besloten.length > 0 && (
-            <Uitklap vorm="sectie" samenvatting={<>Beoordeelde termen ({besloten.length})</>}>
-              <ObjectRijen label="Beoordeelde termen">
-                {besloten.map((t) => (
-                  <ObjectRij key={t.sleutel} href={termPad(id, t.sleutel)} titel={t.naam}
-                    sub={[...new Set(t.besloten.map((g) => BESLUIT_LABEL[g.besluit]))].join(", ")} />
-                ))}
-              </ObjectRijen>
             </Uitklap>
           )}
 

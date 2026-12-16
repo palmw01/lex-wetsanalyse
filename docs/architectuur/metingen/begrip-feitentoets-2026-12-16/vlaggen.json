@@ -1,0 +1,158 @@
+[
+ {
+  "begrip": "termijnbedrag",
+  "oordeel": "wel",
+  "voorbeeld": "Termijnbedrag: Martijn de Vries ontvangt een aanslag inkomstenbelasting 2024 en betaalt deze in maandelijkse termijnen; elke termijn bedraagt € 350.",
+  "feitentoets": "art. 9 lid 5 Iw lag niet voor Lex.",
+  "codes": [
+   "VERWIJZING_NIET_GELEZEN"
+  ],
+  "ankers": [
+   "urn:bwb:BWBR0024096:id:BWBR0024096%2FCirculaire.divisie9%2FCirculaire.divisie9.3",
+   "urn:bwb:BWBR0024096:id:BWBR0024096%2FCirculaire.divisie9%2FCirculaire.divisie9.3"
+  ]
+ },
+ {
+  "begrip": "termijnbedrag",
+  "oordeel": "niet",
+  "voorbeeld": "Termijnbedrag: Supermarkt Halim BV ontvangt een naheffingsaanslag omzetbelasting en betaalt het volledige bedrag van € 1.800 in één keer veertien dagen na dagtekening van het aanslagbiljet.",
+  "feitentoets": "art. 9 lid 1 lag niet voor Lex. art. 9 lid 5 Iw lag niet voor Lex.",
+  "codes": [
+   "VERWIJZING_NIET_GELEZEN"
+  ],
+  "ankers": [
+   "urn:bwb:BWBR0004770:artikel:9:lid:2",
+   "urn:bwb:BWBR0024096:id:BWBR0024096%2FCirculaire.divisie9%2FCirculaire.divisie9.3"
+  ]
+ },
+ {
+  "begrip": "termijnbedrag",
+  "oordeel": "wel",
+  "voorbeeld": "Termijnbedrag: Nadia Osman ontvangt een voorlopige teruggaaf inkomstenbelasting 2025 van € 600, die in maandelijkse termijnen van € 50 wordt uitbetaald.",
+  "feitentoets": "art. 9 lid 6 lag niet voor Lex.",
+  "codes": [
+   "VERWIJZING_NIET_GELEZEN"
+  ],
+  "ankers": [
+   "urn:bwb:BWBR0024096:id:BWBR0024096%2FCirculaire.divisie9%2FCirculaire.divisie9.3",
+   "urn:bwb:BWBR0024096:id:BWBR0024096%2FCirculaire.divisie9%2FCirculaire.divisie9.3",
+   "urn:bwb:BWBR0024096:id:BWBR0024096%2FCirculaire.divisie9%2FCirculaire.divisie9.3"
+  ]
+ },
+ {
+  "begrip": "betalingstermijn",
+  "oordeel": "niet",
+  "voorbeeld": "Termijn van een belastingaanslag (deelbetaling): Hendrika Mol ontvangt een belastingaanslag die op grond van art. 9 lid 5 Iw in twaalf maandelijkse termijnen mag worden voldaan; de eerste termijn vervalt één maand na dagtekening.",
+  "feitentoets": "art. 9 lid 5 Iw lag niet voor Lex. art. 9 lid 5 lag niet voor Lex. \"één maand\" staat niet in Artikel 24 · Lid 2 – Invorderingswet 1990, wel in 9.5 – Leidraad Invordering 2008, Artikel 9 · Lid 2 – Invorderingswet 1990.",
+  "codes": [
+   "VERWIJZING_NIET_GELEZEN",
+   "TERMIJN_ANDERE_BEPALING"
+  ],
+  "ankers": [
+   "urn:bwb:BWBR0004770:artikel:24:lid:2"
+  ]
+ },
+ {
+  "begrip": "kalendermaand",
+  "oordeel": "niet",
+  "voorbeeld": "Kalendermaand: Voor de berekening van een betalingstermijn gaat ontvanger Dijkstra uit van een periode van dertig aaneengesloten dagen, ingaand op 10 maart 2025 en eindigend op 8 april 2025. Die periode heeft geen naam in de gregoriaanse kalender.",
+  "feitentoets": "\"dertig dagen\" staat niet in 9.5 – Leidraad Invordering 2008 en ook niet in de andere gelezen bepalingen.",
+  "codes": [
+   "TERMIJN_NIET_IN_BRON"
+  ],
+  "ankers": [
+   "urn:bwb:BWBR0024096:id:BWBR0024096%2FCirculaire.divisie9%2FCirculaire.divisie9.5"
+  ]
+ },
+ {
+  "begrip": "aanslag",
+  "oordeel": "wel",
+  "voorbeeld": "Aanslag: De inspecteur stelt voor belastingplichtige Martijn de Vries over het jaar 2024 de verschuldigde inkomstenbelasting vast op € 4.800 door middel van een aanslagbiljet. Dit is de eerste definitieve vaststelling van zijn belastingschuld over dat jaar.",
+  "feitentoets": "art. 11 lid 1 AWR lag niet voor Lex.",
+  "codes": [
+   "VERWIJZING_NIET_GELEZEN"
+  ],
+  "ankers": [
+   "urn:bwb:BWBR0002320:artikel:13:lid:1",
+   "urn:bwb:BWBR0002320:artikel:15"
+  ]
+ },
+ {
+  "begrip": "belastingschuld",
+  "oordeel": "niet",
+  "voorbeeld": "Belastingschuld: Aan Koen Versteeg wordt bij aanslag een bestuurlijke boete van € 500 opgelegd wegens het te laat indienen van zijn aangifte inkomstenbelasting 2024. De inspecteur stelt deze boete vast in dezelfde beschikking als de belastingaanslag.",
+  "feitentoets": "art. 2 lid 2 Invorderingswet lag niet voor Lex.",
+  "codes": [
+   "VERWIJZING_NIET_GELEZEN"
+  ],
+  "ankers": [
+   "urn:bwb:BWBR0004770:artikel:9:lid:3"
+  ]
+ },
+ {
+  "begrip": "belastingschuld",
+  "oordeel": "niet",
+  "voorbeeld": "Belastingschuld: Marjolein Huisman ontvangt een beschikking belastingrente van € 220 die de inspecteur gelijktijdig met haar definitieve aanslag inkomstenbelasting 2023 vaststelt. Zij vraagt zich af of ook deze belastingrente een belastingschuld vormt.",
+  "feitentoets": "art. 2 lid 2 Invorderingswet lag niet voor Lex.",
+  "codes": [
+   "VERWIJZING_NIET_GELEZEN"
+  ],
+  "ankers": [
+   "urn:bwb:BWBR0004770:artikel:9:lid:3"
+  ]
+ },
+ {
+  "begrip": "ontvanger",
+  "oordeel": "onzeker",
+  "voorbeeld": "Ontvanger: NV Gamma ontvangt een brief van de Belastingdienst ondertekend door 'de ontvanger' als bedoeld in artikel 54, onderdeel g, Mijnbouwwet in een zaak over winstaandelen; NV Gamma wil weten of die functionaris dezelfde is als de ontvanger van artikel 2, eerste lid, onderdeel i, Invorderingswet 1990.",
+  "feitentoets": "art. 54 Mijnbouwwet lag niet voor Lex.",
+  "codes": [
+   "VERWIJZING_NIET_GELEZEN"
+  ],
+  "ankers": [
+   "urn:bwb:BWBR0002320:artikel:2:lid:3:o:b",
+   "urn:bwb:BWBR0004770:artikel:24:lid:1",
+   "urn:bwb:BWBR0004770:artikel:24:lid:1:o:a"
+  ]
+ },
+ {
+  "begrip": "aantal termijnen",
+  "oordeel": "wel",
+  "voorbeeld": "Aantal termijnen: Piet Janssen ontvangt een voorlopige aanslag inkomstenbelasting 2026 met dagtekening 1 oktober 2026. Op grond van art. 9 lid 5 Invorderingswet 1990 zijn er na oktober nog 2 maanden van 2026 over, zodat de aanslag invorderbaar is in 2 gelijke termijnen van elk de helft van het te betalen bedrag.",
+  "feitentoets": "\"twee maanden\" staat niet in Artikel 9 · Lid 5 – Invorderingswet 1990 en ook niet in de andere gelezen bepalingen.",
+  "codes": [
+   "TERMIJN_NIET_IN_BRON"
+  ],
+  "ankers": [
+   "urn:bwb:BWBR0004770:artikel:9:lid:5",
+   "urn:bwb:BWBR0004770:artikel:9:lid:5",
+   "urn:bwb:BWBR0004770:artikel:9:lid:5"
+  ]
+ },
+ {
+  "begrip": "aantal termijnen",
+  "oordeel": "niet",
+  "voorbeeld": "Aantal termijnen: BV Noorderzon ontvangt een voorlopige aanslag vennootschapsbelasting 2026 met dagtekening december 2026. Toepassing van art. 9 lid 5 Invorderingswet 1990 leidt tot niet meer dan één termijn, zodat art. 9 lid 1 van toepassing is en de aanslag in één keer invorderbaar is.",
+  "feitentoets": "art. 9 lid 1 lag niet voor Lex.",
+  "codes": [
+   "VERWIJZING_NIET_GELEZEN"
+  ],
+  "ankers": [
+   "urn:bwb:BWBR0004770:artikel:9:lid:5",
+   "urn:bwb:BWBR0004770:artikel:9:lid:5"
+  ]
+ },
+ {
+  "begrip": "aantal termijnen",
+  "oordeel": "wel",
+  "voorbeeld": "Aantal termijnen: Sofie Hermans ontvangt een voorlopige aanslag inkomstenbelasting 2026 met dagtekening maart 2026, die een uit te betalen bedrag behelst. Op grond van art. 9 lid 6 Invorderingswet 1990 zijn er met inbegrip van maart nog 10 maanden van 2026 over, zodat de aanslag invorderbaar is in 10 gelijke termijnen.",
+  "feitentoets": "\"tien maanden\" staat niet in Artikel 9 · Lid 6 – Invorderingswet 1990 en ook niet in de andere gelezen bepalingen.",
+  "codes": [
+   "TERMIJN_NIET_IN_BRON"
+  ],
+  "ankers": [
+   "urn:bwb:BWBR0004770:artikel:9:lid:6",
+   "urn:bwb:BWBR0004770:artikel:9:lid:6"
+  ]
+ }
+]

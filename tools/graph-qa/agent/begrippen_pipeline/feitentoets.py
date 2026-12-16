@@ -20,6 +20,9 @@ from bronmodel.wetsverwijzingen import Namen
 
 from .model import Bron
 
+#: Telt mee in de promptversie van de voorbeelden: de toets bepaalt de uitkomst mee. 2: artikel en lid uit de IRI.
+VERSIE = "2"
+
 _TELWOORD = {"een": 1, "één": 1, "twee": 2, "drie": 3, "vier": 4, "vijf": 5, "zes": 6, "zeven": 7, "acht": 8,
              "negen": 9, "tien": 10, "elf": 11, "twaalf": 12, "dertien": 13, "veertien": 14, "vijftien": 15,
              "zestien": 16, "achttien": 18, "twintig": 20, "dertig": 30, "veertig": 40, "vijftig": 50, "zestig": 60,

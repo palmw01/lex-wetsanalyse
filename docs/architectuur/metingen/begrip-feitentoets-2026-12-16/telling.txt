@@ -1,0 +1,21 @@
+# ronde 1 (#2308, labelparser)
+voorbeelden: 41
+met_fragment: 41
+met_feitencode: 31
+TERMIJN_NIET_IN_BRON: 1
+TERMIJN_ANDERE_BEPALING: 0
+TERMIJN_ZONDER_BRON: 0
+VERWIJZING_NIET_GELEZEN: 31
+met_termijn_in_tekst: 7
+termijn_letterlijk_in_anker: 4
+
+# ronde 2 (#2310, IRI)
+voorbeelden: 42
+met_fragment: 42
+met_feitencode: 12
+TERMIJN_NIET_IN_BRON: 3
+TERMIJN_ANDERE_BEPALING: 1
+TERMIJN_ZONDER_BRON: 0
+VERWIJZING_NIET_GELEZEN: 9
+met_termijn_in_tekst: 8
+termijn_letterlijk_in_anker: 5

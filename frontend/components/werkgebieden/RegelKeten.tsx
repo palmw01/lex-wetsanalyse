@@ -2,19 +2,19 @@
 
 import { Leeg } from "@/components/ui/Leeg";
 import { LaadStand } from "@/components/ui/LaadStand";
-import { Sectie, StatusLabel } from "@/components/ui/Lijst";
+import { Sectie, StandLabel, StatusLabel } from "@/components/ui/Lijst";
 import { Melding } from "@/components/ui/Melding";
 import { Kaart, ObjectRij, ObjectRijen, OverzichtRaster } from "@/components/ui/Pagina";
 import { RegelOverzichtKaart } from "@/components/regels/RegelOverzichtKaart";
 import { foutTekst, verwijderRegel } from "@/lib/api";
 import { KETEN_KEUZES, overzichtRijVan, regelPast, type KetenFilter } from "@/lib/regelsOverzicht";
 import { OverzichtBalk } from "@/components/ui/OverzichtBalk";
-import { ALLE, TE_DOEN, teDoenTellers } from "@/lib/teDoen";
+import { ALLE, parseStand, statusTellers } from "@/lib/status";
 import { metSpoor } from "@/lib/uiSpoor";
 import { useState } from "react";
 import { aantal } from "@/lib/aantal";
 import {
-  REGEL_SOORT_LABEL, REGEL_STATUS_LABEL, REGEL_STATUS_TOON, buren, inKetenVolgorde,
+  REGEL_SOORT_LABEL, buren, inKetenVolgorde,
   type Regel, type RegelKeten as Keten,
 } from "@/lib/regels";
 import { useRegelKeten } from "@/lib/useRegel";
@@ -38,10 +38,10 @@ export function RegelKeten({ werkgebiedId, onOpen, opname }: {
   const alsKaarten = !onOpen && !opname;
   if (!regels) return <LaadStand wat="De afleidingsregels" fout={fout} onOpnieuw={laad} skelet={alsKaarten ? "kaart" : "rijen"} />;
 
-  // Op de pagina dezelfde balk als elk overzicht (`lib/teDoen.ts`): *Alle · Te doen · …* en zoeken. In het smalle paneel
+  // Op de pagina dezelfde balk als elk overzicht (`lib/status.ts`): *Alle · Te doen · …* en zoeken. In het smalle paneel
   // naast het gesprek staat de hele keten, zonder balk.
   const getoond = alsKaarten ? regels.filter((r) => regelPast(r, filter, term)) : regels;
-  const tellers = teDoenTellers(KETEN_KEUZES, regels, (f, r) => regelPast(r, f, ""));
+  const tellers = statusTellers(KETEN_KEUZES, regels, (r) => parseStand(r.stand));
   const gefilterd = alsKaarten && (filter !== ALLE || term.trim() !== "");
   const actief = getoond.filter((r) => r.status !== "afgewezen" && r.status !== "vervangen");
   const weg = getoond.filter((r) => !actief.includes(r));
@@ -69,7 +69,8 @@ export function RegelKeten({ werkgebiedId, onOpen, opname }: {
       r.inhoud.brontype === "beleid" ? "beleidsregel" : "",
       r.vervangen_door ? `vervangen door ${regels.find((x) => x.id === r.vervangen_door)?.naam || r.vervangen_door}` : "",
     ].filter(Boolean).join(" · ");
-    const status = <StatusLabel toon={REGEL_STATUS_TOON[r.status]}>{REGEL_STATUS_LABEL[r.status]}</StatusLabel>;
+    const stand = parseStand(r.stand);
+    const status = stand && <StandLabel stand={stand} />;
     return (
       <ObjectRij key={r.id} data-regel-rij={r.id} href={regelPad(werkgebiedId, r.id)} onKies={onOpen && (() => onOpen(r))}
         voor={i !== undefined ? i + 1 : undefined} titel={r.naam || r.uitvoer} sub={sub} status={status} />
@@ -102,7 +103,7 @@ export function RegelKeten({ werkgebiedId, onOpen, opname }: {
             ? <OverzichtRaster data-regel-kaarten>{inKetenVolgorde(actief, keten).map((r, i) => kaart(r, i))}</OverzichtRaster>
             : <ObjectRijen label="Afleidingsregels">{inKetenVolgorde(actief, keten).map((r, i) => rij(r, i))}</ObjectRijen>
           : <Leeg kader>{gefilterd
-            ? filter === TE_DOEN && !term.trim() ? "Niets te doen: elke regel is beoordeeld." : "Geen afleidingsregels bij deze keuze."
+            ? filter === "te_doen" && !term.trim() ? "Niets te doen: elke regel is beoordeeld." : "Geen afleidingsregels bij deze keuze."
             : "Nog geen afleidingsregels. Vraag Lex in het gesprek om ze op te stellen."}</Leeg>}
       </Blok>
       {keten && keten.basisgegevens.length > 0 && (

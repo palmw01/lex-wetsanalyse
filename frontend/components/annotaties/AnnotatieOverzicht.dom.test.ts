@@ -31,7 +31,8 @@ import { AnnotatiesClient } from "./AnnotatiesClient";
 const doc = (extra: Partial<DocumentSamenvatting> = {}): DocumentSamenvatting => ({
   bron_iri: "urn:bwb:BWBR0004770/art9/lid2", snapshot_id: "s", slug: "l2", bwbId: "BWBR0004770", artikel: "9", lid: "2",
   citeertitel: "Invorderingswet 1990", werkgebied: "", status: "in_review", aantal_elementen: 2, te_beoordelen: 1,
-  per_aandacht: {}, per_klasse: { Rechtssubject: 2 }, laatste_model: "", ...extra } as DocumentSamenvatting);
+  per_aandacht: {}, per_klasse: { Rechtssubject: 2 }, laatste_model: "",
+  stand: { status: "te_doen", reden: "Beoordelen: 1 markering staat nog open." }, ...extra } as DocumentSamenvatting);
 const WG: WerkgebiedLagen = { werkgebied_id: "wg", naam: "Invordering", lagen: [doc({ rol: "context" } as Partial<DocumentSamenvatting>)],
   totaal: 1, volledig: false, open_punten: ["Regeling X was niet te lezen."],
   eenheden: [

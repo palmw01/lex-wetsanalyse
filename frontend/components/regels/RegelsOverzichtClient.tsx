@@ -16,7 +16,7 @@ import {
   KETEN_KEUZES, regelFiltersUitParams, regelParamsVan,
   type KetenFilter, type RegelFilters, type RegelOverzichtRij, type RegelsOverzicht,
 } from "@/lib/regelsOverzicht";
-import { ALLE, TE_DOEN, apiTellers } from "@/lib/teDoen";
+import { ALLE, apiTellers } from "@/lib/status";
 import type { WerkgebiedSamenvatting } from "@/lib/types";
 import { metSpoor } from "@/lib/uiSpoor";
 
@@ -117,7 +117,7 @@ export function RegelsOverzichtClient() {
         <OverzichtSkelet />
       ) : data.resultaten.length === 0 ? (
         <Leeg kader>
-          {filters.status === TE_DOEN && !filters.q
+          {filters.status === "te_doen" && !filters.q
             ? "Niets te doen: elke regel is beoordeeld."
             : filters.q || filters.status !== ALLE || filters.werkgebied || filters.mijn
             ? "Geen afleidingsregels bij deze filters."

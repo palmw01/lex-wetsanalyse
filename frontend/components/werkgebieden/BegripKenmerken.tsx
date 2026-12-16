@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { Field, Input, Select } from "@/components/ui/Field";
 import { IcoonBevestig } from "@/components/ui/IcoonBevestig";
 import { LeegWaarde } from "@/components/ui/Leeg";
-import { Lijst, LijstRij, Regel, Regels, StatusLabel, Voorstel } from "@/components/ui/Lijst";
+import { Lijst, LijstRij, Regel, Regels, Voorstel } from "@/components/ui/Lijst";
 import { BegripBlok, type BegripWeergaveVorm } from "@/components/werkgebieden/BegripBlok";
 import {
   geldigheidZin, gevalideerdZin, interpretatiebronUit, interpretatiebronZin, INTERPRETATIE_SOORT_LABEL, kanValiderenZin,
@@ -25,11 +25,6 @@ import type { BegripStand } from "@/lib/useBegrip";
 import {
   INTERPRETATIE_SOORTEN, WAARDE_SOORTEN, type Begrip, type BegripInhoud, type Interpretatiebron, type ValidatieWaarmee,
 } from "@/lib/types";
-
-/** Het label *gevalideerd* (G6, K1): een stempel op een geaccordeerd begrip, met een eigen toon. */
-export function GevalideerdLabel() {
-  return <StatusLabel toon="gevalideerd" data-gevalideerd uitleg="Het begrip is na accorderen gevalideerd met een naspeling of een review.">Gevalideerd</StatusLabel>;
-}
 
 export function KenmerkenBlok({ stand, begrip, weergave, bewerkbaar, onOnbewaard, vanLex }: {
   stand: BegripStand;

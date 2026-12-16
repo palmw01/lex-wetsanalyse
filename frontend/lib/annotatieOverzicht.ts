@@ -8,19 +8,13 @@ import { aantal } from "./aantal";
 import type { DocumentSamenvatting, WerkgebiedEenheid } from "./types";
 import { bepalingKort } from "./herkomst";
 
-import { ALLE, TE_DOEN, filterUitParam, teDoenFilters, type TeDoenFilter } from "./teDoen";
+import { ALLE, filterUitParam, parseStand, pastBijStatus, statusFilters, type StatusFilter } from "./status";
 
-/** De statussen van een annotatie naast *Alle* en *Te doen* (`lib/teDoen.ts`): *Afgerond*, en in een werkgebied
- *  *Nog niet geannoteerd*. */
-type AnnotatieStatus = "afgerond" | "niet-geannoteerd";
-export type Weergave = TeDoenFilter<AnnotatieStatus>;
-
-/** De weergaven volgen de chips van elk overzicht (16 dec 2026): *Alle · Te doen · Afgerond*. Te doen is wat in behandeling
- *  is: markeringen die je nog beoordeelt, en een annotatie waarvan alles beoordeeld is maar die je nog afrondt. Vroeger
- *  waren dat twee weergaven, *Te beoordelen* en *Af te ronden*. */
-export const WEERGAVEN: { waarde: Weergave; label: string }[] = teDoenFilters<AnnotatieStatus>([
-  { waarde: "afgerond", label: "Afgerond" },
-]);
+/** De chips van elk overzicht (`lib/status.ts`): *Alle · Te doen · Geaccordeerd* (besluit gebruiker 16 dec 2026: *Afgerond*
+ *  heet *Geaccordeerd*). Te doen is een laag die de jurist nog niet geaccordeerd heeft: markeringen om te beoordelen, of
+ *  alles beoordeeld en nog accorderen; dat beslist de api (`stand`). In een werkgebied komt *Nog niet geannoteerd* erbij. */
+export type Weergave = StatusFilter<"te_doen" | "geaccordeerd" | "niet-geannoteerd">;
+export const WEERGAVEN: { waarde: Weergave; label: string }[] = statusFilters("annotatie");
 
 /** In een werkgebied komt *Nog niet geannoteerd* erbij, achteraan (keuze 1 van het plan annotaties-en-begrippen-
  *  scheiden): de werkvoorraad weet wat er ligt, dus een nieuw werkgebied is geen leeg overzicht. Buiten een werkgebied is
@@ -31,10 +25,12 @@ export function weergavenVoor(metWerkgebied: boolean): { waarde: Weergave; label
 }
 
 /** De weergave uit de URL. Een oude link (`te-beoordelen`, `af-te-ronden`, `alles`) komt op zijn opvolger uit. */
-const VROEGER: Record<string, Weergave> = { "te-beoordelen": TE_DOEN, "af-te-ronden": TE_DOEN, alles: ALLE };
+const VROEGER: Record<string, Weergave> = {
+  "te-beoordelen": "te_doen", "af-te-ronden": "te_doen", alles: ALLE, afgerond: "geaccordeerd",
+};
 
 export function weergaveUitParam(param: string | null | undefined, metWerkgebied = false): Weergave {
-  return filterUitParam(weergavenVoor(metWerkgebied), param ? VROEGER[param] ?? param : param);
+  return filterUitParam(weergavenVoor(metWerkgebied), param, VROEGER);
 }
 
 /** Een eenheid van het werkgebied zonder laag: nog niet geannoteerd, of geannoteerd zonder dat er iets uit kwam. Een
@@ -77,47 +73,20 @@ export function naamVan(d: { citeertitel?: string; werkgebied?: string; bwbId: s
   return d.citeertitel || d.werkgebied || d.bwbId;
 }
 
-/** Staan hier nog markeringen te beoordelen? Alleen documenten die de jurist niet heeft afgerond tellen mee —
- *  afronden is een expliciete handeling, dus een afgerond document met open elementen is een
- *  bewuste keuze en geen restpost. */
+/** Staan hier nog markeringen te beoordelen? Voor de volgorde van *Te doen*: eerst wat te beoordelen is. */
 export function isTeBeoordelen(d: DocumentSamenvatting): boolean {
   return d.status === "in_review" && d.te_beoordelen > 0;
 }
 
-/** Alles is beoordeeld, maar de jurist heeft de annotatie nog niet afgerond. Dat blijft een eigen stap: `in_review`
- *  gaat niet vanzelf over, dus de status in de api verandert niet – dit is alleen hoe de stand in beeld komt.
- *
- *  Bij nul actuele markeringen is er niets beoordeeld, dus ook niets klaar: dat is een lege laag, of een laag waarvan
- *  alleen historie over is omdat de wettekst veranderde. */
-export function isKlaarOmAfTeRonden(
-  d: Pick<DocumentSamenvatting, "status" | "aantal_elementen" | "te_beoordelen">,
-): boolean {
-  return d.status === "in_review" && d.aantal_elementen > 0 && d.te_beoordelen === 0;
-}
-
-/** Is er aan deze annotatie iets te doen: beoordelen of afronden? */
-export function isTeDoen(d: DocumentSamenvatting): boolean {
-  return isTeBeoordelen(d) || isKlaarOmAfTeRonden(d);
-}
-
-/** De gele regel op het kaartje: wát er te doen is. */
-export function teDoenZin(d: DocumentSamenvatting): string | undefined {
-  if (isTeBeoordelen(d)) return `Beoordelen: ${aantal(d.te_beoordelen, "markering staat", "markeringen staan")} nog open.`;
-  if (isKlaarOmAfTeRonden(d)) return "Afronden: alle markeringen zijn beoordeeld.";
-  return undefined;
-}
-
-/** Hoort dit document bij de weergave? */
+/** Hoort dit document bij de weergave? Eén status per kaartje, dus de chips sluiten elkaar uit. */
 export function inWeergave(d: DocumentSamenvatting, weergave: Weergave): boolean {
-  if (weergave === TE_DOEN) return isTeDoen(d);
-  if (weergave === "afgerond") return d.status !== "in_review";
   if (weergave === "niet-geannoteerd") return false;
-  return true;
+  return pastBijStatus(weergave, parseStand(d.stand));
 }
 
 const UITLEG: Record<Weergave, string> = {
-  te_doen: "Bepalingen met markeringen die je nog moet beoordelen, rood eerst; daarna wat alleen nog afgerond moet worden.",
-  afgerond: "Bepalingen waarvan een jurist de annotatie heeft afgerond, per regeling.",
+  te_doen: "Bepalingen met markeringen die je nog moet beoordelen, rood eerst; daarna wat alleen nog geaccordeerd moet worden.",
+  geaccordeerd: "Bepalingen waarvan een jurist de annotatie heeft geaccordeerd, per regeling.",
   "niet-geannoteerd": "Bepalingen uit de analysebronnen van het werkgebied waar nog geen annotatie op ligt. Annoteren vraag je Lex.",
   alle: "Alle bepalingen met een annotatie, per regeling.",
 };
@@ -145,8 +114,8 @@ export function werkgebiedTelling(wg: { eenheden: { rol: "analyseren" | "context
 
 /** De lege staat van een weergave. Alleen voor als er wel annotaties zijn, maar geen in deze weergave. */
 export function legeWeergave(weergave: Weergave): string {
-  if (weergave === TE_DOEN) return "Niets te doen: alles is beoordeeld en afgerond.";
-  if (weergave === "afgerond") return "Nog niets afgerond.";
+  if (weergave === "te_doen") return "Niets te doen: alles is beoordeeld en geaccordeerd.";
+  if (weergave === "geaccordeerd") return "Nog niets geaccordeerd.";
   if (weergave === "niet-geannoteerd") return "Alles in de analysebronnen is geannoteerd.";
   return "Geen annotatie die hierop past.";
 }
@@ -174,8 +143,8 @@ export function sorteerTeBeoordelen(docs: DocumentSamenvatting[]): DocumentSamen
   );
 }
 
-/** De volgorde van *Te doen*: eerst wat te beoordelen is (rood, geel, het langst stil), dan wat alleen nog afgerond moet
- *  worden. */
+/** De volgorde van *Te doen*: eerst wat te beoordelen is (rood, geel, het langst stil), dan wat alleen nog geaccordeerd
+ *  moet worden. */
 export function sorteerTeDoen(docs: DocumentSamenvatting[]): DocumentSamenvatting[] {
   return [...sorteerTeBeoordelen(docs.filter(isTeBeoordelen)), ...sorteerTeBeoordelen(docs.filter((d) => !isTeBeoordelen(d)))];
 }

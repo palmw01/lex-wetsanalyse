@@ -1014,7 +1014,7 @@ Acceptatie: *een gewijzigde dragende passage verschijnt bij de geraakte begrippe
 `begrippen_overzicht.py`; PLAN spoor D, fase F4. Alleen lezend, uit Postgres, over alle actieve
 werkgebieden. Een verwijderd begrip of werkgebied is gewist en bestaat hier dus niet.
 
-- **`GET /v1/begrippen`** (`q`, `status` herhaalbaar, `werkgebied_id`, `eerst`, `te_doen`, `limit`, `offset`) is het
+- **`GET /v1/begrippen`** (`q`, `status` herhaalbaar, `werkgebied_id`, `eerst`, `stand`, `limit`, `offset`) is het
   overzicht van de webapp. Zoeken gebeurt in Python (de inhoud is JSON, de tests draaien op SQLite):
   zonder hoofdletters en diakrieten, rangorde exacte naam → exacte term → in de naam → in een term →
   in de definitie → alle woorden ergens; daarna het werkgebied `eerst`, dan geaccordeerd → concept →
@@ -1024,11 +1024,11 @@ werkgebieden. Een verwijderd begrip of werkgebied is gewist en bestaat hier dus 
   `…/herbeoordelingen`). Ook in `verifieer`, zodat Lex het kan noemen. `mijn=true` (een route-parameter,
   geen veld van `BegripZoekvraag`: graph-qa heeft het niet nodig) geeft alleen begrippen met een revisie
   van deze gebruiker; `per_status` telt met dezelfde filters zonder het statusfilter, voor de tellers op
-  de knoppen. **Te doen** (16 dec 2026, de chip *Te doen* van de webapp): een rij draagt `te_doen` (een geaccordeerd
-  begrip om te herbeoordelen); `te_doen=true` geeft alleen die, `te_doen=false` juist niet (een statuschip: te doen telt
-  niet ook bij zijn status). `per_chip` (`begrippen_overzicht.chips`) telt de chips, die elkaar uitsluiten: een rij die te
-  doen is telt bij `te_doen` en niet bij zijn status, dus de chips samen zijn alles. `per_status` blijft de status zelf,
-  voor Lex. Het contract is
+  de knoppen. **Eén status per object** (besluit gebruiker 16 dec 2026, `docs/architectuur/plan-statussen.md`): elke rij,
+  elke begripkaart en elke regel draagt `stand: {status, reden}` uit `app/weergavestatus.py` (*te_doen · geaccordeerd ·
+  gevalideerd · afgewezen · vervangen*; een concept is te doen, herbeoordelen ook, gevalideerd is de hoogste trede).
+  `stand=<status>` filtert erop, en `per_stand` telt met dezelfde filters zonder het status- en standfilter: elk object
+  telt één keer, dus de tellers samen zijn alles. `per_status` blijft de opgeslagen status, voor Lex. Het contract is
   `BegripZoekvraag`; graph-qa (`search_begrippen`) vraagt niets wat daar niet in staat.
 - **Lex zoekt in de graaf, de api bevestigt** (`POST /v1/begrippen/verifieer {ids, werkgebieden}`), net
   als bij `search_annotaties`: per id de rij van nu of `null`, en per werkgebied de `projectie_hash`
@@ -1215,8 +1215,8 @@ dezelfde bouwstenen (`begrip_store.bewijzen`, `actualiteit`, `in_werkgebied`, `w
 - **Het overzicht over werkgebieden heen** (`GET /v1/regels`, `regels.overzicht_router`, `regel_store.overzicht`): de
   zijbalk van de webapp, in de vorm van `GET /v1/begrippen`. Zoeken in naam, uitvoer en regeltekst (zonder hoofdletters of
   diakrieten), filteren op status en werkgebied, `mijn` (een revisie van jou), en `per_status` zonder het statusfilter.
-  **Te doen** is elk concept: een rij draagt `te_doen`, `te_doen=true|false` filtert erop en `per_chip` telt de chips
-  die elkaar uitsluiten, zoals `GET /v1/begrippen`.
+  Een rij draagt `stand` (`weergavestatus.van_regel`: een concept is te doen met de reden, een geaccordeerde regel
+  waarvan elk voorbeeld getoetst is gevalideerd), `stand=` filtert erop en `per_stand` telt, zoals `GET /v1/begrippen`.
 - Artefactsoorten: `regel` (ref `werkgebied_id`, `regel_id`) en `regels` (ref `werkgebied_id`), allebei met versies.
 - **Termijnen als eerste bestand** (bouwplan R4, `scripts/importeer_regels_termijnen.py`): zet R1–R8 van het team met hun
   open punten, keuzes en parameterwaarden in Termijnen, via de BFF met een accounttoken uit de omgeving (herkomst `import`).

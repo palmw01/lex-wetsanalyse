@@ -16,7 +16,6 @@ import {
   groepeerMetOpen, inWeergave, legeWeergave, naamVan, openEenheden, openInWeergave, sorteerTeDoen,
   uitlegWeergave, weergavenVoor, werkgebiedTelling, zoek, zoekOpen, type OpenEenheid, type Weergave,
 } from "@/lib/annotatieOverzicht";
-import { TE_DOEN } from "@/lib/teDoen";
 import type { DocumentSamenvatting, WerkgebiedLagen } from "@/lib/types";
 import { metSpoor } from "@/lib/uiSpoor";
 import { bronPad } from "@/lib/werkgebiedPaden";
@@ -156,7 +155,7 @@ export function AnnotatieOverzicht({ werkgebiedId, weergave, onWeergave, extra }
         </Leeg>
       ) : getoond.length === 0 && openGetoond.length === 0 ? (
         <Leeg kader>{term.trim() ? "Geen annotatie die hierop past." : legeWeergave(weergave)}</Leeg>
-      ) : weergave === TE_DOEN ? (
+      ) : weergave === "te_doen" ? (
         <OverzichtRaster>{sorteerTeDoen(getoond).map(kaart)}</OverzichtRaster>
       ) : (
         <div className="space-y-6">
@@ -185,7 +184,7 @@ function OpenKaart({ eenheid: e, werkgebiedId }: { eenheid: OpenEenheid; werkgeb
   return (
     <OverzichtKaart titel={e.label} href={bronPad(e.bron_iri, werkgebiedId)} sub={`${e.regeling} · ${e.bwbId}`}
       data-open-eenheid={e.soort}
-      status={<StatusLabel toon={nieuw ? "neutraal" : "groen"}>{nieuw ? "Nog niet geannoteerd" : "Geen markeringen"}</StatusLabel>}>
+      fase={<StatusLabel toon={nieuw ? "neutraal" : "groen"}>{nieuw ? "Nog niet geannoteerd" : "Geen markeringen"}</StatusLabel>}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
         {nieuw ? (
           <VraagLexKnop onderwerp={{ soort: "bepaling", bron_iri: e.bron_iri, label: e.label, werkgebied_id: werkgebiedId }} />

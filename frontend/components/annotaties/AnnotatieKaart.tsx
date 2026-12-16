@@ -3,8 +3,7 @@
 import { KleurStrip } from "@/components/annotaties/KleurStrip";
 import { OverzichtKaart } from "@/components/ui/Pagina";
 import { VerwijderKnop } from "@/components/ui/VerwijderKnop";
-import { documentStand } from "@/lib/annotatie";
-import { naamVan, teDoenZin } from "@/lib/annotatieOverzicht";
+import { naamVan } from "@/lib/annotatieOverzicht";
 import { bepalingKort } from "@/lib/herkomst";
 import type { DocumentSamenvatting } from "@/lib/types";
 import { nodeLink } from "@/lib/annotatieNode";
@@ -33,10 +32,9 @@ export function AnnotatieKaart({ doc, onVerwijder, werkgebiedId }: {
 }) {
   const href = nodeLink({ bron_iri: doc.bron_iri ?? "", snapshot_id: doc.snapshot_id }, werkgebiedId);
   const beoordeeld = doc.aantal_elementen - doc.te_beoordelen;
-  const stand = documentStand(doc);
   return (
     <OverzichtKaart titel={naamVan(doc)} href={href} sub={`${bepalingKort(doc)} · ${doc.bwbId}`}
-      status={<StatusLabel toon={stand.toon} uitleg={stand.uitleg}>{stand.label}</StatusLabel>} teDoen={teDoenZin(doc)}
+      stand={doc.stand}
       verwijder={onVerwijder && doc.bron_iri && <VerwijderKnop soort="annotatie" maat="sm" onBevestig={onVerwijder} onKies={onVerwijder} />}>
       <KleurStrip perKlasse={doc.per_klasse} />
 

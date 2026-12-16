@@ -159,18 +159,17 @@ async def test_een_geaccordeerd_begrip_met_een_veranderde_passage_vraagt_herbeoo
     assert rijen[concept["id"]]["herbeoordelen"] == 0, "alleen een geaccordeerd begrip vraagt herbeoordeling"
     v = (await client.post("/v1/begrippen/verifieer", json={"ids": [b["id"]]})).json()
     assert v["begrippen"][b["id"]]["herbeoordelen"] == 1
-    # Te doen (de chip *Te doen*): alleen het begrip om te herbeoordelen; de teller staat er ook zonder het filter.
-    assert rijen[b["id"]]["te_doen"] and not rijen[concept["id"]]["te_doen"]
-    te_doen = await _zoek(client, te_doen="true")
-    assert [x["id"] for x in te_doen["resultaten"]] == [b["id"]]
-    # De chips sluiten elkaar uit: het begrip om te herbeoordelen telt bij te_doen en niet ook bij geaccordeerd; de
-    # status zelf (Lex) blijft in per_status.
+    # Eén status per begrip (plan-statussen): het geaccordeerde begrip met een veranderde passage is Te doen, het concept
+    # ook (accorderen); de chips sluiten elkaar uit en de opgeslagen status blijft in per_status voor Lex.
+    assert rijen[b["id"]]["stand"] == {"status": "te_doen",
+                                       "reden": "Herbeoordelen: 1 dragende passage veranderde na het accorderen."}
+    assert rijen[concept["id"]]["stand"] == {"status": "te_doen", "reden": "Beoordelen en accorderen."}
     alles = await _zoek(client)
-    assert alles["per_chip"] == {"te_doen": 1, "concept": 1} and alles["per_status"] == {"geaccordeerd": 1, "concept": 1}
-    assert te_doen["per_chip"] == alles["per_chip"]
-    assert (await _zoek(client, status="geaccordeerd", te_doen="false"))["totaal"] == 0
-    assert [x["id"] for x in (await _zoek(client, status="geaccordeerd"))["resultaten"]] == [b["id"]]
-    assert (await _zoek(client, te_doen="true", status="concept"))["totaal"] == 0
+    assert alles["per_stand"] == {"te_doen": 2} and alles["per_status"] == {"geaccordeerd": 1, "concept": 1}
+    assert [x["id"] for x in (await _zoek(client, stand="geaccordeerd"))["resultaten"]] == []
+    assert (await _zoek(client, stand="te_doen"))["totaal"] == 2
+    assert (await _zoek(client, stand="te_doen", status="concept"))["totaal"] == 1
+    assert (await client.get("/v1/begrippen", params={"stand": "onzin"})).status_code == 422
 
 
 async def test_door_mij_bewerkt_en_de_tellers_per_status(client):
@@ -186,5 +185,5 @@ async def test_door_mij_bewerkt_en_de_tellers_per_status(client):
     r = await client.get("/v1/begrippen", params={"mijn": "true"}, headers=b)
     assert [x["naam"] for x in r.json()["resultaten"]] == ["Termijn"]
     alles = await _zoek(client, status="geaccordeerd")
-    assert alles["totaal"] == 0 and alles["per_status"] == {"concept": 2} and alles["per_chip"] == {"concept": 2}
+    assert alles["totaal"] == 0 and alles["per_status"] == {"concept": 2} and alles["per_stand"] == {"te_doen": 2}
     assert (await _zoek(client, q="termijn"))["per_status"] == {"concept": 1}

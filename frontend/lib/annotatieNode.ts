@@ -101,6 +101,8 @@ export interface RelatieInvoer {
 export interface NodeWeergave {
   schema_versie: 2; doel: NodeDoel; snapshot_id: string; segmenten: NodeSegment[];
   lagen: NodeLaag[]; elementen: NodeElement[];
+  /** De ene status van de bepaling over haar lagen (`lib/status.ts`); de api bepaalt hem. */
+  stand?: import("./status").Stand;
   verwijzingen: { id: string; eigenaar_iri: string; klasse: string; label: string; detail_url?: string }[];
   dekking: NodeDekking;
   /** Gezet als deze bepaling geannoteerd was en die annotatie is verwijderd (en er sindsdien geen

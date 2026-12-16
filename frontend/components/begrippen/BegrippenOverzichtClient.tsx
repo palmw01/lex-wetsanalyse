@@ -16,7 +16,7 @@ import {
   BEGRIP_KEUZES, filtersUitParams, paramsVan,
   type BegripFilter, type BegripOverzichtRij, type BegrippenOverzicht, type OverzichtFilters,
 } from "@/lib/begrippenOverzicht";
-import { ALLE, TE_DOEN, apiTellers } from "@/lib/teDoen";
+import { ALLE, apiTellers } from "@/lib/status";
 import { metSpoor } from "@/lib/uiSpoor";
 import type { WerkgebiedSamenvatting } from "@/lib/types";
 
@@ -130,7 +130,7 @@ export function BegrippenOverzichtClient() {
         <OverzichtSkelet />
       ) : data.resultaten.length === 0 ? (
         <Leeg kader>
-          {filters.status === TE_DOEN && !filters.q
+          {filters.status === "te_doen" && !filters.q
             ? "Niets te doen: geen begrip vraagt herbeoordeling."
             : filters.q || filters.status !== ALLE || filters.werkgebied || filters.generiek || filters.mijn
             ? "Geen begrippen bij deze filters."

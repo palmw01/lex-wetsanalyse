@@ -24,7 +24,7 @@ import type { Onderwerp } from "@/lib/vraagLex";
 import { ReviewQueue, type OpenRij } from "@/components/werkplek/ReviewQueue";
 import { SelectiePopover, type SelectieDoel } from "@/components/werkplek/SelectiePopover";
 import {
-  LIFECYCLE_LABEL, bronVan, documentStand, isBeslist, isDocumentVergrendeld,
+  LIFECYCLE_LABEL, bronVan, isDocumentVergrendeld,
   overlaptSelectie, pastInFilter, regelsVan, sorteerReview, splitsVerouderd,
   volgendeElement, type ReviewFilter,
 } from "@/lib/annotatie";
@@ -33,7 +33,7 @@ import { maakAnker, vindPositie } from "@/lib/selectie";
 import type {
   AnnotatieDocument, AnnotatieElement, BeslissingInvoer, DocumentStatus, GraafArtikel,
 } from "@/lib/types";
-import { StatusLabel } from "@/components/ui/Lijst";
+import { StandLabel } from "@/components/ui/Lijst";
 
 export interface ArtefactInhoudProps {
   /** De slots van de paneelkop (`PaneelKop.onder`/`balk`): de schil geeft de reeks of versie en de tabs mee. */
@@ -460,12 +460,6 @@ export function AnnotatieKop({ doc, opschrift, pagina, opPagina = false, opnemen
   // De bevestiging staat buiten het menu: dat gaat dicht bij de klik, het venster moet blijven.
   const [bevestig, setBevestig] = useState(false);
   const [opnemenOpen, setOpnemenOpen] = useState(false);
-  const { actueel } = splitsVerouderd(doc.elementen);
-  // Dezelfde telling als de samenvatting op de kaart: alleen actuele markeringen.
-  const stand = documentStand({
-    status: doc.status, aantal_elementen: actueel.length,
-    te_beoordelen: actueel.filter((el) => !isBeslist(el)).length,
-  });
 
   /** Afronden of heropenen. De fout landt in dezelfde melding als de beslissingen – de jurist hoeft
    *  niet op twee plekken te kijken. */
@@ -490,7 +484,7 @@ export function AnnotatieKop({ doc, opschrift, pagina, opPagina = false, opnemen
     <>
     <PaneelKop soort={ARTEFACT_SOORT_LABEL.annotatie} titel={opschrift} pagina={pagina} onder={onder} balk={balk} vraag={vraag} opPagina={opPagina}
       status={<span className="flex min-w-0 items-center gap-1.5">
-        <StatusLabel toon={stand.toon} uitleg={stand.uitleg}>{stand.label}</StatusLabel>{extraStatus}</span>}
+        <StandLabel stand={doc.stand} />{extraStatus}</span>}
       hoofdactie={onStatus && <StatusKnop status={doc.status} bezig={statusBezig} onZet={zetStatus} maat={opPagina ? "sm" : "xs"} />}
       // Zonder handeling geen menu: een leeg ⋯ is een knop die niets doet.
       menu={(opnemen || onVerwijder) ? (sluit) => <>

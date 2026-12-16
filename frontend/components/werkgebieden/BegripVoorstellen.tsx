@@ -1,5 +1,6 @@
 "use client";
 
+import { teDoenStand } from "@/lib/status";
 import { aantal } from "@/lib/aantal";
 import { momentKort } from "@/lib/datum";
 import { Uitklap } from "@/components/ui/Uitklap";
@@ -184,12 +185,12 @@ export function openTermen(data: GroepenAntwoord | null): Term[] {
 }
 
 /** Eén term met open voorstellen als kaartje in het raster van het kader (`OverzichtKaart`): het is te doen, dus de
- *  status is *Te doen* en de gele regel zegt dat het een voorstel van Lex is (`OverzichtKaart teDoen`). De naam opent de
+ *  status is *Te doen* en de gele regel zegt dat het een voorstel van Lex is (`teDoenStand`). De naam opent de
  *  termpagina, waar je beoordeelt. Geen *Verwijderen*: een voorstel wijs je af op die pagina. */
 export function VoorstelKaart({ id, t }: { id: string; t: Term }) {
   return (
     <OverzichtKaart data-term={t.sleutel} titel={termTitel(t)} href={termPad(id, t.sleutel)}
-      teDoen={`Voorstel van Lex: ${aantal(t.open.length, "voorstel staat", "voorstellen staan")} open om te beoordelen.`}
+      stand={teDoenStand(`Voorstel van Lex: ${aantal(t.open.length, "voorstel staat", "voorstellen staan")} open om te beoordelen.`)}
       sub={<>
         {termOmvang(t)} · {aantal(t.passages, "passage", "passages")}
         {t.vragenBuiten.length > 0 && ` · ${aantal(t.vragenBuiten.length, "vraag", "vragen")} naar een andere term`}

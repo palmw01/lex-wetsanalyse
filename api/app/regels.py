@@ -7,7 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from . import regel_store as store, werkgebied_store
+from . import regel_store as store, weergavestatus, werkgebied_store
 from .agent_toegang import AGENT_CLIENT
 from .auth import huidige_client, require_client
 from .regel_contracts import (
@@ -36,8 +36,8 @@ def _vorm(regel: dict, vorm: str, drager_id: str | None = None) -> dict:
 @overzicht_router.get("")
 async def get_overzicht(q: str = Query("", max_length=200), status: list[RegelStatusFilter] = Query(default=[]),
                         werkgebied_id: str | None = Query(None, max_length=64), mijn: bool = False,
-                        te_doen: bool | None = None, actor: str = Depends(actieve_userid)):
-    return await store.overzicht(q, list(status), werkgebied_id, actor if mijn else None, te_doen)
+                        stand: weergavestatus.Status | None = None, actor: str = Depends(actieve_userid)):
+    return await store.overzicht(q, list(status), werkgebied_id, actor if mijn else None, stand)
 
 
 @router.get("/regels")

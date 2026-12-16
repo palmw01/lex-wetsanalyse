@@ -26,7 +26,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 
-from . import begrip_projectie, begrip_relatie_store, begrip_store, begrip_voorstel_store, bestandsnaam, db
+from . import begrip_projectie, begrip_relatie_store, begrip_store, begrip_voorstel_store, bestandsnaam, db, weergavestatus
 from .begrip_relatie_contracts import NieuweBetekenis
 from .begrip_voorstel_contracts import VoorstelAfwijzing, VoorstelOvername
 from .auth import require_client
@@ -124,12 +124,19 @@ async def _rijen(conn, ids: list[str] | None = None, werkgebied_id: str | None =
              "definitie_herkomst": x.inhoud.get("definitie_herkomst"),
              "vervangen_door": opvolger.get(x.id), "aantal_dragend": dragend.get(x.id, 0),
              "herbeoordelen": herbeoordelen.get(x.id, 0) if x.status == "geaccordeerd" else 0,
-             # Te doen (16 dec 2026, de chip *Te doen* van het overzicht): een begrip om te herbeoordelen.
-             "te_doen": x.status == "geaccordeerd" and herbeoordelen.get(x.id, 0) > 0,
+             # De weergavestatus (plan-statussen): één status, met de reden als er iets te doen is.
+             "stand": _stand(x, herbeoordelen.get(x.id, 0)),
              # V3, G6: de stempel op een geaccordeerd begrip; het overzicht toont het als *gevalideerd*.
              "gevalideerd": x.status == "geaccordeerd" and bool(x.validatie),
              "geaccordeerd_op": db.aware(x.geaccordeerd_op).isoformat() if x.geaccordeerd_op else None,
              "gewijzigd": db.aware(x.gewijzigd).isoformat()} for x in rows]
+
+
+def _stand(x, herbeoordelen: int) -> dict:
+    """De weergavestatus van een lichte rij: de poort staat er niet op, dus een concept krijgt de algemene reden."""
+    zin = (f"Herbeoordelen: {herbeoordelen} dragende passage{' veranderde' if herbeoordelen == 1 else 's veranderden'}"
+           " na het accorderen.") if herbeoordelen else ""
+    return weergavestatus.van_begrip(x.status, gevalideerd=bool(x.validatie), herbeoordelen=[zin] if zin else ())
 
 
 def zoek(rijen: list[dict], vraag: BegripZoekvraag) -> list[dict]:
@@ -140,7 +147,7 @@ def zoek(rijen: list[dict], vraag: BegripZoekvraag) -> list[dict]:
     for x in rijen:
         if status and x["status"] not in status:
             continue
-        if vraag.te_doen is not None and x["te_doen"] != vraag.te_doen:
+        if vraag.stand and x["stand"]["status"] != vraag.stand:
             continue
         # Een generiek begrip staat al alleen in de rijen als dit werkgebied het gebruikt.
         if vraag.werkgebied_id and x["werkgebied_id"] not in (vraag.werkgebied_id, None):
@@ -160,32 +167,22 @@ async def get_begrippen(q: str = Query("", max_length=200), status: list[BegripS
                         eerst: str | None = Query(None, max_length=64),
                         kader: Literal["generiek", "werkgebied"] | None = None,
                         limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
-                        mijn: bool = False, te_doen: bool | None = None, actor: str = Depends(actieve_userid)):
-    vraag = BegripZoekvraag(q=q, status=status, werkgebied_id=werkgebied_id, eerst=eerst, kader=kader, te_doen=te_doen)
+                        mijn: bool = False, stand: weergavestatus.Status | None = None, actor: str = Depends(actieve_userid)):
+    vraag = BegripZoekvraag(q=q, status=status, werkgebied_id=werkgebied_id, eerst=eerst, kader=kader, stand=stand)
     async with db.get_engine().connect() as conn:
         rijen = await _rijen(conn, werkgebied_id=werkgebied_id, door=actor if mijn else None)
     gevonden = zoek(rijen, vraag)
-    # De tellers: dezelfde filters, zonder het statusfilter en zonder `te_doen` – zo klopt een teller met wat je krijgt als
-    # je op die knop drukt. `per_status` telt de status zelf (Lex); `per_chip` de chips van de webapp, die elkaar
-    # uitsluiten: wat te doen is, telt alleen bij `te_doen` (`chips`).
-    ongefilterd = zoek(rijen, vraag.model_copy(update={"status": [], "te_doen": None}))
+    # De tellers: dezelfde filters, zonder het status- en het standfilter – zo klopt een teller met wat je krijgt als je op
+    # die knop drukt. `per_status` telt de opgeslagen status (Lex); `per_stand` de weergavestatus, die elkaar uitsluit:
+    # de chips van de webapp tellen samen op tot het totaal.
+    ongefilterd = zoek(rijen, vraag.model_copy(update={"status": [], "stand": None}))
     per_status: dict[str, int] = {}
     for x in ongefilterd:
         per_status[x["status"]] = per_status.get(x["status"], 0) + 1
     pagina = gevonden[offset:offset + limit]
     volgende = offset + limit if offset + limit < len(gevonden) else None
     return {"resultaten": pagina, "totaal": len(gevonden), "volgende_offset": volgende, "per_status": per_status,
-            "per_chip": chips(ongefilterd)}
-
-
-def chips(rijen: list[dict]) -> dict[str, int]:
-    """De tellers bij de chips van een overzicht (16 dec 2026): een rij die te doen is telt bij `te_doen` en niet ook bij
-    zijn status, zodat de chips samen *Alle* zijn. Ook voor `GET /v1/regels`."""
-    uit: dict[str, int] = {}
-    for x in rijen:
-        sleutel = "te_doen" if x["te_doen"] else x["status"]
-        uit[sleutel] = uit.get(sleutel, 0) + 1
-    return uit
+            "per_stand": weergavestatus.tellers(x["stand"] for x in ongefilterd)}
 
 
 @router.post("/verifieer")

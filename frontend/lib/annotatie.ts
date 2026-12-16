@@ -2,7 +2,6 @@ import { isApiError } from "./api";
 import { aantal } from "./aantal";
 import { bepalingLabel } from "./bepalingLabel";
 import { vindplaatsLabel } from "./samenhang";
-import { isKlaarOmAfTeRonden } from "./annotatieOverzicht";
 import { jasVolgorde } from "./jas";
 import type { LidRegel } from "./selectie";
 import type {
@@ -17,40 +16,6 @@ import type {
 } from "./types";
 
 // Presentatie-helpers voor de annotatie-workbench (statuslabels/kleuren).
-
-const DOCUMENT_STATUS_LABEL: Record<DocumentStatus, string> = {
-  in_review: "In behandeling",
-  geaccordeerd: "Afgerond",
-  gepromoveerd: "In de graaf",
-};
-
-// De toon van het label per status (`StatusLabel`): in behandeling = neutraal, afgerond = groen, in de graaf =
-// lintblauw.
-const DOCUMENT_STATUS_TOON: Record<DocumentStatus, "neutraal" | "groen" | "lint"> = {
-  // Geel is voor *Te doen* (`lib/teDoen.ts`): het kaartje draagt dat label al, dus de status zelf is neutraal.
-  in_review: "neutraal",
-  geaccordeerd: "groen",
-  gepromoveerd: "lint",
-};
-
-export function documentStatusLabel(status: DocumentStatus): string {
-  return DOCUMENT_STATUS_LABEL[status] ?? status;
-}
-
-/** Hoe de stand van een annotatie in beeld komt: het label van de status, behalve wanneer er niets meer te beoordelen is
- *  en alleen het afronden nog ontbreekt. Neutraal, want dat is geen oordeel: groen is voor wat de jurist heeft afgerond.
- *
- *  De kaart en het paneel lopen hier allebei langs, zodat één annotatie op beide plekken hetzelfde zegt. */
-export function documentStand(
-  d: Parameters<typeof isKlaarOmAfTeRonden>[0],
-): { label: string; toon: "geel" | "groen" | "lint" | "neutraal"; uitleg?: string } {
-  if (isKlaarOmAfTeRonden(d)) return {
-    label: "Klaar om af te ronden",
-    toon: "neutraal",
-    uitleg: "Alle markeringen zijn beoordeeld. Afronden doe je zelf, met Annotatie afronden.",
-  };
-  return { label: documentStatusLabel(d.status), toon: DOCUMENT_STATUS_TOON[d.status] };
-}
 
 // --- de brontekst van een bepaling ------------------------------------------------------------------
 

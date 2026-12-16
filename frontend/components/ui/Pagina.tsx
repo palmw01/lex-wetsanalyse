@@ -3,7 +3,8 @@ import Link from "next/link";
 import { knopKlasse } from "@/components/ui/Button";
 import { ChevronOmlaag } from "@/components/ui/Icoon";
 import { Leeg } from "@/components/ui/Leeg";
-import { BlokKop, TeDoenLabel } from "@/components/ui/Lijst";
+import { BlokKop, StandLabel } from "@/components/ui/Lijst";
+import type { Stand } from "@/lib/status";
 import { Skeleton } from "@/components/ui/Skeleton";
 
 /** De bouwstenen van een objectpagina (spoor G2, naar de mock-up v4). Eén idioom op elke pagina:
@@ -311,13 +312,14 @@ function KaartActies({ children }: { children: React.ReactNode }) {
  *  knoppen onbereikbaar maken voor het toetsenbord) en kapt af, met de volle naam in de tooltip; rechtsboven de status,
  *  eronder `sub`, dan de inhoud, en onderaan `KaartActies` met *Openen* en (als die er is) *Verwijderen*.
  *  `app/uitlijning.test.ts` bewaakt dat een overzichtskaart geen eigen vorm heeft. */
-export function OverzichtKaart({ titel, href, status, teDoen, sub, verwijder, children, ...data }: {
+export function OverzichtKaart({ titel, href, stand, fase, sub, verwijder, children, ...data }: {
   titel: string;
   href: string;
-  status?: React.ReactNode;
-  /** Wat er aan dit object te doen is (16 dec 2026, `lib/teDoen.ts`): het gele label *Te doen* in plaats van de status
-   *  (één status per kaartje), en deze zin als gele regel onder de inhoud die zegt waarom. Leeg of weg: niets te doen. */
-  teDoen?: string;
+  /** De ene status van het object (besluit gebruiker 16 dec 2026, `lib/status.ts`): het label rechtsboven, en bij *Te doen*
+   *  de reden als gele regel onder de inhoud. Kenmerken (Generiek, Beleidsregel) horen in `sub`, niet hier. */
+  stand?: Stand;
+  /** Voor wat buiten het statusmodel valt (de fase van een werkgebied): één label rechtsboven. */
+  fase?: React.ReactNode;
   sub?: React.ReactNode;
   /** De `VerwijderKnop maat="sm"`, of niets. */
   verwijder?: React.ReactNode;
@@ -332,11 +334,11 @@ export function OverzichtKaart({ titel, href, status, teDoen, sub, verwijder, ch
           </h3>
           {sub && <p className="text-xs text-muted">{sub}</p>}
         </div>
-        {/* Eén status per kaartje: wat te doen is, draagt alleen *Te doen* (`lib/teDoen.ts`). */}
-        {teDoen ? <TeDoenLabel /> : status}
+        {/* Eén status per kaartje (`lib/status.ts`). */}
+        {stand ? <StandLabel stand={stand} /> : fase}
       </div>
       {children}
-      {teDoen && <p className="text-xs text-aandacht-geel-tekst" data-te-doen>{teDoen}</p>}
+      {stand?.reden && <p className="text-xs text-aandacht-geel-tekst" data-te-doen>{stand.reden}</p>}
       <KaartActies>
         <Link href={href} className={`focus-ring ${knopKlasse("secondary", "sm")}`}>Openen</Link>
         {verwijder}

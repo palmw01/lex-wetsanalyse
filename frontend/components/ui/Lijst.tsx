@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { jasStyle, klasseLabel } from "@/lib/jas";
-import { TE_DOEN_LABEL } from "@/lib/teDoen";
+import { STATUS, parseStand, type Stand } from "@/lib/status";
 
 /** De lijststijl van de werkgebieden (F3a): rijen met een scheidingslijn, zoals de vraagkaart van Lex,
  *  in plaats van een omrande box per deelvraag, bron of kandidaat. Een box per rij maakt van elke lijst
@@ -179,10 +179,14 @@ export function StatusLabel({ toon = "neutraal", uitleg, klein = false, rekbaar 
   );
 }
 
-/** *Te doen* op een kaartje (16 dec 2026): het ene gele label van elk overzicht met een werkvoorraad, naast de status.
- *  Wát er te doen is, staat in de gele regel eronder (`OverzichtKaart teDoen`). Geen eigen "Te doen"-pil elders. */
-export function TeDoenLabel({ uitleg }: { uitleg?: string }) {
-  return <StatusLabel toon="geel" uitleg={uitleg} data-te-doen-label>{TE_DOEN_LABEL}</StatusLabel>;
+/** De ene status van een object (besluit gebruiker 16 dec 2026, `lib/status.ts`): het woord en de toon van de api-stand.
+ *  Een kaartje of rij toont er hoogstens één; geen tweede statuspil ernaast (`app/status.test.ts`). */
+export function StandLabel({ stand, klein, uitleg }: { stand: Stand | undefined; klein?: boolean; uitleg?: string }) {
+  const s = parseStand(stand);
+  if (!s) return null;
+  const { label, toon } = STATUS[s.status];
+  return <StatusLabel toon={toon} klein={klein} uitleg={uitleg} data-stand={s.status}
+    className={s.status === "vervangen" ? "line-through" : ""}>{label}</StatusLabel>;
 }
 
 const LABEL_MAAT = { gewoon: "px-2 py-0.5 text-xs font-medium", klein: "px-1.5 text-3xs" } as const;

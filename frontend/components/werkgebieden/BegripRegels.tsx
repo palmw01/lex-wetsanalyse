@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { Regel as RegelVeld, Regels, StatusLabel } from "@/components/ui/Lijst";
+import { Regel as RegelVeld, Regels, StandLabel } from "@/components/ui/Lijst";
 import { Kaart } from "@/components/ui/Pagina";
 import { lijstRegels } from "@/lib/api";
-import { REGEL_STATUS_LABEL, REGEL_STATUS_TOON, regelsBijBegrip, type Regel } from "@/lib/regels";
+import { regelsBijBegrip, type Regel } from "@/lib/regels";
 import { regelPad } from "@/lib/werkgebiedPaden";
 
 /** Op de begripskaart (ADR-018, U4): de regels die dit begrip afleiden en de regels die het gebruiken. Faalt stil, en
@@ -26,7 +26,7 @@ export function BegripRegels({ werkgebiedId, begripId, revisie }: { werkgebiedId
       {lijst.map((r) => (
         <li key={r.id} className="flex items-start justify-between gap-2">
           <Link href={regelPad(werkgebiedId, r.id)} className="focus-ring rounded text-sm text-lint hover:underline">{r.naam || r.uitvoer}</Link>
-          <StatusLabel klein toon={REGEL_STATUS_TOON[r.status]}>{REGEL_STATUS_LABEL[r.status]}</StatusLabel>
+          <StandLabel klein stand={r.stand} />
         </li>
       ))}
     </ul>

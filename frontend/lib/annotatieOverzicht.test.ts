@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   werkgebiedTelling,
-  groepeerPerRegeling, inWeergave, isKlaarOmAfTeRonden, isTeBeoordelen, kleurstrip, legeWeergave, sorteerTeBeoordelen,
-  isTeDoen, sorteerTeDoen, teDoenZin, uitlegWeergave, weergaveUitParam, WEERGAVEN, zoek,
+  groepeerPerRegeling, inWeergave, isTeBeoordelen, kleurstrip, legeWeergave, sorteerTeBeoordelen,
+  sorteerTeDoen, uitlegWeergave, weergaveUitParam, WEERGAVEN, zoek,
 } from "./annotatieOverzicht";
 import { JAS_KLASSEN } from "./jas";
 import type { DocumentSamenvatting } from "./types";
@@ -26,41 +26,21 @@ describe("te doen", () => {
     expect(isTeBeoordelen(doc({ status: "geaccordeerd", te_beoordelen: 5 }))).toBe(false);
   });
 
-  it("noemt een laag klaar als alles beoordeeld is en alleen het afronden ontbreekt", () => {
-    expect(isKlaarOmAfTeRonden(doc({ te_beoordelen: 0 }))).toBe(true);
-    expect(isKlaarOmAfTeRonden(doc({ te_beoordelen: 1 }))).toBe(false);
-    // Afronden is een handeling: wat afgerond is, is niet meer "klaar om".
-    expect(isKlaarOmAfTeRonden(doc({ status: "geaccordeerd", te_beoordelen: 0 }))).toBe(false);
-    expect(isKlaarOmAfTeRonden(doc({ status: "gepromoveerd", te_beoordelen: 0 }))).toBe(false);
-    // Zonder actuele markeringen is er niets beoordeeld.
-    expect(isKlaarOmAfTeRonden(doc({ aantal_elementen: 0, te_beoordelen: 0 }))).toBe(false);
-  });
-
-  it("verdeelt de lagen zonder overlap over Te doen en Afgerond; alleen een lege laag staat uitsluitend bij Alle", () => {
-    const open = doc({ te_beoordelen: 2 });
-    const klaar = doc({ te_beoordelen: 0 });
-    const akkoord = doc({ status: "geaccordeerd", te_beoordelen: 1 });
-    const inGraaf = doc({ status: "gepromoveerd", te_beoordelen: 0 });
-    const leeg = doc({ aantal_elementen: 0, te_beoordelen: 0 });
+  it("verdeelt de lagen zonder overlap over Te doen en Geaccordeerd, op de stand van de api", () => {
+    const teDoen = doc({ stand: { status: "te_doen", reden: "Beoordelen: 2 markeringen staan nog open." } });
+    const akkoord = doc({ status: "geaccordeerd", stand: { status: "geaccordeerd", reden: "" } });
+    const oud = doc({ stand: undefined });
     const weergavenVan = (d: DocumentSamenvatting) =>
       WEERGAVEN.filter((w) => inWeergave(d, w.waarde)).map((w) => w.waarde);
-    expect(weergavenVan(open)).toEqual(["alle", "te_doen"]);
-    expect(weergavenVan(klaar)).toEqual(["alle", "te_doen"]);
-    expect(weergavenVan(akkoord)).toEqual(["alle", "afgerond"]);
-    expect(weergavenVan(inGraaf)).toEqual(["alle", "afgerond"]);
-    expect(weergavenVan(leeg)).toEqual(["alle"]);
+    expect(WEERGAVEN.map((w) => w.label)).toEqual(["Alle", "Te doen", "Geaccordeerd"]);
+    expect(weergavenVan(teDoen)).toEqual(["alle", "te_doen"]);
+    expect(weergavenVan(akkoord)).toEqual(["alle", "geaccordeerd"]);
+    // Een oudere api zonder stand: alleen bij Alle.
+    expect(weergavenVan(oud)).toEqual(["alle"]);
+    expect(inWeergave(teDoen, "niet-geannoteerd")).toBe(false);
   });
 
-  it("zegt op het kaartje wat er te doen is: beoordelen, of alleen nog afronden", () => {
-    expect(isTeDoen(doc({ te_beoordelen: 2 }))).toBe(true);
-    expect(teDoenZin(doc({ te_beoordelen: 2 }))).toBe("Beoordelen: 2 markeringen staan nog open.");
-    expect(teDoenZin(doc({ te_beoordelen: 1 }))).toBe("Beoordelen: 1 markering staat nog open.");
-    expect(teDoenZin(doc({ te_beoordelen: 0 }))).toBe("Afronden: alle markeringen zijn beoordeeld.");
-    expect(teDoenZin(doc({ status: "geaccordeerd", te_beoordelen: 0 }))).toBeUndefined();
-    expect(teDoenZin(doc({ aantal_elementen: 0, te_beoordelen: 0 }))).toBeUndefined();
-  });
-
-  it("zet in Te doen eerst wat te beoordelen is (rood eerst), dan wat alleen nog afgerond moet worden", () => {
+  it("zet in Te doen eerst wat te beoordelen is (rood eerst), dan wat alleen nog geaccordeerd moet worden", () => {
     const klaar = doc({ slug: "klaar", te_beoordelen: 0, per_aandacht: { rood: 3 } });
     const geel = doc({ slug: "geel", per_aandacht: { geel: 1 } });
     const rood = doc({ slug: "rood", per_aandacht: { rood: 1 } });
@@ -183,7 +163,8 @@ describe("kleurstrip", () => {
 describe("weergave", () => {
   it("valt terug op Alle, en brengt een oude link bij zijn opvolger", () => {
     expect(weergaveUitParam("te_doen")).toBe("te_doen");
-    expect(weergaveUitParam("afgerond")).toBe("afgerond");
+    expect(weergaveUitParam("afgerond")).toBe("geaccordeerd");
+    expect(weergaveUitParam("geaccordeerd")).toBe("geaccordeerd");
     expect(weergaveUitParam(null)).toBe("alle");
     expect(weergaveUitParam("onzin")).toBe("alle");
     expect(weergaveUitParam("te-beoordelen")).toBe("te_doen");

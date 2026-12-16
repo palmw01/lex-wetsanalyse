@@ -11,6 +11,7 @@
 //    mét het "1. "-voorvoegsel van een lid en een "a. " voor elk onderdeel.
 // Alles wat van het ene naar het andere gaat, loopt via `SegmentPlek.begin`.
 
+import { parseStand } from "./status";
 import { bronVan, regelsVan, slotVan } from "./annotatie";
 import {
   segmentAnker, type NodeAnker, type NodeEindpunt, type NodeEindpuntRef, type NodeElement, type NodeRelatie, type NodeSegment,
@@ -238,6 +239,7 @@ export function documentVanNode(view: NodeWeergave, nb: NodeBron): AnnotatieDocu
     artikel: nb.info.artikel,
     lid: view.doel.lid ?? "",
     status: afgerond ? "geaccordeerd" : "in_review",
+    stand: parseStand(view.stand),
     elementen: view.elementen.map((e) => elementVanNode(e, nb, view.runs, view.lagen)),
     // Gedeelde laag: het paneel toont dan geen verwijderknop voor het geheel.
     laag_sleutel: view.doel.bron_iri,

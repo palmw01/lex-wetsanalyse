@@ -16,7 +16,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import IntegrityError
 from bronmodel import BronFout, anker_actueel, element_actueel, valideer_ankers
 
-from . import db
+from . import db, weergavestatus
 from .auth import huidige_client
 from .config import get_settings
 from .annotatie_v2_contracts import (AFGEHANDELD, VERGRENDELD, Batch, Beslissing, Element, Laagbesluiten, Lifecycle,
@@ -277,6 +277,14 @@ async def _revisieregels(conn):
 async def _lagen(conn) -> dict[str, dict]:
     rows = (await conn.execute(select(db.annotatie_v2_lagen))).mappings().all()
     return {r["bron_iri"]: dict(r) for r in rows}
+
+
+def laag_stand(status: str, elementen: list[dict]) -> dict:
+    """De weergavestatus van een laag (`weergavestatus.van_annotatie`), over de actuele markeringen: niet verouderd en
+    niet vervangen. Het overzicht en het paneel tellen zo hetzelfde."""
+    actueel = [e for e in elementen if not e.get("verouderd") and not is_vervangen(e)]
+    return weergavestatus.van_annotatie(status, markeringen=len(actueel),
+                                        te_beoordelen=sum(e["lifecycle"] not in AFGEHANDELD for e in actueel))
 
 
 def publiek_laag(layer: dict) -> dict:
@@ -744,7 +752,8 @@ async def weergave(snapshot: dict) -> dict:
         layers = await _lagen(conn)
         rows = (await conn.execute(select(db.annotatie_v2_elementen))).mappings().all()
         elements, refs, vervangen = _bij_bereik([row["inhoud"] for row in rows], nodes, scope)
-        lagen = [publiek_laag(l) for i, l in layers.items() if i in scope]
+        lagen = [{**publiek_laag(l), "stand": laag_stand(l["status"], [e for e in elements if e["laag_id"] == i])}
+                 for i, l in layers.items() if i in scope]
         from .annotatie_v2_relaties import bij_weergave
         relaties, impliciet = await bij_weergave(conn, {e["id"] for e in elements}, {l["id"] for l in lagen},
                                                  {r["id"]: dict(r["inhoud"]) for r in rows})
@@ -752,6 +761,8 @@ async def weergave(snapshot: dict) -> dict:
                 "relaties": relaties, "impliciet": impliciet,
                 "segmenten": [n for n in nodes.values() if n["bron_iri"] in scope and n.get("tekst")],
                 "lagen": lagen, "elementen": elements, "verwijzingen": refs, "vervangen": vervangen,
+                # Eén status voor de hele bepaling in het paneel (plan-statussen), over haar lagen.
+                "stand": weergavestatus.samen(x["stand"] for x in lagen),
                 "dekking": await dekking(snapshot, conn),
                 # Een lege weergave kan twee dingen zijn: nooit geannoteerd, of verwijderd. Het tweede
                 # hoort de jurist te lezen (zoals een verwijderd document in v1).
@@ -1214,11 +1225,13 @@ async def overzicht(actor: str | None, bwb_id: str, limit: int, offset: int) -> 
                 any(b.get("actor") == actor for b in e.get("beslissingen", [])) for e in local):
                 continue
             current = [e for e in local if not e.get("verouderd") and not is_vervangen(e)]
+            open_ = sum(e["lifecycle"] not in AFGEHANDELD for e in current)
             results.append({**publiek_laag(layer), "slug": layer["id"], "bwbId": law,
                 "artikel": article, "lid": lid, "label": node.get("label", ""), "soort": node["type"],
                 "citeertitel": node.get("citeertitel") or snapshot["doel"].get("citeertitel") or law,
-                "werkgebied": "", "aantal_elementen": len(current), "te_beoordelen": sum(
-                    e["lifecycle"] not in AFGEHANDELD for e in current),
+                "werkgebied": "", "aantal_elementen": len(current), "te_beoordelen": open_,
+                # De weergavestatus (plan-statussen): één status op het scherm, met de reden als er iets te doen is.
+                "stand": laag_stand(layer["status"], current),
                 "per_klasse": dict(Counter(e["klasse"] for e in current)),
                 "per_aandacht": dict(Counter(e.get("aandacht") for e in current if e.get("aandacht"))),
                 "laatste_model": "", "laag_sleutel": layer["bron_iri"],

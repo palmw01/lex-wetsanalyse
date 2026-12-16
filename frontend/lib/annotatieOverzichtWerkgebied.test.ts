@@ -26,7 +26,7 @@ describe("het overzicht van een werkgebied (plan annotaties-en-begrippen-scheide
   it("kent Nog niet geannoteerd alleen in een werkgebied, achteraan", () => {
     expect(weergavenVoor(false).map((w) => w.waarde)).not.toContain("niet-geannoteerd");
     expect(weergavenVoor(true).map((w) => w.waarde)).toEqual(
-      ["alle", "te_doen", "afgerond", "niet-geannoteerd"]);
+      ["alle", "te_doen", "geaccordeerd", "niet-geannoteerd"]);
     expect(weergaveUitParam("niet-geannoteerd")).toBe("alle");
     expect(weergaveUitParam("niet-geannoteerd", true)).toBe("niet-geannoteerd");
   });

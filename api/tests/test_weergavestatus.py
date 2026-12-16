@@ -1,0 +1,74 @@
+"""Eén status per object (plan-statussen, besluit gebruiker 16 dec 2026): de weergavestatus en de drift met de webapp."""
+import re
+from pathlib import Path
+
+from app import weergavestatus as w
+
+
+def test_een_begrip_heeft_een_status_met_de_volgorde_van_het_plan():
+    assert w.van_begrip("vervangen", herbeoordelen=["x"]) == {"status": "vervangen", "reden": ""}
+    assert w.van_begrip("concept") == {"status": "te_doen", "reden": "Beoordelen en accorderen."}
+    assert w.van_begrip("concept", poortredenen=["Er is nog geen voorbeeld."])["reden"] == "Accorderen: Er is nog geen voorbeeld."
+    # Herbeoordelen is Te doen met een reden, ook als het begrip gevalideerd was.
+    assert w.van_begrip("geaccordeerd", gevalideerd=True, herbeoordelen=["Geen grondslag meer."]) == {
+        "status": "te_doen", "reden": "Herbeoordelen: Geen grondslag meer."}
+    assert w.van_begrip("geaccordeerd", gevalideerd=True)["status"] == "gevalideerd"
+    assert w.van_begrip("geaccordeerd")["status"] == "geaccordeerd"
+
+
+def test_een_open_contextkoppeling_maakt_een_begrip_niet_te_doen():
+    kaart = {"status": "geaccordeerd", "validatie": None, "accorderen": {"mag": True, "redenen": []},
+             "aandachtspunten": ["1 contextkoppeling is nog niet beoordeeld (dat houdt het accorderen niet tegen)."]}
+    assert w.begrip_kaart(kaart)["status"] == "geaccordeerd"
+
+
+def test_een_regel_heeft_een_status():
+    assert w.van_regel("afgewezen")["status"] == "afgewezen"
+    assert w.van_regel("vervangen")["status"] == "vervangen"
+    assert w.van_regel("concept", open_punten=2)["reden"] == "Accorderen: eerst 2 open punten besluiten."
+    assert w.van_regel("concept", open_punten=1)["reden"] == "Accorderen: eerst 1 open punt besluiten."
+    assert w.van_regel("concept", poortredenen=["Een drager is open."])["reden"] == "Accorderen: Een drager is open."
+    assert w.van_regel("concept", herkomst="lex")["reden"] == "Voorstel van Lex: beoordelen en accorderen."
+    # Gevalideerd: geaccordeerd (ook als beleidsregel) en elk voorbeeld getoetst.
+    assert w.van_regel("geaccordeerd")["status"] == "geaccordeerd"
+    assert w.van_regel("geaccordeerd_als_beleidsregel", voorbeelden=[{"oordeel": "juist"}, {"oordeel": "kan_niet"}])[
+        "status"] == "gevalideerd"
+    assert w.van_regel("geaccordeerd", voorbeelden=[{"oordeel": "juist"}, {"oordeel": "open"}])["status"] == "geaccordeerd"
+    assert w.regel_kaart({"status": "concept", "herkomst": "jurist", "inhoud": {}, "open_punten": {"open": 0},
+                          "accorderen": {"mag": True, "redenen": []}})["reden"] == "Beoordelen en accorderen."
+
+
+def test_de_tellers_sluiten_elkaar_uit():
+    standen = [w.stand("te_doen", "x"), w.stand("geaccordeerd"), w.stand("te_doen", "y")]
+    assert w.tellers(standen) == {"te_doen": 2, "geaccordeerd": 1}
+    assert sum(w.tellers(standen).values()) == len(standen)
+
+
+def test_de_webapp_draagt_dezelfde_woorden_en_tonen():
+    """`frontend/lib/status.ts` is de kopie voor de webapp, zoals `lib/jas.ts` bij de JAS-klassen."""
+    ts = (Path(__file__).resolve().parents[2] / "frontend" / "lib" / "status.ts").read_text(encoding="utf-8")
+    assert tuple(re.findall(r'^\s*"?(\w+)"?: \{ label: "', ts, re.M)) == w.STATUSSEN
+    for status in w.STATUSSEN:
+        rij = re.search(rf'^\s*"?{status}"?: \{{ label: "([^"]+)", toon: "(\w+)" \}}', ts, re.M)
+        assert rij, status
+        assert (rij.group(1), rij.group(2)) == (w.LABEL[status], w.TOON[status])
+    for soort, statussen in w.PER_SOORT.items():
+        rij = re.search(rf'^\s*{soort}: \[([^\]]*)\]', ts, re.M)
+        assert rij, soort
+        assert tuple(re.findall(r'"(\w+)"', rij.group(1))) == statussen
+
+
+def test_een_annotatielaag_heeft_een_status():
+    assert w.van_annotatie("in_review", markeringen=3, te_beoordelen=2)["reden"] == "Beoordelen: 2 markeringen staan nog open."
+    assert w.van_annotatie("in_review", markeringen=3, te_beoordelen=1)["reden"] == "Beoordelen: 1 markering staat nog open."
+    assert w.van_annotatie("in_review", markeringen=3, te_beoordelen=0)["reden"].startswith("Accorderen: alle")
+    assert w.van_annotatie("in_review", markeringen=0, te_beoordelen=0)["status"] == "te_doen"
+    assert w.van_annotatie("geaccordeerd", markeringen=1, te_beoordelen=1) == {"status": "geaccordeerd", "reden": ""}
+    assert w.van_annotatie("gepromoveerd", markeringen=1, te_beoordelen=0)["status"] == "geaccordeerd"
+
+
+def test_samenloop_volgt_de_voorrang():
+    assert w.samen([]) is None
+    assert w.samen([w.stand("geaccordeerd"), w.stand("te_doen", "a"), w.stand("te_doen", "b")]) == w.stand("te_doen", "a")
+    assert w.samen([w.stand("te_doen", "a"), w.stand("vervangen")])["status"] == "vervangen"
+    assert w.samen([w.stand("geaccordeerd"), w.stand("gevalideerd")])["status"] == "gevalideerd"

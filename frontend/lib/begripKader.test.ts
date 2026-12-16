@@ -18,41 +18,52 @@ const herbeoordeling = {
 } as unknown as Herbeoordelingen;
 
 describe("het begrippenkader als kaartjes", () => {
+  const ga = { status: "geaccordeerd" as const, reden: "" };
   const lijst = [
-    begrip("termijn", { status: "geaccordeerd" }),
-    begrip("dag", { kader: "generiek", status: "geaccordeerd" }),
-    begrip("aanslag", { status: "geaccordeerd", validatie: { op: "x" } } as unknown as Partial<BegripSamenvatting>),
-    begrip("ontvanger", { aandachtspunten: ["Nog geen voorbeeld."] }, { alternatieve_termen: ["de ontvanger"] }),
+    begrip("termijn", { status: "geaccordeerd", stand: ga }),
+    begrip("dag", { kader: "generiek", status: "geaccordeerd", stand: ga }),
+    begrip("aanslag", { status: "geaccordeerd", stand: { status: "gevalideerd", reden: "" } } as Partial<BegripSamenvatting>),
+    begrip("ontvanger", { aandachtspunten: ["Nog geen voorbeeld."], stand: { status: "te_doen", reden: "Accorderen: Nog geen voorbeeld." } },
+      { alternatieve_termen: ["de ontvanger"] }),
+    begrip("oud", { status: "vervangen", stand: { status: "vervangen", reden: "" } }),
   ];
   const kaarten = kaderBegrippen(lijst, herbeoordeling, "wg", "Termijnen");
 
-  it("maakt van een begrip de rij van het overzicht, met de link in het werkgebied", () => {
+  it("maakt van een begrip de rij van het overzicht, met de link in het werkgebied en de stand van de api", () => {
     const r = kaderRij(lijst[3], "wg", "Termijnen");
     expect(r).toMatchObject({ id: "ontvanger", werkgebied_id: "wg", naam: "ontvanger", alternatieve_termen: ["de ontvanger"],
-      definitie: "definitie van ontvanger", aantal_dragend: 4, vervangen_door: null });
+      definitie: "definitie van ontvanger", aantal_dragend: 4, vervangen_door: null, stand: { status: "te_doen" } });
     expect(kaarten[1].rij.werkgebied_id).toBe("wg");
   });
 
-  it("herbeoordelen is Te doen, met de reden op het kaartje", () => {
-    expect(kaarten.map((k) => k.teDoen)).toEqual([true, true, false, false]);
-    expect(kaarten[0].aandacht).toBe("Herbeoordelen: 2 passages veranderden");
-    expect(kaarten[1].aandacht).toBe("Herbeoordelen: vervangen door kalenderdag");
-    expect(kaarten[3].aandacht).toBe("Nog geen voorbeeld.");
+  it("één status per kaartje: herbeoordelen maakt een geaccordeerd begrip Te doen, met de reden", () => {
+    expect(kaarten.map((k) => k.stand?.status)).toEqual(["te_doen", "te_doen", "gevalideerd", "te_doen", "vervangen"]);
+    expect(kaarten[0].stand?.reden).toBe("Herbeoordelen: 2 passages veranderden");
+    expect(kaarten[1].stand?.reden).toBe("Herbeoordelen: vervangen door kalenderdag");
+    expect(kaarten[0].rij.stand).toEqual(kaarten[0].stand);
+    // Een aandachtspunt naast Te doen zou een tweede regel zijn: de reden zegt het al.
+    expect(kaarten[3].aandacht).toBeUndefined();
   });
 
-  it("filtert op status, Te doen, Gevalideerd en zoekterm", () => {
+  it("een vervangen begrip blijft vervangen, ook als zijn bron veranderde", () => {
+    const k = kaderBegrippen([begrip("termijn", { status: "vervangen", stand: { status: "vervangen", reden: "" } })],
+      herbeoordeling, "wg", "x");
+    expect(k[0].stand?.status).toBe("vervangen");
+  });
+
+  it("filtert op de status en de zoekterm", () => {
     const ids = (f: Parameters<typeof filterKader>[1], t = "") => filterKader(kaarten, f, t).map((k) => k.begrip.id);
-    expect(ids("te_doen")).toEqual(["termijn", "dag"]);
-    expect(ids("concept")).toEqual(["ontvanger"]);
+    expect(ids("te_doen")).toEqual(["termijn", "dag", "ontvanger"]);
     expect(ids("gevalideerd")).toEqual(["aanslag"]);
+    expect(ids("geaccordeerd")).toEqual([]);
+    expect(ids("vervangen")).toEqual(["oud"]);
     expect(ids("alle", "de ontvanger")).toEqual(["ontvanger"]);
   });
 
-  it("telt de voorstellen van Lex mee bij Alle en Te doen, en alleen daar; te doen telt niet ook bij zijn status", () => {
+  it("telt de voorstellen van Lex mee bij Alle en Te doen; de chips tellen op tot Alle", () => {
     const t = kaderTellers(kaarten, 3);
-    expect(t).toEqual({ alle: 7, te_doen: 5, geaccordeerd: 1, concept: 1, vervangen: 0, gevalideerd: 1 });
-    expect(t.te_doen + t.geaccordeerd + t.concept + t.vervangen).toBe(t.alle);
-    expect(filterKader(kaarten, "geaccordeerd", "").map((k) => k.begrip.id)).toEqual(["aanslag"]);
+    expect(t).toEqual({ alle: 8, te_doen: 6, geaccordeerd: 0, gevalideerd: 1, vervangen: 1 });
+    expect(t.te_doen + t.geaccordeerd + t.gevalideerd + t.vervangen).toBe(t.alle);
     expect(voorstelZichtbaar("te_doen", "Termijnbedrag", "")).toBe(true);
     expect(voorstelZichtbaar("geaccordeerd", "Termijnbedrag", "")).toBe(false);
     expect(voorstelZichtbaar("alle", "Termijnbedrag", "bedrag")).toBe(true);

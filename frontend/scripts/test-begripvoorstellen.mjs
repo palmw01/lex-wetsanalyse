@@ -215,8 +215,8 @@ try {
   await page.getByRole("group", { name: "Status" }).getByRole("button", { name: "Te doen (3)" }).waitFor();
   assert.deepEqual(await page.locator("[data-term]").evaluateAll((els) => els.map((e) => e.dataset.term)),
     ["aanslag", "belastingschuldige", "termijn"]);
-  // Te doen is het gele label van elk overzicht (`OverzichtKaart teDoen`), met de regel wat er te doen is.
-  assert.equal(await page.locator("[data-term] [data-te-doen-label]").count(), 3);
+  // Te doen is het gele label van elk overzicht (`StandLabel`), met de regel wat er te doen is.
+  assert.equal(await page.locator('[data-term] [data-stand="te_doen"]').count(), 3);
   await page.locator('[data-term="aanslag"] [data-te-doen]').getByText(/^Voorstel van Lex: \d+ voorstel/).waitFor();
   await page.waitForTimeout(300);  // de overgang van de chips
   await foto("begrippenkader-te-doen-1280");

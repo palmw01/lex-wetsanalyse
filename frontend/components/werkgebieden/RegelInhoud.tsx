@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/Button";
 import { ButtonRow } from "@/components/ui/ButtonRow";
 import { LaadRegel, LaadStand } from "@/components/ui/LaadStand";
 import { Leeg } from "@/components/ui/Leeg";
-import { Lijst, LijstRij, Regel as RegelVeld, Regels, Sectie, StatusLabel } from "@/components/ui/Lijst";
+import { Lijst, LijstRij, Regel as RegelVeld, Regels, Sectie, StandLabel, StatusLabel } from "@/components/ui/Lijst";
+import { parseStand } from "@/lib/status";
 import { Select } from "@/components/ui/Field";
 import { Melding } from "@/components/ui/Melding";
 import { Kaart, SplitDetail } from "@/components/ui/Pagina";
@@ -21,7 +22,7 @@ import {
 } from "@/lib/api";
 import { datumTijd } from "@/lib/datum";
 import {
-  DRAGER_BEOORDELING_LABEL, DRAGER_ROL_LABEL, HERKOMST_LABEL, REGEL_SOORT_LABEL, REGEL_STATUS_LABEL, REGEL_STATUS_TOON,
+  DRAGER_BEOORDELING_LABEL, DRAGER_ROL_LABEL, HERKOMST_LABEL, REGEL_SOORT_LABEL, REGEL_STATUS_LABEL,
   VOORBEELD_OORDEEL_LABEL, begripNaam, bronLink, buren, dragerTekst, gevalLabels, isGeaccordeerd, isOpen, lexRekent, rekenenNiet, voorbeeldNr, voorbeeldTabel, voorbeeldenBij,
   type Regel, type RegelDrager, type RegelKeten, type RegelRevisie, type VoorbeeldOordeel,
 } from "@/lib/regels";
@@ -35,7 +36,7 @@ const OORDEEL_TOON: Record<VoorbeeldOordeel, "groen" | "rood" | "geel" | "neutra
 /** De stand van een regel in een kop: status, soort, beleid en revisie. */
 export function RegelStatus({ regel }: { regel: Regel }) {
   return <>
-    <StatusLabel toon={REGEL_STATUS_TOON[regel.status]}>{REGEL_STATUS_LABEL[regel.status]}</StatusLabel>
+    <StandLabel stand={regel.stand} />
     <span className="text-xs text-muted">{REGEL_SOORT_LABEL[regel.inhoud.soort]}{regel.inhoud.brontype === "beleid" ? " · beleidsregel" : ""}{regel.inhoud.eigenaar ? ` · eigenaar ${regel.inhoud.eigenaar}` : ""} · revisie {regel.revisie}</span>
   </>;
 }
@@ -297,7 +298,10 @@ export function Beoordeling({ stand, regel, keten }: { stand: RegelStand; regel:
   return (
     <Kaart titel="Beoordeling" data-regel-beoordeling>
       <Regels>
-        <RegelVeld naam="Status"><StatusLabel toon={REGEL_STATUS_TOON[regel.status]}>{REGEL_STATUS_LABEL[regel.status]}</StatusLabel></RegelVeld>
+        <RegelVeld naam="Status">{parseStand(regel.stand) ? <>
+          <StandLabel stand={regel.stand} />
+          {regel.stand?.reden && <span className="ml-2 text-xs text-aandacht-geel-tekst">{regel.stand.reden}</span>}
+        </> : REGEL_STATUS_LABEL[regel.status]}</RegelVeld>
         <RegelVeld naam="Herkomst">{HERKOMST_LABEL[regel.herkomst] ?? regel.herkomst}</RegelVeld>
         {regel.vervangen_door && (
           <RegelVeld naam="Vervangen door">

@@ -34,3 +34,10 @@ def test_een_rij_zonder_stand_krijgt_de_woorden_van_de_api():
         {"status": "te_doen", "te_doen": "Herbeoordelen."}
     assert stand.past({"stand": {"status": "gevalideerd"}}, ["gevalideerd"])
     assert not stand.past({"status": "concept"}, ["geaccordeerd"])
+
+
+def test_een_zoekterm_die_alleen_een_status_noemt_is_een_filter():
+    assert stand.zoekterm_als_status("te doen", ["te_doen"], "begrip") == ("", ["te_doen"])
+    assert stand.zoekterm_als_status("Nog te doen?", [], "regel") == ("", ["te_doen"])
+    assert stand.zoekterm_als_status("afgewezen", [], "begrip") == ("afgewezen", [])   # een begrip kent geen afgewezen
+    assert stand.zoekterm_als_status("termijn", ["geaccordeerd"], "begrip") == ("termijn", ["geaccordeerd"])

@@ -1707,7 +1707,11 @@ endpoint `/v1/kaart-runs` is met F3e vervallen.
   Betekenisverschil (met `ander` uit de invoer) levert een alinea `uitleg` en, als de tekst de grens
   aanwijst, een `context` (de toelichting, `skos:scopeNote`); voorbeelden zijn altijd geel en zonder
   bronanker, met een signaal zonder tegenvoorbeeld, en het *waarom* van Lex staat als `motivatie` bij
-  het voorstel, niet bij het begrip (spoor I1).
+  het voorstel, niet bij het begrip (spoor I1). De prompt vraagt een concreet geval zoals in de uitvoering
+  (begrip vooraan, een verzonnen rechtssubject, een datum of bedrag waar het begrip daarom vraagt), eerst de
+  juridische kwalificatie van het geval en dan het oordeel, en *onzeker* alleen als de wet het geval open
+  laat; een grensgeval is niet verplicht (16 dec 2026). Een fragment-id in een tekst of motivatie haalt
+  `zonder_fragment_ids` eruit, ook in de uitleg en de toelichting.
 - **Budget** vóór een model-actie (`verbruik.budget_poort`); het verbruik op `kaart-<run>`, ook bij een fout.
 - **Codes**: de aandachtspunten van deze acties staan in `kaartacties.TEKST`, los van `toetsen.TEKST`
   (de werkplek leest die laatste letterlijk mee; een nieuwe code daar breekt de frontend-drift-test).

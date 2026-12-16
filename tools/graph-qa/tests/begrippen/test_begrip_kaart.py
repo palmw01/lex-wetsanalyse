@@ -199,6 +199,39 @@ def test_voorbeelden_zonder_dubbelen_en_met_signalen():
     assert "HERHAALT_DEFINITIE" in uit.voorstellen[1]["aandachtspunten"]
 
 
+@pytest.mark.parametrize(("tekst", "verwacht"), [
+    ("Fragment Fb3947575ed verwijst naar de dagtekening.", "De bepaling verwijst naar de dagtekening."),
+    ("Een aanslag (vgl. art. 15 AWR en F-ede1750bce) is geen beschikking.", "Een aanslag (vgl. art. 15 AWR) is geen beschikking."),
+    ("Dit staat er (Fa1b2c3d4e5).", "Dit staat er."),
+    ("Zie [Fa1b2c3d4e5], dus wel.", "Zie de bepaling, dus wel."),
+    ("Fabriek B.V. vraagt uitstel aan.", "Fabriek B.V. vraagt uitstel aan."),
+])
+def test_een_fragment_id_komt_niet_in_de_tekst(tekst, verwacht):
+    """Termijnen, 16 dec 2026: fragment-id's stonden in voorbeelden en motivaties."""
+    assert ka.zonder_fragment_ids(tekst) == verwacht
+
+
+def test_voorbeelden_en_uitleg_zonder_fragment_ids():
+    k = _kant(definitie="een vastgesteld bedrag")
+    uit = ka.valideer_voorbeelden(k, {"voorbeelden": [
+        {"tekst": "Fragment Fb3947575ed: Jan krijgt op 1 maart 2026 een aanslag van € 100.", "oordeel": "wel",
+         "waarom": "Volgt uit Fb3947575ed."}]})
+    assert "Fb3947575ed" not in uit.voorstellen[0]["tekst"] + uit.voorstellen[0]["motivatie"]
+    frs = _frs()
+    u = ka.valideer_uitleg(k, frs, {"uitleg": f"Een aanslag zegt hoeveel je betaalt ({frs[0].id}).",
+                                    "fragmenten": [frs[0].id], "motivatie": ""})
+    assert frs[0].id not in u.voorstellen[0]["tekst"]
+
+
+def test_de_voorbeeldprompt_vraagt_een_concreet_geval_en_geen_verplicht_grensgeval():
+    """V1 uit de toetsmaat: begrip vooraan, een verzonnen rechtssubject, een datum of bedrag; onzeker alleen
+    als de wet het geval open laat (Termijnen, 16 dec 2026: ±20 keer onzeker waar de wet beslist)."""
+    for stuk in ("begrip vooraan", "verzonnen", "naam", "onzeker alleen", "grensgeval is niet verplicht",
+                 "nooit naar een fragment-id"):
+        assert stuk in ka.SYSTEEM_VOORBEELDEN.lower(), stuk
+    assert "bevoegdheden" in ka.SYSTEEM_UITLEG
+
+
 def test_elke_code_heeft_een_tekst():
     bron = (Path(ka.__file__)).read_text()
     gebruikt = {n.value for n in ast.walk(ast.parse(bron)) if isinstance(n, ast.Constant) and isinstance(n.value, str)

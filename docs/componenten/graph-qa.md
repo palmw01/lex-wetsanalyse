@@ -557,7 +557,9 @@ met een vergaderjaar in één zin moet samen in één toolresultaat staan (`bron
   → `curate_sources` → `met_regelingnamen` → emit `sources` + `grounding`; werkt `entities_seen` bij. `curate_sources`
   telt een lid dat het antwoord in gewone taal noemt ("artikel 25, lid 1", "het vierde lid") als geciteerde vindplaats
   als de regeling geen jci of IRI in de tekst heeft, ook zonder BWB-id (`_leden_in_tekst`; eval D01: 21 leden in de lijst
-  voor een antwoord over twee).
+  voor een antwoord over twee). Alleen een lid dat ook als bron bestaat, snoeit; een regeling waarvan geen bron op een
+  geciteerd pad ligt, blijft heel (`_snoei_op_pad`), en IRI, jci en tekst worden op één normaalvorm vergeleken
+  (`unquote(...).casefold()`: `3%3A40` = `3:40`; review dec 2026, GT1: Awb 3:40 viel anders geheel uit de lijst).
   Het afgekeurde antwoord blijft wel als modelbericht in de checkpoint staan.
   **Een antwoord uit code** (`antwoord_uit_code`: de lijstroute, of een sjabloon met alleen blokken uit `NIET_GETOETST`, zoals
   de lijstroute van een bron) krijgt `door: "code"` op het `grounding`-event: er staat geen zin van het model, dus de

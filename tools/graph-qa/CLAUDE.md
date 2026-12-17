@@ -282,7 +282,8 @@ hier vandaan maar uit `bronmodel.resolve` (zie §*De annotatieketen*).
   is ze gelezen. Zonder label krijgt een bron het nummer uit de rij ("artikel 14.4.5", `provenance._labels`), nooit haar
   kale IRI (meting 3: "Klaar · 20 bronnen" met IRI's bij `get_bepaling 14.4`).
 - `curate_sources` snoeit tot aangehaalde regelingen (bij BWB-id, naam of afkorting: de namen staan er vóór het cureren al op, `met_regelingnamen`; ADR-016 ronde 4, K13), en binnen een regeling met een precieze
-  vindplaats tot bronnen op het pad daarvan. Omhulsels (`hoofdstuk`, `afdeling`) en datums tellen niet
+  vindplaats tot bronnen op het pad daarvan; een regeling die zo leeg zou raken, blijft heel (een antwoord staat nooit
+  zonder herleidbare bron), en de paden staan in één normaalvorm (`unquote`, `casefold`). Omhulsels (`hoofdstuk`, `afdeling`) en datums tellen niet
   mee in het pad: een jci draagt ze vaak, de graaf-IRI niet.
 
 ## API-laag (`api/main.py`)

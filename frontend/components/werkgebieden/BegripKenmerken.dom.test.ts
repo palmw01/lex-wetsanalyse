@@ -86,6 +86,13 @@ describe("kenmerk van", () => {
     await waitFor(() => expect(s.api.wijzig).toHaveBeenCalledWith(4, expect.objectContaining({ kenmerk_van: "c2" })));
   });
 
+  it("Overnemen en Afwijzen staan uit zolang een mutatie loopt (FC6)", () => {
+    const b = begrip({ kenmerk_van_voorstellen: [{ begrip_id: "c2", naam: "kind", element_id: "e2", via_element_id: "e1" }] });
+    render(h(KenmerkenBlok, props(stand({ bezig: true }), b)));
+    expect((screen.getByText("Overnemen") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByText("Afwijzen") as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("een andere klasse kan zonder reden; het veld zegt dat de reden optioneel is", async () => {
     const s = stand();
     render(h(KenmerkenBlok, props(s, begrip())));

@@ -139,7 +139,7 @@ describe("bewerken", () => {
     api.proefBudgetBeleid.mockResolvedValue({ anker: "", venster_start: "2026-11-30T07:00:00Z", reset_op: "2026-12-07T07:00:00Z", boven_budget: ["ada"] });
     await openBewerken();
     expect(await screen.findByText(/Het venster loopt dan van/)).toBeTruthy();
-    expect(screen.getByText(/Eén gebruiker zit in het nieuwe venster boven zijn budget: ada\./)).toBeTruthy();
+    expect(screen.getByText(/1 gebruiker zit in het nieuwe venster boven zijn budget: ada\./)).toBeTruthy();
   });
 
   it("een mislukte opslag houdt het formulier open met de fout; annuleren laadt opnieuw", async () => {

@@ -30,6 +30,9 @@ describe("een aantal met het juiste woord is aantal()", () => {
       /\$\{([\w.?!\[\]()]+)\} \$\{\1 === 1 \?/, // `${n} ${n === 1 ? "bron" : "bronnen"}`
       /\{([\w.?!\[\]()]+)\} \{\1 === 1 \?/, // {n} {n === 1 ? "bron" : "bronnen"}
       /\w[{$]\{?[\w.?!\[\]()]+ === 1 \? "" : "\w+"/, // regeling{n === 1 ? "" : "en"}
+      /\{([\w.?!\[\]()]+)\} [\w ]+ \{\1 === 1 \?/, // {n} open {n === 1 ? "punt" : "punten"}
+      /\$\{([\w.?!\[\]()]+)\} [\w ]+ \$\{\1 === 1 \?/, // `${n} open ${n === 1 ? "punt" : "punten"}`
+      /=== 1 \? "(?:[Ee]én|[Ee]en) \w+/, // n === 1 ? "een gat" : `${n} gaten`
       /\(\w+: number, een: string, meer: string\) =>/, // een eigen hulpje
     ];
     // De graafbalk zet het getal in duizendtallen (Intl.NumberFormat), het antwoord zegt "ten minste": dat is meer dan

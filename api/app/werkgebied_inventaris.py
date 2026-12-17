@@ -29,7 +29,7 @@ from .annotatie_v2_contracts import is_vervangen
 
 Resolver = Callable[[dict], Awaitable[dict]]
 
-_VELDEN = ("id", "klasse", "tekst", "lifecycle", "aandacht", "jas_subtype", "eigenaar_iri",
+_VELDEN = ("id", "klasse", "tekst", "lifecycle", "aandacht", "jas_subtype", "afleidt", "eigenaar_iri",
            "laag_id", "ankers", "verouderd", "toelichting")
 
 

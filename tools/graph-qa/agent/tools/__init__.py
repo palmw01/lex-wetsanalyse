@@ -1303,9 +1303,26 @@ def _voer_uit(name: str, tool: dict[str, Any], graph: GraphPort | None, args: di
             return dispatch_document(name, args or {}, connectorbronnen.get("documenten"))
         except (ValueError, TypeError, KeyError) as exc:
             return _ongeldig_verzoek(exc)
+    if (onbekend := _onbekende_argumenten(tool, args)) is not None:
+        return onbekend
     if tool.get("needs_settings"):
         return tool["handler"](graph, args or {}, settings)
     return tool["handler"](graph, args or {})
+
+
+def _onbekende_argumenten(tool: dict[str, Any], args: dict[str, Any] | None) -> str | None:
+    """Een graaftool met een argument dat zijn schema niet kent, faalt zichtbaar in plaats van het stil te negeren.
+    Op acceptatie (16 dec 2026) vroeg Lex `search_wetgeving` met `status: te_doen` en kreeg nul treffers zonder te
+    zien waarom. Een statusfilter hoort bij de vastgelegde analyse: begrippen, regels of annotaties."""
+    schema = tool.get("input_schema") or {}
+    if schema.get("additionalProperties", True) is not False:
+        return None
+    onbekend = sorted(set(args or {}) - set(schema.get("properties") or {}))
+    if not onbekend:
+        return None
+    hint = (" Een statusfilter hoort bij de vastgelegde analyse: gebruik search_begrippen, search_regels of "
+            "search_annotaties." if "status" in onbekend else "")
+    return fout("onbekend_argument", f"{tool['name']} kent {', '.join(onbekend)} niet.{hint}", onbekend=onbekend)
 
 
 def _voer_omgeving_uit(graph: GraphPort | None, args: dict[str, Any] | None, settings: Any, annotaties: Any,

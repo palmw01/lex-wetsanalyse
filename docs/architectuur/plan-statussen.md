@@ -114,7 +114,7 @@ Regels voor het tonen:
   de api. De vraag "welke begrippen zijn nog te doen?" komt uit bij `te_doen`; "geaccordeerd" neemt gevalideerd mee.
   Het antwoordblok (`bronmodel.antwoord`, `Antwoord.tsx`) toont één `StandLabel`; een ouder bericht vertaalt
   `standUitAntwoord`. De lijst van de regels (`/regels`) heeft het woord en de toon van de werkplek. De schrijfwijze van
-  Lex (promptblok en richtlijn §13) noemt de woorden. Meting: zie het meetlogboek.
+  Lex (promptblok en richtlijn §13) noemt de woorden. Meting: [`metingen/statussen-gesprek-2026-12-16`](metingen/statussen-gesprek-2026-12-16/README.md).
 - **Gevalideerd** heeft de bestaande eigen toon (groen gevuld), in api en webapp gelijk (`TOON`, drift-test).
 
 ## Volgorde van bouwen

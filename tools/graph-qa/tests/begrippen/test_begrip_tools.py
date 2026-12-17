@@ -263,6 +263,24 @@ def test_een_gevalideerd_begrip_heeft_die_ene_status():
     assert [r["id"] for r in out["resultaten"]] == ["b1"]
 
 
+def test_meer_kandidaten_dan_een_portie_is_niet_onvolledig():
+    """*Te doen* selecteert in de graaf ook geaccordeerde begrippen voor: 56 kandidaten in één werkgebied mogen geen
+    "onvolledig" geven (acceptatie, 16 dec 2026). De api bevestigt ze in porties van `MAX_KANDIDATEN`."""
+    rijen = [rij(f"b{i:02}", f"Begrip {i:02}", status="geaccordeerd" if i % 5 else "concept") for i in range(56)]
+    port = Port(rijen, hashes={WG: "h"})
+    out = json.loads(dispatch_begrip("search_begrippen", {"status": ["te_doen"]},
+                                     graaf([(r["id"], WG) for r in rijen], {WG: "h"}), port))
+    assert out["volledig"] is True and out["aantal"] == 12
+    assert [len(c[1]) for c in port.calls] == [MAX_KANDIDATEN, 6]
+    # Een fout in een latere portie is een storing, geen half resultaat.
+    class Halverwege(Port):
+        def verifieer(self, ids, werkgebieden):
+            return super().verifieer(ids, werkgebieden) if not self.calls else {"status": "unavailable", "reden": "x"}
+    out = json.loads(dispatch_begrip("search_begrippen", {}, graaf([(r["id"], WG) for r in rijen], {WG: "h"}),
+                                     Halverwege(rijen, hashes={WG: "h"})))
+    assert out["status"] == "unavailable"
+
+
 def test_een_achterlopende_projectie_is_onvolledig():
     port = Port([rij("b1", "Termijn")], hashes={WG: "nieuw"})
     out = json.loads(dispatch_begrip("search_begrippen", {}, graaf([("b1", WG)], {WG: "oud"}), port))

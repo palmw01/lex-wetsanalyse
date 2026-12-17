@@ -1011,7 +1011,7 @@ bestaat los van de gesprekken.
     er ligt. *Specificaties* blijft gereserveerd.
   - **Het idioom staat in `components/ui/Pagina.tsx`**: `PaginaKop` (kruimelpad, titel, één zin, meta,
     hoogstens twee knoppen), `TabLinks` (links met `aria-current`; een teller hoort in de naam, "Bronnen
-    (4)"), `Kaart`, `SplitDetail` (inhoud plus een zijkolom van 20rem, naast elkaar zodra het **blok** 44rem breed is:
+    (4)"), `Kaart`, `SplitDetail` (inhoud plus een zijkolom van 20rem, naast elkaar zodra het **blok** 48rem breed is:
     een containerquery, geen schermbreedte en geen plek, dus ook vergroot en in een breed paneel; zie *Tekst en lijst*),
     `ObjectRij` (titel, subregel, status, chevron – geen knoppen en geen IRI's in een rij) en `Teller`.
   - **Een oude link met `?tab=`** gaat server-side naar zijn nieuwe plek (`oudeTabNaar`): bladwijzers en
@@ -1894,7 +1894,7 @@ vaste kolom rechts, naar het voorbeeld van Claude Code.
 een eigen scroll**, zodat de tekst niet uit beeld loopt als je verderop in de lijst bent. **Regel: een tekst met een lijst
 die erover gaat, zet je in `TekstEnLijst`; bouw geen eigen kolommen of eigen hoogtes.**
 - **Smal onder elkaar** (de tekst bovenin, hoogstens 45%), **breed genoeg naast elkaar**: links de tekst over de volle
-  hoogte, rechts de lijst. "Breed genoeg" is een **containerquery** op het blok zelf (56rem, `lib/tekstEnLijst.ts`, de
+  hoogte, rechts de lijst. "Breed genoeg" is een **containerquery** op het blok zelf (48rem, `TWEE_KOLOMMEN` in `lib/tekstEnLijst.ts`, de
   CSS in `app/globals.css`), niet de schermbreedte of de stand van het paneel: een vergroot paneel, een breed gesleept
   paneel en de pagina krijgen twee kolommen, een paneel naast het gesprek niet. Tailwind 3 heeft geen containerquery's
   zonder plugin; daarom gewone CSS.
@@ -1905,8 +1905,9 @@ die erover gaat, zet je in `TekstEnLijst`; bouw geen eigen kolommen of eigen hoo
 - Onder de lijst staat ***Over deze bepaling*** (`OverDezeBepaling`, hetzelfde blok als in het bronvenster), niet in
   het tekstvenster: dat is alleen de tekst en scrolt op zichzelf (melding gebruiker 17 dec 2026). Een
   verwijzing opent in de werkplek als tab (`useOpenBron`), daarbuiten op de bronpagina. Niet bij een oude versie.
-- **Eén principe voor twee kolommen**: `TekstEnLijst` (tekst en lijst, elk een eigen scroll, 56rem) en `SplitDetail`
-  (een object met een zijkolom, in de scroll van de pagina, 44rem) kiezen allebei op de breedte van het blok. Begrip en
+- **Eén principe voor twee kolommen**: `TekstEnLijst` (tekst en lijst, elk een eigen scroll) en `SplitDetail`
+  (een object met een zijkolom, in de scroll van de pagina) kiezen allebei op de breedte van het blok, met één grens:
+  48rem (768 px, `TWEE_KOLOMMEN`; besluit gebruiker 17 dec 2026, voor alle panelen). Begrip en
   regel tonen geen tekst plus lijst maar inhoud plus zijkolom; daarom `SplitDetail`, ook in het paneel.
 - De annotatie gebruikt het overal (`ArtefactInhoud`: paneel, vergroot en `/annotaties/node`). Het bronvenster niet: dat
   stroomt mee in de scroll van het paneel, en de bronpagina heeft al een eigen tweedeling (`SplitDetail`).

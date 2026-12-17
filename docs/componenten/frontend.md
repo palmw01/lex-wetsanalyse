@@ -1063,7 +1063,14 @@ bestaat los van de gesprekken.
   markeringen (aan te vinken, zo splits je een homoniem) en één handeling tegelijk: *Begrip maken*, *Koppelen aan begrip*
   (ook *als waarde*, `kan_waarde`) of *Geen begrip* met een reden, elk met `BewerkVoet`. Vink je meer termen aan (het
   vinkje rechts in de rij), dan verschijnt *Eén begrip maken* (`samenGekozen`: de markeringen van de gekozen termen, als duiding). Eén term maak je een begrip in de uitgeklapte rij. Een nieuw begrip opent meteen, zodat je het daar uitwerkt (met *Bespreek met Lex*; vraag gebruiker 17 dec 2026). Wat bewust geen begrip kreeg, staat onder *Geen begrip* met de reden en *Terughalen*
-  (`geenBegrip`, `DELETE …/dekking/buiten-behandeling/{id}`). **Dit is de enige plek waar een begrip uit markeringen
+  (`geenBegrip`, `DELETE …/dekking/buiten-behandeling/{id}`). Faalt de dekking of de lijst van voorstellen, dan staat er
+  een `LaadStand` en geen termen (zonder de voorstellen zou een term uit een open voorstel dubbel staan); een onvolledige
+  dekking (`volledig: false`) staat als waarschuwing bovenaan. Na *Koppelen*, *Geen begrip* of *Terughalen* zegt een
+  `aria-live`-regel wat er gebeurde en krijgt het blok de focus; Escape en Enter werken in de velden zoals in elk
+  bewerkveld (`bewerkToets`). Kies je andere termen, dan begint de voorgestelde naam van *Eén begrip maken* opnieuw. Na
+  een 412 bij *Koppelen* haalt de rij de nieuwe revisie op en probeert het één keer opnieuw: koppelen voegt alleen
+  passages toe, dus een tussentijdse wijziging van het begrip gaat niet verloren (bewuste uitzondering op "na een 412
+  niet stil opnieuw", review 17 dec 2026). **Dit is de enige plek waar een begrip uit markeringen
   ontstaat** (plan annotaties-en-begrippen-scheiden A4; `app/begripMaken.test.ts`: `maakBegrip` alleen hier, koppelen
   hier en op de begrippagina). Geen filters, geen tabel en geen bulkknoppen: een voorstel beoordelen gebeurt bij *Te
   doen*, Lex aan het werk zetten via *Bespreek met Lex*.
@@ -1073,8 +1080,7 @@ bestaat los van de gesprekken.
   de eenheden *Nog niet geannoteerd* (met *Vraag Lex* over die bepaling) en *Geen markeringen*. Een onvolledig antwoord
   (`volledig: false`) staat als melding met het open punt. Een kaart opent de annotatie met `?werkgebied=`, zodat de
   reviewkaart het begrip kan noemen. Geen selectievakjes en geen begripshandelingen: die staan in het kader
-  (`app/annotatieOverzicht.test.ts`; de oude tab Elementen met `SelectieBalk` en `DekkingBalk` is weg, de teller boven
-  *Nog zonder begrip* zegt hoeveel er landt).
+  (`app/annotatieOverzicht.test.ts`; de oude tab Elementen met `SelectieBalk` en `DekkingBalk` is weg).
 - **Samenhang** is de samenhangsgraaf met de bronselecties als doelen en focus (`useGraafStand` met
   stabiele doelen – een nieuw doel-object per render laadt eindeloos opnieuw) en `benaming` op het
   werkgebied in plaats van het antwoord. Opnemen kan in de inspector (`bijKnoop`), altijd met een rol.
@@ -1158,7 +1164,11 @@ bestaat los van de gesprekken.
     (`VoorstelKaart`, *Voorstel van Lex*, naar de termpagina) en een begrip om te herbeoordelen draagt *Herbeoordelen: …*;
     die staan vooraan (`teDoenVooraan`) en de chip *Te doen* toont alleen die. Een aandachtspunt zonder iets te doen blijft
     een gele regel zonder label. De rekenkern is `lib/begripKader.ts` (rijen, filter, tellers). Een generiek begrip
-    verwijder je niet in het kader. De regelbegrippen staan ingeklapt eronder. Een losse twijfelvraag van Lex
+    verwijder je niet in het kader. Verwijderen haalt het kaartje meteen weg; mislukt het, dan komt alleen dát kaartje
+    terug, en na een 412 laadt de lijst opnieuw met een melding. Laadt de lijst niet, dan staat er een `LaadStand`; de
+    tellers op de chips staan er pas als de lijst er is. De kop van het werkgebied telt geaccordeerd volgens de `stand`
+    (`begripAf` in `lib/werkgebiedPaden.ts`), dus een begrip om te herbeoordelen telt daar niet mee, net als op de chips
+    (review 17 dec 2026). De regelbegrippen staan ingeklapt eronder. Een losse twijfelvraag van Lex
     (`losseVragen`) is ook een kaartje met *Te doen* (`TwijfelKaart`, een `OverzichtKaart` zonder `href`): je beantwoordt
     haar op het kaartje met *Samen* of *Apart*. Over de ronde van Lex zegt het kader alleen iets als ze de voorstellen
     onvolledig maakt: een melding boven het raster als ze verouderd of mislukt is (`rondeMelding`). Het verslag van de

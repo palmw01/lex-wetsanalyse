@@ -1,12 +1,13 @@
 "use client";
 
-import { Leeg } from "@/components/ui/Leeg";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Field";
+import { LaadRegel } from "@/components/ui/LaadStand";
+import { Leeg, LeegWaarde } from "@/components/ui/Leeg";
 import { Lijst, LijstRij } from "@/components/ui/Lijst";
 import { Melding } from "@/components/ui/Melding";
 import { foutTekst, gebruikGeneriek, zoekBegrippen } from "@/lib/api";
@@ -32,7 +33,7 @@ export function GeneriekGebruiken({ id, gebruikt, onSluit }: {
     let levend = true;
     const t = setTimeout(() => {
       zoekBegrippen(new URLSearchParams({ kader: "generiek", status: "geaccordeerd", ...(term.trim() ? { q: term.trim() } : {}) }))
-        .then((u) => levend && setRijen(u.resultaten))
+        .then((u) => { if (levend) { setRijen(u.resultaten); setFout(null); } })
         .catch((e) => levend && setFout(foutTekst(e, "De generieke begrippen konden niet worden geladen.")));
     }, 200);
     return () => { levend = false; clearTimeout(t); };
@@ -61,11 +62,11 @@ export function GeneriekGebruiken({ id, gebruikt, onSluit }: {
           <Input type="search" value={term} onChange={(e) => setTerm(e.target.value)} autoFocus
             aria-label="Zoeken in de generieke begrippen" placeholder="Zoek op naam, term of definitie" />
           {fout && <Melding type="fout" compact>{fout}</Melding>}
-          {rijen === null && !fout ? <p className="text-xs text-muted">Laden…</p>
+          {rijen === null && !fout ? <LaadRegel klein>De generieke begrippen laden…</LaadRegel>
             : getoond.length === 0 ? <Leeg>Geen generiek begrip gevonden.</Leeg> : (
               <Lijst label="Generieke begrippen">
                 {getoond.map((b) => (
-                  <LijstRij key={b.id} titel={b.naam} meta={b.definitie ? kort(b.definitie, 140) : "Nog geen definitie."}
+                  <LijstRij key={b.id} titel={b.naam} meta={b.definitie ? kort(b.definitie, 140) : <LeegWaarde>Nog geen definitie.</LeegWaarde>}
                     status={<Button size="xs" variant="secondary" disabled={bezig} aria-label={`Gebruik ${b.naam}`}
                       onClick={() => void kies(b.id)}>Gebruiken</Button>} />
                 ))}

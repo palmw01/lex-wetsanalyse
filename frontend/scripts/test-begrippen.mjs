@@ -131,6 +131,8 @@ function dekking() {
     ...Object.entries(elementen).map(([id, e]) => el(id, e.tekst, "Rechtssubject", p[id]
       ? { stand: "gekoppeld", begrippen: [{ begrip_id: p[id].begrip_id, naam: p[id].naam, rol: "duiding" }] } : {})),
     el("e9", "zes weken", "Tijdsaanduiding", { kan_waarde: true }),
+    // Een markering die nog niemand akkoord bevond, staat niet bij de termen (#2330, `beoordeeld` van de api).
+    el("e11", "het aanslagbiljet", "Rechtsobject", { beoordeeld: false }),
     el("e10", "binnen", "Tijdsaanduiding", geenBegripE10
       ? { stand: "buiten_behandeling", buiten_behandeling: { reden: "Alleen een voorzetsel.", door: "browser-test", op: nu } } : {}),
   ];
@@ -241,6 +243,7 @@ try {
   for (const t of ["belastingschuldige", "degene die de belasting verschuldigd is", "belastingplichtige"])
     await nogZonder.getByRole("checkbox", { name: `Kies de term “${t}” voor één begrip` }).check();
   const samen = nogZonder.locator("[data-samen-een-begrip]");
+  assert.equal(await nogZonder.getByText("het aanslagbiljet").count(), 0);
   await samen.getByText("3 termen gekozen, 3 markeringen.").waitFor();
   await samen.getByRole("button", { name: "Eén begrip maken" }).click();
   await samen.getByRole("textbox", { name: "Naam van het begrip" }).fill("Belastingschuldige");

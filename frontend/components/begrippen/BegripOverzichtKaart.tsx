@@ -1,7 +1,7 @@
 "use client";
 
 import { aantal } from "@/lib/aantal";
-import { Leeg } from "@/components/ui/Leeg";
+import { LeegWaarde } from "@/components/ui/Leeg";
 import { OverzichtKaart } from "@/components/ui/Pagina";
 import { VerwijderKnop } from "@/components/ui/VerwijderKnop";
 import { kaartUrl, kort, type BegripOverzichtRij } from "@/lib/begrippenOverzicht";
@@ -30,7 +30,7 @@ export function BegripOverzichtKaart({ b, onVerwijder, inKader, aandacht }: {
         {b.alternatieve_termen.length > 0 && ` · ook: ${b.alternatieve_termen.join(", ")}`}
       </>}
       verwijder={onVerwijder && b.status !== "vervangen" && <VerwijderKnop soort="begrip" maat="sm" onBevestig={onVerwijder} />}>
-      {b.definitie ? <p className="text-sm text-ink">{kort(b.definitie)}</p> : <Leeg>Nog geen definitie.</Leeg>}
+      {b.definitie ? <p className="text-sm text-ink">{kort(b.definitie)}</p> : <p className="text-sm"><LeegWaarde>Nog geen definitie.</LeegWaarde></p>}
       {b.vervangen_door && <p className="text-xs text-muted">Vervangen door {b.vervangen_door.naam}</p>}
       {aandacht && <p className="text-xs text-aandacht-geel-tekst" data-aandachtspunt>{aandacht}</p>}
     </OverzichtKaart>

@@ -6,6 +6,7 @@ import type { BegripSamenvatting, BronKandidaat, Werkgebied } from "./types";
 import { isGeaccordeerd, type Regel } from "./regels";
 import type { Scenario } from "./scenario";
 import { isOpen } from "./bronKandidaten";
+import { parseStand } from "./status";
 import type { OpenPunt } from "./openPunten";
 import type { BronselectieOverzicht } from "./bronselectie";
 
@@ -271,7 +272,7 @@ export function overzichtTellers(
     } : { getal: undefined },
     begrippen: actief ? {
       getal: actief.length,
-      sub: [tellerVoortgang(actief.filter((b) => b.status === "geaccordeerd").length, actief.length, "geaccordeerd"),
+      sub: [tellerVoortgang(actief.filter(begripAf).length, actief.length, "geaccordeerd"),
         stand.teDoen ? `${aantal(stand.teDoen, "term", "termen")} te doen` : undefined].filter(Boolean).join(" · ") || undefined,
     } : { getal: undefined },
   };
@@ -290,8 +291,16 @@ function annotatieKaart(wv: Werkvoorraad | null | undefined): ArtefactKaart {
   };
 }
 
+/** Is het begrip af: geaccordeerd of gevalideerd volgens de stand van de api, dus zonder iets te herbeoordelen. Zo telt de
+ *  kop wat de chips en de kaartjes tonen (één status per object, review 17 dec 2026); een oudere api zonder `stand`
+ *  telt de opgeslagen status. */
+export function begripAf(b: BegripSamenvatting): boolean {
+  const st = parseStand(b.stand);
+  return st ? st.status === "geaccordeerd" || st.status === "gevalideerd" : b.status === "geaccordeerd";
+}
+
 function begrippenKaart(b: BegripSamenvatting[] | null | undefined, teDoen?: number | null): ArtefactKaart {
-  const geaccordeerd = b?.filter((x) => x.status === "geaccordeerd").length ?? 0;
+  const geaccordeerd = b?.filter((x) => x.status !== "vervangen" && begripAf(x)).length ?? 0;
   const actief = b?.filter((x) => x.status !== "vervangen").length ?? 0;
   const status = b ? voortgangStatus(geaccordeerd, actief, "Geaccordeerd", "geaccordeerd") : null;
   return {

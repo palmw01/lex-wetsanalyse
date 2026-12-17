@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { kortCitaat } from "@/lib/begripVoorstellen";
 import { aantal } from "@/lib/aantal";
@@ -9,9 +9,10 @@ import { Button } from "@/components/ui/Button";
 import { ButtonRow } from "@/components/ui/ButtonRow";
 import { BewerkVoet } from "@/components/ui/Bewerkbaar";
 import { Input, Select } from "@/components/ui/Field";
-import { LaadRegel } from "@/components/ui/LaadStand";
+import { LaadRegel, LaadStand } from "@/components/ui/LaadStand";
 import { Leeg } from "@/components/ui/Leeg";
 import { KlasseLabel } from "@/components/ui/Lijst";
+import { Melding } from "@/components/ui/Melding";
 import { Groep, GroepRij } from "@/components/ui/Pagina";
 import {
   foutTekst, haalBegrip, haalDekking, haalGroepen, koppelElementen, maakBegrip, zetBuitenBehandeling, zetTerugInBehandeling,
@@ -19,6 +20,7 @@ import {
 import {
   geenBegrip, koppelbaar, perBlok, samenGekozen, termenZonderBegrip, type TermRij,
 } from "@/lib/begrippentabel";
+import { bewerkToets } from "@/lib/bewerken";
 import type { BegripSamenvatting, Dekking, GroepenAntwoord } from "@/lib/types";
 import { isRevisieConflict } from "@/lib/werkgebied";
 import { begripPad } from "@/lib/werkgebiedPaden";
@@ -30,7 +32,10 @@ import { begripPad } from "@/lib/werkgebiedPaden";
  *  annotaties-en-begrippen-scheiden A4). Dit is de enige plek waar een begrip uit markeringen ontstaat. Wat Lex moet
  *  doen, vraag je in het gesprek.
  *
- *  Zolang de dekking laadt, staat er een laadregel, zodat de plek niet later verschijnt; faalt ze, dan staat er niets. */
+ *  Zolang de dekking laadt, staat er een laadregel, zodat de plek niet later verschijnt. Faalt de dekking of de lijst
+ *  van voorstellen, dan staat er een `LaadStand` en geen termen: zonder de voorstellen zou een term
+ *  die al in een voorstel van Lex zit hier nog eens staan (review 17 dec 2026). Na een handeling zegt een
+ *  `aria-live`-regel wat er gebeurde, en de focus gaat naar het blok, want de rij met de knop is dan weg. */
 export function NogZonderBegrip({ id, begrippen, onGewijzigd }: {
   id: string;
   begrippen: readonly BegripSamenvatting[];
@@ -42,11 +47,19 @@ export function NogZonderBegrip({ id, begrippen, onGewijzigd }: {
   const [open, setOpen] = useState<string | null>(null);
   const [gekozen, setGekozen] = useState<ReadonlySet<string>>(() => new Set());
   const [geladen, setGeladen] = useState(false);
+  const [fout, setFout] = useState<string | null>(null);
+  const [gemeld, setGemeld] = useState("");
+  const blok = useRef<HTMLElement>(null);
 
   const laad = useCallback(async () => {
-    const [d, g] = await Promise.all([haalDekking(id).catch(() => null), haalGroepen(id).catch(() => null)]);
-    setDekking(d);
-    setGroepen(g);
+    try {
+      const [d, g] = await Promise.all([haalDekking(id), haalGroepen(id)]);
+      setDekking(d);
+      setGroepen(g);
+      setFout(null);
+    } catch (e) {
+      setFout(foutTekst(e, "De lijst met markeringen kon niet worden geladen."));
+    }
     setGeladen(true);
   }, [id]);
   useEffect(() => {
@@ -63,22 +76,39 @@ export function NogZonderBegrip({ id, begrippen, onGewijzigd }: {
       <LaadRegel>De markeringen zonder begrip worden geteld…</LaadRegel>
     </section>
   );
-  if (!dekking) return null;
+  if (fout || !dekking) return (
+    <section className="space-y-4" aria-label="Nog zonder begrip" data-nog-zonder-begrip="fout">
+      <LaadStand wat="De lijst met markeringen" fout={fout ?? "De lijst met markeringen kon niet worden geladen."}
+        onOpnieuw={() => void laad()} />
+    </section>
+  );
   const aantalTermen = blokken.reduce((n, b) => n + b.rijen.length, 0);
 
-  const klaar = async () => {
+  const klaar = async (melding: string) => {
     setOpen(null);
     setGekozen(new Set());
     await laad();
+    setGemeld(melding);
+    blok.current?.focus();
     onGewijzigd();
   };
 
   return (
-    <section className="space-y-4" aria-label="Nog zonder begrip" data-nog-zonder-begrip>
+    <section ref={blok} tabIndex={-1} className="space-y-4 outline-none" aria-label="Nog zonder begrip" data-nog-zonder-begrip>
+      <p className="sr-only" role="status" aria-live="polite">{gemeld}</p>
+      {!dekking.volledig && (
+        <Melding type="waarschuwing" compact data-dekking-onvolledig="">
+          Niet elke bron kon worden gelezen; markeringen daaruit staan er niet bij.
+        </Melding>
+      )}
       {/* Geen kop met tellingen erboven: de blokken eronder zijn de termen zonder begrip (vraag gebruiker 17 dec 2026). */}
-      {aantalTermen === 0 && <Leeg>Elke akkoord bevonden markering landt bij een begrip, in een voorstel of bij haar drager.</Leeg>}
-      {gekozen.size > 1 && <SamenEenBegrip id={id} {...samenGekozen(termen, gekozen)} aantalTermen={gekozen.size}
-        onWis={() => setGekozen(new Set())} />}
+      {aantalTermen === 0 && (
+        <Leeg>Elke akkoord bevonden markering heeft een plek: bij een begrip, in een voorstel van Lex, bij haar drager of
+          onder <i>Geen begrip</i>.</Leeg>
+      )}
+      {/* De sleutel volgt de keuze: kies je andere termen, dan begint de voorgestelde naam opnieuw. */}
+      {gekozen.size > 1 && <SamenEenBegrip key={[...gekozen].sort((a, b) => a.localeCompare(b)).join("\u0000")} id={id} {...samenGekozen(termen, gekozen)}
+        aantalTermen={gekozen.size} onWis={() => setGekozen(new Set())} />}
       {blokken.map(({ blok, rijen }) => {
         return (
           <Groep key={blok.id} kop={blok.kop} telling={rijen.length} sub={blok.uitleg} label={blok.kop} data-blok={blok.id}>
@@ -107,7 +137,7 @@ function TermRijItem({ id, rij: r, doelen, open, onWissel, onKlaar, gekozen, onK
   doelen: readonly BegripSamenvatting[];
   open: boolean;
   onWissel: () => void;
-  onKlaar: () => Promise<void>;
+  onKlaar: (melding: string) => Promise<void>;
   gekozen: boolean;
   onKies: () => void;
 }) {
@@ -127,7 +157,7 @@ function TermHandelingen({ id, rij: r, doelen, onKlaar }: {
   id: string;
   rij: TermRij;
   doelen: readonly BegripSamenvatting[];
-  onKlaar: () => Promise<void>;
+  onKlaar: (melding: string) => Promise<void>;
 }) {
   const [stap, setStap] = useState<Stap | null>(null);
   const [gekozen, setGekozen] = useState<Set<string>>(() => new Set(r.elementen.map((e) => e.element_id)));
@@ -140,12 +170,12 @@ function TermHandelingen({ id, rij: r, doelen, onKlaar }: {
   const ids = r.elementen.filter((e) => gekozen.has(e.element_id)).map((e) => e.element_id);
   const router = useRouter();
 
-  async function doe(actie: () => Promise<unknown>) {
+  async function doe(actie: () => Promise<unknown>, melding: string) {
     setBezig(true);
     setFout(null);
     try {
       await actie();
-      await onKlaar();
+      await onKlaar(melding);
     } catch (e) {
       setFout(foutTekst(e, "Dat is niet gelukt."));
       setBezig(false);
@@ -180,6 +210,19 @@ function TermHandelingen({ id, rij: r, doelen, onKlaar }: {
   }
 
   const sluit = () => { setStap(null); setFout(null); };
+  const zetGeen = () => void doe(() => zetBuitenBehandeling(id, { element_ids: ids, reden: reden.trim() }),
+    `“${r.naam}” staat onder Geen begrip.`);
+  /** Escape annuleert, Enter voert uit: dezelfde toetsen als elk bewerkveld (`lib/bewerken.ts`). */
+  const toetsen = (uitvoeren: () => void, kan: boolean) => (e: React.KeyboardEvent) => {
+    const wat = bewerkToets({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey,
+      isComposing: e.nativeEvent.isComposing }, true);
+    if (!wat || bezig) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (wat === "annuleren") sluit();
+    else if (kan) uitvoeren();
+  };
+  const doelNaam = doelen.find((b) => b.id === doel)?.inhoud.naam ?? "";
 
   return (
     <div className="space-y-3 border-t border-line px-4 py-3" data-term-handelingen>
@@ -213,7 +256,8 @@ function TermHandelingen({ id, rij: r, doelen, onKlaar }: {
 
       {stap === "maken" && (
         <div>
-          <Input value={naam} onChange={(e) => setNaam(e.target.value)} aria-label="Naam van het begrip" maxLength={200} autoFocus />
+          <Input value={naam} onChange={(e) => setNaam(e.target.value)} aria-label="Naam van het begrip" maxLength={200} autoFocus
+            onKeyDown={toetsen(() => void maak(), !!naam.trim())} />
           <BewerkVoet onAnnuleer={sluit} bezig={bezig} gewijzigd={!!naam.trim()} opslaanTekst="Begrip maken" fout={fout}
             onOpslaan={() => void maak()} />
         </div>
@@ -221,7 +265,8 @@ function TermHandelingen({ id, rij: r, doelen, onKlaar }: {
 
       {stap === "koppelen" && (
         <div className="space-y-2">
-          <Select value={doel} onChange={(e) => setDoel(e.target.value)} aria-label="Begrip" autoFocus>
+          <Select value={doel} onChange={(e) => setDoel(e.target.value)} aria-label="Begrip" autoFocus
+            onKeyDown={(e) => { if (e.key === "Escape") toetsen(() => undefined, false)(e); }}>
             <option value="">Kies een begrip…</option>
             {doelen.map((b) => <option key={b.id} value={b.id}>{b.inhoud.naam}</option>)}
           </Select>
@@ -232,16 +277,16 @@ function TermHandelingen({ id, rij: r, doelen, onKlaar }: {
             </label>
           )}
           <BewerkVoet onAnnuleer={sluit} bezig={bezig} gewijzigd={!!doel} opslaanTekst="Koppelen" fout={fout}
-            onOpslaan={() => void doe(koppel)} />
+            onOpslaan={() => void doe(koppel, `Gekoppeld aan “${doelNaam}”.`)} />
         </div>
       )}
 
       {stap === "geen" && (
         <div>
           <Input value={reden} onChange={(e) => setReden(e.target.value)} placeholder="Waarom deze markering geen begrip nodig heeft (optioneel)"
-            aria-label="Reden voor geen begrip" maxLength={2000} autoFocus />
+            aria-label="Reden voor geen begrip" maxLength={2000} autoFocus onKeyDown={toetsen(zetGeen, true)} />
           <BewerkVoet onAnnuleer={sluit} bezig={bezig} gewijzigd opslaanTekst="Geen begrip" fout={fout}
-            onOpslaan={() => void doe(() => zetBuitenBehandeling(id, { element_ids: ids, reden: reden.trim() }))} />
+            onOpslaan={zetGeen} />
         </div>
       )}
     </div>
@@ -282,7 +327,15 @@ function SamenEenBegrip({ id, naam: voorstel, elementIds, aantalTermen, onWis }:
       </p>
       {maken ? (
         <div>
-          <Input value={naam} onChange={(e) => setNaam(e.target.value)} aria-label="Naam van het begrip" maxLength={200} autoFocus />
+          <Input value={naam} onChange={(e) => setNaam(e.target.value)} aria-label="Naam van het begrip" maxLength={200} autoFocus
+            onKeyDown={(e) => {
+              const wat = bewerkToets({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey,
+                isComposing: e.nativeEvent.isComposing }, true);
+              if (!wat || bezig) return;
+              e.preventDefault();
+              e.stopPropagation();
+              if (wat === "annuleren") { setMaken(false); setFout(null); } else if (naam.trim()) void maak();
+            }} />
           <BewerkVoet onAnnuleer={() => { setMaken(false); setFout(null); }} bezig={bezig} gewijzigd={!!naam.trim()}
             opslaanTekst="Begrip maken" fout={fout} onOpslaan={() => void maak()} />
         </div>
@@ -300,17 +353,17 @@ function SamenEenBegrip({ id, naam: voorstel, elementIds, aantalTermen, onWis }:
 function GeenBegrip({ id, elementen, onKlaar }: {
   id: string;
   elementen: ReturnType<typeof geenBegrip>;
-  onKlaar: () => Promise<void>;
+  onKlaar: (melding: string) => Promise<void>;
 }) {
   const [bezig, setBezig] = useState<string | null>(null);
   const [fout, setFout] = useState<string | null>(null);
 
-  async function haalTerug(elementId: string) {
+  async function haalTerug(elementId: string, tekst: string) {
     setBezig(elementId);
     setFout(null);
     try {
       await zetTerugInBehandeling(id, elementId);
-      await onKlaar();
+      await onKlaar(`“${tekst}” staat weer bij de termen.`);
     } catch (e) {
       setFout(foutTekst(e, "Terughalen is niet gelukt."));
     }
@@ -318,15 +371,18 @@ function GeenBegrip({ id, elementen, onKlaar }: {
   }
 
   return (
+    <div className="space-y-2">
+    {fout && <Melding type="fout" compact>{fout}</Melding>}
     <Groep kop="Geen begrip" data-geen-begrip="" telling={elementen.length} label="Markeringen zonder begrip"
-        sub={fout ?? "Bewust buiten behandeling gezet, met een reden. Terughalen zet een markering weer bij de termen hierboven."}>
+        sub="Bewust buiten behandeling gezet, met een reden. Terughalen zet een markering weer bij de termen hierboven.">
         {elementen.map((e) => (
           <GroepRij key={e.element_id} data-geen-begrip-rij={e.element_id} titel={`“${e.tekst}”`}
             sub={e.buiten_behandeling.reden ? `Geen begrip: ${e.buiten_behandeling.reden}` : "Geen begrip"}
             status={e.klasse ? <KlasseLabel klasse={e.klasse} klein /> : undefined}
-            eind={<Button size="sm" variant="secondary" disabled={bezig !== null} onClick={() => void haalTerug(e.element_id)}
+            eind={<Button size="sm" variant="secondary" disabled={bezig !== null} onClick={() => void haalTerug(e.element_id, e.tekst)}
               aria-label={`Haal “${e.tekst}” terug in behandeling`}>Terughalen</Button>} />
         ))}
     </Groep>
+    </div>
   );
 }

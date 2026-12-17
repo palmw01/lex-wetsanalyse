@@ -146,15 +146,55 @@ describe("nog zonder begrip", () => {
     expect(await screen.findByText("Dat is niet gelukt.")).toBeTruthy();
   });
 
-  it("zonder dekking staat er niets, en zonder termen zegt het blok dat", async () => {
+  it("een laadfout zegt het en laadt opnieuw; ook als alleen de voorstellen falen (review 17 dec 2026)", async () => {
     api.haalDekking.mockRejectedValueOnce(new Error("weg"));
-    const { container } = render(h(NogZonderBegrip, { id: "wg", begrippen, onGewijzigd: vi.fn() }));
-    await waitFor(() => expect(api.haalDekking).toHaveBeenCalled());
-    expect(container.querySelector("[data-nog-zonder-begrip]")).toBeNull();
+    const r = render(h(NogZonderBegrip, { id: "wg", begrippen, onGewijzigd: vi.fn() }));
+    expect(await screen.findByText(/kon niet worden geladen/)).toBeTruthy();
+    expect(r.container.querySelector("[data-term-rij]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Opnieuw proberen" }));
+    await waitFor(() => expect(r.container.querySelector("[data-term-rij]")).toBeTruthy());
     cleanup();
-    api.haalDekking.mockResolvedValue({ werkgebied_id: "wg", totaal: 0, nieuw_sinds_run: 0, laatste_run: null, volledig: true,
+    // Zonder de voorstellen geen termen: een term uit een open voorstel zou er anders nog eens staan.
+    api.haalGroepen.mockRejectedValueOnce(new Error("weg"));
+    const r2 = render(h(NogZonderBegrip, { id: "wg", begrippen, onGewijzigd: vi.fn() }));
+    expect(await screen.findByText(/kon niet worden geladen/)).toBeTruthy();
+    expect(r2.container.querySelector("[data-term-rij]")).toBeNull();
+  });
+
+  it("zonder termen zegt het blok dat, en een onvolledige dekking waarschuwt", async () => {
+    api.haalDekking.mockResolvedValue({ werkgebied_id: "wg", totaal: 0, nieuw_sinds_run: 0, laatste_run: null, volledig: false,
       totalen: { te_verwerken: 0, voorstel: 0, gekoppeld: 0, bij_drager: 0, buiten_behandeling: 0 }, elementen: [] });
-    await blok();
-    expect(screen.getByText(/Elke akkoord bevonden markering landt/)).toBeTruthy();
+    const c = await blok();
+    expect(screen.getByText(/Elke akkoord bevonden markering heeft een plek/)).toBeTruthy();
+    expect(c.querySelector("[data-dekking-onvolledig]")).toBeTruthy();
+  });
+
+  it("na een handeling zegt een statusregel wat er gebeurde en krijgt het blok de focus", async () => {
+    api.zetBuitenBehandeling.mockResolvedValue({ element_ids: ["v"] });
+    const onGewijzigd = vi.fn();
+    const c = await blok(onGewijzigd);
+    open(c, "voorwaarden:indien");
+    fireEvent.click(screen.getByRole("button", { name: "Geen begrip" }));
+    // Enter in het veld voert uit, zoals elk bewerkveld.
+    fireEvent.keyDown(screen.getByLabelText("Reden voor geen begrip"), { key: "Enter" });
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("“indien” staat onder Geen begrip."));
+    expect(document.activeElement).toBe(c.querySelector("[data-nog-zonder-begrip]"));
+    expect(onGewijzigd).toHaveBeenCalled();
+  });
+
+  it("Escape sluit een stap, en de naam van één begrip volgt de keuze", async () => {
+    const c = await blok();
+    open(c, "sokkel:aanslag");
+    fireEvent.click(screen.getByRole("button", { name: "Begrip maken" }));
+    fireEvent.keyDown(screen.getByLabelText("Naam van het begrip"), { key: "Escape" });
+    expect(screen.queryByLabelText("Naam van het begrip")).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “aanslag” voor één begrip" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “zes weken” voor één begrip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Eén begrip maken" }));
+    const voor = (screen.getByLabelText("Naam van het begrip") as HTMLInputElement).value;
+    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “aanslag” voor één begrip" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “indien” voor één begrip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Eén begrip maken" }));
+    expect((screen.getByLabelText("Naam van het begrip") as HTMLInputElement).value).not.toBe(voor);
   });
 });

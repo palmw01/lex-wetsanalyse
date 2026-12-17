@@ -189,10 +189,34 @@ describe("de tab Begrippen", () => {
     expect(document.querySelector("[data-generiek-venster]")).toBeNull();
   });
 
-  it("toont de fout als de begrippen niet laden", async () => {
-    api.lijstBegrippen.mockRejectedValue(new Error("kapot"));
+  it("toont de fout als de begrippen niet laden, laadt opnieuw en ruimt de melding op", async () => {
+    api.lijstBegrippen.mockRejectedValueOnce(new Error("kapot"));
     render(h(BegrippenKader, { id: "wg1" }));
-    expect(await screen.findByText("kapot", { exact: false })).toBeTruthy();
+    expect(await screen.findByText("Het begrippenkader kon niet worden geladen.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Opnieuw proberen" }));
+    await waitFor(() => expect(kaarten().length).toBe(4));
+    expect(screen.queryByText("Het begrippenkader kon niet worden geladen.")).toBeNull();
+  });
+
+  it("na een 412 bij verwijderen laadt de lijst opnieuw en zegt het waarom", async () => {
+    api.verwijderBegrip.mockRejectedValueOnce({ status: 412, detail: "", data: { fout: "revisie_conflict" } });
+    render(h(BegrippenKader, { id: "wg1" }));
+    await waitFor(() => expect(kaarten().length).toBe(4));
+    const aanslag = within(document.querySelector('[data-begrip-kaart="aanslag"]') as HTMLElement);
+    fireEvent.click(aanslag.getByText("Verwijderen"));
+    fireEvent.click(await aanslag.findByText("Verwijderen?"));
+    expect(await screen.findByText(/Iemand anders wijzigde dit begrip net/)).toBeTruthy();
+    await waitFor(() => expect(api.lijstBegrippen).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(document.querySelector('[data-begrip-kaart="aanslag"]')).toBeTruthy());
+  });
+
+  it("toont geen tellers zolang de lijst er niet is", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    api.lijstBegrippen.mockReturnValue(new Promise(() => undefined));
+    render(h(BegrippenKader, { id: "wg1" }));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(chip(/^Alle/).textContent).not.toMatch(/\d/);
+    vi.useRealTimers();
   });
 });
 

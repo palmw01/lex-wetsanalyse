@@ -877,7 +877,12 @@ Acceptatie: *een gewijzigde dragende passage verschijnt bij de geraakte begrippe
   annotatie bestaat, niet verworpen en niet verouderd is (422 `niet_te_bevestigen`), en elk fragment
   letterlijk op zijn plek staat (422 `fragment_weg`). Niets te bevestigen: geen revisie.
 - **Geaccordeerd blijft geaccordeerd** bij herkoppelen en bevestigen (besloten 16 okt 2026). Wat dan nog
-  openstaat, noemt `aandachtspunten` (ook een dragende annotatie die een jurist nog niet beoordeelde).
+  openstaat, noemt `aandachtspunten` (ook een dragende annotatie die een jurist nog niet beoordeelde). De lijst en
+  de kaart van een begrip tellen daar ook bij wat zonder passages te herbeoordelen is
+  (`begrip_store._herbeoordelen_buiten_passages`, alleen uit Postgres): een relatie waarvan de andere kant veranderde
+  ("Herbeoordelen: 1 relatie vraagt aandacht.", `begrip_relatie_store.doorwerking`) en een gebruikt generiek begrip dat
+  veranderde. Zo is de `stand` van een geaccordeerd begrip dan *te doen*, en zeggen de kop van het werkgebied, de chips,
+  het kaartje en de begrippagina hetzelfde (review 17 dec 2026; eerder zette alleen de webapp het kaartje op *Te doen*).
 - **Dekking** (`GET …/dekking`, twee maten, plan begrippen-uit-markeringen V2/P28): elk element van de inventaris één
   keer, voorrang `gekoppeld` (een landende koppeling, `begrip_store.LANDEND`: dragend of `waarde`, aan een concept of
   geaccordeerd begrip) → `buiten_behandeling` → `bij_drager` (een voorwaarde met een beoordeelde ADR-011-relatie

@@ -1222,6 +1222,8 @@ bestaat los van de gesprekken.
     instantie en onherroepelijk alleen bij jurisprudentie). **Gevalideerd is een stempel, geen status** (K1): `ValiderenBlok`
     in de beoordeling van een geaccordeerd begrip, met de hand (K2) na een naspeling (voorgekozen als
     `validatie_mogelijk` er een noemt: "Kan gevalideerd worden: nagespeeld in scenario S01 …") of een review;
+    *Valideren* en *Heropenen* staan naast elkaar als twee gelijke helften (`KnopHelften` uit `components/ui/Pagina`, de rij
+    van `KaartActies`; vraag gebruiker 17 dec 2026);
     `GevalideerdLabel` heeft de eigen toon `gevalideerd` van `StatusLabel`; het kader filtert op *Gevalideerd*
     (`isGevalideerd`). Een volgende revisie wist de stempel (api). Tests: `BegripKenmerken.dom.test.ts`,
     `lib/begrippen.test.ts` (ook de drift van de soorten met `begrip_contracts.py`) en het scenario *valideren na

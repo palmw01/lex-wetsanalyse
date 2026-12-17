@@ -188,3 +188,20 @@ describe("het waardebereik (vraag gebruiker 17 dec 2026)", () => {
     await waitFor(() => expect(onOvernemen).toHaveBeenCalledWith({}));
   });
 });
+
+describe("valideren en heropenen naast elkaar (vraag gebruiker 17 dec 2026)", () => {
+  it("staan als twee gelijke helften, ook na het valideren", () => {
+    const heropen = h("button", { type: "button" }, "Heropenen");
+    const { unmount } = render(h(ValiderenBlok, { stand: stand(), begrip: begrip(), naast: heropen }));
+    const rij = screen.getByText("Valideren").parentElement!;
+    expect(rij.className).toMatch(/grid-cols-2/);
+    expect(rij.textContent).toBe("ValiderenHeropenen");
+    fireEvent.click(screen.getByText("Valideren"));
+    expect(screen.getByText("Heropenen")).toBeTruthy();
+    unmount();
+    const validatie = { door: "jurist", wanneer: "2026-12-08T10:00:00+00:00", revisie: 5,
+      waarmee: { soort: "review" as const, discipline: "uitvoering", toelichting: "ok" } };
+    render(h(ValiderenBlok, { stand: stand(), begrip: begrip({ validatie } as Partial<Begrip>), naast: heropen }));
+    expect(screen.getByText("Heropenen").parentElement!.className).toMatch(/grid-cols-2/);
+  });
+});

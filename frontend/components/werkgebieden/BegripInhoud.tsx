@@ -468,11 +468,12 @@ function BeoordelingBlok({ stand, begrip, weergave, onbewaard, onNaarBegrip }: O
             </p>
             {begrip.aandachtspunten.map((a) => <p key={a} className="text-xs text-aandacht-geel-tekst">{a}</p>)}
             <NlSbbStand stand={stand} begrip={begrip} />
-            <ValiderenBlok stand={stand} begrip={begrip} />
-            <Button size="sm" variant="secondary" className="w-full sm:w-auto" disabled={bezig}
-              onClick={() => void doe((r) => stand.api.heropen(r), "Heropend.")}>
-              Heropenen
-            </Button>
+            <ValiderenBlok stand={stand} begrip={begrip} naast={
+              <Button size="sm" variant="secondary" disabled={bezig}
+                onClick={() => void doe((r) => stand.api.heropen(r), "Heropend.")}>
+                Heropenen
+              </Button>
+            } />
           </>
         ) : (
           <>

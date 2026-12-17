@@ -15,6 +15,7 @@ import { Field, Input, Select } from "@/components/ui/Field";
 import { IcoonBevestig } from "@/components/ui/IcoonBevestig";
 import { LeegWaarde } from "@/components/ui/Leeg";
 import { Lijst, LijstRij, Regel, Regels, Voorstel } from "@/components/ui/Lijst";
+import { KnopHelften } from "@/components/ui/Pagina";
 import { BegripBlok, type BegripWeergaveVorm } from "@/components/werkgebieden/BegripBlok";
 import {
   geldigheidZin, gevalideerdZin, interpretatiebronUit, interpretatiebronZin, INTERPRETATIE_SOORT_LABEL, kanValiderenZin,
@@ -301,7 +302,8 @@ function InterpretatieFormulier({ b }: { b: ReturnType<typeof useBewerken<BronRe
 
 /** De stempel *gevalideerd* op een geaccordeerd begrip: tonen wat er is, of met de hand valideren na een naspeling (als
  *  die er is, voorgekozen) of een review. Een volgende revisie wist de stempel (api). */
-export function ValiderenBlok({ stand, begrip }: { stand: BegripStand; begrip: Begrip }) {
+/** `naast`: de knop die naast *Valideren* staat (*Heropenen*), als twee gelijke helften (`KnopHelften`). */
+export function ValiderenBlok({ stand, begrip, naast }: { stand: BegripStand; begrip: Begrip; naast?: ReactNode }) {
   const mogelijk = begrip.validatie_mogelijk ?? [];
   const [open, setOpen] = useState(false);
   const [soort, setSoort] = useState<"naspeling" | "review">(mogelijk.length ? "naspeling" : "review");
@@ -310,7 +312,9 @@ export function ValiderenBlok({ stand, begrip }: { stand: BegripStand; begrip: B
   const [toelichting, setToelichting] = useState("");
   const [bezig, setBezig] = useState(false);
   if (begrip.status !== "geaccordeerd") return null;
-  if (begrip.validatie) return <p className="text-ink" data-validatie>{gevalideerdZin(begrip.validatie)}</p>;
+  if (begrip.validatie) {
+    return <><p className="text-ink" data-validatie>{gevalideerdZin(begrip.validatie)}</p>{naast && <KnopHelften>{naast}</KnopHelften>}</>;
+  }
 
   function begin() {
     setSoort(mogelijk.length ? "naspeling" : "review");
@@ -332,8 +336,11 @@ export function ValiderenBlok({ stand, begrip }: { stand: BegripStand; begrip: B
     <div className="space-y-2" data-valideren>
       {mogelijk[0] && <p className="text-xs text-ink" data-kan-valideren>{kanValiderenZin(mogelijk[0])}</p>}
       {!open ? (
-        <Button size="sm" variant="secondary" className="w-full sm:w-auto" onClick={begin}>Valideren</Button>
-      ) : (
+        <KnopHelften>
+          <Button size="sm" variant="secondary" onClick={begin}>Valideren</Button>
+          {naast}
+        </KnopHelften>
+      ) : (<>
         <div role="group" aria-label="Valideren" className="space-y-3 rounded-kaart border border-line p-3">
           <fieldset className="space-y-1">
             <legend className="text-xs font-medium text-ink">Waarmee valideer je?</legend>
@@ -370,7 +377,8 @@ export function ValiderenBlok({ stand, begrip }: { stand: BegripStand; begrip: B
           <BewerkVoet onAnnuleer={() => setOpen(false)} onOpslaan={() => void valideer()} bezig={bezig}
             gewijzigd={!!waarmee} opslaanTekst="Valideren" />
         </div>
-      )}
+        {naast && <KnopHelften>{naast}</KnopHelften>}
+      </>)}
     </div>
   );
 }

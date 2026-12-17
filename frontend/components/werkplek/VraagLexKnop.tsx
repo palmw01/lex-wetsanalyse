@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { createContext, useContext } from "react";
 
-import { KNOP_XS, knopKlasse } from "@/components/ui/Button";
+import { knopKlasse } from "@/components/ui/Button";
 import { SOORT_LABEL, chipTekst, overzichtUrl, vraagUrl, type Onderwerp, type OverzichtPagina } from "@/lib/vraagLex";
 
 /** In de werkplek: zet het onderwerp boven het invoerveld (`WerkplekClient`). Daarbuiten is er geen
  *  provider en wordt de knop een link naar een vers gesprek met het onderwerp klaar (`vraagUrl`). */
 export const VraagLexContext = createContext<((o: Onderwerp) => void) | null>(null);
 
-const KLASSE = `${KNOP_XS} border-line text-lint hover:border-lint hover:bg-lint/5`;
+const KLASSE = knopKlasse("secondary", "sm");
 
 /** *Vraag Lex* over één object (F3b; ontdubbelen PR 5): **de** knop voor elke soort – een object uit een werkgebied, een
  *  bepaling, een stuk uit een bronconnector, een markering – met het object als onderwerp. In de werkplek zet hij het

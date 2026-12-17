@@ -1965,8 +1965,8 @@ die erover gaat, zet je in `TekstEnLijst`; bouw geen eigen kolommen of eigen hoo
 - **Relaties** (ADR-011, stap 4A; `components/annotaties/Relaties.tsx`, rekenkern in `lib/annotatieNodeAdapter.ts` en
   `dragerRevisies` in `lib/annotatieNode.ts`). De uitgeklapte kaart draagt het blok *Relaties* (`elementExtra` van
   `ArtefactInhoud`): een lijst, gelezen vanaf dit element (de inverse als het element `naar` is), een veranderde relatie
-  bovenaan met "Een eindpunt is veranderd …", herkomst en oordeel als bij een element. Akkoord (`IcoonBevestig`), *Klopt
-  nog* bij een veranderde beoordeelde, *Afwijzen* met een optionele reden, *Heropenen*, en wissen alleen van een eigen
+  bovenaan met "Een eindpunt is veranderd …", herkomst en oordeel als bij een element. *Akkoord* (`BeslisKnop`) of *Klopt
+  nog* bij een veranderde beoordeelde en *Afwijzen* met een optionele reden als twee gelijke helften (`KnopHelften`), *Heropenen*, en wissen alleen van een eigen
   relatie (de userid uit de sessie). *Verbind met…* kiest uit wat in beeld is (markeringen en impliciete partijen, geen
   zoekvenster) en biedt de typen uit `typenTussen` in beide richtingen, met de zin die zegt wat van en wat naar is; een plek
   alleen bij `invoer`/`operand`. *Impliciete partijen* staat bij de bepaling (`extra`): label en verplichte toelichting.

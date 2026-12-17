@@ -243,7 +243,7 @@ export function RegistratiesPanel() {
                       </Field>
                     </FormRij>
                     <ButtonRow align="start" className="mt-3">
-                      <Button size="sm" disabled={bezig} onClick={() => onGoedkeuren(r)}>
+                      <Button variant="akkoord" size="sm" disabled={bezig} onClick={() => onGoedkeuren(r)}>
                         Goedkeuren
                       </Button>
                       <AfwijzenKnop onAfwijzen={(reden) => onAfwijzen(r, reden)} />
@@ -282,7 +282,7 @@ function AfwijzenKnop({ onAfwijzen }: { onAfwijzen: (reden: string) => void }) {
 
   if (!open) {
     return (
-      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+      <Button size="sm" variant="afwijzen" onClick={() => setOpen(true)}>
         Afwijzen
       </Button>
     );
@@ -309,7 +309,7 @@ function AfwijzenKnop({ onAfwijzen }: { onAfwijzen: (reden: string) => void }) {
         >
           Afwijzen en verwijderen
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+        <Button size="sm" variant="secondary" onClick={() => setOpen(false)}>
           Annuleren
         </Button>
       </FormKnoppen>

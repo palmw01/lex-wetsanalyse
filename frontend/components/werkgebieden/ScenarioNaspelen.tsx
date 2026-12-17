@@ -70,7 +70,7 @@ export function AanvulSignalen({ scenario, kan, naWijziging }: { scenario: Scena
                 meta={s.besluit && `${s.besluit.reden} · ${s.besluit.door}, ${datumTijd(s.besluit.op)}`}
                 status={<StatusLabel klein>{SIGNAAL_LABEL[s.soort]}</StatusLabel>}
                 acties={kan && (
-                  <Button size="xs" variant="secondary" disabled={bezig} data-signaal-terug={s.sleutel}
+                  <Button size="sm" variant="secondary" disabled={bezig} data-signaal-terug={s.sleutel}
                     onClick={() => void doe(() => neemSignaalbesluitTerug(wg, scenario.id, s.sleutel))}>
                     Terugnemen
                   </Button>

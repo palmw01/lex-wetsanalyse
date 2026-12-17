@@ -1,6 +1,6 @@
 "use client";
 
-import { KNOP_XS } from "@/components/ui/Button";
+import { knopKlasse } from "@/components/ui/Button";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -13,7 +13,7 @@ import type { Begrip, BronSignaal, GeraakteKoppeling, KoppelStand, Opvolger } fr
 import { annotatieHref } from "@/lib/werkgebied";
 import { KlasseLabel } from "@/components/ui/Lijst";
 
-const KNOP = KNOP_XS;
+const KNOP = knopKlasse("secondary", "sm");
 
 const RICHTING_KLEUR = {
   steun: "text-ink",

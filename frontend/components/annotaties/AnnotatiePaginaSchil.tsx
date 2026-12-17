@@ -8,6 +8,7 @@ import { AppSidebar } from "@/components/werkplek/AppSidebar";
 import { MobieleTopbar } from "@/components/werkplek/MobieleTopbar";
 import { ChevronOmlaag } from "@/components/ui/Icoon";
 import { SkipLink, HOOFDINHOUD_ID } from "@/components/ui/SkipLink";
+import { knopKlasse } from "@/components/ui/Button";
 
 /** De paginaschil om één annotatie op eigen benen (`/annotaties/node`): sidebar (met de mobiele
  *  drawer), een kop met de weg terug naar het overzicht, en het hoofdgebied. */
@@ -58,7 +59,7 @@ export function AnnotatiePaginaSchil({ titel, terugHref = "/annotaties", werkple
             {werkplekHref && (
               <Link
                 href={werkplekHref}
-                className="focus-ring ml-auto inline-flex min-h-[24px] shrink-0 items-center rounded-knop-xs border border-line px-2.5 py-0.5 text-2xs font-medium text-lint transition-colors hover:bg-surface coarse:min-h-[44px]"
+                className={`focus-ring ml-auto ${knopKlasse("secondary", "sm")}`}
               >
                 Openen in de werkplek
               </Link>

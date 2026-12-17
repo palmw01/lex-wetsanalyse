@@ -7,7 +7,7 @@
 
 import { useCallback, useRef, useState } from "react";
 
-import { icoonKnopKlasse } from "@/components/ui/Button";
+import { ICOON_KNOP } from "@/components/ui/Button";
 import { Document, Kruis, Paperclip } from "@/components/ui/Icoon";
 import { StatusLabel } from "@/components/ui/Lijst";
 import { Melding } from "@/components/ui/Melding";
@@ -92,7 +92,7 @@ export function PaperclipKnop({ onBestanden, uit }: { onBestanden: (f: File[]) =
     <>
       <button type="button" data-paperclip disabled={uit} onClick={() => veld.current?.click()}
         aria-label="Document toevoegen" title={`Document toevoegen (${BESTANDSSOORTEN})`}
-        className={`${icoonKnopKlasse("sm")} mb-0.5 border-transparent coarse:-my-1`}>
+        className={`${ICOON_KNOP} mb-0.5 border-transparent coarse:-my-1`}>
         <Paperclip className="h-4 w-4" />
       </button>
       <input ref={veld} type="file" accept={BESTANDSTYPEN} multiple hidden data-bestandsveld
@@ -145,7 +145,7 @@ function BijlageChip({ b, onVerwijder, onOpen }: { b: Bijlage; onVerwijder: (s: 
         {isGedeeld(b.document) && <StatusLabel klein data-bijlage-gedeeld uitleg={DELEN_MELDING}>gedeeld</StatusLabel>}
         <StatusLabel klein toon={faseToon(b.fase)} aria-busy={loopt(b.fase) || undefined}>{FASE_LABEL[b.fase]}</StatusLabel>
         <button type="button" onClick={() => onVerwijder(b.sleutel)} aria-label={`${b.naam} uit het gesprek verwijderen`}
-          title="Uit het gesprek verwijderen; het blijft in Mijn documenten" className={`${icoonKnopKlasse("xs")} border-transparent`}>
+          title="Uit het gesprek verwijderen; het blijft in Mijn documenten" className={`${ICOON_KNOP} border-transparent`}>
           <Kruis className="h-3 w-3" />
         </button>
       </div>

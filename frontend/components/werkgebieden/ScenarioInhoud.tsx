@@ -401,7 +401,7 @@ function StapFormulier({ stap, werkgebiedId, nieuw = false, onSluit, bewaar }: {
       {r.verwijzing ? <>
         <span>Gekoppeld aan {r.verwijzing.soort === "begrip" ? "het begrip" : "de markering"}{" "}
           <span className="text-ink">{betrekkingTekst({ tekst: "", verwijzing: r.verwijzing, bronnen: [] })}</span></span>
-        <Button type="button" size="xs" variant="ghost" onClick={() => zet({ ...r, verwijzing: null })}>Losmaken</Button>
+        <Button type="button" size="sm" variant="secondary" onClick={() => zet({ ...r, verwijzing: null })}>Losmaken</Button>
       </> : begrippen && begrippen.length > 0 && (
         <Select aria-label="Koppel aan een begrip" value="" className="h-8 text-xs"
           onChange={(e) => {

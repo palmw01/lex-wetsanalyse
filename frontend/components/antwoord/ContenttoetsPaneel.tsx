@@ -178,11 +178,11 @@ export function ContenttoetsPaneel({ toets, bericht }: { toets: ContenttoetsBlok
               Beoordeeld: {aantalBeoordeeld} van {toets.bevindingen.length}
             </span>
           )}
-          <button type="button" className={knopKlasse("secondary", "xs")} data-toets-kopieer
+          <button type="button" className={knopKlasse("secondary", "sm")} data-toets-kopieer
             onClick={() => void kopieer(markdown())}>
             {kopieerStand === "gekopieerd" ? "Gekopieerd" : kopieerStand === "mislukt" ? KOPIEER_MISLUKT_KORT : "Kopieer als Markdown"}
           </button>
-          <button type="button" className={knopKlasse("secondary", "xs")} data-toets-download
+          <button type="button" className={knopKlasse("secondary", "sm")} data-toets-download
             onClick={() => downloadTekst(markdown(), bestandsnaam("contenttoets"), "text/markdown")}>
             Download (.md)
           </button>
@@ -332,8 +332,8 @@ function Beoordeling({ b, besluit: d, onBesluit, behouden }: {
           <textarea id={`toets-tekst-${b.nr}`} value={tekst} onChange={(e) => setTekst(e.target.value)} rows={3} maxLength={4000} ref={tekstVeld}
             className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-sm text-ink focus-ring" />
           <div className="flex gap-2">
-            <button type="submit" className={knopKlasse("primary", "xs")} disabled={!tekst.trim()}>Bewaar</button>
-            <button type="button" className={knopKlasse("ghost", "xs")} onClick={() => setBewerk(null)}>Annuleer</button>
+            <button type="submit" className={knopKlasse("primary", "sm")} disabled={!tekst.trim()}>Bewaar</button>
+            <button type="button" className={knopKlasse("secondary", "sm")} onClick={() => setBewerk(null)}>Annuleer</button>
           </div>
         </form>
       )}
@@ -344,8 +344,8 @@ function Beoordeling({ b, besluit: d, onBesluit, behouden }: {
           <textarea id={`toets-reden-${b.nr}`} value={reden} onChange={(e) => setReden(e.target.value)} rows={2} maxLength={2000}
             className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-sm text-ink focus-ring" />
           <div className="flex gap-2">
-            <button type="submit" className={knopKlasse("primary", "xs")}>Bewaar</button>
-            <button type="button" className={knopKlasse("ghost", "xs")} onClick={() => setBewerk(null)}>Annuleer</button>
+            <button type="submit" className={knopKlasse("primary", "sm")}>Bewaar</button>
+            <button type="button" className={knopKlasse("secondary", "sm")} onClick={() => setBewerk(null)}>Annuleer</button>
           </div>
         </form>
       )}

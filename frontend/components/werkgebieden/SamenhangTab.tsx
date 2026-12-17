@@ -1,7 +1,7 @@
 "use client";
 
 import { Leeg } from "@/components/ui/Leeg";
-import { KNOP_XS } from "@/components/ui/Button";
+import { knopKlasse } from "@/components/ui/Button";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -20,7 +20,7 @@ const WERKGEBIED: GraafContext = {
   naam: "Dit werkgebied", kort: "Werkgebied", terug: "het werkgebied", focus: "de bronnen van dit werkgebied",
 };
 
-const KNOP = `${KNOP_XS} border-line text-lint hover:bg-surface`;
+const KNOP = knopKlasse("secondary", "sm");
 
 /** De samenhang van het werkgebied: de bestaande samenhangsgraaf met de bronselecties als doelen, en
  *  de begrippen erbij (fase F3: laag *Begrippen*, lijnen naar hun passages en relaties met type).

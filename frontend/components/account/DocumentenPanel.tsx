@@ -149,7 +149,7 @@ function DocumentRij({ d, titels, werkgebieden, onVerwijder, onDeel, onPrive }: 
           <BevestigKnop bevestigTekst="Weer privé?" onBevestig={onPrive} className={knopKlasse("secondary", "sm")}
             titel="Alleen jij leest het dan; de gesprekken van anderen verliezen het">Maak privé</BevestigKnop>
         )}
-        <VerwijderKnop soort="document" maat="sm" bevestigTekst="Definitief verwijderen?" onBevestig={onVerwijder} />
+        <VerwijderKnop soort="document" bevestigTekst="Definitief verwijderen?" onBevestig={onVerwijder} />
       </>}>
       {delen && (
         <DelenKeuze label="Werkgebied" opties={werkgebieden} leeg="Er is nog geen werkgebied om in te delen."

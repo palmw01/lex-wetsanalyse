@@ -32,10 +32,10 @@ export function usePaneel(): PaneelOmgeving {
 }
 
 /** De enige knop voor een handeling van het paneel: label, titel en icoon uit `HANDELINGEN`. */
-export function PaneelKnop({ handeling, onClick, size = "sm" }: { handeling: Handeling; onClick?: () => void; size?: "xs" | "sm" }) {
+export function PaneelKnop({ handeling, onClick }: { handeling: Handeling; onClick?: () => void }) {
   const h = HANDELINGEN[handeling];
   return (
-    <IcoonKnop size={size} aria-label={h.label} title={h.titel} onClick={onClick} data-paneel-knop={handeling}>
+    <IcoonKnop aria-label={h.label} title={h.titel} onClick={onClick} data-paneel-knop={handeling}>
       <svg width={16} height={16} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round"
         strokeLinejoin="round" aria-hidden><path d={h.icoon} /></svg>
     </IcoonKnop>

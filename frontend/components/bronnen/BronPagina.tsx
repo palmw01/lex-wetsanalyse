@@ -90,7 +90,7 @@ export function BronPagina({ bronIri, werkgebiedId }: { bronIri: string; werkgeb
             </>}
             acties={<>
               {/* *Opnemen in werkgebied…* staat in het menu ⋯, zoals elke kleine handeling op een pagina (9 dec 2026). */}
-              <KleineActies rechts={<MeerMenu label="Meer bij de bepaling" maat="sm">
+              <KleineActies rechts={<MeerMenu label="Meer bij de bepaling">
                 {(sluit) => <MenuOpnemen onKies={() => { sluit(); setOpnemen(true); }} />}
               </MeerMenu>} />
               {/* Eén *Bespreek met Lex*, ook buiten een werkgebied (ontdubbelen PR 5): in een werkgebied de bronselectie

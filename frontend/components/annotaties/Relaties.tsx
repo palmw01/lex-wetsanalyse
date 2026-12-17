@@ -8,7 +8,7 @@ import { Diagram2c } from "@/components/annotaties/Diagram2c";
 import { BewerkVoet } from "@/components/ui/Bewerkbaar";
 import { Button } from "@/components/ui/Button";
 import { Input, Select, Textarea } from "@/components/ui/Field";
-import { IcoonBevestig } from "@/components/ui/IcoonBevestig";
+import { BeslisKnop } from "@/components/ui/BeslisKnop";
 import { Waarschuwing } from "@/components/ui/Icoon";
 import { KlasseLabel, Lijst, LijstRij, Sectie, StatusLabel } from "@/components/ui/Lijst";
 import { Uitklap } from "@/components/ui/Uitklap";
@@ -16,6 +16,7 @@ import { foutTekst } from "@/lib/api";
 import { haalDiagram, type DiagramData } from "@/lib/diagram2c";
 import { CENTRALE_KLASSEN } from "@/lib/jasRelaties";
 import { weergaveVersie, type NodeEindpunt, type NodeImpliciet, type NodeRelatie, type NodeWeergave, type RelatieInvoer } from "@/lib/annotatieNode";
+import { KnopHelften } from "@/components/ui/Pagina";
 import {
   eigenRelatie, relatieAfgehandeld, relatiesBijElement, relatieStatus, typeKeuzes, verbindbaar, type RelatieRegel,
   type TypeKeuze, type Verbindbaar,
@@ -85,7 +86,7 @@ export function RelatieBlok({ view, elementId, gebruiker, bediening, zonderDiagr
     <Sectie niveau={3} titel="Relaties" telling={regels.length} className="mt-2 border-t border-line/60 pt-2"
       data-relaties={elementId}
       acties={bediening && dit && anderen.length > 0 && !verbinden && (
-        <Button size="xs" variant="secondary" onClick={() => setVerbinden(true)}>Verbind met…</Button>
+        <Button size="sm" variant="secondary" onClick={() => setVerbinden(true)}>Verbind met…</Button>
       )}>
       {fout && <p role="alert" className="text-xs text-fout">{fout}</p>}
       {regels.length > 0 ? (
@@ -155,35 +156,34 @@ function RelatieRij({ regel, gebruiker, bediening, doe, nadruk = false }: {
     try { return await doe(actie); } finally { setBezig(false); }
   }
 
+  // Een beslissing over de relatie is een paar als twee gelijke helften, zoals *Valideren* · *Heropenen* (besluit
+  // gebruiker 17 dec 2026): *Akkoord* of *Klopt nog* links, *Afwijzen* rechts.
   const acties = bediening && !afwijzen && (
-    <>
-      {!afgewezen && (!afgehandeld || r.veranderd) && (
-        r.veranderd && afgehandeld ? (
-          <Button size="xs" variant="secondary" disabled={bezig} aria-label={`Klopt nog: ${naam}`}
+    !afgewezen && (!afgehandeld || r.veranderd) ? (
+      <KnopHelften className="w-full">
+        {r.veranderd && afgehandeld ? (
+          <Button size="sm" variant="akkoord" disabled={bezig} aria-label={`Klopt nog: ${naam}`}
             onClick={() => void stuur(() => bediening.bevestig(r))}>Klopt nog</Button>
         ) : (
-          <IcoonBevestig soort="akkoord" label={`Akkoord: ${naam}`} disabled={bezig}
+          <BeslisKnop soort="akkoord" label={`Akkoord: ${naam}`} disabled={bezig}
             onBevestig={async () => { await stuur(() => bediening.beslis(r, "approve")); }} />
-        )
-      )}
-      {!afgewezen && (!afgehandeld || r.veranderd) && (
-        <Button size="xs" variant="ghost" disabled={bezig} aria-label={`Wijs af: ${naam}`} onClick={() => setAfwijzen(true)}>
+        )}
+        <Button size="sm" variant="afwijzen" disabled={bezig} aria-label={`Wijs af: ${naam}`} onClick={() => setAfwijzen(true)}>
           Afwijzen
         </Button>
-      )}
-      {afgehandeld && !r.veranderd && (
-        <Button size="xs" variant="secondary" disabled={bezig} aria-label={`Heropen: ${naam}`}
-          title="Terugzetten, zodat je er opnieuw over kunt beslissen"
-          onClick={() => void stuur(() => bediening.beslis(r, "heropen"))}>Heropenen</Button>
-      )}
-    </>
+      </KnopHelften>
+    ) : afgehandeld && !r.veranderd ? (
+      <Button size="sm" variant="secondary" disabled={bezig} aria-label={`Heropen: ${naam}`}
+        title="Terugzetten, zodat je er opnieuw over kunt beslissen"
+        onClick={() => void stuur(() => bediening.beslis(r, "heropen"))}>Heropenen</Button>
+    ) : null
   );
 
   return (
     <LijstRij data-relatie={r.id} data-nadruk={nadruk || undefined} actief={nadruk}
       titel={<span className="text-sm"><span className="text-muted">{zin}</span> <AndereKant ep={ander} /></span>}
       status={bediening && eigenRelatie(r, gebruiker) && (
-        <IcoonBevestig soort="verwijderen" vraag="Wissen?" label={`Wis relatie: ${naam}`} disabled={bezig}
+        <BeslisKnop soort="verwijderen" tekst="Wissen" vraag="Wissen?" label={`Wis relatie: ${naam}`} disabled={bezig}
           onBevestig={async () => { await stuur(() => bediening.wis(r)); }} />
       )}
       meta={<>
@@ -329,7 +329,7 @@ export function ImplicietePartijen({ partijen, gebruiker, onMaak, onWis }: {
     <Sectie niveau={3} titel="Impliciete partijen" telling={partijen.length} data-impliciet
       className="rounded-kaart border border-line bg-surface/60 px-3 py-2"
       toelichting="Een rechtssubject dat de tekst niet noemt, maar wel meedoet. Je verbindt het daarna met een markering."
-      acties={onMaak && !open && <Button size="xs" variant="secondary" onClick={() => setOpen(true)}>Partij toevoegen</Button>}>
+      acties={onMaak && !open && <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Partij toevoegen</Button>}>
       {fout && !open && <p role="alert" className="text-xs text-fout">{fout}</p>}
       {partijen.length > 0 && (
         <Lijst label="Impliciete partijen">
@@ -338,7 +338,7 @@ export function ImplicietePartijen({ partijen, gebruiker, onMaak, onWis }: {
               titel={<><span className="font-medium">{p.label}</span> <StatusLabel klein>impliciet</StatusLabel></>}
               meta={<>{p.toelichting}{p.aangemaakt_door ? ` · door ${p.aangemaakt_door === gebruiker ? "jou" : p.aangemaakt_door}` : ""}</>}
               status={onWis && gebruiker && p.aangemaakt_door === gebruiker && (
-                <IcoonBevestig soort="verwijderen" vraag="Wissen?" label={`Wis partij: ${p.label}`}
+                <BeslisKnop soort="verwijderen" tekst="Wissen" vraag="Wissen?" label={`Wis partij: ${p.label}`}
                   onBevestig={async () => {
                     setFout("");
                     try { await onWis(p); } catch (e) { setFout(foutTekst(e, "Wissen lukte niet.")); }

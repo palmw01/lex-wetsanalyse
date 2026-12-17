@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { BevestigKnop } from "@/components/ui/BevestigKnop";
-import { icoonKnopKlasse } from "@/components/ui/Button";
+import { ICOON_KNOP } from "@/components/ui/Button";
 import { Meer, Prullenbak, Vinkje } from "@/components/ui/Icoon";
 import { MENU_PANEEL, MENU_RIJ } from "@/components/ui/Menu";
 import { Popover } from "@/components/ui/Popover";
@@ -11,42 +11,38 @@ import { Popover } from "@/components/ui/Popover";
 /** Het ene ⋯-menu van Lex (5 nov 2026, besluit gebruiker: overal gelijk). Bij een werkgebied, een deelvraag, een bron,
  *  een gesprek in de kop en in de zijbalk: dezelfde knop, hetzelfde paneel, dezelfde regels.
  *
- *  - **De knop** (`MeerKnop`) is een icoonknop (`icoonKnopKlasse`): een vierkantje met de vorm van *Bewerken* ernaast,
- *    `xs` in een rij (24px), `sm` in een kop naast knoppen van 32px.
+ *  - **De knop** (`MeerKnop`) is een icoonknop (`ICOON_KNOP`): een vierkantje van 32px, even hoog als *Bewerken*
+ *    en de andere knoppen ernaast (één maat sinds 17 dec 2026).
  *  - **Het paneel** is `MENU_PANEEL`, de regels zijn `MENU_RIJ` met een icoon ervoor (`MenuKnop`); een keuze die meteen
  *    geldt (een rol) is een `MenuKeuze` met een vinkje bij wat nu geldt.
  *  - **Verwijderen staat onderaan, rood, met een prullenbak** (`MenuVerwijder`), en vraagt een tweede klik op dezelfde
  *    plek (*Verwijderen?*). Geen losse knop in het menu: dan ziet hetzelfde menu er per plek anders uit.
  *  - Wat niet in het ⋯-menu hoort: *Bewerken* (bij het blok zelf, `BewerkKnop`) en de hoofdknoppen van een kop. */
 
-type Maat = "xs" | "sm";
-
-export function MeerKnop({ label, open, onClick, maat = "xs", className = "" }: {
+export function MeerKnop({ label, open, onClick, className = "" }: {
   /** De toegankelijke naam: waarvan dit het menu is ("Acties: Wie is belastingschuldige?"). */
   label: string;
   open: boolean;
   onClick: () => void;
-  maat?: Maat;
   className?: string;
 }) {
   return (
     <button type="button" onClick={onClick} aria-expanded={open} aria-haspopup="menu" aria-label={label} title="Meer"
-      data-meer-knop className={`${icoonKnopKlasse(maat)} ${className}`}>
+      data-meer-knop className={`${ICOON_KNOP} ${className}`}>
       <Meer />
     </button>
   );
 }
 
 /** Knop plus paneel. `children` krijgt `sluit`, zodat een regel het menu dichtdoet. */
-export function MeerMenu({ label, maat = "xs", breedte = "w-56", children }: {
+export function MeerMenu({ label, breedte = "w-56", children }: {
   label: string;
-  maat?: Maat;
   breedte?: string;
   children: (sluit: () => void) => React.ReactNode;
 }) {
   return (
     <Popover ariaLabel={label} className={`${breedte} ${MENU_PANEEL}`}
-      trigger={(open, toggle) => <MeerKnop label={label} open={open} onClick={toggle} maat={maat} />}>
+      trigger={(open, toggle) => <MeerKnop label={label} open={open} onClick={toggle} />}>
       {(sluit) => <MenuLijst>{children(sluit)}</MenuLijst>}
     </Popover>
   );

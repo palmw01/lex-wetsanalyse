@@ -11,9 +11,11 @@ const bron = (pad: string) => readFileSync(join(ROOT, pad), "utf8");
 describe("de review in lijn met begrip en regel", () => {
   const kaart = bron("components/werkplek/ReviewQueue.tsx");
 
-  it("het kaartje heeft het kader van een rij (RIJ_KADER), met de aandacht in de linkerrand", () => {
-    expect(kaart).toMatch(/className=\{`\$\{RIJ_KADER\} border-l-4/);
-    expect(kaart).not.toMatch(/rounded-kaart border border-line border-l-4 bg-paper p-3 shadow-zacht/);
+  // Besluit gebruiker 17 dec 2026: het kader is dat van elke kaart, de aandacht staat alleen als label.
+  it("het kaartje heeft het kader van een rij (RIJ_KADER), de vorm van een kaart, zonder gekleurde rand", () => {
+    expect(kaart).toMatch(/className=\{`\$\{RIJ_KADER\} transition/);
+    expect(kaart).not.toMatch(/border-l-4|border-l-aandacht/);
+    expect(bron("components/ui/Pagina.tsx")).toMatch(/RIJ_KADER = "rounded-kaart border border-line bg-paper [^"]*shadow-zacht"/);
     expect(bron("components/ui/Pagina.tsx")).toMatch(/\$\{RIJ_KADER\} text-left transition/);
   });
 

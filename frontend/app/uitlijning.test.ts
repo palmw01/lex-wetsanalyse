@@ -60,7 +60,7 @@ describe("een overzichtskaart eindigt in KaartActies", () => {
     for (const f of KAARTEN) {
       const s = bron(f);
       expect(s, f).toMatch(/<OverzichtKaart\b/);
-      expect(s, f).toMatch(/<VerwijderKnop[^>]*maat="sm"/);
+      expect(s, f).toMatch(/<VerwijderKnop\b/);
       // Geen eigen kaartvorm of rijactie naast OverzichtKaart.
       expect(s, f).not.toMatch(/<article|<KaartActies|hover:-translate-y-0\.5|text-\[11px\]/);
     }
@@ -70,7 +70,7 @@ describe("een overzichtskaart eindigt in KaartActies", () => {
     const metMarge = tsx().filter((f) => /<VerwijderKnop[^>]*ml-auto/.test(bron(f)));
     expect(metMarge).toEqual([]);
     const knop = bron("components/ui/VerwijderKnop.tsx");
-    expect(knop).toMatch(/knopVorm\(maat\)/);
+    expect(knop).toMatch(/knopVorm\("sm"\)/);
     expect(knop).not.toMatch(/min-h-\[|text-\[11px\]/);
   });
 });

@@ -83,7 +83,7 @@ export function PaneelKop({ soort, titel, pagina, status, hoofdactie, vraag, men
   pagina?: string;
   /** De stand, links op de tweede rij: een `StatusLabel`, eventueel met een meta ("revisie 3"). */
   status?: React.ReactNode;
-  /** Hoogstens één handeling, rechts op de tweede rij (`knopKlasse("secondary", "xs")`). */
+  /** Hoogstens één handeling, rechts op de tweede rij (`knopKlasse("secondary", "sm")`). */
   hoofdactie?: React.ReactNode;
   /** *Vraag Lex* over wat het paneel toont (`VraagLexKnop`, ontdubbelen PR 5): op de tweede rij, vóór de hoofdactie. */
   vraag?: React.ReactNode;
@@ -115,7 +115,7 @@ export function PaneelKop({ soort, titel, pagina, status, hoofdactie, vraag, men
         </div>
         <div data-kop-gereedschap className="flex shrink-0 items-center gap-1.5">
           {heeftMenu && (
-            <MeerMenu label={`Meer: ${titel}`} maat="sm" breedte="w-64">
+            <MeerMenu label={`Meer: ${titel}`} breedte="w-64">
               {(sluit) => <>
                 {pagina && (
                   <MenuLink href={metVanuit(pagina, gesprek)} icoon={<NaarPagina />} data-naar-pagina

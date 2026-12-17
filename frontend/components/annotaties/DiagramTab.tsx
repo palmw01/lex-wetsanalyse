@@ -195,7 +195,7 @@ function DiagramKaart({ data, view, keuze, onKies, bediening }: {
             <span className="text-muted">{kop}</span>
             {rollen.map((r) => (
               kanBewerken ? (
-                <Button key={r.label} size="xs" variant={attr === "data-ontbreekt" ? "secondary" : "ghost"}
+                <Button key={r.label} size="sm" variant="secondary"
                   aria-pressed={keuze?.rol?.label === r.label}
                   title={`Leg de relatie: ${r.label}`} onClick={() => kies({ diagram: d.centraal, knoop: knoopVan(r), rol: r })}>
                   + {r.label}
@@ -229,8 +229,8 @@ function Gekozen({ keuze, view, gebruiker, bediening, onToonInTekst, onSluit }: 
         {k.klasse && <KlasseLabel klasse={k.klasse} klein />}
         {k.soort === "impliciet" && <StatusLabel klein>impliciet</StatusLabel>}
         <span className="ml-auto flex gap-1">
-          {element && <Button size="xs" variant="ghost" onClick={() => onToonInTekst(element.id)}>Toon in de tekst</Button>}
-          <Button size="xs" variant="ghost" onClick={onSluit} aria-label="Keuze opheffen">Sluiten</Button>
+          {element && <Button size="sm" variant="secondary" onClick={() => onToonInTekst(element.id)}>Toon in de tekst</Button>}
+          <Button size="sm" variant="secondary" onClick={onSluit} aria-label="Keuze opheffen">Sluiten</Button>
         </span>
       </div>
       <p className="mt-1 text-sm">
@@ -314,7 +314,7 @@ function GatRij({ gat, werkgebiedId, onGewijzigd }: { gat: Gat; werkgebiedId?: s
         <span>{gat.label}</span>
         {gat.open_punt && <StatusLabel klein toon="geel" uitleg={gat.open_punt.vraag}>open punt</StatusLabel>}
         {werkgebiedId && !gat.open_punt && !open && (
-          <Button size="xs" variant="ghost" onClick={() => setOpen(true)}>Niet in deze tekst…</Button>
+          <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Niet in deze tekst…</Button>
         )}
       </div>
       {open && (
@@ -322,8 +322,8 @@ function GatRij({ gat, werkgebiedId, onGewijzigd }: { gat: Gat; werkgebiedId?: s
           <Input aria-label={`Waarom draagt de tekst dit niet: ${gat.label}`} placeholder="Waarom niet, optioneel (bijv. staat in een andere regeling)"
             value={reden} onChange={(e) => setReden(e.target.value)} className="sm:flex-1"
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void leg(); } if (e.key === "Escape") setOpen(false); }} />
-          <Button size="xs" variant="secondary" disabled={bezig} onClick={() => void leg()}>{bezig ? "Bezig…" : "Vastleggen"}</Button>
-          <Button size="xs" variant="ghost" onClick={() => setOpen(false)}>Annuleren</Button>
+          <Button size="sm" variant="secondary" disabled={bezig} onClick={() => void leg()}>{bezig ? "Bezig…" : "Vastleggen"}</Button>
+          <Button size="sm" variant="secondary" onClick={() => setOpen(false)}>Annuleren</Button>
         </div>
       )}
       {fout && <Melding type="fout" compact>{fout}</Melding>}

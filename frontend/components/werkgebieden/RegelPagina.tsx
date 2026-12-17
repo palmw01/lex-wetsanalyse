@@ -47,7 +47,7 @@ export function RegelPagina({ regelId }: { regelId: string }) {
         meta={regel && <><RegelStatus regel={regel} /><Stip /><span>Afleidingsregels {wg.naam}</span></>}
         acties={regel && <>
           <KleineActies
-            rechts={<MeerMenu label="Meer bij de afleidingsregel" maat="sm">
+            rechts={<MeerMenu label="Meer bij de afleidingsregel">
               {(sluit) => <>
                 <MenuVerwijder ariaLabel={verwijderLabel("regel")} titel={VERWIJDER_UITLEG.regel}
                   onBevestig={async () => { await verwijder(); sluit(); }} />

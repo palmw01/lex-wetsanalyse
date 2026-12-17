@@ -66,7 +66,7 @@ export function ProjectKop({ tab }: { tab: ProjectTab }) {
         acties={
           <>
             <KleineActies
-              rechts={<MeerMenu label="Meer voor dit werkgebied" maat="sm" breedte="w-64">
+              rechts={<MeerMenu label="Meer voor dit werkgebied" breedte="w-64">
                 {(sluit) => <>
                   <ExportRegels sluit={sluit} onFout={setFout} formaten={WERKGEBIED_EXPORT_FORMATEN}
                     onDownload={(f) => exporteerWerkgebied(wg.id, f)} />
@@ -208,7 +208,7 @@ export function GegevensFormulier({ wg, deel = "dossier", onBewaar, onSluit, onO
           <p className="-mt-2 flex flex-wrap items-center gap-2 text-xs text-muted" data-thema-voorstel>
             <span>Voorstel van Lex: <span className="font-medium text-ink">{voorgesteld.label}</span>
               {voorstel?.rechtsgebieden.length ? ` (uit ${voorstel.rechtsgebieden.join(", ")})` : ""}</span>
-            <Button type="button" size="xs" variant="secondary" onClick={() => setThema(voorgesteld.thema)}>Overnemen</Button>
+            <Button type="button" size="sm" variant="akkoord" onClick={() => setThema(voorgesteld.thema)}>Overnemen</Button>
           </p>
         )}
         </>}

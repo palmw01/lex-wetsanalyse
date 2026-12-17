@@ -258,7 +258,7 @@ export function ContextPaneel({ doel, variant, onSluit, onVerberg, onWissel, onM
           vraag={vraagOver && <VraagLexKnop onderwerp={vraagOver} />}
           hoofdactie={doel.soort === "bron" && onBeoordelen && (
             <button type="button" data-beoordelen onClick={() => onBeoordelen(doel, opGraaf ? "graaf" : "tekst")}
-              className={knopKlasse("secondary", "xs")}>Beoordelen</button>
+              className={knopKlasse("secondary", "sm")}>Beoordelen</button>
           )}
           balk={metGraaf && <WeergaveBalk weergave={weergave} onKies={setWeergave} />} />
         {graafDoel && (

@@ -54,7 +54,7 @@ export function VersiesKaart({ o, gekozen }: { o: WerkplaatsOnderdeel; gekozen: 
         })}
       </ul>
       {lijst.length > EERST && !alles && (
-        <Button variant="secondary" size="xs" className="mt-2" onClick={() => setAlles(true)} data-actie="versies-alle">
+        <Button variant="secondary" size="sm" className="mt-2" onClick={() => setAlles(true)} data-actie="versies-alle">
           Toon alle {lijst.length} versies</Button>
       )}
     </Kaart>
@@ -127,7 +127,7 @@ export function VersieWeergave({ o, versie, met, andere, bestand, onKiesBestand,
         </div>
         <Kaart data-blok="inhoud" titel={<span className="font-mono text-sm [overflow-wrap:anywhere]">{gekozen || "Geen bestanden"}</span>}
           acties={toen && gekozen && stand(gekozen) !== "verwijderd" ? (
-            <Button variant="secondary" size="xs" aria-pressed={inhoud} onClick={() => setInhoud((x) => !x)} data-actie="verschil-of-inhoud">
+            <Button variant="secondary" size="sm" aria-pressed={inhoud} onClick={() => setInhoud((x) => !x)} data-actie="verschil-of-inhoud">
               {inhoud ? "Verschil" : "Inhoud"}</Button>) : undefined}>
           {!gekozen ? <p className="text-sm text-muted">Deze versie heeft geen bestanden.</p>
             : toen && (!inhoud || stand(gekozen) === "verwijderd") ? (

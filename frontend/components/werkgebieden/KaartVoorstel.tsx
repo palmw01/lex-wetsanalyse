@@ -220,7 +220,7 @@ function VoorstelKnoppen({ stand, setStand, uit, bezig, isVerouderd, tekst, aanp
                 Aanpassen
               </Button>
             )}
-            <Button type="button" size="sm" variant="ghost" className="w-full sm:w-auto" disabled={bezig} onClick={() => setStand("afwijzen")}>
+            <Button type="button" size="sm" variant="afwijzen" className="w-full sm:w-auto" disabled={bezig} onClick={() => setStand("afwijzen")}>
               Afwijzen
             </Button>
           </>
@@ -233,10 +233,10 @@ function VoorstelKnoppen({ stand, setStand, uit, bezig, isVerouderd, tekst, aanp
         )}
         {stand === "afwijzen" && (
           <>
-            <Button type="button" size="sm" variant="secondary" className="w-full sm:w-auto" disabled={bezig} onClick={onAfwijzen}>
+            <Button type="button" size="sm" variant="afwijzen" className="w-full sm:w-auto" disabled={bezig} onClick={onAfwijzen}>
               Afwijzen
             </Button>
-            <Button type="button" size="sm" variant="ghost" className="w-full sm:w-auto" onClick={() => setStand("rust")}>Annuleren</Button>
+            <Button type="button" size="sm" variant="secondary" className="w-full sm:w-auto" onClick={() => setStand("rust")}>Annuleren</Button>
           </>
         )}
       </div>

@@ -95,7 +95,7 @@ function StapVoorstelBlok({ s, kan, bezig, onNeemOver }: {
         )}
         {kan && s.over_te_nemen && (
           <ButtonRow>
-            <Button size="sm" variant="secondary" disabled={bezig} onClick={onNeemOver} data-voorstel-overnemen={s.stap_id}>
+            <Button size="sm" variant="akkoord" disabled={bezig} onClick={onNeemOver} data-voorstel-overnemen={s.stap_id}>
               Overnemen
             </Button>
           </ButtonRow>

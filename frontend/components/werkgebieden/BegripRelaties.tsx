@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BewerkVoet } from "@/components/ui/Bewerkbaar";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Field";
-import { IcoonBevestig } from "@/components/ui/IcoonBevestig";
+import { BeslisKnop } from "@/components/ui/BeslisKnop";
 import { Lijst, LijstRij, Voorstel } from "@/components/ui/Lijst";
 import { Melding } from "@/components/ui/Melding";
 import { BegripBlok, type BegripWeergaveVorm } from "@/components/werkgebieden/BegripBlok";
@@ -19,6 +19,7 @@ import {
 } from "@/lib/begripRelaties";
 import { leesbareUitleg } from "@/lib/begripVoorstellen";
 import type { Begrip, BegripRelatie, BegripSamenvatting, RelatiesAntwoord } from "@/lib/types";
+import { KnopHelften } from "@/components/ui/Pagina";
 
 /** Relaties met andere begrippen (fase F2). Een relatie is een eigen object met type en richting: "belastingaanslag
  *  omvat ook navorderingsaanslag", nooit alleen "verwant". Voorstellen van Lex staan geel, met de passages waarop ze
@@ -68,7 +69,7 @@ export function BegripRelaties({ id, begrip, andere, onGewijzigd, onNaarBegrip, 
   return (
     <BegripBlok weergave={weergave} titel="Relaties" telling={vastgelegd.length} aria-label="Relaties" data-blok="relaties"
       acties={!vervangen && kandidaten.length > 0 && !toevoegen && (
-        <Button size="xs" variant="secondary" onClick={() => setToevoegen(true)}>Relatie toevoegen</Button>
+        <Button size="sm" variant="secondary" onClick={() => setToevoegen(true)}>Relatie toevoegen</Button>
       )}>
       {(begrip.vervangt?.length ?? 0) > 0 && (
         <p className="text-xs text-muted">
@@ -151,10 +152,10 @@ function VoorstelRij({ voorstel: v, onAkkoord, onAfwijzen }: {
   const naam = relatieZin(v.type, v.van_naam, v.naar_naam).join(" ");
   return (
     <Voorstel titel={<Zin r={v} />}
-      acties={!afwijzen && <>
-        <Button size="xs" variant="secondary" aria-label={`Leg vast: ${naam}`} onClick={() => void onAkkoord()}>Akkoord</Button>
-        <Button size="xs" variant="ghost" aria-label={`Wijs af: ${naam}`} onClick={() => setAfwijzen(true)}>Afwijzen</Button>
-      </>}>
+      acties={!afwijzen && <KnopHelften className="w-full">
+        <Button size="sm" variant="akkoord" aria-label={`Leg vast: ${naam}`} onClick={() => void onAkkoord()}>Akkoord</Button>
+        <Button size="sm" variant="afwijzen" aria-label={`Wijs af: ${naam}`} onClick={() => setAfwijzen(true)}>Afwijzen</Button>
+      </KnopHelften>}>
       <p className="mt-0.5 text-xs text-aandacht-geel-tekst">{HERKOMST_LABEL.lex} · {TYPE_LABEL[v.type]}</p>
       {(v.bewijs.van || v.bewijs.naar) && (
         <p className="mt-1 text-xs text-muted">
@@ -171,7 +172,7 @@ function VoorstelRij({ voorstel: v, onAkkoord, onAfwijzen }: {
         }}>
           <Input autoFocus value={reden} onChange={(e) => setReden(e.target.value)} placeholder="Waarom niet (optioneel)"
             aria-label={`Reden om “${naam}” af te wijzen`} maxLength={2000} />
-          <Button type="submit" size="sm" variant="secondary" className="w-full sm:w-auto">Afwijzen</Button>
+          <Button type="submit" size="sm" variant="afwijzen" className="w-full sm:w-auto">Afwijzen</Button>
         </form>
       )}
     </Voorstel>
@@ -192,21 +193,21 @@ function RelatieRij({ relatie: r, vervangen, onBevestig, onAfwijzen, onWeg }: {
   const kanAfwijzen = !vervangen && r.type !== "opvolging";
   return (
     <LijstRij titel={<Zin r={r} />}
-      status={!vervangen && <IcoonBevestig soort="verwijderen" label={`Verwijder: ${naam}`} onBevestig={async () => { await onWeg(); }} />}
+      status={!vervangen && <BeslisKnop soort="verwijderen" label={`Verwijder: ${naam}`} onBevestig={async () => { await onWeg(); }} />}
       meta={<>
         {TYPE_LABEL[r.type]} · {HERKOMST_LABEL[r.herkomst]}{r.door ? ` · ${r.door}` : ""}{r.toelichting ? ` – ${r.toelichting}` : ""}
         {r.veranderd && (
           <span className="block text-aandacht-geel-tekst">Een van beide begrippen veranderde sinds het vastleggen; klopt de relatie nog?</span>
         )}
       </>}
-      acties={!afwijzen && (r.veranderd || kanAfwijzen) && !vervangen && <>
+      acties={!afwijzen && (r.veranderd || kanAfwijzen) && !vervangen && <KnopHelften className="w-full">
         {r.veranderd && (
-          <Button size="xs" variant="secondary" aria-label={`Klopt nog: ${naam}`} onClick={() => void onBevestig()}>Klopt nog</Button>
+          <Button size="sm" variant="akkoord" aria-label={`Klopt nog: ${naam}`} onClick={() => void onBevestig()}>Klopt nog</Button>
         )}
         {kanAfwijzen && (
-          <Button size="xs" variant="ghost" aria-label={`Wijs af: ${naam}`} onClick={() => setAfwijzen(true)}>Afwijzen</Button>
+          <Button size="sm" variant="afwijzen" aria-label={`Wijs af: ${naam}`} onClick={() => setAfwijzen(true)}>Afwijzen</Button>
         )}
-      </>}>
+      </KnopHelften>}>
       {afwijzen && (
         <form className="mt-2 space-y-2" onSubmit={async (e) => {
           e.preventDefault();
@@ -214,7 +215,7 @@ function RelatieRij({ relatie: r, vervangen, onBevestig, onAfwijzen, onWeg }: {
         }}>
           <Input autoFocus value={reden} onChange={(e) => setReden(e.target.value)} placeholder="Waarom klopt ze niet (optioneel)"
             aria-label={`Reden om “${naam}” af te wijzen`} maxLength={2000} />
-          <Button type="submit" size="sm" variant="secondary" className="w-full sm:w-auto">Afwijzen</Button>
+          <Button type="submit" size="sm" variant="afwijzen" className="w-full sm:w-auto">Afwijzen</Button>
         </form>
       )}
     </LijstRij>

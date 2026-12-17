@@ -67,7 +67,7 @@ export function GeneriekGebruiken({ id, gebruikt, onSluit }: {
               <Lijst label="Generieke begrippen">
                 {getoond.map((b) => (
                   <LijstRij key={b.id} titel={b.naam} meta={b.definitie ? kort(b.definitie, 140) : <LeegWaarde>Nog geen definitie.</LeegWaarde>}
-                    status={<Button size="xs" variant="secondary" disabled={bezig} aria-label={`Gebruik ${b.naam}`}
+                    status={<Button size="sm" variant="secondary" disabled={bezig} aria-label={`Gebruik ${b.naam}`}
                       onClick={() => void kies(b.id)}>Gebruiken</Button>} />
                 ))}
               </Lijst>

@@ -174,8 +174,10 @@ export function ObjectRijen({ label, children, leeg }: { label: string; children
 }
 
 /** Het kader van één rij die een eigen vak is (de `itemrow` van de mock-up, spoor K): een rij naar een object
- *  (`ObjectRij`) en een markering in de review (`ReviewQueue`). Eén vorm, zodat begrip, regel en annotatie gelijk ogen. */
-export const RIJ_KADER = "rounded-lg border border-line bg-paper px-3.5 py-3";
+ *  (`ObjectRij`) en een markering in de review (`ReviewQueue`). Eén vorm, zodat begrip, regel en annotatie gelijk ogen,
+ *  en die vorm is die van elke andere kaart (besluit gebruiker 17 dec 2026): `rounded-kaart`, een lichte rand en
+ *  `shadow-zacht`. Een kleur aan de rand (de aandacht van een markering) staat er niet meer: dat zegt het label. */
+export const RIJ_KADER = "rounded-kaart border border-line bg-paper px-4 py-3 shadow-zacht";
 
 /** Een rij die afgehandeld is (een beslist kaartje, een afgewezen passage): rustiger door een grijs vlak, niet door
  *  `opacity`. Doorzichtigheid trekt elke tekst en elk label in de rij naar de achtergrond en haalt hun contrast onder de

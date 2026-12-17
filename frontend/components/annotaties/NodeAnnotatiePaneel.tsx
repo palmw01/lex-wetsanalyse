@@ -52,6 +52,7 @@ import { useBijWissel } from "@/lib/useBijWissel";
 import type { Onderwerp } from "@/lib/vraagLex";
 import { StandLabel } from "@/components/ui/Lijst";
 import type { Stand } from "@/lib/status";
+import { ICOON_KNOP } from "@/components/ui/Button";
 
 // sigma zit in `GraafTekenaar`, dat `Graaf` zelf lui laadt: pas als de tab opengaat.
 /** Tekst | Graaf | Diagram: de graaf alleen met een kennisgraaf (of de eigen graafbron van een opslag, zoals in de
@@ -594,7 +595,7 @@ function NodeExtraBlokken({ view, doel, onKies, historie, opslag, bewerkbaar, te
 
 /** Bovenin het paneel als het lid bij een reeks hoort: waar je bent, en ‹ › naar het buurlid. */
 function ReeksBalk({ reeks, label }: { reeks: ReeksNavigatie & { onGa: (doel: NodeDoel) => void }; label: string }) {
-  const knop = "focus-ring rounded-knop-xs px-2 py-1 text-xs font-medium text-lint hover:bg-lint/5 disabled:cursor-default disabled:text-faint disabled:hover:bg-transparent";
+  const knop = ICOON_KNOP;
   return (
     <nav aria-label="Reeks" className="flex shrink-0 items-center gap-2 border-b border-line bg-surface/60 px-4 py-1.5">
       <button type="button" className={knop} disabled={!reeks.vorige} onClick={() => reeks.vorige && reeks.onGa(reeks.vorige)}

@@ -63,7 +63,7 @@ export function StapDeelvragen({ stap }: { stap: Stap }) {
             <LijstRij key={d.id} className="py-1.5" voor={`${nr.get(d.id)}.`} data-stap-deelvraag={d.id}
               titel={<Link href={deelvraagPad(k.wg.id, d.id)} className="focus-ring rounded text-ink hover:text-lint hover:underline">{d.vraag}</Link>}
               status={k.kan && (
-                <Button size="xs" variant="secondary" disabled={bezig} onClick={() => void zet(d.id, false)}
+                <Button size="sm" variant="secondary" disabled={bezig} onClick={() => void zet(d.id, false)}
                   aria-label={`Deelvraag ${nr.get(d.id)} losmaken van stap ${stap.nr ?? ""}`.trim()} data-stap-losmaken={d.id}>
                   Losmaken
                 </Button>

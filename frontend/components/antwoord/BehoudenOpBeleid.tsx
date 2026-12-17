@@ -215,12 +215,12 @@ export function VoorstelStand({ voorstel, onTerugtrekken, onOpnieuw }: {
       {fout && <Melding type="fout" compact>{fout}</Melding>}
       {voorstel.status === "opgenomen" && onOpnieuw && (
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="xs" variant="secondary" onClick={onOpnieuw} data-voorstel-opnieuw>Opnieuw toetsen</Button>
+          <Button size="sm" variant="secondary" onClick={onOpnieuw} data-voorstel-opnieuw>Opnieuw toetsen</Button>
           <span className="text-2xs text-muted">zet een nieuwe toets van dezelfde tekst klaar in het invoerveld; dit rapport blijft staan</span>
         </div>
       )}
       {isOpen(voorstel) && (
-        <Button size="xs" variant="secondary" disabled={bezig} data-voorstel-terugtrekken
+        <Button size="sm" variant="secondary" disabled={bezig} data-voorstel-terugtrekken
           onClick={async () => {
             setBezig(true);
             setFout(null);

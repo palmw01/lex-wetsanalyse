@@ -340,9 +340,17 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
       - `KlasseLabel`: een JAS-klasse die alleen informeert;
       - `Tag`: een technische waarde, in monospace.
       Een eigen label-pil faalt in `app/knoppen.test.ts`. Kleurtabellen zijn tonen (`STATUS` in `lib/status.ts`).
-    - **Knop**: elke maat heeft de rechthoek van *Nieuw gesprek*: `rounded-kaart` (md), `rounded-knop` (sm) en
-      `rounded-knop-xs` (xs, 6px, de rijactie, ook `KNOP_XS`). Bij hover wordt de rand lintblauw en de schaduw dieper.
-    - **Icoonknop**: `IcoonKnop`/`icoonKnopKlasse`, een vierkant in dezelfde vorm (⋯, ✕). De enige ronde knop is de
+    - **Knop** (één knop door de hele app, besluit gebruiker 17 dec 2026): de rechthoek van *Nieuw gesprek* in twee maten,
+      `rounded-kaart` (md) en `rounded-knop` (sm, de vorm van *Valideren* en *Openen*), met een zachte schaduw. Er is geen
+      kleinere rijactie (xs) en geen knop zonder rand (ghost) meer: *Annuleren* en elke tweede handeling is
+      `secondary`. Bij hover wordt de rand lintblauw en de schaduw dieper.
+    - **Een beslissing is een knop met tekst, en de kleur zegt wat ze doet**: `variant="akkoord"` (akkoord, klopt nog,
+      valideren, overnemen) kleurt groen bij hover, `variant="afwijzen"` (afwijzen, verwerpen, uitsluiten) rood, zoals
+      `VerwijderKnop`. Met een tweede klik is het `BeslisKnop` (*Akkoord?*, *Verwijderen?*, gevuld in die kleur, `SCHERP`).
+      Een paar beslissingen staat als twee gelijke helften in `KnopHelften` (*Valideren* · *Heropenen*, *Akkoord* ·
+      *Afwijzen*).
+    - **Icoonknop**: `IcoonKnop`/`ICOON_KNOP` (vorm `ICOON_VORM`), een vierkant van 32px in dezelfde vorm, alleen voor
+      gereedschap: ⋯, bewerken (het potlood), ‹ ›, sluiten. Geen icoon voor een beslissing. De enige ronde knop is de
       verstuurknop van het invoerveld.
     - **Kiezen**: `FilterChip`, een kleine rechthoek. Gekozen is lintblauw gevuld.
       Chips staan altijd in **`KeuzeRij`** (7 nov 2026, melding van de gebruiker op een iPhone): één regel, nooit
@@ -366,17 +374,20 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
     kenmerk (Generiek, Beleidsregel) staat in de ondertitel. De chips komen uit `statusFilters(soort)` en sluiten elkaar
     uit; de woorden en tonen in `lib/status.ts` zijn een kopie van `api/app/weergavestatus.py` (drift-test);
   - **de actierij van een overzichtskaart is `KaartActies`** (7 nov 2026): *Openen* (`knopKlasse("secondary", "sm")`)
-    en `VerwijderKnop maat="sm"` als twee gelijke helften. `VerwijderKnop` deelt vorm en maat met `Button` (`knopVorm`):
-    `xs` tussen de kleine gereedschappen van een paneelkop, `sm` op een kaart. `app/uitlijning.test.ts` bewaakt het;
+    en `VerwijderKnop` als twee gelijke helften (`KnopHelften`). `VerwijderKnop` deelt vorm en maat met `Button`
+    (`knopVorm("sm")`). `app/uitlijning.test.ts` bewaakt het;
   - **kaarten zijn één familie**: `rounded-kaart`, een lichte rand en `shadow-zacht`; klikbaar met `KLIK_KAART`
     (`components/ui/Pagina`: een lichte lift, een lintblauwe rand en `shadow-kaart` bij hover, zoals het
-    artefactkaartje in het gesprek) – de tellers, de artefactkaarten en de drie overzichtskaarten;
-  - **het icoon-idioom in rijen** (`components/ui/IcoonBevestig`): een prullenbak of vinkje dat bij de eerste
-    klik rood *Verwijderen?* of groen *Akkoord?* toont, de tweede voert uit (een `BevestigKnop`, dus ontwapenen
-    na een paar seconden, bij blur of met Escape). Voor voorbeelden, passages (*Losmaken?*), relaties en het
-    akkoord op de reviewkaart. Hoofdacties blijven een knop met tekst (`VerwijderKnop` in een kop);
+    artefactkaartje in het gesprek) – de tellers, de artefactkaarten en de drie overzichtskaarten. Een rij die een eigen
+    vak is (`RIJ_KADER`: de reviewkaart, `ObjectRij`) heeft dezelfde vorm, zonder gekleurde linkerrand: de aandacht
+    staat als label (17 dec 2026);
+  - **een beslissing met een tweede klik in een rij** is `BeslisKnop` (`components/ui/BeslisKnop`, tot 17 dec 2026 het
+    icoon-idioom `IcoonBevestig`): *Akkoord* of *Verwijderen* als knop met tekst, die bij de eerste klik groen *Akkoord?*
+    of rood *Verwijderen?* toont; de tweede voert uit (een `BevestigKnop`, dus ontwapenen na een paar seconden, bij blur
+    of met Escape). Voor voorbeelden, passages, relaties en het akkoord op de reviewkaart;
   - **bewerken gaat overal ter plekke** (4 nov 2026, naar het voorbeeld van Claude: een bericht aanpassen;
-    `components/ui/Bewerkbaar`): *Bewerken* (`BewerkKnop`, een pil met potloodje) staat bij het blok of de rij zelf,
+    `components/ui/Bewerkbaar`): *Bewerken* (`BewerkKnop`, een icoonknop met het potlood, "… bewerken" als naam en tooltip; 17 dec
+    2026) staat bij het blok of de rij zelf,
     de tekst wordt op dezelfde plek een invoerveld, en daaronder staat rechts *Annuleren* · *Opslaan* (`BewerkVoet`).
     Escape annuleert, Ctrl/⌘+Enter slaat op, Enter in een veld van één regel ook (`useBewerken`, `lib/bewerken.ts`);
     wat onbewaard openstaat meldt zich bij de bewaker. Geen venster om tekst te bewerken. De gegevens van een werkgebied bewerk je op het
@@ -395,8 +406,7 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
     `scripts/test-werkgebieden.mjs` meet het op 390, 768 en 1280 px;
   - **het menu ⋯ is overal hetzelfde** (5 nov 2026, `components/ui/MeerMenu`):
     - plekken: werkgebied (kop), deelvraag, bron, gesprek (kop en zijbalk);
-    - de knop is `MeerKnop`, een rondje met een lijn, in twee maten: `xs` in een rij (even hoog als *Bewerken*) en
-      `sm` in een kop;
+    - de knop is `MeerKnop`, een icoonknop van 32px, even hoog als *Bewerken* en de knoppen ernaast;
     - het paneel is `MENU_PANEEL`;
     - een gewone regel is `MenuKnop`, met een icoon ervoor;
     - een keuze die meteen geldt (de rol van een bron) is `MenuKeuze`, met een vinkje;

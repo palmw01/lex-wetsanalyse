@@ -35,7 +35,7 @@ export function AnnotatieKaart({ doc, onVerwijder, werkgebiedId }: {
   return (
     <OverzichtKaart titel={naamVan(doc)} href={href} sub={`${bepalingKort(doc)} · ${doc.bwbId}`}
       stand={doc.stand}
-      verwijder={onVerwijder && doc.bron_iri && <VerwijderKnop soort="annotatie" maat="sm" onBevestig={onVerwijder} onKies={onVerwijder} />}>
+      verwijder={onVerwijder && doc.bron_iri && <VerwijderKnop soort="annotatie" onBevestig={onVerwijder} onKies={onVerwijder} />}>
       <KleurStrip perKlasse={doc.per_klasse} />
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">

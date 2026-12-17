@@ -77,7 +77,7 @@ export function VerwijderBevestiging({ bepaling, haalImpact, onVerwijder, onSlui
           <Button variant="danger" onClick={() => void verwijder()} disabled={bezig} data-verwijder-bevestig>
             {bezig ? "Bezig…" : "Verwijderen"}
           </Button>
-          <Button variant="ghost" onClick={onSluit} disabled={bezig}>Annuleren</Button>
+          <Button variant="secondary" onClick={onSluit} disabled={bezig}>Annuleren</Button>
         </ButtonRow>
       </div>
     </Dialog>

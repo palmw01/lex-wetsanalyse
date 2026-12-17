@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { icoonKnopKlasse } from "@/components/ui/Button";
+import { ICOON_KNOP } from "@/components/ui/Button";
 
 const ROOT = join(__dirname, "..");
 const bron = (pad: string) => readFileSync(join(ROOT, pad), "utf8");
@@ -48,7 +48,7 @@ describe("de paneelkop", () => {
   });
 
   it("raakvlakken van 44 px op een aanraakscherm", () => {
-    expect(icoonKnopKlasse("sm")).toMatch(/coarse:h-11 coarse:w-11/);
+    expect(ICOON_KNOP).toMatch(/coarse:h-11 coarse:min-w-\[2\.75rem\]/);
     const sluit = kop.slice(kop.indexOf("export function SluitKnop"), kop.indexOf("export interface KopVulling"));
     expect(sluit).toMatch(/coarse:h-11 coarse:w-11/);
   });
@@ -80,9 +80,9 @@ describe("de inhoud van een paneel bouwt geen eigen kopregel", () => {
   it("de annotatie zet afronden in de kop met de vorm van een knop, en verwijderen in het menu", () => {
     const a = bron("components/werkplek/ArtefactInhoud.tsx");
     const knop = a.slice(a.indexOf("function StatusKnop"));
-    expect(knop).toMatch(/knopKlasse\("secondary", maat\)/);
+    expect(knop).toMatch(/knopKlasse\("secondary", "sm"\)/);
     expect(knop).toMatch(/w-full sm:w-auto/);
-    expect(a).toMatch(/maat=\{opPagina \? "sm" : "xs"\}/);
+    expect(a).toMatch(/opPagina=\{opPagina\}/);
     expect(a).not.toMatch(/<ExportKnop\b|<VerwijderKnop\b/);
     // Verwijderen staat onderaan als `MenuKnop gevaar`: het opent de eigen bevestiging, die noemt wat er verloren gaat
     // (`VerwijderBevestiging`), zoals een gesprek eerst archiveren aanbiedt.

@@ -59,7 +59,7 @@ export function ConnectorsMenu({ stand, onWissel, onAlsStandaard, onTerugNaarSta
         <button type="button" onClick={() => { if (!open) onOpen?.(); toggle(); }} aria-expanded={open} aria-haspopup="menu" aria-label={menuNaam(stand, tools)}
           data-connectors-menu data-kort={kort ? "" : undefined} data-laden={stand.controleert ? "controleert" : stand.laden === "mislukt" ? "mislukt" : undefined}
           aria-busy={stand.controleert || undefined}
-          className={`${knopKlasse("ghost", "sm")} relative max-w-full gap-1.5 text-xs ${kort ? "overflow-hidden" : ""}`}>
+          className={`${knopKlasse("secondary", "sm")} relative max-w-full gap-1.5 text-xs ${kort ? "overflow-hidden" : ""}`}>
           {stand.laden === "mislukt" && !stand.controleert && <Waarschuwing className="text-aandacht-geel-tekst" />}
           {kort && (
             <span className="inline-flex items-center gap-1.5 text-ink" data-connectors-kort>

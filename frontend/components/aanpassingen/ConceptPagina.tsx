@@ -154,7 +154,7 @@ function ConceptKop({ o, kruimels, vanMij, bewerkbaar, onTrekIn }: {
       meta={<><StatusLabel toon="lint">{WERKPLAATS_SOORT_LABEL[o.soort]}</StatusLabel><ConceptLabels o={o} />
         <span>versie {o.laatste?.nummer ?? 0}</span>{!vanMij && <span>van {o.eigenaar}</span>}</>}
       acties={bewerkbaar ? (
-        <MeerMenu label="Meer over dit concept" maat="sm">
+        <MeerMenu label="Meer over dit concept">
           {() => <MenuVerwijder vraag="Intrekken?" ariaLabel="Concept intrekken" onBevestig={onTrekIn}
             titel="Intrekken haalt het concept uit gebruik en uit het overzicht. Verwijderen kan niet: de versies blijven bewaard en te lezen, en de naam is weer vrij.">Intrekken</MenuVerwijder>}
         </MeerMenu>) : undefined} />
@@ -169,7 +169,7 @@ function AchterMelding({ id, achter }: { id: string; achter: boolean }) {
         Er draait intussen een andere versie dan waar dit concept op voortbouwt.
         {!achter && (
           <span className="mt-2 block">
-            <LinkButton href={achterPad(id)} variant="secondary" size="xs" className="w-full sm:w-auto">Bekijk wat er veranderde</LinkButton>
+            <LinkButton href={achterPad(id)} variant="secondary" size="sm" className="w-full sm:w-auto">Bekijk wat er veranderde</LinkButton>
           </span>
         )}
       </Melding>

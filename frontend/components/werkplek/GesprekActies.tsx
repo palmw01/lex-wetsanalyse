@@ -66,7 +66,7 @@ export function GesprekActies({
           <Button size="sm" variant="danger" className="w-full" onClick={klaar(onVerwijder)}>
             Definitief verwijderen
           </Button>
-          <Button size="sm" variant="ghost" className="w-full" onClick={() => setStap("menu")}>
+          <Button size="sm" variant="secondary" className="w-full" onClick={() => setStap("menu")}>
             Annuleren
           </Button>
         </div>

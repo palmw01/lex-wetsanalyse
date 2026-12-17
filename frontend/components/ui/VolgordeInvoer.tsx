@@ -56,7 +56,7 @@ export function VolgordeInvoer<T extends VolgordeRegel>({ regels, onWijzig, nieu
           ))}
         </ol>
       )}
-      <Button type="button" size="xs" variant="secondary" onClick={() => onWijzig([...regels, nieuw()])} data-volgorde-erbij>
+      <Button type="button" size="sm" variant="secondary" onClick={() => onWijzig([...regels, nieuw()])} data-volgorde-erbij>
         <Plus className="text-sm" />Nog een {wat}
       </Button>
     </div>

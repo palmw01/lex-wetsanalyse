@@ -250,7 +250,7 @@ function TermHandelingen({ id, rij: r, doelen, onKlaar }: {
           <Button size="sm" variant="secondary" disabled={!ids.length || !doelen.length} onClick={() => setStap("koppelen")}>
             Koppelen aan begrip
           </Button>
-          <Button size="sm" variant="ghost" disabled={!ids.length} onClick={() => setStap("geen")}>Geen begrip</Button>
+          <Button size="sm" variant="secondary" disabled={!ids.length} onClick={() => setStap("geen")}>Geen begrip</Button>
         </ButtonRow>
       )}
 
@@ -342,7 +342,7 @@ function SamenEenBegrip({ id, naam: voorstel, elementIds, aantalTermen, onWis }:
       ) : (
         <ButtonRow align="start">
           <Button size="sm" onClick={() => setMaken(true)}>Eén begrip maken</Button>
-          <Button size="sm" variant="ghost" onClick={onWis}>Keuze wissen</Button>
+          <Button size="sm" variant="secondary" onClick={onWis}>Keuze wissen</Button>
         </ButtonRow>
       )}
     </div>

@@ -5,7 +5,7 @@ import { Leeg } from "@/components/ui/Leeg";
 import { VraagLexKnop } from "@/components/werkplek/VraagLexKnop";
 import type { Onderwerp } from "@/lib/vraagLex";
 import { BewerkVoet, useBewerken } from "@/components/ui/Bewerkbaar";
-import { IcoonBevestig } from "@/components/ui/IcoonBevestig";
+import { BeslisKnop } from "@/components/ui/BeslisKnop";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -33,20 +33,16 @@ const REDENEN: { waarde: ReviewReason; label: string }[] = [
   { waarde: "anders", label: "anders" },
 ];
 
-// Het aandacht-niveau is de dragende visuele as: het kleurt de linker-accentrand, een zachte tint en
-// een badge op de kaart. Alle kleuren via de aandacht-design-tokens, geen rauwe Tailwind-kleuren
-// buiten de huisstijl.
+// Het aandacht-niveau staat als label op de kaart (`StatusLabel`). Tot 17 dec 2026 kleurde het ook de linkerrand en
+// tintte het de kaart; de kaart heeft nu de vorm van elke andere kaart (`RIJ_KADER`, besluit gebruiker).
 //
 // Dit was een rondje van 8px zonder tekst, met de betekenis alleen in een `title`/`aria-label`. Wie
 // de kleurcode niet kent zag dus een stip en verder niets. Nu is het een **badge met tekst**, in dezelfde vorm als de documentstatus
 // ("In behandeling", `ArtefactInhoud`): één badgevorm in de hele app.
-//
-// De achtergrond staat op volle sterkte terwijl de kaart eronder dezelfde tint op 40% draagt – dat
-// verschil plus de rand maakt de badge zichtbaar binnen zijn eigen kleurfamilie.
-const AANDACHT: Record<string, { toon: "groen" | "geel" | "rood"; label: string; rand: string; tint: string }> = {
-  groen: { toon: "groen", label: "Nagekeken door Lex", rand: "border-l-aandacht-groen-rand", tint: "bg-aandacht-groen-bg/40" },
-  geel: { toon: "geel", label: "Keuze voor jou", rand: "border-l-aandacht-geel-rand", tint: "bg-aandacht-geel-bg/40" },
-  rood: { toon: "rood", label: "Waarschijnlijk fout", rand: "border-l-aandacht-rood-rand", tint: "bg-aandacht-rood-bg/40" },
+const AANDACHT: Record<string, { toon: "groen" | "geel" | "rood"; label: string }> = {
+  groen: { toon: "groen", label: "Nagekeken door Lex" },
+  geel: { toon: "geel", label: "Keuze voor jou" },
+  rood: { toon: "rood", label: "Waarschijnlijk fout" },
 };
 
 // Geen badge betekent: een gewoon voorstel van Lex. De annotatieketen (ADR-001) zet alleen
@@ -60,12 +56,8 @@ const AANDACHT: Record<string, { toon: "groen" | "geel" | "rood"; label: string;
 // tweede keuze een outline. Dit was volvlak groen en volvlak hemelblauw: statuskleuren, die naast de
 // gedempte tinten van een reviewkaart schreeuwen. Zo draagt de kaart alleen nog kleur waar die
 // betekenis heeft – het aandacht-rondje, de JAS-badges en de rand.
-const KNOP_TWEEDE = "border border-lint bg-paper text-lint hover:bg-surface";
 // Klikdoelen halen minimaal 24x24 CSS-px (WCAG 2.2 AA, 2.5.8) en groeien op aanraakschermen naar
 // 44px – het AAA-niveau (2.5.5) dat NL Design System voor overheidsdiensten aanhoudt.
-const KNOP_BASIS =
-  "focus-ring inline-flex min-h-[24px] items-center rounded-knop-xs px-2.5 py-1.5 text-xs font-medium " +
-  "transition coarse:min-h-[44px] disabled:opacity-50";
 const CHIP =
   "focus-ring inline-flex min-h-[24px] items-center rounded-knop-xs border border-line px-2.5 py-0.5 " +
   "text-2xs text-ink transition hover:border-lint hover:bg-surface coarse:min-h-[44px] disabled:opacity-50";
@@ -293,10 +285,8 @@ function DecisionCard({
       // Kiezen met de muis is gemak: alles op de kaart is ook met een echte knop te bereiken.
       role="presentation"
       onClick={onKies}
-      // Hetzelfde kader als een rij bij een begrip of regel (`RIJ_KADER`); de linkerrand draagt de aandacht (🟢🟡🔴).
-      className={`${RIJ_KADER} border-l-4 transition ${
-        beslist ? `${RIJ_GEDIMD} border-l-line` : aandacht ? `${aandacht.rand} ${aandacht.tint}` : "border-l-line"
-      } ${actief ? "border-lint ring-1 ring-lint" : ""}`}
+      // Hetzelfde kader als elke kaart (`RIJ_KADER`); de aandacht staat als label in de kop.
+      className={`${RIJ_KADER} transition ${beslist ? RIJ_GEDIMD : ""} ${actief ? "border-lint ring-1 ring-lint" : ""}`}
     >
       <KaartKop el={el} k={k} openRij={openRij} verstuur={verstuur} onAkkoord={onAkkoord} />
       {/* Het subtype hoort bij de klasse (`JAS_SUBTYPEN`): bij een Tijdsaanduiding zegt het of zij een parameter of een
@@ -435,10 +425,11 @@ function KaartKop({ el, k, openRij, verstuur, onAkkoord }: {
           {beslist && (
             <StatusLabel toon={el.lifecycle === "rejected" ? "rood" : "groen"}>{LIFECYCLE_LABEL[el.lifecycle] ?? el.lifecycle}</StatusLabel>
           )}
-          {/* Het icoon-idioom (spoor I4): het vinkje wordt bij de eerste klik groen *Akkoord?*, de tweede beslist.
-              Akkoord op een voorstel zonder klasse kan niet: er is nog niets om mee in te stemmen. */}
+          {/* Een beslissing is een knop met tekst (besluit gebruiker 17 dec 2026): *Akkoord* wordt bij de eerste klik groen
+              *Akkoord?*, de tweede beslist. Akkoord op een voorstel zonder klasse kan niet: er is nog niets om mee in te
+              stemmen. */}
           {!slot && (
-            <IcoonBevestig soort="akkoord" label="Akkoord"
+            <BeslisKnop soort="akkoord" label="Akkoord"
               disabled={bezig || !el.klasse}
               titel={el.klasse ? "Akkoord" : "Kies eerst een klasse"}
               onBevestig={async () => {
@@ -461,7 +452,7 @@ function KaartKop({ el, k, openRij, verstuur, onAkkoord }: {
               disabled={bezig}
               onClick={() => void verstuur({ type: "heropen" })}
               title="Terugzetten in de review, zodat je hem weer kunt wijzigen"
-              className={`${KNOP_BASIS} ${KNOP_TWEEDE}`}
+              className={`focus-ring ${knopKlasse("secondary", "sm")}`}
             >
               Heropenen
             </button>
@@ -472,12 +463,11 @@ function KaartKop({ el, k, openRij, verstuur, onAkkoord }: {
               disabled={bezig}
               onClick={() => openRij(verwerpOpen ? "geen" : "verwerp")}
               aria-label={eigen ? "Markering wissen" : "Voorstel verwerpen"}
+              aria-expanded={verwerpOpen}
               title={eigen ? "Wissen" : "Verwerpen"}
-              className="focus-ring inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded-knop-xs p-1.5 text-muted transition hover:bg-surface hover:text-fout coarse:min-h-[44px] coarse:min-w-[44px]"
+              className={`focus-ring ${knopKlasse("afwijzen", "sm")}`}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
+              {eigen ? "Wissen" : "Verwerpen"}
             </button>
           )}
         </span>
@@ -754,7 +744,7 @@ export function ReviewQueue({
         {onAkkoordGroen && groen > 0 && (
           <BevestigKnop bevestigTekst={`${groen} akkoord?`} onBevestig={onAkkoordGroen}
             titel="Bevestigt de voorstellen zonder twijfel; geel en rood bekijk je één voor één."
-            className={`mt-2 ${knopKlasse("secondary", "xs")}`}
+            className={`mt-2 ${knopKlasse("secondary", "sm")}`}
             bevestigClassName="border-aandacht-groen-rand text-aandacht-groen-tekst">
             Akkoord met de groene ({groen})
           </BevestigKnop>

@@ -91,4 +91,25 @@ describe("de knoppen van een relatie in één rij", () => {
     render(h(RelatieBlok, { view: view(rel()), elementId: "subject", gebruiker: "jan", zonderDiagram: true }));
     expect(screen.queryByRole("button")).toBeNull();
   });
+
+  it("zolang een beslissing loopt, staan alle knoppen van de rij uit", async () => {
+    let klaar: () => void = () => {};
+    const b = bediening();
+    (b.beslis as ReturnType<typeof vi.fn>).mockReturnValue(new Promise<void>((r) => { klaar = r; }));
+    toon(rel({ lifecycle: "human_approved" }), b);
+    fireEvent.click(screen.getByRole("button", { name: /^Heropen/ }));
+    await waitFor(() => expect((screen.getByRole("button", { name: /^Heropen/ }) as HTMLButtonElement).disabled).toBe(true));
+    expect((screen.getByRole("button", { name: /^Wis relatie/ }) as HTMLButtonElement).disabled).toBe(true);
+    klaar();
+    await waitFor(() => expect((screen.getByRole("button", { name: /^Heropen/ }) as HTMLButtonElement).disabled).toBe(false));
+    cleanup();
+    let klaar2: () => void = () => {};
+    const b2 = bediening();
+    (b2.bevestig as ReturnType<typeof vi.fn>).mockReturnValue(new Promise<void>((r) => { klaar2 = r; }));
+    toon(rel({ lifecycle: "human_approved", veranderd: true }), b2);
+    fireEvent.click(screen.getByRole("button", { name: /^Klopt nog/ }));
+    await waitFor(() => expect((screen.getByRole("button", { name: /^Wijs af/ }) as HTMLButtonElement).disabled).toBe(true));
+    klaar2();
+    await waitFor(() => expect((screen.getByRole("button", { name: /^Wijs af/ }) as HTMLButtonElement).disabled).toBe(false));
+  });
 });

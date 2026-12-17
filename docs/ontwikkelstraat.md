@@ -78,7 +78,9 @@ Azure), dan klopt `:latest` en draait acceptatie toch de vorige versie. Daarom h
 hoogstens twee keer, op hetzelfde image, en faalt hij daarna zelf.
 Het schema alleen is niet genoeg: GitHub liet in nov 2026 van de 96 geplande runs per dag er 3 à 5 door (in dec 1),
 en ook een cron op ongewone minuten komt uren te laat. Daarom start de wacht ook na elke `poort`-run (`workflow_run`;
-na een poort-run van Dependabot is het token alleen-lezen en is een geweigerde dispatch een waarschuwing); een Dependabot-merge wordt zo bij de volgende PR opgemerkt. De
+na een poort-run van Dependabot is het token alleen-lezen en is een geweigerde dispatch een waarschuwing; na elke
+andere poort-run blijft het een fout, anders loopt acceptatie stil achter); een Dependabot-merge wordt zo bij de volgende
+PR opgemerkt. Een poort-run van een fork-PR start de wacht niet (`head_repository` op de job). De
 wacht checkt alleen master uit en neemt niets van de PR over; `tests/poort/test_bouwwacht.py` bewaakt die vorm.
 
 **Eén build per image tegelijk.** De publish-workflows hebben `concurrency` met

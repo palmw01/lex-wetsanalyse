@@ -268,7 +268,10 @@ def zoek(args: dict[str, Any], graph, port) -> dict[str, Any]:
     volledig = not te_veel and not achter and len(rijen) <= limit
     uit: dict[str, Any] = {"status": "ok" if not achter else "partial", "volledig": volledig,
                            "aantal": min(len(rijen), limit), "resultaten": [_rij(r) for r in rijen[:limit]],
-                           "toelichting": TOELICHTING}
+                           "toelichting": TOELICHTING,
+                           # Wat er gezocht is, zonder de grens: een latere volledige zoekslag met dezelfde vraag haalt
+                           # een afgekapte in (`begrippen_stand`).
+                           "gezocht": {"zoekterm": zoekterm, "status": sorted(statussen), "werkgebied": wg}}
     if achter:
         uit["achterstand"] = ("De graaf liep voor een of meer werkgebieden achter op de laatste wijzigingen; "
                               "recente begrippen kunnen ontbreken.")
@@ -370,7 +373,10 @@ def begrippen_stand(trace) -> tuple[str, bool]:
     leeg = [r["geen_treffers"] for r in antwoorden if r.get("geen_treffers")]
     if leeg and not any(r.get("resultaten") or r.get("id") for r in antwoorden):
         return leeg[-1], False
-    return "", any(r.get("status") != "ok" or r.get("volledig") is False for r in antwoorden)
+    volledig_gezocht = [r["gezocht"] for r in antwoorden if r.get("status") == "ok" and r.get("volledig") is True
+                        and r.get("gezocht") is not None]
+    return "", any((r.get("status") != "ok" or r.get("volledig") is False)
+                   and not (r.get("gezocht") is not None and r["gezocht"] in volledig_gezocht) for r in antwoorden)
 
 
 def begrens_begrippen_antwoord(answer: str, trace) -> str:

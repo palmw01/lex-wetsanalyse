@@ -1,6 +1,6 @@
 # Meetlogboek
 
-Soort: *meting* (zie [`../../README.md`](../../README.md)) · Bijgewerkt: 16 december 2026
+Soort: *meting* (zie [`../../README.md`](../../README.md)) · Bijgewerkt: 17 december 2026
 
 Hier staat per datum wat er gemeten is, op welke code, wat eruit kwam en waar de gegevens staan.
 Nieuwste bovenaan. De meetbestanden zelf zijn bewijs: **wijzig ze niet achteraf**. Een correctie
@@ -17,6 +17,7 @@ of herhaling krijgt een eigen map of rij. Hoe de keten nu werkt, staat in
 
 | Datum | Meting | Code | Uitkomst in één regel | Gegevens |
 |---|---|---|---|---|
+| 17 dec | **Eén status in het gesprek, nameting** (na #2320): *te doen* en *geaccordeerd* op Termijnen | `1a57c678` (#2320) | Te doen: 11, juist en zonder *onvolledig*. Geaccordeerd: 45, juist, maar met *onvolledig*: de eerste zoekslag van de route (limit 25) telde mee, ook toen het model daarna alles ophaalde. Opgelost in de volgende PR (een volledige zoekslag met dezelfde vraag haalt een afgekapte in; de route zoekt met 50) | [`statussen-gesprek-2026-12-17-nameting/`](statussen-gesprek-2026-12-17-nameting/README.md) |
 | 16 dec | **Eén status in het gesprek** (plan-statussen PR 3, licht): *welke begrippen zijn nog te doen?* en *welke regels zijn geaccordeerd?* op Termijnen | `cd1513b0` (#2316) → `bbead495` (#2318) | Ronde 1: begrippen 0 (het model gaf "te doen" ook als zoekterm), regels terecht 0, bij herhaling `search_wetgeving` met een statusfilter. Ronde 2 na #2318: 11 begrippen te doen, gelijk aan de api, één status per begrip, maar ten onrechte *onvolledig* (56 kandidaten boven de grens van 50). Beide restpunten opgelost in de nazorg-PR | [`statussen-gesprek-2026-12-16/`](statussen-gesprek-2026-12-16/README.md) |
 | 16 dec | **Feitentoets op begripvoorbeelden** (licht, ADR-010): anker per voorbeeld en termijnen/verwijzingen in code naast de bron, twee rondes op tien begrippen van Termijnen | `ade209d3` (#2308) → `649cd512` (#2310) | Ronde 1 vond een fout in de toets (labels van acceptatie niet gelezen: 31/41 "verwijzing niet gelezen"); ronde 2: 12/42 gevlagd (9 ongelezen verwijzingen, 1 termijn uit een andere bepaling, 3 berekende termijnen die geen fout zijn); de één-maand-fout bij een gewone aanslag kwam niet meer voor, 5 van 8 termijnen letterlijk in het anker | [`begrip-feitentoets-2026-12-16/`](begrip-feitentoets-2026-12-16/README.md) |
 | 16 dec | **Begripvoorbeelden en uitleg** (licht, ADR-010): de nieuwe voorbeeld- en uitlegprompt op tien begrippen van Termijnen tegen de voorstellen uit de regie, met een telling in code en een blinde toets van 20+20 voorbeelden door een agent-jurist | `fdf912bf` → `ded2ce81` (#2306) | Concreet (naam én datum/bedrag) 1/53 → 32/43, begrip vooraan 0 → 38, *onzeker* 10 → 4, fragment-id's 7 → 0; blind bruikbaar 11/20 → 15/20, oordeel 19 → 18/20 en feiten 16 → 16/20 juist (concrete gevallen noemen meer feiten, soms fout: art. 9 IW-termijnen); uitleg minder lijdende vorm, vaker een onverklaarde vakterm | [`begrip-voorbeelden-2026-12-16/`](begrip-voorbeelden-2026-12-16/README.md) |

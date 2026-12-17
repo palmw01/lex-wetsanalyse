@@ -89,6 +89,16 @@ param minReplicasApps int = 0
 @maxValue(3)
 param minReplicasApi int = minReplicasApps
 
+@description('CPU van de api per replica. Geheugen en uvicorn-workers volgen mee (`apiMaat`): 0.5 → 1 GiB en 1 worker, 1.0 → 2 GiB en 2, 2.0 → 4 GiB en 4. Een scherm vraagt zo\'n tien calls tegelijk, en één worker op een halve CPU zet ze achter elkaar (meting 17 dec 2026: elke call los 0,15–0,5 s, het scherm 1,8 s). Acceptatie zet dit met de environment-var API_CPU; leeg blijft 0.5.')
+@allowed([ '0.5', '1.0', '2.0' ])
+param apiCpu string = '0.5'
+
+var apiMaat = {
+  '0.5': { memory: '1Gi', workers: '1' }
+  '1.0': { memory: '2Gi', workers: '2' }
+  '2.0': { memory: '4Gi', workers: '4' }
+}
+
 @description('Api-ingress publiek bereikbaar? Alleen acceptatie, zodat de admin-MCP (tools/wetsanalyse-admin-mcp) erbij kan; de default false houdt productie dicht.')
 param apiExtern bool = false
 
@@ -948,8 +958,8 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'api'
           image: apiImage
           resources: {
-            cpu: json('0.5')
-            memory: '1Gi'
+            cpu: json(apiCpu)
+            memory: apiMaat[apiCpu].memory
           }
           volumeMounts: [
             {
@@ -962,6 +972,8 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
             // Insights. Leeg laten = uit.
             { name: 'OTEL_EXPORTER_OTLP_ENDPOINT', value: collectorEndpoint }
             { name: 'OTEL_SERVICE_NAME', value: 'wetsanalyse-api' }
+            // Het aantal uvicorn-workers (Dockerfile: WEB_CONCURRENCY), mee met de CPU (`apiCpu`).
+            { name: 'WEB_CONCURRENCY', value: apiMaat[apiCpu].workers }
             // De straat staat op elke span, zodat acceptatie en productie in dezelfde workspace
             // uit elkaar te houden zijn.
             { name: 'OTEL_RESOURCE_ATTRIBUTES', value: 'deployment.environment=${appName}' }

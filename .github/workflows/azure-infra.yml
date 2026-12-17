@@ -121,6 +121,8 @@ jobs:
       MIN_REPLICAS_APPS: ${{ vars.MIN_REPLICAS_APPS || '0' }}
       # Alleen de api warm houden (acceptatie: 1); leeg volgt hij MIN_REPLICAS_APPS.
       MIN_REPLICAS_API: ${{ vars.MIN_REPLICAS_API || '' }}
+      # CPU van de api (0.5, 1.0 of 2.0; geheugen en workers volgen mee). Leeg = de bicep-default 0.5.
+      API_CPU: ${{ vars.API_CPU || '' }}
       AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
       AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
@@ -408,6 +410,7 @@ jobs:
                 --backup-retention-days "${BACKUP_RETENTION_DAYS:-7}"
                 --min-replicas-apps "${MIN_REPLICAS_APPS:-0}")
           [ -n "${MIN_REPLICAS_API:-}" ] && args+=(--min-replicas-api "$MIN_REPLICAS_API")
+          [ -n "${API_CPU:-}" ] && args+=(--api-cpu "$API_CPU")
           [ -f "$RUNNER_TEMP/graphdb.license" ] && args+=(--license-file "$RUNNER_TEMP/graphdb.license")
           [ -n "${IMG_API:-}" ]        && args+=(--api-image "$IMG_API")
           [ -n "${IMG_FRONTEND:-}" ]   && args+=(--frontend-image "$IMG_FRONTEND")
@@ -461,6 +464,7 @@ jobs:
                 --backup-retention-days "${BACKUP_RETENTION_DAYS:-7}"
                 --min-replicas-apps "${MIN_REPLICAS_APPS:-0}")
           [ -n "${MIN_REPLICAS_API:-}" ] && args+=(--min-replicas-api "$MIN_REPLICAS_API")
+          [ -n "${API_CPU:-}" ] && args+=(--api-cpu "$API_CPU")
           [ -f "$RUNNER_TEMP/graphdb.license" ] && args+=(--license-file "$RUNNER_TEMP/graphdb.license")
           [ -n "${IMG_API:-}" ]        && args+=(--api-image "$IMG_API")
           [ -n "${IMG_FRONTEND:-}" ]   && args+=(--frontend-image "$IMG_FRONTEND")

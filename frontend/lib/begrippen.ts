@@ -249,15 +249,15 @@ export function waardebereikZin(w: Waardebereik | null | undefined): string {
   return w.toelichting ? `${zin} (${w.toelichting})` : zin;
 }
 
-/** Wat de kaart over de klasse zegt: de klasse en waar ze vandaan komt. */
+/** Wat de kaart over de klasse zegt: de klasse, en alleen als de jurist een andere koos, wat de passages zeggen. Hoeveel
+ *  passages de klasse dragen staat er niet bij (melding gebruiker 17 dec 2026): de passages staan op de kaart zelf. */
 export function klasseZin(k: BegripKlasse | undefined): { klasse: string; herkomst: string } {
   if (!k || !k.klasse) return { klasse: "", herkomst: "" };
   if (k.gekozen && k.gekozen !== k.afgeleid) {
     return { klasse: k.gekozen, herkomst: k.afgeleid ? `gekozen; de passages zeggen ${k.afgeleid}` : "gekozen" };
   }
-  const n = Object.values(k.uit_passages).reduce((s, x) => s + x, 0);
   // B6: de verdieping van de klasse (de soort rechtsbetrekking, of wat een tijdsaanduiding verbijzondert).
-  return { klasse: k.subtype ? `${k.klasse} (${k.subtype})` : k.klasse, herkomst: n ? `uit ${aantal(n, "passage", "passages")}` : "" };
+  return { klasse: k.subtype ? `${k.klasse} (${k.subtype})` : k.klasse, herkomst: "" };
 }
 
 /** De geldigheid van een begrip in één zin (B8), met de datum zoals de werkplek hem schrijft; leeg zonder datum. */

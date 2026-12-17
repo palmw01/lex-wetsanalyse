@@ -312,10 +312,16 @@ function KaartActies({ children }: { children: React.ReactNode }) {
   return <KnopHelften data-kaart-acties className="mt-auto pt-1">{children}</KnopHelften>;
 }
 
-/** Twee knoppen als gelijke helften naast elkaar, op elke breedte: de rij van `KaartActies`, ook in een blok van een
- *  paneel (*Valideren* · *Heropenen* in de beoordeling; vraag gebruiker 17 dec 2026). Eén knop vult de linkerhelft. */
+/** De knoppen van een blok als gelijke delen naast elkaar: de rij van `KaartActies`, ook in een blok van een paneel
+ *  (*Valideren* · *Heropenen* in de beoordeling, *Afwijzen* · *Verwijderen* bij een relatie; vraag gebruiker 17 dec 2026).
+ *  Passen ze niet naast elkaar (een telefoon, een smalle kolom), dan vallen ze onder elkaar, elk over de volle breedte
+ *  (melding gebruiker 17 dec 2026). Zo werkt het: elke knop groeit vanaf nul (`basis-0 grow`) maar wordt nooit smaller dan
+ *  zijn tekst (`min-w-fit`), en de rij breekt pas als de teksten samen niet passen. Eén knop vult de linkerhelft. */
+export const KNOP_HELFTEN = "flex flex-wrap gap-2 [&>*]:min-w-fit [&>*]:grow [&>*]:basis-0 "
+  + "[&>*:only-child]:max-w-[calc(50%-0.25rem)]";
+
 export function KnopHelften({ children, className = "", ...rest }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={`grid grid-cols-2 gap-2 [&>*]:w-full ${className}`} {...rest}>{children}</div>;
+  return <div className={`${KNOP_HELFTEN} ${className}`} {...rest}>{children}</div>;
 }
 
 /** Eén kaart in een overzicht (`/annotaties`, `/begrippen`, `/werkgebieden`; generieke componenten, 15 nov 2026,

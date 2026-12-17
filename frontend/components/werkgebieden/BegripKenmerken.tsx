@@ -337,7 +337,8 @@ export function ValiderenBlok({ stand, begrip, naast }: { stand: BegripStand; be
           <Button size="sm" variant="akkoord" onClick={() => { setToelichting(""); setOpen(true); }}>Valideren</Button>
           {naast}
         </KnopHelften>
-      ) : (<>
+      ) : (
+        // Zolang het formulier open is, staat *Heropenen* er niet los onder (besluit gebruiker 17 dec 2026).
         <div role="group" aria-label="Valideren" className="space-y-3 rounded-kaart border border-line p-3">
           <Field label="Toelichting" hint="optioneel">
             <AutoTextarea value={toelichting} onChange={(e) => setToelichting(e.target.value)} rows={2} maxLength={2000} />
@@ -346,8 +347,7 @@ export function ValiderenBlok({ stand, begrip, naast }: { stand: BegripStand; be
           <BewerkVoet onAnnuleer={() => setOpen(false)} onOpslaan={() => void valideer()} bezig={bezig}
             gewijzigd opslaanTekst="Valideren" />
         </div>
-        {naast && <KnopHelften>{naast}</KnopHelften>}
-      </>)}
+      )}
     </div>
   );
 }

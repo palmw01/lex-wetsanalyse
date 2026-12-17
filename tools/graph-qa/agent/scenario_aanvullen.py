@@ -361,7 +361,12 @@ def stel_vraag(llm: Any, model: str, stap: dict[str, Any], dossier: str, aanbod:
     verzoek = dict(model=model, max_tokens=500, system=systeem(), tools=[schema([k["id"] for k in aanbod])],
                    tool_choice={"type": "tool", "name": TOOL},
                    messages=[{"role": "user", "content": prompt(stap, dossier, aanbod, rechtssubject)}])
-    item = vraag_tool(llm, Rol.SCENARIO_VERBAND, verzoek=verzoek, pogingen=1, meting=meting).waarde or {}
+    try:
+        item = vraag_tool(llm, Rol.SCENARIO_VERBAND, verzoek=verzoek, pogingen=1, meting=meting).waarde or {}
+    except Exception:  # noqa: BLE001 – een modelstoring kost de vraag van het model, niet de beurt (review dec 2026, GK4)
+        logger.warning("scenario-verband: modelstap mislukt, de vaste vraag", exc_info=True,
+                       extra={"categorie": "technisch"})
+        return {"vraag": vaste_vraag(stap), "kandidaten": []}
     ruw = [str(i) for i in item.get("kandidaten") or []] if isinstance(item, dict) else []
     gekozen = toets(ruw, aanbod)
     if buiten := [i for i in ruw if i not in {k["id"] for k in aanbod}]:

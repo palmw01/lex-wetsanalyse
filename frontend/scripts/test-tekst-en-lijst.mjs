@@ -10,7 +10,7 @@
  *  - gekoppeld in twee richtingen: een markering in de tekst kiezen licht het kaartje uit en scrollt het in beeld, en
  *    een kaartje kiezen scrollt de markering in beeld;
  *  - de verdeling is te verslepen (de muis en de pijltjes, `Scheiding`) en blijft na herladen;
- *  - *Over deze bepaling* staat onder de wettekst, in een eigen venster met een eigen scroll;
+ *  - *Over deze bepaling* staat onder de wettekst, in een eigen venster met een eigen scroll en een versleepbare scheiding;
  *  - geen horizontale scroll.
  * Met `SCHERMAFBEELDINGEN=<map>` bewaart hij de stand breed en smal (voor de PR).
  */
@@ -132,6 +132,14 @@ async function graafOnderTekst(waar) {
   const blok = page.locator('[data-tekst-kolom] [data-onder-tekst] [data-blok="bepaling"]').first();
   await blok.locator('[data-bepaling-feiten="gereed"]').waitFor();
   assert.ok((await blok.innerText()).includes("Invordering in eerste aanleg"), `${waar}: de plek uit de graaf onder de wettekst`);
+  // De verdeling tussen tekst en informatie is te verslepen, ook met de pijltjes (vraag gebruiker 17 dec 2026).
+  const onder = page.locator("[data-onder-scheiding]").first();
+  const voor = Number(await onder.getAttribute("aria-valuenow"));
+  await onder.focus();
+  await page.keyboard.press("ArrowUp");
+  assert.equal(Number(await onder.getAttribute("aria-valuenow")), voor + 2, `${waar}: ↑ maakt het venster eronder groter`);
+  await onder.dblclick();
+  assert.equal(await onder.getAttribute("aria-valuenow"), "35", `${waar}: dubbelklik zet de standaard terug`);
 }
 async function geenScroll(waar) {
   assert.ok(!await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), `${waar}: geen horizontale scroll`);

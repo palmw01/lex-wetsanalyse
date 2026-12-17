@@ -4,7 +4,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Scheiding } from "@/components/ui/Scheiding";
 import { leesOpslag, schrijfOpslag } from "@/lib/opslag";
-import { AANDEEL_MAX, AANDEEL_MIN, AANDEEL_STANDAARD, OPSLAG_AANDEEL, aandeelNaToets, aandeelUitPositie, leesAandeel } from "@/lib/tekstEnLijst";
+import {
+  AANDEEL_MAX, AANDEEL_MIN, AANDEEL_STANDAARD, ONDER_MAX, ONDER_MIN, ONDER_STANDAARD, OPSLAG_AANDEEL, OPSLAG_ONDER,
+  aandeelNaToets, aandeelUitPositie, leesAandeel, leesOnder, onderNaToets, onderUitPositie,
+} from "@/lib/tekstEnLijst";
 
 /** Een wettekst met de lijst die erover gaat, elk met een eigen scroll (de annotatie: de tekst met de markeringen, en de
  *  kaartjes). Smal onder elkaar, breed genoeg naast elkaar: links de tekst over de volle hoogte, rechts de lijst, met een
@@ -46,6 +49,21 @@ export function TekstEnLijst({ tekst, onderTekst, lijst, standaard = AANDEEL_STA
     setAandeel(a);
     schrijfOpslag(opslag, a === standaard ? undefined : a);
   };
+  // Het venster onder de tekst: zijn deel van de hoogte van de kolom, net zo te verslepen en bewaard.
+  const kolom = useRef<HTMLDivElement>(null);
+  const [onder, setOnder] = useState(ONDER_STANDAARD);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOnder(leesOpslag(OPSLAG_ONDER, leesOnder) ?? ONDER_STANDAARD);
+  }, []);
+  const zetOnder = (a: number) => {
+    setOnder(a);
+    schrijfOpslag(OPSLAG_ONDER, a === ONDER_STANDAARD ? undefined : a);
+  };
+  const onderUit = (y: number) => {
+    const r = kolom.current?.getBoundingClientRect();
+    return r ? onderUitPositie(y, r.top, r.height) : onder;
+  };
   const uitPositie = (x: number) => {
     const r = ref.current?.getBoundingClientRect();
     return r ? aandeelUitPositie(x, r.left, r.width) : aandeel;
@@ -55,8 +73,17 @@ export function TekstEnLijst({ tekst, onderTekst, lijst, standaard = AANDEEL_STA
     <div className="tekst-en-lijst-schil">
       <div ref={ref} className="tekst-en-lijst" data-tekst-en-lijst data-smal={smal} style={{ "--tekst-aandeel": `${aandeel}%` } as React.CSSProperties}>
         {onderTekst ? (
-          <div data-tekst-kolom data-gedeeld>
+          <div ref={kolom} data-tekst-kolom data-gedeeld style={{ "--onder-aandeel": `${onder}%` } as React.CSSProperties}>
             <div data-tekst-scroll>{tekst}</div>
+            <Scheiding richting="horizontaal" label="Verdeling tussen tekst en informatie" waarde={onder} min={ONDER_MIN}
+              max={ONDER_MAX} data-onder-scheiding onSleep={(y) => setOnder(onderUit(y))} onLos={(y) => zetOnder(onderUit(y))}
+              onToets={(toets) => {
+                const nieuw = onderNaToets(onder, toets);
+                if (nieuw === null) return false;
+                zetOnder(nieuw);
+                return true;
+              }}
+              onStandaard={() => zetOnder(ONDER_STANDAARD)} />
             <div data-onder-tekst>{onderTekst}</div>
           </div>
         ) : <div data-tekst-kolom>{tekst}</div>}

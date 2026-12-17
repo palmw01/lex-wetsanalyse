@@ -237,7 +237,8 @@ a {
   padding-bottom: 0.75rem;
 }
 /* Tekst met een eigen venster eronder (`TekstEnLijst onderTekst`, *Over deze bepaling*): twee vensters in de kolom, elk
-   met een eigen scroll; de tekst krijgt de ruimte, de informatie hoogstens 40%. */
+   met een eigen scroll en een versleepbare scheiding ertussen (`Scheiding richting="horizontaal"`); het deel van het venster
+   onder de tekst is `--onder-aandeel` (standaard 35%, bewaard per browser). */
 .tekst-en-lijst > [data-tekst-kolom][data-gedeeld] {
   display: flex;
   flex-direction: column;
@@ -251,13 +252,19 @@ a {
   padding-bottom: 0.75rem;
 }
 .tekst-en-lijst [data-onder-tekst] {
-  flex: 0 1 auto;
-  max-height: 40%;
+  flex: 0 0 var(--onder-aandeel, 35%);
   min-height: 0;
   overflow-y: auto;
-  border-top: 1px solid rgb(var(--line));
-  padding-top: 0.75rem;
+  padding-top: 0.5rem;
   padding-bottom: 0.75rem;
+}
+/* De scheiding tekent de lijn zelf: een greep van 0,5rem met een lijn van 1 px in het midden, zoals tussen tekst en lijst. */
+.tekst-en-lijst [data-onder-scheiding] {
+  flex: 0 0 0.5rem;
+  background-image: linear-gradient(rgb(var(--line)), rgb(var(--line)));
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
 }
 .tekst-en-lijst > [data-lijst-kolom] {
   flex: 1 1 0%;

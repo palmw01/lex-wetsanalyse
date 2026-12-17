@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   AANDEEL_MAX, AANDEEL_MIN, AANDEEL_STANDAARD, AANDEEL_STAP, SPLIT_DETAIL_BREED, TEKST_EN_LIJST_BREED, TEKST_MAX_SMAL,
   aandeelNaToets, aandeelUitPositie, begrensAandeel, leesAandeel,
+  ONDER_MAX, ONDER_MIN, ONDER_STANDAARD, begrensOnder, leesOnder, onderNaToets, onderUitPositie,
 } from "@/lib/tekstEnLijst";
 
 const ROOT = join(__dirname, "..");
@@ -107,6 +108,40 @@ describe("de verdeling tussen tekst en lijst", () => {
 
 // Melding gebruiker 23 nov 2026: begrip, regel en annotatie in lijn. Een object met een zijkolom (`SplitDetail`) kiest net
 // als tekst en lijst op de breedte van het blok, en begrip en regel gebruiken het op elke plek.
+// Vraag gebruiker 17 dec 2026: de tekst en *Over deze bepaling* eronder zijn twee vensters, en ook die verdeling sleep je.
+describe("de verdeling tussen tekst en het venster eronder", () => {
+  it("rekent het deel onderaan uit de positie, binnen de grenzen", () => {
+    expect(onderUitPositie(700, 100, 1000)).toBe(40);
+    expect(onderUitPositie(1100, 100, 1000)).toBe(ONDER_MIN);
+    expect(onderUitPositie(100, 100, 1000)).toBe(ONDER_MAX);
+    expect(onderUitPositie(500, 100, 0)).toBe(ONDER_STANDAARD);
+    expect(begrensOnder(50.4)).toBe(50);
+  });
+
+  it("↑ maakt het venster groter, ↓ kleiner; Home en End naar de grenzen; andere toetsen niet", () => {
+    expect(onderNaToets(35, "ArrowUp")).toBe(35 + AANDEEL_STAP);
+    expect(onderNaToets(35, "ArrowDown")).toBe(35 - AANDEEL_STAP);
+    expect(onderNaToets(ONDER_MIN, "ArrowDown")).toBe(ONDER_MIN);
+    expect(onderNaToets(35, "Home")).toBe(ONDER_MAX);
+    expect(onderNaToets(35, "End")).toBe(ONDER_MIN);
+    expect(onderNaToets(35, "a")).toBeNull();
+  });
+
+  it("leest alleen een zinnig bewaard deel", () => {
+    expect(leesOnder(40)).toBe(40);
+    expect(leesOnder(ONDER_MAX + 1)).toBeUndefined();
+    expect(leesOnder("40")).toBeUndefined();
+    expect(leesOnder(Number.NaN)).toBeUndefined();
+  });
+
+  it("de kolom draagt het deel als CSS-variabele, met een horizontale scheiding ertussen", () => {
+    const tel = bron("components/ui/TekstEnLijst.tsx");
+    expect(tel).toMatch(/<Scheiding richting="horizontaal"/);
+    expect(tel).toMatch(/"--onder-aandeel"/);
+    expect(css).toMatch(/\[data-onder-tekst\] \{[^}]*flex: 0 0 var\(--onder-aandeel/);
+  });
+});
+
 describe("een object met een zijkolom", () => {
   it("gaat naast elkaar op de breedte van het blok, niet van het scherm", () => {
     expect(css).toMatch(/\.split-detail-schil \{[^}]*container-type: inline-size/);

@@ -11,7 +11,9 @@
 
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 
-import { knopKlasse } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
+import { Textarea } from "@/components/ui/Field";
+import { FormKnoppen } from "@/components/ui/SettingRow";
 import { StatusLabel, TOON } from "@/components/ui/Lijst";
 import { Melding } from "@/components/ui/Melding";
 import { Bevinding, GetoetstTegen, Rest, VoorRedacteur } from "./ContenttoetsBlok";
@@ -49,19 +51,17 @@ const UITLEG: Record<Oordeel, string> = {
   juist: "klopt met de bron",
 };
 
-const KEUZE = "focus-ring inline-flex items-center gap-1 rounded-knop-xs border px-2.5 py-0.5 text-xs coarse:min-h-[44px]";
-const keuze = (aan: boolean) => `${KEUZE} ${aan ? "border-lint bg-lint text-white" : "border-line bg-surface text-ink hover:border-lint/40"}`;
 const TERUGNEMEN = "Gekozen. Klik nog eens om je keuze terug te nemen.";
 
-/** Eén keuzeknop van de beoordeling: gekozen is lintblauw mét een vinkje (kleur draagt niet alleen), en de tooltip zegt
- *  dat nog eens klikken de keuze terugneemt. */
-function Keuze({ aan, children, title, ...rest }: { aan: boolean; children: React.ReactNode }
-  & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "className" | "type" | "aria-pressed">) {
+/** Eén keuze van de beoordeling: een `FilterChip` (aria-pressed), gekozen lintblauw mét een vinkje (kleur draagt niet
+ *  alleen), en de tooltip zegt dat nog eens klikken de keuze terugneemt. */
+function Keuze({ aan, children, title, onClick, ...rest }: { aan: boolean; children: React.ReactNode; onClick: () => void }
+  & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "className" | "type" | "aria-pressed" | "onClick" | "role">) {
   return (
-    <button type="button" aria-pressed={aan} className={keuze(aan)} title={title ?? (aan ? TERUGNEMEN : undefined)} {...rest}>
-      {aan && <Vinkje className="h-3 w-3" />}
+    <FilterChip gekozen={aan} onKies={onClick} title={title ?? (aan ? TERUGNEMEN : undefined)} {...rest}>
+      {aan && <Vinkje className="mr-1 h-3 w-3" />}
       {children}
-    </button>
+    </FilterChip>
   );
 }
 
@@ -119,23 +119,36 @@ export function ContenttoetsPaneel({ toets, bericht }: { toets: ContenttoetsBlok
     setVoorstellen(v);
   }
 
+  /** Na een geslaagde handeling de stand opnieuw lezen. Lukt dat niet, dan is de handeling wél gelukt: dat zegt de
+   *  melding, in plaats van "niet ingediend" (codereview dec 2026, FC2). */
+  async function herlaadNa(gelukt: string) {
+    try {
+      await herlaad();
+    } catch (e) {
+      setFout(`${gelukt} De stand kon niet worden bijgewerkt: ${foutTekst(e, "probeer het later opnieuw")}`);
+    }
+  }
+
   async function behoud(nr: number, invoer: BehoudenInvoer) {
     if (!gesprekId || !runId) return;
     await dienKennisvoorstelIn({ herkomst: { gesprek_id: gesprekId, run_id: runId, nr }, bron: invoer.bron,
       toelichting: invoer.toelichting, vrijgave: true });
-    await herlaad();
+    await herlaadNa("Het voorstel is ingediend.");
   }
 
   async function trekTerug(id: string) {
     await trekKennisvoorstelTerug(id);
-    await herlaad();
+    await herlaadNa("Het voorstel is teruggetrokken.");
   }
 
   async function besluit(nr: number, invoer: ToetsbesluitInvoer): Promise<boolean> {
     if (!gesprekId || !runId) return false;
     setFout(undefined);
     try {
-      setBesluiten(parseToetsbesluiten(await zetToetsbesluit(gesprekId, runId, nr, invoer)));
+      // Alleen het besluit van deze bevinding overnemen: een antwoord bij een andere bevinding dat later terugkomt, draagt
+      // een oudere stand van deze (FC5). Binnen één bevinding staan de keuzes uit zolang er een loopt.
+      const eigen = parseToetsbesluiten(await zetToetsbesluit(gesprekId, runId, nr, invoer)).filter((x) => x.nr === nr);
+      setBesluiten((oud) => [...oud.filter((x) => x.nr !== nr), ...eigen].sort((a, b) => a.nr - b.nr));
       return true;
     } catch (e) {
       setFout(foutTekst(e, "Het besluit kon niet worden bewaard."));
@@ -178,14 +191,13 @@ export function ContenttoetsPaneel({ toets, bericht }: { toets: ContenttoetsBlok
               Beoordeeld: {aantalBeoordeeld} van {toets.bevindingen.length}
             </span>
           )}
-          <button type="button" className={knopKlasse("secondary", "sm")} data-toets-kopieer
-            onClick={() => void kopieer(markdown())}>
+          <Button type="button" variant="secondary" size="sm" data-toets-kopieer onClick={() => void kopieer(markdown())}>
             {kopieerStand === "gekopieerd" ? "Gekopieerd" : kopieerStand === "mislukt" ? KOPIEER_MISLUKT_KORT : "Kopieer als Markdown"}
-          </button>
-          <button type="button" className={knopKlasse("secondary", "sm")} data-toets-download
+          </Button>
+          <Button type="button" variant="secondary" size="sm" data-toets-download
             onClick={() => downloadTekst(markdown(), bestandsnaam("contenttoets"), "text/markdown")}>
             Download (.md)
-          </button>
+          </Button>
         </div>
         {fout && <Melding type="fout" compact>{fout}</Melding>}
       </div>
@@ -275,10 +287,22 @@ function Beoordeling({ b, besluit: d, onBesluit, behouden }: {
   const tekstVeld = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (bewerk === "tekst") tekstVeld.current?.focus(); }, [bewerk]);
   const huidig: ToetsbesluitInvoer = { oordeel: d?.oordeel ?? null, voorstel: d?.voorstel ?? null, tekst: d?.tekst ?? "", reden: d?.reden ?? "" };
-  const met = (w: ToetsbesluitInvoer) => {
+  // Eén besluit tegelijk per bevinding (FC5): zolang er een loopt, staan de keuzes uit; de ref vangt een dubbelklik vóór
+  // de volgende render.
+  const [bezig, setBezig] = useState(false);
+  const loopt = useRef(false);
+  const met = async (w: ToetsbesluitInvoer) => {
+    if (loopt.current) return false;
     const nieuw = { ...huidig, ...w };
     if (nieuw.voorstel !== "aangepast") nieuw.tekst = "";
-    return onBesluit(nieuw);
+    loopt.current = true;
+    setBezig(true);
+    try {
+      return await onBesluit(nieuw);
+    } finally {
+      loopt.current = false;
+      setBezig(false);
+    }
   };
   const vraagReden = d?.oordeel === "oneens" || d?.voorstel === "afgewezen";
   // Zolang je je eigen tekst schrijft, is Aanpassen de keuze in beeld; de bewaarde keuze komt terug bij Annuleer.
@@ -287,23 +311,25 @@ function Beoordeling({ b, besluit: d, onBesluit, behouden }: {
   const oordeel = bewerk === "behouden" ? BEHOUDEN : d?.oordeel;
 
   return (
-    <div className="space-y-2 rounded-kaart border border-line bg-paper px-3 py-2.5" data-toets-beoordeling={b.nr}>
-      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={`Klopt het oordeel van Lex bij bevinding ${b.nr}?`}>
-        <span className="mr-1 text-xs font-medium text-muted">Klopt het oordeel?</span>
-        {TOETSOORDELEN.filter((o) => o !== BEHOUDEN).map((o) => (
-          <Keuze key={o} aan={oordeel === o} data-toets-oordeel={o}
-            disabled={vast} title={vast ? "Je behield deze bewering op beleid. Trek eerst je voorstel terug." : undefined}
-            onClick={() => { setBewerk(null); void met({ oordeel: d?.oordeel === o ? null : o }); }}>
-            {TOETSOORDEEL_LABEL[o]}
-          </Keuze>
-        ))}
-        {(behouden || isBehouden) && (
-          <Keuze aan={oordeel === BEHOUDEN} data-toets-oordeel={BEHOUDEN} disabled={isBehouden}
-            title={isBehouden ? "Je behield deze bewering op beleid." : bewerk === "behouden" ? "Vul hieronder in waar de regel staat, of klik nog eens om te annuleren." : undefined}
-            onClick={() => setBewerk(bewerk === "behouden" ? null : "behouden")}>
-            {TOETSOORDEEL_LABEL[BEHOUDEN]}
-          </Keuze>
-        )}
+    <div className="space-y-2 rounded-kaart border border-line bg-paper px-3 py-2.5" data-toets-beoordeling={b.nr} aria-busy={bezig}>
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span className="mr-1 shrink-0 text-xs font-medium text-muted">Klopt het oordeel?</span>
+        <KeuzeRij label={`Klopt het oordeel van Lex bij bevinding ${b.nr}?`}>
+          {TOETSOORDELEN.filter((o) => o !== BEHOUDEN).map((o) => (
+            <Keuze key={o} aan={oordeel === o} data-toets-oordeel={o}
+              disabled={vast || bezig} title={vast ? "Je behield deze bewering op beleid. Trek eerst je voorstel terug." : undefined}
+              onClick={() => { setBewerk(null); void met({ oordeel: d?.oordeel === o ? null : o }); }}>
+              {TOETSOORDEEL_LABEL[o]}
+            </Keuze>
+          ))}
+          {(behouden || isBehouden) && (
+            <Keuze aan={oordeel === BEHOUDEN} data-toets-oordeel={BEHOUDEN} disabled={isBehouden || bezig}
+              title={isBehouden ? "Je behield deze bewering op beleid." : bewerk === "behouden" ? "Vul hieronder in waar de regel staat, of klik nog eens om te annuleren." : undefined}
+              onClick={() => setBewerk(bewerk === "behouden" ? null : "behouden")}>
+              {TOETSOORDEEL_LABEL[BEHOUDEN]}
+            </Keuze>
+          )}
+        </KeuzeRij>
       </div>
       {bewerk === "behouden" && behouden && !isBehouden && (
         <BehoudenFormulier nr={b.nr} onAnnuleer={() => setBewerk(null)}
@@ -314,39 +340,39 @@ function Beoordeling({ b, besluit: d, onBesluit, behouden }: {
           onOpnieuw={behouden.onOpnieuw} />
       )}
       {b.voorstel && !isBehouden && (
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={`Het voorstel bij bevinding ${b.nr}`}>
-          <span className="mr-1 text-xs font-medium text-muted">Het voorstel</span>
-          <Keuze aan={voorstel === "overgenomen"} data-toets-voorstel="overgenomen"
-            onClick={() => { setBewerk(null); void met({ voorstel: d?.voorstel === "overgenomen" ? null : "overgenomen" }); }}>Overnemen</Keuze>
-          <Keuze aan={voorstel === "aangepast"} data-toets-voorstel="aangepast"
-            title={bewerk === "tekst" ? "Pas de tekst hieronder aan en klik op Bewaar." : voorstel === "aangepast" ? "Jouw tekst wijzigen." : undefined}
-            onClick={() => { setTekst(d?.voorstel === "aangepast" ? d.tekst : b.voorstel); setBewerk("tekst"); }}>Aanpassen</Keuze>
-          <Keuze aan={voorstel === "afgewezen"} data-toets-voorstel="afgewezen"
-            onClick={() => { setBewerk(null); void met({ voorstel: d?.voorstel === "afgewezen" ? null : "afgewezen" }); }}>Afwijzen</Keuze>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="mr-1 shrink-0 text-xs font-medium text-muted">Het voorstel</span>
+          <KeuzeRij label={`Het voorstel bij bevinding ${b.nr}`}>
+            <Keuze aan={voorstel === "overgenomen"} data-toets-voorstel="overgenomen" disabled={bezig}
+              onClick={() => { setBewerk(null); void met({ voorstel: d?.voorstel === "overgenomen" ? null : "overgenomen" }); }}>Overnemen</Keuze>
+            <Keuze aan={voorstel === "aangepast"} data-toets-voorstel="aangepast" disabled={bezig}
+              title={bewerk === "tekst" ? "Pas de tekst hieronder aan en klik op Bewaar." : voorstel === "aangepast" ? "Jouw tekst wijzigen." : undefined}
+              onClick={() => { setTekst(d?.voorstel === "aangepast" ? d.tekst : b.voorstel); setBewerk("tekst"); }}>Aanpassen</Keuze>
+            <Keuze aan={voorstel === "afgewezen"} data-toets-voorstel="afgewezen" disabled={bezig}
+              onClick={() => { setBewerk(null); void met({ voorstel: d?.voorstel === "afgewezen" ? null : "afgewezen" }); }}>Afwijzen</Keuze>
+          </KeuzeRij>
         </div>
       )}
       {bewerk === "tekst" && (
         <form className="space-y-1.5" data-toets-aanpassen
           onSubmit={async (e) => { e.preventDefault(); if (tekst.trim() && await met({ voorstel: "aangepast", tekst: tekst.trim() })) setBewerk(null); }}>
           <label className="block text-xs font-medium text-muted" htmlFor={`toets-tekst-${b.nr}`}>Jouw tekst</label>
-          <textarea id={`toets-tekst-${b.nr}`} value={tekst} onChange={(e) => setTekst(e.target.value)} rows={3} maxLength={4000} ref={tekstVeld}
-            className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-sm text-ink focus-ring" />
-          <div className="flex gap-2">
-            <button type="submit" className={knopKlasse("primary", "sm")} disabled={!tekst.trim()}>Bewaar</button>
-            <button type="button" className={knopKlasse("secondary", "sm")} onClick={() => setBewerk(null)}>Annuleer</button>
-          </div>
+          <Textarea id={`toets-tekst-${b.nr}`} value={tekst} onChange={(e) => setTekst(e.target.value)} rows={3} maxLength={4000} ref={tekstVeld} />
+          <FormKnoppen>
+            <Button type="submit" size="sm" disabled={!tekst.trim() || bezig}>{bezig ? "Bezig…" : "Bewaar"}</Button>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setBewerk(null)}>Annuleren</Button>
+          </FormKnoppen>
         </form>
       )}
       {bewerk === "reden" && (
         <form className="space-y-1.5" data-toets-reden
           onSubmit={async (e) => { e.preventDefault(); if (await met({ reden: reden.trim() })) setBewerk(null); }}>
           <label className="block text-xs font-medium text-muted" htmlFor={`toets-reden-${b.nr}`}>Waarom?</label>
-          <textarea id={`toets-reden-${b.nr}`} value={reden} onChange={(e) => setReden(e.target.value)} rows={2} maxLength={2000}
-            className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-sm text-ink focus-ring" />
-          <div className="flex gap-2">
-            <button type="submit" className={knopKlasse("primary", "sm")}>Bewaar</button>
-            <button type="button" className={knopKlasse("secondary", "sm")} onClick={() => setBewerk(null)}>Annuleer</button>
-          </div>
+          <Textarea id={`toets-reden-${b.nr}`} value={reden} onChange={(e) => setReden(e.target.value)} rows={2} maxLength={2000} />
+          <FormKnoppen>
+            <Button type="submit" size="sm" disabled={bezig}>{bezig ? "Bezig…" : "Bewaar"}</Button>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setBewerk(null)}>Annuleren</Button>
+          </FormKnoppen>
         </form>
       )}
       {d?.voorstel === "aangepast" && bewerk !== "tekst" && (

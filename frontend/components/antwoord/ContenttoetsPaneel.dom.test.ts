@@ -96,12 +96,12 @@ describe("het oordeel van de mens", () => {
     // Tijdens het schrijven is Aanpassen de keuze in beeld, niet meer de bewaarde Afwijzen.
     expect(beoordeling(1).getByText("Aanpassen").getAttribute("aria-pressed")).toBe("true");
     expect(beoordeling(1).getByText("Afwijzen").getAttribute("aria-pressed")).toBe("false");
-    fireEvent.click(beoordeling(1).getByText("Annuleer"));
+    fireEvent.click(beoordeling(1).getByText("Annuleren"));
     expect(beoordeling(1).getByText("Afwijzen").getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(beoordeling(1).getByText("Aanpassen"));
     const veld = beoordeling(1).getByLabelText("Jouw tekst") as HTMLTextAreaElement;
     expect(veld.value).toBe("maximaal 12 maanden");
-    fireEvent.click(beoordeling(1).getByText("Annuleer"));
+    fireEvent.click(beoordeling(1).getByText("Annuleren"));
     fireEvent.click(beoordeling(1).getByText("Aanpassen"));
     fireEvent.change(beoordeling(1).getByLabelText("Jouw tekst"), { target: { value: " ten hoogste 12 maanden " } });
     fireEvent.click(beoordeling(1).getByText("Bewaar"));
@@ -117,9 +117,31 @@ describe("het oordeel van de mens", () => {
     fireEvent.click(beoordeling(1).getByText("Bewaar"));
     expect(await beoordeling(1).findByText("de leidraad is achterhaald")).toBeTruthy();
     fireEvent.click(beoordeling(1).getByText("Reden wijzigen"));
-    fireEvent.click(beoordeling(1).getByText("Annuleer"));
+    fireEvent.click(beoordeling(1).getByText("Annuleren"));
     fireEvent.click(beoordeling(2).getByText("Oneens"));
     expect(await beoordeling(2).findByText("Reden toevoegen")).toBeTruthy();
+  });
+
+  it("een keuze die loopt zet de keuzes van die bevinding uit; een later antwoord van een andere bevinding wint niet (FC5)", async () => {
+    let los1: (() => void) | undefined;
+    api.zetToetsbesluit.mockImplementation(async (_g: string, _r: string, nr: number, i: ToetsbesluitInvoer) => {
+      const eigen = { nr, oordeel: i.oordeel ?? null, voorstel: i.voorstel ?? null, tekst: "", reden: "", door: "ada", op: "" };
+      // De api rekende bevinding 1 vóór bevinding 2: zijn lijst kent 2 nog niet.
+      if (nr === 1) { await new Promise<void>((r) => { los1 = r; }); return [eigen]; }
+      return [{ ...eigen, nr: 1, oordeel: null }, eigen];
+    });
+    render(h(ContenttoetsPaneel, { toets, bericht }));
+    await waitFor(() => expect(api.haalToetsbesluiten).toHaveBeenCalled());
+    fireEvent.click(beoordeling(1).getByText("Eens"));
+    fireEvent.click(beoordeling(1).getByText("Eens"));
+    await waitFor(() => expect((beoordeling(1).getByText("Oneens") as HTMLButtonElement).disabled).toBe(true));
+    expect(api.zetToetsbesluit).toHaveBeenCalledTimes(1);
+    fireEvent.click(beoordeling(2).getByText("Oneens"));
+    await waitFor(() => expect(beoordeling(2).getByText("Oneens").getAttribute("aria-pressed")).toBe("true"));
+    await act(async () => { los1?.(); });
+    await waitFor(() => expect(beoordeling(1).getByText("Eens").getAttribute("aria-pressed")).toBe("true"));
+    expect(beoordeling(2).getByText("Oneens").getAttribute("aria-pressed")).toBe("true");
+    expect((beoordeling(1).getByText("Oneens") as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("een besluit dat niet bewaard wordt, of besluiten die niet laden, zeggen het", async () => {

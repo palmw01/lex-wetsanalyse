@@ -3,7 +3,7 @@
 // werkgebied. Zoeken doet de api (`GET /v1/regels`); hier staan de URL-stand van de filters en de labels.
 import { type Regel, type RegelSoort, type RegelStatus } from "./regels";
 import {
-  filterUitParam, parseStand, pastBijStatus, statusFilters, zetStatusParam, type Stand, type StandTelling, type StatusFilter,
+  ALLE, filterUitParam, parseStand, pastBijStatus, statusFilters, zetStatusParam, type Stand, type StandTelling, type StatusFilter,
 } from "./status";
 
 export interface RegelOverzichtRij {
@@ -86,4 +86,12 @@ export function regelPast(r: Pick<Regel, "stand" | "naam" | "uitvoer" | "regelte
   const woorden = term.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return woorden.every((w) => hooiberg.includes(w))
     && pastBijStatus(filter, parseStand(r.stand));
+}
+
+/** De lege toestand van de regels van een werkgebied: niets te doen, niets bij deze keuze, of nog geen regels. */
+export function legeKetenTekst(filter: KetenFilter, term: string): string {
+  const zoekt = term.trim() !== "";
+  if (filter === ALLE && !zoekt) return "Nog geen afleidingsregels. Vraag Lex in het gesprek om ze op te stellen.";
+  if (filter === "te_doen" && !zoekt) return "Niets te doen: elke regel is beoordeeld.";
+  return "Geen afleidingsregels bij deze keuze.";
 }

@@ -1369,10 +1369,12 @@ komt uit de skill (`references/afleidingsregels.md`, *Wat open blijft*):
 
 ## Validatiegevallen
 
-`validatiegevallen.py` (G16, stap 1): `GET /v1/werkgebieden/{id}/validatiegevallen?formaat=json|csv[&download=true]`. De
-voorbeelden waarover de jurist oordeelde, als gevallen om een uitvoeringssysteem mee te toetsen: bij een regel `juist`,
-`onjuist` of `kan_niet`, bij een begrip `wel` of `niet`. Een afgewezen of vervangen regel en een vervangen begrip doen niet
-mee. Elk geval draagt de status van zijn object; `goedgekeurd` is geaccordeerd. Een regelgeval draagt `berekend` en
+`validatiegevallen.py` (G16, stap 1): `GET /v1/werkgebieden/{id}/validatiegevallen?formaat=json|csv[&download=true]`
+(schema `validatiegevallen-v2`). De voorbeeldreeksen van de afleidingsregels waarover de jurist oordeelde (`juist`,
+`onjuist` of `kan_niet`), als gevallen om een uitvoeringssysteem mee te toetsen. Een afgewezen of vervangen regel doet niet
+mee. **Alleen regels** (besluit gebruiker 17 dec 2026, na Handleiding §3.6.2 en §3.9c): de concrete voorbeelden bij een
+begrip toetsen de definitie (activiteit 3) en horen bij het begrip; ze zijn geen validatiegeval. De werkplek toont de
+verzameling niet: de voorbeelden staan bij de regel zelf en in het rapport van het werkgebied. Elk geval draagt de status van zijn regel; `goedgekeurd` is geaccordeerd. Een regelgeval draagt `berekend` en
 `berekend_wijkt_af` van de evaluator (§*Afleidingsregels*; in de CSV de kolom `berekend` achteraan, als tekst). CSV met de formuleverdediging van de
 exports (`annotatie_export.cel`). Alleen lezen; niet in `agent_toegang.TOEGESTAAN`. Tests: `tests/test_methode_gaten_fase1.py`.
 

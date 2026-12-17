@@ -22,7 +22,7 @@ import { GegevensFormulier, ProjectKop, datum } from "@/components/werkgebieden/
 import { SamenhangTab } from "@/components/werkgebieden/SamenhangTab";
 import { OpenPuntenLijst } from "@/components/werkgebieden/OpenPuntenLijst";
 import { RegelKeten } from "@/components/werkgebieden/RegelKeten";
-import { Validatiegevallen } from "@/components/werkgebieden/Validatiegevallen";
+import { RegelMarkeringen } from "@/components/werkgebieden/RegelMarkeringen";
 import { ScenarioLijst } from "@/components/werkgebieden/ScenarioLijst";
 import { useWerkgebied } from "@/components/werkgebieden/WerkgebiedProject";
 import { VraagLexKnop } from "@/components/werkplek/VraagLexKnop";
@@ -81,10 +81,7 @@ export function ArtefactPagina({ soort, deel }: {
       {soort === "dossier" && <DossierTabs deel={isDossierDeel(deel) ? deel : "overzicht"} />}
       {soort === "annotaties" && <Annotaties />}
       {soort === "begrippen" && <Begrippenkader deel={deel === "samenhang" || deel === "markeringen" ? deel : "lijst"} />}
-      {soort === "regels" && <>
-        <RegelKeten werkgebiedId={wg.id} />
-        <Validatiegevallen werkgebiedId={wg.id} />
-      </>}
+      {soort === "regels" && <Regelkader deel={deel === "samenhang" || deel === "markeringen" ? deel : "lijst"} />}
       {soort === "open-punten" && <OpenPuntenLijst werkgebiedId={wg.id} naam={wg.naam} />}
       {soort === "scenarios" && <ScenarioLijst werkgebiedId={wg.id} wg={wg} onGewijzigd={() => void laad()} />}
     </div>
@@ -212,6 +209,7 @@ function Annotaties() {
 function Begrippenkader({ deel }: { deel: "lijst" | "markeringen" | "samenhang" }) {
   const { wg, muteer } = useWerkgebied();
   const router = useRouter();
+  const voor = useSearchParams().get("voor");
   return (
     <>
       <TabLinks label="Begrippenkader" actief={deel} tabs={[
@@ -221,7 +219,23 @@ function Begrippenkader({ deel }: { deel: "lijst" | "markeringen" | "samenhang" 
       ]} />
       {deel === "samenhang"
         ? <SamenhangTab wg={wg} muteer={muteer} onKiesBegrip={(b) => router.push(begripPad(wg.id, b))} />
-        : <BegrippenKader id={wg.id} deel={deel} />}
+        : <BegrippenKader id={wg.id} deel={deel} voor={deel === "markeringen" ? voor : null} />}
+    </>
+  );
+}
+
+/** De afleidingsregels in drie tabs, zoals het begrippenkader (vraag gebruiker 17 dec 2026): de regels, de
+ *  afleidingsregel-markeringen zonder regel, en de samenhang (de keten). */
+function Regelkader({ deel }: { deel: "lijst" | "markeringen" | "samenhang" }) {
+  const { wg } = useWerkgebied();
+  return (
+    <>
+      <TabLinks label="Afleidingsregels" actief={deel} tabs={[
+        { key: "lijst", label: "Regels", href: artefactPad(wg.id, "regels") },
+        { key: "markeringen", label: "Markeringen", href: artefactPad(wg.id, "regels", { deel: "markeringen" }) },
+        { key: "samenhang", label: "Samenhang", href: artefactPad(wg.id, "regels", { deel: "samenhang" }) },
+      ]} />
+      {deel === "markeringen" ? <RegelMarkeringen werkgebiedId={wg.id} /> : <RegelKeten werkgebiedId={wg.id} deel={deel} />}
     </>
   );
 }

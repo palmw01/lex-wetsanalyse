@@ -6,6 +6,7 @@ import {
   beslissingNaarNode, documentVanNode, elementVanNode, lidUitIri, nodeAnkersUitSelectie, nodeBronVan,
   grensOpties, nogOngedekt, ongedektVanNode, tekstVanAnkers,
   runSleutel,
+  relatieKnoppen,
 } from "./annotatieNodeAdapter";
 import { vindPositie } from "./selectie";
 import { blokkenVan } from "./wetstructuur";
@@ -300,5 +301,17 @@ describe("de meting van een ronde staat één keer in de weergave", () => {
       eigenaar_iri: "urn:x", laag_id: "l", verouderd: true, geproduceerd_door: kaal } as unknown as Parameters<typeof elementVanNode>[0];
     expect(elementVanNode(el, nb, { "1|t|m": run } as never).geproduceerd_door).toBe(run);
     expect(elementVanNode(el, nb).geproduceerd_door).toBe(kaal);
+  });
+});
+
+describe("relatieKnoppen", () => {
+  it("kiest per stand de knoppen van een relatie", () => {
+    expect(relatieKnoppen({ lifecycle: "voorgesteld", veranderd: false }, false)).toBe("beslissen");
+    expect(relatieKnoppen({ lifecycle: "voorgesteld", veranderd: true }, true)).toBe("beslissen");
+    expect(relatieKnoppen({ lifecycle: "human_approved", veranderd: true }, false)).toBe("klopt_nog");
+    expect(relatieKnoppen({ lifecycle: "human_approved", veranderd: false }, false)).toBe("heropenen");
+    expect(relatieKnoppen({ lifecycle: "rejected", veranderd: false }, true)).toBe("heropenen");
+    expect(relatieKnoppen({ lifecycle: "rejected", veranderd: true }, true)).toBe("alleen_wissen");
+    expect(relatieKnoppen({ lifecycle: "rejected", veranderd: true }, false)).toBe("geen");
   });
 });

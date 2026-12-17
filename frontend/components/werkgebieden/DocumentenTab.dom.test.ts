@@ -2,7 +2,7 @@
 //
 // De tab *Documenten* van een werkgebied (ADR-019, plan fase 5, 5e): de gedeelde documenten, delen met de melding,
 // en privé maken en verwijderen alleen voor wie uploadde.
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement as h } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -107,6 +107,28 @@ describe("de tab Documenten van een werkgebied", () => {
     fireEvent.click(screen.getByText("1 document delen"));
     await waitFor(() => expect(api.uploadDocument).toHaveBeenCalledWith(expect.any(File), "wg1"));
     expect(await screen.findByText(/Gedeeld in dit werkgebied/)).toBeTruthy();
+  });
+
+  it("tijdens het delen staat de paperclip uit en zegt een regel wat er gebeurt (FC7)", async () => {
+    api.lijstWerkgebiedDocumenten.mockResolvedValue([]);
+    let klaar!: () => void;
+    api.uploadDocument.mockImplementation(() => new Promise((r) => { klaar = () => r(doc()); }));
+    const { container } = render(h(DocumentenTab, { werkgebiedId: "wg1" }));
+    await screen.findByText(/Nog geen gedeelde documenten/);
+    const veld = container.querySelector<HTMLInputElement>("[data-bestandsveld]")!;
+    Object.defineProperty(veld, "files", { value: [new File(["%PDF"], "a.pdf", { type: "application/pdf" }),
+      new File(["%PDF"], "b.pdf", { type: "application/pdf" })], configurable: true });
+    fireEvent.change(veld);
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByText("2 documenten delen"));
+    await waitFor(() => expect(container.querySelector("[data-documenten-bezig]")?.textContent).toBe("a.pdf uploaden (1 van 2)…"));
+    expect((container.querySelector("[data-paperclip]") as HTMLButtonElement).disabled).toBe(true);
+    expect(container.querySelector("[aria-live]")?.textContent).toContain("a.pdf uploaden");
+    await act(async () => { klaar(); });
+    await waitFor(() => expect(container.querySelector("[data-documenten-bezig]")?.textContent).toBe("b.pdf uploaden (2 van 2)…"));
+    await act(async () => { klaar(); });
+    await waitFor(() => expect(container.querySelector("[data-documenten-bezig]")).toBeNull());
+    expect((container.querySelector("[data-paperclip]") as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("een weigering bij het delen staat in een melding, met het bestand", async () => {

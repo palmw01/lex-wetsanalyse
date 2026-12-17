@@ -52,6 +52,8 @@ export function DocumentenTab({ werkgebiedId }: { werkgebiedId: string }) {
   const [beleid, setBeleid] = useState<DocumentBeleid | null>(null);
   // Een eigen privé-document dat er al is, delen: null = dicht, [] of meer = open (de keuze laadt dan).
   const [eigen, setEigen] = useState<DelenOptie[] | null | "dicht">("dicht");
+  // Het delen loopt (uploaden, één bestand na het andere): de paperclip staat uit en de regel zegt hoe ver het is (FC7).
+  const [bezig, setBezig] = useState<string | null>(null);
 
   const laad = useCallback(async () => {
     try {
@@ -81,16 +83,21 @@ export function DocumentenTab({ werkgebiedId }: { werkgebiedId: string }) {
     setWacht(null);
     setMelding(null);
     const fouten: string[] = [];
-    for (const f of bestanden) {
-      const reden = toetsBestand(f, beleid);
-      if (reden) { fouten.push(`${f.name}: ${reden}`); continue; }
-      try {
-        await uploadDocument(f, werkgebiedId);
-      } catch (e) {
-        fouten.push(`${f.name}: ${uploadFoutTekst(e as { status?: number; detail?: string })}`);
+    try {
+      for (const [i, f] of bestanden.entries()) {
+        const reden = toetsBestand(f, beleid);
+        if (reden) { fouten.push(`${f.name}: ${reden}`); continue; }
+        setBezig(bestanden.length > 1 ? `${f.name} uploaden (${i + 1} van ${bestanden.length})…` : `${f.name} uploaden…`);
+        try {
+          await uploadDocument(f, werkgebiedId);
+        } catch (e) {
+          fouten.push(`${f.name}: ${uploadFoutTekst(e as { status?: number; detail?: string })}`);
+        }
       }
+      await laad();
+    } finally {
+      setBezig(null);
     }
-    await laad();
     // Na het laden: dat wist een oude fout, en een weigering van nu moet blijven staan.
     setFout(fouten.length ? fouten.join(" ") : null);
     if (fouten.length < bestanden.length) setMelding(`Gedeeld in dit werkgebied. ${DELEN_MELDING}`);
@@ -144,7 +151,7 @@ export function DocumentenTab({ werkgebiedId }: { werkgebiedId: string }) {
     <Kaart titel="Gedeelde documenten" telling={docs ? actief.length : undefined}
       toelichting={`Eigen documenten die in dit werkgebied gedeeld zijn. Lex leest ze in elk gesprek in dit werkgebied, naast de wet; ze zijn nooit wettekst. ${DELEN_MELDING}`}
       acties={<span className="inline-flex flex-wrap items-center gap-2 text-sm text-muted">
-        <span className="inline-flex items-center gap-1"><PaperclipKnop onBestanden={setWacht} /> Document delen</span>
+        <span className="inline-flex items-center gap-1"><PaperclipKnop onBestanden={setWacht} uit={!!bezig || !!wacht} /> Document delen</span>
         {eigen === "dicht" && (
           <Button variant="secondary" size="sm" onClick={() => void kiesEigen()} data-eigen-delen>Eigen document delen</Button>
         )}
@@ -157,6 +164,8 @@ export function DocumentenTab({ werkgebiedId }: { werkgebiedId: string }) {
         <UploadAkkoord aantal={wacht.length} vraagAkkoord={!heeftAkkoord()} werkgebied="altijd"
           onAkkoord={() => { bewaarAkkoord(); void deel(wacht); }} onAnnuleer={() => setWacht(null)} />
       )}
+      <p className="sr-only" aria-live="polite">{bezig ?? ""}</p>
+      {bezig && <p className="mb-3 text-sm text-muted" aria-hidden data-documenten-bezig>{bezig}</p>}
       {melding && <Melding type="bevestiging" compact className="mb-3">{melding}</Melding>}
       {docs === null ? (
         <LaadStand wat="De documenten" fout={fout} onOpnieuw={() => void laad()} skelet="rijen" />

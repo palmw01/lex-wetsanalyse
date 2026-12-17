@@ -470,6 +470,40 @@ def test_mislukt_het_scenario_dan_staat_het_werkgebied_er_en_zegt_lex_het(monkey
     assert not [e for e in uit if e["type"] == "error"]
 
 
+
+def test_een_weggevallen_verbinding_bij_het_scenario_is_dezelfde_melding(monkeypatch):
+    """Review dec 2026, GK8: een `httpx.TransportError` is geen kale storing van de beurt; het werkgebied staat er."""
+    import httpx
+
+    from agent.beurt import SCENARIO_MISLUKT
+
+    class Weg(ScenarioApi):
+        async def lijst_scenarios(self, wid):
+            raise httpx.ConnectError("weg")
+
+    nep = Weg()
+    uit = _driver(monkeypatch, nep, [dict(AANMAKEN), {"type": "done"}])
+    assert nep.werkgebieden and SCENARIO_MISLUKT in nep.berichten[0]["tekst"]
+    assert not [e for e in uit if e["type"] == "error"]
+
+
+@pytest.mark.parametrize("fout", [WetsanalyseApiFout("POST → 503", 503), None])
+def test_mislukt_alleen_het_koppelen_dan_staat_het_scenario_er_wel(monkeypatch, fout):
+    import httpx
+
+    from agent.beurt import KOPPELING_MISLUKT, SCENARIO_MISLUKT
+
+    class KoppelenFaalt(ScenarioApi):
+        async def koppel_stap(self, wid, scenario_id, stap_id, deelvragen):
+            raise fout or httpx.ReadTimeout("traag")
+
+    nep = KoppelenFaalt()
+    uit = _driver(monkeypatch, nep, [dict(AANMAKEN), {"type": "done"}])
+    tekst = nep.berichten[0]["tekst"]
+    assert nep.scenarios and "Het happy scenario (S01, 2 stappen) staat als concept" in tekst
+    assert KOPPELING_MISLUKT in tekst and SCENARIO_MISLUKT not in tekst
+    assert not [e for e in uit if e["type"] == "error"]
+
 def test_zonder_scenario_verandert_het_aanmaken_niet(monkeypatch):
     nep = ScenarioApi()
     _driver(monkeypatch, nep, [{**AANMAKEN, "scenario": None, "koppelingen": []}, {"type": "done"}])

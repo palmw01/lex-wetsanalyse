@@ -365,6 +365,21 @@ def test_de_node_zonder_plan_zegt_waarom_en_start_niets(monkeypatch, onderwerp, 
     assert woord in upd["answer"] and not api.delegatie and not any(e["type"] == "vraagkaart" for e in events)
 
 
+
+def test_een_weggevallen_verbinding_is_een_storing_en_geen_afgebroken_beurt(monkeypatch):
+    """Review dec 2026, GK8: ook een `httpx.TransportError` wordt de vaste storingszin."""
+    import httpx
+
+    from agent.nodes.delegatie_plan import STORING
+
+    class Weg(_NodeApi):
+        async def haal_open_punt(self, wid, pid):
+            raise httpx.ConnectError("weg")
+
+    api = Weg()
+    upd, events = _node(monkeypatch, api, {"soort": "open_punt", "werkgebied_id": "w1", "id": "p1"})
+    assert upd["answer"] == STORING and not api.delegatie
+
 def test_na_de_ronde_legt_de_code_vast_en_schrijft_de_centrale_agent_geen_bundel(monkeypatch):
     from types import SimpleNamespace
 

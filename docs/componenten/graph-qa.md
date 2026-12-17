@@ -679,7 +679,8 @@ bruikbaar is.
   deelvraag `stappen: [index]`), en die worden de koppelingen; zonder stappen is het verzoek van de deelvragen byte-gelijk.
   **Aanmaken** (`beurt._maak_scenario`): eerst het werkgebied, dan het happy scenario (herkomst `lex`, dus concept), dan de
   koppelingen; idempotent op het intake-id, en mislukt het scenario dan zegt de samenvatting dat (`SCENARIO_MISLUKT`), het
-  werkgebied staat er. **Aanvullen** (`aanvul_intake`, `scenario_doel`): zonder happy scenario stelt Lex het op; een tweede
+  werkgebied staat er. Een weggevallen verbinding (`httpx.HTTPError`) telt net zo; mislukt alleen het koppelen, dan staat
+  het scenario er wel en zegt Lex alleen dat (`KOPPELING_MISLUKT`; review dec 2026, GK8, ook in `leesronde_plan`). **Aanvullen** (`aanvul_intake`, `scenario_doel`): zonder happy scenario stelt Lex het op; een tweede
   praktijkvoorbeeld wordt een variant (de jurist zegt wat er anders is); een bestaand scenario krijgt een nieuwe revisie met
   toen → nu. `inhoud(basis=)` houdt id, rechtsfeit, toestanden, gevolgen en bronnen van een stap die de code als dezelfde
   herkent (`koppel_stappen`: gelijk na normaliseren, dan de sterkste gelijkenis boven `GELIJKENIS`, dan bij evenveel

@@ -1612,6 +1612,9 @@ export interface BegrippenLijst {
   begrippen: BegripSamenvatting[];
   /** Per element het begrip dat het primair aanduidt. */
   primair: Record<string, { begrip_id: string; naam: string }>;
+  /** Hoeveel geaccordeerde generieke begrippen dit werkgebied nog kan gaan gebruiken; bij nul geen *Generiek begrip
+   *  gebruiken*. */
+  generiek_te_gebruiken?: number;
 }
 
 export interface BegripRevisie {

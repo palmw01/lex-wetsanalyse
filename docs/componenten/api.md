@@ -1011,7 +1011,9 @@ Acceptatie: *een gewijzigde dragende passage verschijnt bij de geraakte begrippe
 - **Eén begrip, overal gebruikt.** `begrippen.werkgebied_id` leeg = generiek, in `urn:wa:kader:generiek`, met `ontstaan_in`.
   `werkgebied_begrippen` is het gebruik (`gezien_revisie`, soft delete). `in_werkgebied` is de ene plek die zegt welke
   begrippen een werkgebied in beeld heeft. Passages blijven per werkgebied; `lijst`, `haal` en `primair` gelden per
-  werkgebied, `haal_generiek` geeft ze allemaal met `gebruik`.
+  werkgebied, `haal_generiek` geeft ze allemaal met `gebruik`. De lijst van een werkgebied (`GET …/begrippen`) telt in
+  `generiek_te_gebruiken` de geaccordeerde generieke begrippen die het nog niet gebruikt (`generiek_te_gebruiken`);
+  bij nul toont de werkplek *Generiek begrip gebruiken* niet.
 - **Generiek maken** (`POST …/begrippen/{b}/generiek-maken`): alleen geaccordeerd (409 `niet_geaccordeerd`), dezelfde
   voorkeursterm één keer (409 `al_generiek`). Id en IRI blijven; het werkgebied gaat het gebruiken.
 - **De inhoud wijzig je alleen op `/v1/begrippen/{id}`** (`PATCH`, `accorderen`, `heropenen`, `nieuwe-betekenis`, `DELETE`).

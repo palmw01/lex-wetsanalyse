@@ -1410,7 +1410,7 @@ bestaat los van de gesprekken.
     `/v1/begrippen/{id}/voorstellen`).
   - **De eigen pagina** `/begrippen/[id]` (`BegripGeneriekPagina`, `generiekPad`): bewerken en accorderen, passages per
     werkgebied, *Gebruikt in*, relaties. Het segment heet `[wg]` omdat `app/begrippen/[wg]/[id]` (de doorverwijzing) er nog staat.
-  - **Het kader**: *Generiek* op het kaartje, een wijziging als *Te doen* (*Herbeoordelen: …*), *Generiek begrip gebruiken* (`GeneriekGebruiken`).
+  - **Het kader**: *Generiek* op het kaartje, een wijziging als *Te doen* (*Herbeoordelen: …*), *Generiek begrip gebruiken* (`GeneriekGebruiken`), alleen als er een geaccordeerd generiek begrip is dat het werkgebied nog niet gebruikt (`generiek_te_gebruiken` in de lijst; vraag gebruiker 17 dec 2026).
   - **Het menu ⋯**: *Generiek maken*, *Combineren met generiek begrip…* (`BegripOpvolging`), *Niet meer gebruiken*.
   - **Het overzicht**: de keuze Kader (`generiek` in `OverzichtFilters`, `kader=generiek` in de URL).
   - De BFF `app/api/begrippen/[...pad]` laat alleen `isGeneriekRoute` door, nooit `verifieer`.

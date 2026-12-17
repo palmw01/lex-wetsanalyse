@@ -668,6 +668,16 @@ async def generieke_buiten(werkgebied_id: str) -> list[dict]:
              "klasse": klasse_van(r.inhoud or {}, per_begrip.get(r.id, []))} for r in rows]
 
 
+async def generiek_te_gebruiken(werkgebied_id: str) -> int:
+    """Hoeveel geaccordeerde generieke begrippen dit werkgebied nog kan gaan gebruiken: wat *Generiek begrip gebruiken*
+    aanbiedt. Bij nul toont de werkplek de knop niet (vraag gebruiker 17 dec 2026)."""
+    b, g = db.begrippen, db.werkgebied_begrippen
+    gebruikt = select(g.c.begrip_id).where(g.c.werkgebied_id == werkgebied_id, g.c.verwijderd.is_(None))
+    async with db.get_engine().connect() as conn:
+        return (await conn.execute(select(func.count()).select_from(b).where(
+            b.c.werkgebied_id.is_(None), b.c.status == "geaccordeerd", b.c.id.not_in(gebruikt)))).scalar_one()
+
+
 async def samenhang(werkgebied_id: str) -> dict:
     """Begrippen en hun koppelingen, zonder bewijs: wat de samenhangsgraaf tekent (fase F3)."""
     b = db.begrippen

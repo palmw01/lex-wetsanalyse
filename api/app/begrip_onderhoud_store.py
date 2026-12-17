@@ -445,8 +445,7 @@ async def dekking(werkgebied: dict, resolve: Resolver) -> dict:
         koppelingen = await begrip_store._koppelingen_van(conn, werkgebied["id"])
         besluiten = await _besluiten(conn, werkgebied["id"])
         run = await begrippen_run_store._laatste_klare(conn, werkgebied["id"])
-    groepen = (await begrippen_run_store.groepen(werkgebied["id"]))["groepen"] if run is not None else []
-    in_groep = {p["element_id"] for g in groepen if g["besluit"] in ("open", "geparkeerd") for p in g["leden"]}
+        in_groep = await begrippen_run_store.open_leden(conn, werkgebied["id"], run) if run is not None else set()
     gezien = ({f["element_id"] for f in run.manifest.get("formuleringen", [])}
               | {o["element_id"] for o in (run.overgeslagen or [])}) if run is not None else None
     per_element: dict[str, list[dict]] = {}

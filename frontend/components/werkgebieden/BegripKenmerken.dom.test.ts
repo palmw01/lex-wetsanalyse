@@ -203,6 +203,10 @@ describe("valideren en heropenen naast elkaar (vraag gebruiker 17 dec 2026)", ()
     expect(rij.className).toMatch(/flex-wrap/);
     expect(rij.textContent).toBe("ValiderenHeropenen");
     fireEvent.click(screen.getByText("Valideren"));
+    // Zolang het formulier open is: alleen Annuleren · Valideren, als gelijke helften; Heropenen staat er niet los onder.
+    expect(screen.queryByText("Heropenen")).toBeNull();
+    expect(screen.getByText("Annuleren").parentElement!.className).toMatch(/flex-wrap/);
+    fireEvent.click(screen.getByText("Annuleren"));
     expect(screen.getByText("Heropenen")).toBeTruthy();
     unmount();
     const validatie = { door: "jurist", wanneer: "2026-12-08T10:00:00+00:00", revisie: 5,

@@ -390,7 +390,8 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
   - **bewerken gaat overal ter plekke** (4 nov 2026, naar het voorbeeld van Claude: een bericht aanpassen;
     `components/ui/Bewerkbaar`): *Bewerken* (`BewerkKnop`, een icoonknop met het potlood, "… bewerken" als naam en tooltip; 17 dec
     2026) staat bij het blok of de rij zelf,
-    de tekst wordt op dezelfde plek een invoerveld, en daaronder staat rechts *Annuleren* · *Opslaan* (`BewerkVoet`).
+    de tekst wordt op dezelfde plek een invoerveld, en daaronder staan *Annuleren* · *Opslaan* als gelijke helften
+    (`BewerkVoet` op `KnopHelften`, besluit gebruiker 17 dec 2026).
     Escape annuleert, Ctrl/⌘+Enter slaat op, Enter in een veld van één regel ook (`useBewerken`, `lib/bewerken.ts`);
     wat onbewaard openstaat meldt zich bij de bewaker. Geen venster om tekst te bewerken. De gegevens van een werkgebied bewerk je op het
     artefact Dossier (`GegevensFormulier`, de startactiviteiten); het overzicht (*Dossier* bij elk blok)

@@ -15,6 +15,8 @@ const api = vi.hoisted(() => ({
   foutTekst: (_e: unknown, standaard: string) => standaard,
 }));
 vi.mock("@/lib/api", () => api);
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 import { NogZonderBegrip } from "./NogZonderBegrip";
 
@@ -49,12 +51,12 @@ const open = (c: HTMLElement, sleutel: string) =>
   fireEvent.click(c.querySelector(`[data-term-rij='${sleutel}'] button[aria-expanded]`)!);
 
 describe("één begrip uit gekozen termen en geen begrip (A4)", () => {
-  it("vinkt meer termen aan en maakt er één begrip van", async () => {
-    api.maakBegrip.mockResolvedValue({});
+  it("vinkt meer termen aan, maakt er één begrip van en opent het", async () => {
+    api.maakBegrip.mockResolvedValue({ id: "N" });
     const c = await blok();
     expect(c.querySelector("[data-samen-een-begrip]")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “aanslag” voor één begrip" }));
-    expect(c.querySelector("[data-samen-een-begrip]")!.textContent).toContain("1 term gekozen, 2 markeringen.");
+    expect(c.querySelector("[data-samen-een-begrip]")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “zes weken” voor één begrip" }));
     expect(c.querySelector("[data-samen-een-begrip]")!.textContent).toContain("2 termen gekozen, 3 markeringen.");
     fireEvent.click(screen.getByRole("button", { name: "Keuze wissen" }));
@@ -66,19 +68,8 @@ describe("één begrip uit gekozen termen en geen begrip (A4)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Begrip maken" }));
     await waitFor(() => expect(api.maakBegrip).toHaveBeenCalledWith("wg",
       { inhoud: { naam: "aanslagtermijn" }, element_ids: ["c", "d", "g"], rol: "duiding" }));
-    await waitFor(() => expect(c.querySelector("[data-samen-een-begrip]")).toBeNull());
-  });
-
-  it("maakt ook van één aangevinkte term een begrip (vraag gebruiker 17 dec 2026)", async () => {
-    api.maakBegrip.mockResolvedValue({});
-    const c = await blok();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “indien” voor één begrip" }));
-    expect(c.querySelector("[data-samen-een-begrip]")!.textContent).not.toContain("samen");
-    fireEvent.click(screen.getByRole("button", { name: "Eén begrip maken" }));
-    expect((screen.getByLabelText("Naam van het begrip") as HTMLInputElement).value).toBe("indien");
-    fireEvent.click(screen.getByRole("button", { name: "Begrip maken" }));
-    await waitFor(() => expect(api.maakBegrip).toHaveBeenCalledWith("wg",
-      { inhoud: { naam: "indien" }, element_ids: ["v"], rol: "duiding" }));
+    // Het nieuwe begrip opent meteen: daar werk je het uit (vraag gebruiker 17 dec 2026).
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/werkgebieden/wg/begrippen/N"));
   });
 
   it("een mislukt begrip zegt het; annuleren gaat terug", async () => {
@@ -116,18 +107,16 @@ describe("nog zonder begrip", () => {
     expect(c.querySelector("[data-term-rij='sokkel:aanslag']")!.textContent).toContain("2 markeringen");
   });
 
-  it("maakt een begrip uit de gekozen markeringen, met een eigen naam, en laadt opnieuw", async () => {
-    api.maakBegrip.mockResolvedValue({});
-    const gewijzigd = vi.fn();
-    const c = await blok(gewijzigd);
+  it("maakt een begrip uit de gekozen markeringen, met een eigen naam, en opent het", async () => {
+    api.maakBegrip.mockResolvedValue({ id: "N" });
+    const c = await blok();
     open(c, "sokkel:aanslag");
     fireEvent.click(c.querySelectorAll<HTMLInputElement>("[data-term-handelingen] input[type=checkbox]")[1]);
     fireEvent.click(screen.getByRole("button", { name: "Begrip maken" }));
     fireEvent.change(screen.getByLabelText("Naam van het begrip"), { target: { value: "belastingaanslag" } });
     fireEvent.click(screen.getByRole("button", { name: "Begrip maken" }));
     await waitFor(() => expect(api.maakBegrip).toHaveBeenCalledWith("wg", { inhoud: { naam: "belastingaanslag" }, element_ids: ["c"], rol: "duiding" }));
-    await waitFor(() => expect(gewijzigd).toHaveBeenCalled());
-    expect(api.haalDekking).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/werkgebieden/wg/begrippen/N"));
   });
 
   it("koppelt een duur als waarde, en opnieuw na een tussentijdse wijziging", async () => {

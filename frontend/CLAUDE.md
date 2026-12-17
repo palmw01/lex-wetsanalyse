@@ -362,7 +362,7 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
     `components/ui/overzicht.test.ts` en `app/uitlijning.test.ts` bewaken het;
   - **een object heeft één status** (besluit gebruiker 16 dec 2026, `lib/status.ts`; `app/status.test.ts`): de api geeft
     `stand: {status, reden}` en de webapp toont hem met `StandLabel` (op een kaartje via `OverzichtKaart stand`, met de
-    reden van *Te doen* als gele regel). Geen eigen statustabel of tweede statuspil ernaast, geen eigen "Te doen"; een
+    reden van *Te doen* als gele regel onderaan, boven de knoppen). Geen eigen statustabel of tweede statuspil ernaast, geen eigen "Te doen"; een
     kenmerk (Generiek, Beleidsregel) staat in de ondertitel. De chips komen uit `statusFilters(soort)` en sluiten elkaar
     uit; de woorden en tonen in `lib/status.ts` zijn een kopie van `api/app/weergavestatus.py` (drift-test);
   - **de actierij van een overzichtskaart is `KaartActies`** (7 nov 2026): *Openen* (`knopKlasse("secondary", "sm")`)

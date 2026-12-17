@@ -839,7 +839,7 @@ sidebar blijft staan.
   `stand: {status, reden}`: *Te doen · Geaccordeerd · Gevalideerd · Besloten · Afgewezen · Vervangen*. Een concept gaat op in *Te
   doen*, herbeoordelen ook; *Gevalideerd* is de hoogste trede (geen stempel ernaast); *Afgewezen* is neutraal. Een
   kaartje, rij of kop toont hoogstens één status, met `StandLabel` (`components/ui/Lijst`), en bij *Te doen* de reden als
-  gele regel eronder (`OverzichtKaart stand`): "Beoordelen: 2 markeringen staan nog open.", "Accorderen: eerst 1 open
+  gele regel onderaan, vlak boven de knoppen (`OverzichtKaart stand`): "Beoordelen: 2 markeringen staan nog open.", "Accorderen: eerst 1 open
   punt besluiten.", "Herbeoordelen: …", "Voorstel van Lex: …". Kenmerken (Generiek, Beleidsregel, context) staan in de
   ondertitel, niet als tweede label. `lib/status.ts` draagt alleen woord en toon, als kopie van de api
   (`api/tests/test_weergavestatus.py` bewaakt de drift); de webapp rekent geen status, behalve *Te doen* voor de
@@ -1061,8 +1061,8 @@ bestaat los van de gesprekken.
   van de methode (`BLOKKEN`: sokkel, betrekkingen, variabelen/tijd/parameters, regels; brondefinities, voorwaarden en
   operatoren als open blokken, niet ingeklapt: besluit gebruiker 16 dec 2026). Bovenaan de landing en hoeveel begrippen af zijn (`landingTeller`). Een rij klapt uit naar de
   markeringen (aan te vinken, zo splits je een homoniem) en één handeling tegelijk: *Begrip maken*, *Koppelen aan begrip*
-  (ook *als waarde*, `kan_waarde`) of *Geen begrip* met een reden, elk met `BewerkVoet`. Vink je één of meer termen aan (het
-  vinkje rechts in de rij), dan verschijnt *Eén begrip maken*, ook bij één term (`samenGekozen`: de markeringen van de gekozen termen, als duiding; vraag gebruiker 17 dec 2026). Wat bewust geen begrip kreeg, staat onder *Geen begrip* met de reden en *Terughalen*
+  (ook *als waarde*, `kan_waarde`) of *Geen begrip* met een reden, elk met `BewerkVoet`. Vink je meer termen aan (het
+  vinkje rechts in de rij), dan verschijnt *Eén begrip maken* (`samenGekozen`: de markeringen van de gekozen termen, als duiding). Eén term maak je een begrip in de uitgeklapte rij. Een nieuw begrip opent meteen, zodat je het daar uitwerkt (met *Bespreek met Lex*; vraag gebruiker 17 dec 2026). Wat bewust geen begrip kreeg, staat onder *Geen begrip* met de reden en *Terughalen*
   (`geenBegrip`, `DELETE …/dekking/buiten-behandeling/{id}`). **Dit is de enige plek waar een begrip uit markeringen
   ontstaat** (plan annotaties-en-begrippen-scheiden A4; `app/begripMaken.test.ts`: `maakBegrip` alleen hier, koppelen
   hier en op de begrippagina). Geen filters, geen tabel en geen bulkknoppen: een voorstel beoordelen gebeurt bij *Te

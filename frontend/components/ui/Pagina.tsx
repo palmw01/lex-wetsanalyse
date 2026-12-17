@@ -310,7 +310,7 @@ function KaartActies({ children }: { children: React.ReactNode }) {
 /** Eén kaart in een overzicht (`/annotaties`, `/begrippen`, `/werkgebieden`; generieke componenten, 15 nov 2026,
  *  `docs/architectuur/plan-generieke-componenten.md` §5). De titel is de link (de hele kaart aanklikbaar maken zou de
  *  knoppen onbereikbaar maken voor het toetsenbord) en kapt af, met de volle naam in de tooltip; rechtsboven de status,
- *  eronder `sub`, dan de inhoud, en onderaan `KaartActies` met *Openen* en (als die er is) *Verwijderen*.
+ *  eronder `sub`, dan de inhoud, en onderaan de reden van *Te doen* met `KaartActies` met *Openen* en (als die er is) *Verwijderen*.
  *  `app/uitlijning.test.ts` bewaakt dat een overzichtskaart geen eigen vorm heeft. */
 export function OverzichtKaart({ titel, href, stand, fase, sub, verwijder, children, ...data }: {
   titel: string;
@@ -318,7 +318,7 @@ export function OverzichtKaart({ titel, href, stand, fase, sub, verwijder, child
    *  titel geen link en staat er geen *Openen*. */
   href?: string;
   /** De ene status van het object (besluit gebruiker 16 dec 2026, `lib/status.ts`): het label rechtsboven, en bij *Te doen*
-   *  de reden als gele regel onder de inhoud. Kenmerken (Generiek, Beleidsregel) horen in `sub`, niet hier. */
+   *  de reden als gele regel onderaan, vlak boven de knoppen. Kenmerken (Generiek, Beleidsregel) horen in `sub`, niet hier. */
   stand?: Stand;
   /** Voor wat buiten het statusmodel valt (de fase van een werkgebied): één label rechtsboven. */
   fase?: React.ReactNode;
@@ -341,12 +341,18 @@ export function OverzichtKaart({ titel, href, stand, fase, sub, verwijder, child
         {stand ? <StandLabel stand={stand} /> : fase}
       </div>
       {children}
-      {stand?.reden && <p className="text-xs text-aandacht-geel-tekst" data-te-doen>{stand.reden}</p>}
-      {(href || verwijder) && (
-        <KaartActies>
-          {href && <Link href={href} className={`focus-ring ${knopKlasse("secondary", "sm")}`}>Openen</Link>}
-          {verwijder}
-        </KaartActies>
+      {/* De reden van *Te doen* staat onderaan, vlak boven de knoppen, op elk kaartje van de rij even hoog (vraag
+          gebruiker 17 dec 2026). */}
+      {(stand?.reden || href || verwijder) && (
+        <div className="mt-auto flex flex-col gap-3" data-kaart-voet>
+          {stand?.reden && <p className="text-xs text-aandacht-geel-tekst" data-te-doen>{stand.reden}</p>}
+          {(href || verwijder) && (
+            <KaartActies>
+              {href && <Link href={href} className={`focus-ring ${knopKlasse("secondary", "sm")}`}>Openen</Link>}
+              {verwijder}
+            </KaartActies>
+          )}
+        </div>
       )}
     </article>
   );

@@ -577,15 +577,82 @@ async def export_turtle(werkgebied_id: str, alles: bool) -> bytes:
     return await asyncio.to_thread(bouw)
 
 
+def _reken_conformiteit(inv: dict) -> dict[str, Any]:
+    """In het rekenproces: de graph bouwen en valideren, met de begrip-id's als sleutel."""
+    c = conformiteit(bouw_graaf(inv))
+    prefix = str(begrip_iri(""))
+    return {**c, "begrippen": {iri[len(prefix):]: v for iri, v in c["begrippen"].items()}}
+
+
+# SHACL op een werkgebied van een paar duizend triples kost tientallen seconden pure Python (pyshacl parseert elke
+# SPARQL-constraint per focusknoop opnieuw). In een thread hield dat het hele api-proces vast via de GIL: elk scherm werd
+# traag, ook een begrip maken (17 dec 2026). Daarom rekent één eigen proces (spawn, geen fork van de event loop), en
+# onthoudt de api de uitkomst per werkgebied en projectiehash. Een nieuwe stand rekent op de achtergrond; tot hij klaar
+# is, krijgt de werkplek de vorige uitkomst (diagnostisch, dus een stand achter is beter dan een 504).
+_REKENAAR: Any = None
+_CONFORM: dict[str, tuple[str, dict[str, Any]]] = {}
+_CONFORM_BEZIG: dict[tuple[str, str], asyncio.Future] = {}
+WACHT_ZONDER_VORIGE_S = 20.0
+WACHT_MET_VORIGE_S = 2.0
+
+
+def leeg_cache() -> None:
+    """Voor de tests: geen uitkomst van een vorige test."""
+    _CONFORM.clear()
+    _CONFORM_BEZIG.clear()
+
+
+def _rekenaar():
+    global _REKENAAR
+    if _REKENAAR is None:
+        import multiprocessing
+        from concurrent.futures import ProcessPoolExecutor
+        _REKENAAR = ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"))
+    return _REKENAAR
+
+
+async def _reken_los(inv: dict) -> dict[str, Any]:
+    from concurrent.futures.process import BrokenProcessPool
+
+    global _REKENAAR
+    try:
+        return await asyncio.get_running_loop().run_in_executor(_rekenaar(), _reken_conformiteit, inv)
+    except BrokenProcessPool:
+        _REKENAAR = None  # een gestorven rekenproces: de volgende vraag start een nieuw
+        raise
+
+
 async def conformiteit_van(werkgebied_id: str) -> dict[str, Any]:
-    """De diagnose voor de werkplek: per begrip-id `{conform, meldingen}` over de projectiestand."""
+    """De diagnose voor de werkplek: per begrip-id `{conform, meldingen}` over de projectiestand. Uit de cache als de
+    stand niet veranderde; anders de vorige uitkomst zolang de nieuwe nog rekent (`bezig: true`)."""
     async with db.get_engine().connect() as conn:
         inv = await invoer(conn, werkgebied_id)
     if inv is None:
         return {"beschikbaar": True, "nl_sbb_versie": NL_SBB_VERSIE, "begrippen": {}, "kader": []}
-    c = await asyncio.to_thread(lambda: conformiteit(bouw_graaf(inv)))
-    prefix = str(begrip_iri(""))
-    return {**c, "begrippen": {iri[len(prefix):]: v for iri, v in c["begrippen"].items()}}
+    h = invoer_hash(inv)
+    vorige = _CONFORM.get(werkgebied_id)
+    if vorige and vorige[0] == h:
+        return vorige[1]
+    sleutel = (werkgebied_id, h)
+    taak = _CONFORM_BEZIG.get(sleutel)
+    if taak is None:
+        taak = _CONFORM_BEZIG[sleutel] = asyncio.ensure_future(_reken_los(inv))
+
+        def klaar(t: asyncio.Future) -> None:
+            _CONFORM_BEZIG.pop(sleutel, None)
+            if not t.cancelled() and t.exception() is None:
+                _CONFORM[werkgebied_id] = (h, t.result())
+            elif not t.cancelled():
+                logger.warning("begrippen_conformiteit_mislukt", extra={"fouttype": type(t.exception()).__name__})
+
+        taak.add_done_callback(klaar)
+    try:
+        return await asyncio.wait_for(asyncio.shield(taak),
+                                      WACHT_MET_VORIGE_S if vorige else WACHT_ZONDER_VORIGE_S)
+    except TimeoutError:
+        if vorige:
+            return {**vorige[1], "bezig": True}
+        return {"beschikbaar": True, "nl_sbb_versie": NL_SBB_VERSIE, "begrippen": {}, "kader": [], "bezig": True}
 
 
 # --- projectie ---------------------------------------------------------------------------------

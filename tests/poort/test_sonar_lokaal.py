@@ -246,3 +246,19 @@ def test_de_hook_meet_na_de_snelle_poort_en_blokkeert_niet():
     overslaan = HOOK.index('if [ -n "${SKIP_HOOK:-}" ]')
     assert snel < meting < overslaan, "de meting draait na de snelle poort, ook met SKIP_HOOK=1"
     assert "SKIP_SONAR" in HOOK, "uitzetten kan los van de rest"
+
+
+def test_pytest_staat_overal_vast_op_de_versie_van_de_lock(tmp_path):
+    """Codereview I9 (dec 2026): `--with pytest` buiten een project nam de nieuwste pytest, niet die van de poort."""
+    versie = re.search(r'^name = "pytest"\nversion = "([^"]+)"$',
+                       (WORTEL / "api" / "uv.lock").read_text(encoding="utf-8"), re.MULTILINE).group(1)
+    assert s.pytest_versie() == f"pytest=={versie}"
+    assert s.pytest_versie(tmp_path / "geen.lock") == "pytest"
+    for naam in ("snelle_poort.sh", "kruistests.sh"):
+        script = (WORTEL / "scripts" / naam).read_text(encoding="utf-8")
+        assert "--with pytest " not in script, f"{naam}: pytest zonder versie"
+        assert '--with "$PYTEST"' in script, naam
+        regels = [r for r in script.splitlines() if r.startswith(("pytest_versie=", "PYTEST="))]
+        uit = subprocess.run(["bash", "-c", "\n".join([*regels, 'printf %s "$PYTEST"'])], cwd=WORTEL,
+                             capture_output=True, text=True, check=True).stdout
+        assert uit == f"pytest=={versie}", naam

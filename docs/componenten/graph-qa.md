@@ -125,8 +125,10 @@ Tot 12 dec 2026 stonden deze secties in `tools/graph-qa/CLAUDE.md`; ze zijn lett
   (`bronmodel.wetsverwijzingen`, met de namen uit de graaf en de toestand uit `wetsverwijzingen.toestand`, dezelfde regel
   als de api voor een document; een regeling buiten de graaf neemt wat `buiten_graaf.genoemd` al opzocht, via `vorm`),
   een stuk bij zijn id (`bronmodel.extern`, met de stand van zijn connector), een begrip uit de projectie van het
-  werkgebied (naam of alternatieve term, op woordgrens) en een bijlage bij titel of bestandsnaam. Een kale "artikel 4"
-  zonder regeling is geen anker. **Omschrijft de vraag een bepaling in een genoemde regeling** ("het artikel over herziening in de Awir",
+  werkgebied (naam of alternatieve term, op woordgrens; de graaf filtert al op termen die in de vraag staan, met een
+  vaste volgorde en een logregel `begrippen begrensd` bij de grens, review dec 2026, GT11) en een bijlage bij titel of bestandsnaam. Een kale "artikel 4"
+  zonder regeling is geen anker. Een regeling als geheel valt weg naast een bepaling uit die regeling, ook bij een
+  wet-lokale `:id:`-IRI (GT13). **Omschrijft de vraag een bepaling in een genoemde regeling** ("het artikel over herziening in de Awir",
   "het boeteartikel in de AWR"; een afkorting telt dan op de vaste plek erna), dan zoekt `anker.kandidaten` binnen dat
   BWB-id op opschrift en tekst (`queries.bepalingen_in_regeling`, de som per artikel, eerst alle woorden, dan één) en zet de
   eerste `MAX_KANDIDATEN` onder de kop KANDIDATEN (zoektreffers, Lex kiest); zonder kandidaten is het blok byte-gelijk.
@@ -1183,7 +1185,7 @@ uit, alleen acceptatie; dezelfde parameter `documenten` in `main.bicep` als de a
   en `bekijk_pagina` lezen een stuk uit de kennisbank ook zonder koppeling (`_leesbaar`: eerst de bijlagen, dan de
   kennisbank); een ingetrokken stuk staat niet in de lijst, dus geen tool leest het. Elk resultaat draagt een eigen
   `herkomst` en omhulsel (`HERKOMST_KENNISBANK`, `OMHULSEL_KENNISBANK`: beleid is toepassing, de wet wint), en versie,
-  datum, geldigheid en `niet_meer_geldig` (`kennis`). De context van de beurt noemt alleen de omvang per soort
+  datum, geldigheid en `niet_meer_geldig` (`kennis`, op de Nederlandse datum: `vandaag_nl`, Europe/Amsterdam; GT13). De context van de beurt noemt alleen de omvang per soort
   (`documenten.kennisbank_van`, `kennisbank_blok`, `State.kennisbank`, per beurt vers), nooit titels: zonder stukken is het
   verzoek byte-gelijk. Een bron uit de kennisbank draagt `kennisbank: true` en de versie in het label
   (`provenance.document_bronnen`), voor een eigen groep in de werkplek. De normhiërarchie in het voorvoegsel noemt de

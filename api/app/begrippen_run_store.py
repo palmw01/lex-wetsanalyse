@@ -170,9 +170,11 @@ async def _huidige_stand(werkgebied: dict, resolve: Resolver) -> tuple[str, str]
         return bewaard[2]
     huidig = await begrip_onderzoek.manifest_en_onderzoek(werkgebied, resolve)
     stand = (huidig["manifest_id"], huidig["onderzoek_id"])
-    # Een onvolledige stand (een bron of de verwijzingen niet bereikbaar) onthouden we niet: als de graaf terugkomt, is
-    # de run meteen verouderd, ook als de sleutel gelijk bleef.
-    if huidig.get("volledig", True) and not huidig["onderzoek"].get("ontbrekend"):
+    # Een stand met een storing (een bron of de verwijzingen niet bereikbaar) onthouden we niet: als de graaf terugkomt,
+    # is de run meteen verouderd, ook als de sleutel gelijk bleef. Wat om een vaste reden ontbreekt (het budget, een
+    # regeling die niet in de graaf staat), is geen storing: dat blijft zo tot de sleutel of de vervaltijd het ververst.
+    storing = any(o.get("reden") == "onbereikbaar" for o in huidig["onderzoek"].get("ontbrekend") or [])
+    if huidig.get("volledig", True) and not storing:
         if len(_STAND) >= 256:
             _STAND.clear()
         _STAND[werkgebied["id"]] = (sleutel, time.monotonic(), stand)
@@ -304,6 +306,19 @@ async def groepen_telling(werkgebied_id: str) -> dict:
             g.c.werkgebied_id == werkgebied_id, g.c.id.in_(ids)))).all() if ids else []
     besluiten = [r.besluit for r in rijen]
     return {"open": besluiten.count("open"), "geparkeerd": besluiten.count("geparkeerd")}
+
+
+async def open_leden(conn, werkgebied_id: str, run) -> set[str]:
+    """De passages in een groep van `run` die nog op een besluit wacht (open of geparkeerd): wat `groepen` als `leden` van
+    zo'n groep geeft, zonder de groepen op te bouwen (de dekking van de begrippen)."""
+    g = db.betekenisgroepen
+    ids = await _geldende_groep_ids(conn, werkgebied_id, run)
+    if not ids:
+        return set()
+    passages = {f["element_id"] for f in run.manifest["formuleringen"]}
+    rijen = (await conn.execute(select(g.c.leden, g.c.afgehandeld).where(
+        g.c.werkgebied_id == werkgebied_id, g.c.id.in_(ids), g.c.besluit.in_(("open", "geparkeerd"))))).all()
+    return {e for x in rijen for e in _rest(x) if e in passages}
 
 
 async def groepen(werkgebied_id: str) -> dict:

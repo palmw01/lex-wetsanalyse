@@ -382,12 +382,15 @@ spoor D (*Werkgebied als node*).
   - **manifest en onderzoek van de laatste ronde** (`begrippen_run_store._huidige_stand`, alleen voor `verouderd`): op de
     revisie en bronnen van het werkgebied, het tijdperk, de snapshot-id's en de begrippen (aantal, laatste wijziging, som
     van de revisies), hoogstens `STAND_TTL_S` (5 min) oud, want de verwijzingen in de graaf hebben geen revisie. Een
-    onvolledige stand (een bron of de verwijzingen onbereikbaar) wordt niet onthouden;
+    stand met een storing (een bron of de verwijzingen onbereikbaar) wordt niet onthouden; een vaste reden in
+    `ontbrekend` (het budget, een regeling buiten de graaf) houdt de cache niet tegen;
   - de **snapshots van de dekking en het overzicht** (`annotatie_v2_store._snapshots`, per id).
   Verder leest elke route alleen wat bij haar doel hoort: de dekking alleen de metingen onder of boven de bepaling (het
   bereik van een meting ligt onder haar eigen bronnode), de werkvoorraad alleen de lagen, elementen en metingen van de
   regelingen van het werkgebied, met de elementen per eigenaar gegroepeerd in plaats van per eenheid de hele lijst; het
-  overzicht groepeert de elementen één keer per laag.
+  overzicht groepeert de elementen één keer per laag. De relaties bij een set markeringen (`bij_elementen`, voor de
+  dekking, de toets en het rapport) lezen de elementen compact, en de dekking van de begrippen vraagt alleen de leden
+  van de groepen die op een besluit wachten (`begrippen_run_store.open_leden`), niet de opgebouwde groepen.
 - **De inventaris** (`GET {id}/elementen`) leest per regeling één bronboom en de actuele
   elementen. Elk element staat één keer in de inventaris; `analyseren` wint van `context`;
   `deels_buiten` als een anker buiten de selecties valt; afgewezen elementen staan apart in `afgewezen` (de tab toont ze

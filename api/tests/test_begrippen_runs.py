@@ -471,3 +471,30 @@ async def test_een_onvolledige_stand_wordt_niet_onthouden(client, monkeypatch):
     assert (await client.get(pad)).json()["run"]["verouderd"] is True
     monkeypatch.setattr(begrip_onderzoek, "_graaf_verwijzingen", geen)
     assert (await client.get(pad)).json()["run"]["verouderd"] is False, "de graaf is terug: meteen de echte stand"
+
+
+async def test_een_vaste_reden_in_ontbrekend_houdt_de_cache_niet_tegen(client, monkeypatch):
+    """Het budget of een regeling buiten de graaf is geen storing: de stand blijft onthouden (acceptatie, 17 dec 2026:
+    Termijnen heeft altijd `budget` in `ontbrekend`, en rekende daardoor bij elk laden 4 s)."""
+    async def geen(iris):
+        return []
+
+    monkeypatch.setattr(begrip_onderzoek, "_graaf_verwijzingen", geen)
+    echt_bouw = begrip_onderzoek.bouw
+
+    async def met_budget(*a, **k):
+        uit = await echt_bouw(*a, **k)
+        uit["onderzoek"]["ontbrekend"].append({"wat": "urn:bwb:BWBR0000001:artikel:1", "reden": "budget"})
+        return uit
+
+    monkeypatch.setattr(begrip_onderzoek, "bouw", met_budget)
+    await _annoteer()
+    wg = await _werkgebied(client)
+    await _start(client, wg, 201)
+    gebouwd = []
+    echt = begrip_onderzoek.manifest_en_onderzoek
+    monkeypatch.setattr(begrip_onderzoek, "manifest_en_onderzoek", lambda w, r: gebouwd.append(1) or echt(w, r))
+    pad = f"/v1/werkgebieden/{wg['id']}/begrippen-runs/laatste"
+    await client.get(pad)
+    await client.get(pad)
+    assert len(gebouwd) == 1

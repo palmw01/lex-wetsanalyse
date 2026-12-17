@@ -382,7 +382,8 @@ spoor D (*Werkgebied als node*).
   - **manifest en onderzoek van de laatste ronde** (`begrippen_run_store._huidige_stand`, alleen voor `verouderd`): op de
     revisie en bronnen van het werkgebied, het tijdperk, de snapshot-id's en de begrippen (aantal, laatste wijziging, som
     van de revisies), hoogstens `STAND_TTL_S` (5 min) oud, want de verwijzingen in de graaf hebben geen revisie. Een
-    onvolledige stand (een bron of de verwijzingen onbereikbaar) wordt niet onthouden;
+    stand met een storing (een bron of de verwijzingen onbereikbaar) wordt niet onthouden; een vaste reden in
+    `ontbrekend` (het budget, een regeling buiten de graaf) houdt de cache niet tegen;
   - de **snapshots van de dekking en het overzicht** (`annotatie_v2_store._snapshots`, per id).
   Verder leest elke route alleen wat bij haar doel hoort: de dekking alleen de metingen onder of boven de bepaling (het
   bereik van een meting ligt onder haar eigen bronnode), de werkvoorraad alleen de lagen, elementen en metingen van de

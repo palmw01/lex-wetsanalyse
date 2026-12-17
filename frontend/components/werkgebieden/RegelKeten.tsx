@@ -8,7 +8,7 @@ import { Melding } from "@/components/ui/Melding";
 import { Kaart, ObjectRij, ObjectRijen, OverzichtRaster } from "@/components/ui/Pagina";
 import { RegelOverzichtKaart } from "@/components/regels/RegelOverzichtKaart";
 import { foutTekst, verwijderRegel } from "@/lib/api";
-import { KETEN_KEUZES, overzichtRijVan, regelPast, type KetenFilter } from "@/lib/regelsOverzicht";
+import { KETEN_KEUZES, legeKetenTekst, overzichtRijVan, regelPast, type KetenFilter } from "@/lib/regelsOverzicht";
 import { OverzichtBalk } from "@/components/ui/OverzichtBalk";
 import { ALLE, parseStand, statusTellers } from "@/lib/status";
 import { metSpoor } from "@/lib/uiSpoor";
@@ -48,7 +48,6 @@ export function RegelKeten({ werkgebiedId, onOpen, opname, deel }: {
   // naast het gesprek staat de hele keten, zonder balk.
   const getoond = alsKaarten ? regels.filter((r) => regelPast(r, filter, term)) : regels;
   const tellers = statusTellers(KETEN_KEUZES, regels, (r) => parseStand(r.stand));
-  const gefilterd = alsKaarten && (filter !== ALLE || term.trim() !== "");
   const actief = getoond.filter((r) => r.status !== "afgewezen" && r.status !== "vervangen");
   const weg = getoond.filter((r) => !actief.includes(r));
 
@@ -86,11 +85,7 @@ export function RegelKeten({ werkgebiedId, onOpen, opname, deel }: {
   // Op de tab Regels dezelfde opbouw als de tab Begrippen (vraag gebruiker 17 dec 2026): de balk, dan meteen de kaartjes,
   // zonder kop of toelichting erboven; afgewezen en vervangen regels in een uitklap eronder. In het paneel en op de tab
   // Samenhang staat de keten als rijen in een kaart, met de uitleg van de volgorde.
-  const leeg = (
-    <Leeg kader>{gefilterd
-            ? filter === "te_doen" && !term.trim() ? "Niets te doen: elke regel is beoordeeld." : "Geen afleidingsregels bij deze keuze."
-            : "Nog geen afleidingsregels. Vraag Lex in het gesprek om ze op te stellen."}</Leeg>
-  );
+  const leeg = <Leeg kader>{legeKetenTekst(alsKaarten ? filter : ALLE, alsKaarten ? term : "")}</Leeg>;
 
   return (
     <div className={alsKaarten ? "space-y-5" : "space-y-4"} data-regel-keten-lijst>

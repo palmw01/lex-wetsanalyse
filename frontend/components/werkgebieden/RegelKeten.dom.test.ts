@@ -114,4 +114,20 @@ describe("de tabs Regels en Samenhang (17 dec 2026)", () => {
     expect(document.querySelector('[data-keten-signaal="zelfde_uitvoer"]')).toBeTruthy();
     expect(document.querySelector("[data-basisgegevens]")).toBeTruthy();
   });
+
+  it("Regels: filters en zoeken zeggen wat er leeg is; afgewezen en vervangen in een uitklap", async () => {
+    render(h(RegelKeten, { werkgebiedId: "wg1", deel: "lijst" }));
+    await waitFor(() => expect(kaarten()).toEqual(["r1", "r2", "r3", "r4"]));
+    expect(document.querySelector("[data-regels-weg]")).toBeTruthy();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "bestaat niet" } });
+    expect(await screen.findByText("Geen afleidingsregels bij deze keuze.")).toBeTruthy();
+    expect(document.querySelector("[data-regels-weg]")).toBeNull();
+  });
+
+  it("Samenhang zonder regels: de lege keten in de kaart", async () => {
+    api.lijstRegels.mockResolvedValue([]);
+    render(h(RegelKeten, { werkgebiedId: "wg1", deel: "samenhang" }));
+    expect(await screen.findByText(/Nog geen afleidingsregels/)).toBeTruthy();
+    expect(screen.getByText("Regels in de volgorde van de keten")).toBeTruthy();
+  });
 });

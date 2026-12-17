@@ -22,7 +22,7 @@ from .auth import huidige_client
 from .config import get_settings
 from .annotatie_v2_contracts import (AFGEHANDELD, VERGRENDELD, Batch, Beslissing, Element, Laagbesluiten, Lifecycle,
                                       is_vervangen)
-from .jas_klassen import JAS_SUBTYPEN, subtype_past
+from .jas_klassen import JAS_SUBTYPEN, afleidt_past, subtype_past
 from .validation import GELDIGE_JAS_KLASSEN
 
 
@@ -110,7 +110,7 @@ ZWAAR = frozenset({"trace", "geproduceerd_door"})
 
 #: De duiding van een agentvoorstel die een ronde opnieuw mag verversen (`batch`). Klasse, tekst en ankers horen
 #: daar niet bij: die maken het id, dus een ander voorstel heeft een ander id. `trace` reist mee als er iets verandert.
-VERVERS = frozenset({"jas_subtype", "toelichting", "alternatieven", "aandacht", "review_uitleg", "grounded"})
+VERVERS = frozenset({"jas_subtype", "afleidt", "toelichting", "alternatieven", "aandacht", "review_uitleg", "grounded"})
 
 
 def _ververs(bestaand: dict, nieuw: dict) -> bool:
@@ -157,7 +157,7 @@ def compacte_weergave(view: dict) -> dict:
 
 #: Wat een element in de lijstvorm draagt (`GET weergave?vorm=lijst`, B-1): genoeg om het te beoordelen en erover te
 #: beslissen, zonder trace, meting, beslissingen en bronsegmenten. De tekst van de bron haal je los (`bron_lezen`).
-LIJST_ELEMENT = ("id", "laag_id", "eigenaar_iri", "klasse", "jas_subtype", "tekst", "toelichting", "ankers",
+LIJST_ELEMENT = ("id", "laag_id", "eigenaar_iri", "klasse", "jas_subtype", "afleidt", "tekst", "toelichting", "ankers",
                  "lifecycle", "herkomst", "aandacht", "verouderd", "beslist_door")
 LIJST_RELATIE = ("id", "type", "leesvorm", "van", "naar", "lifecycle", "herkomst", "volgorde", "veranderd")
 
@@ -933,6 +933,22 @@ def _herzien_subtype(oud: dict, wijziging: dict) -> dict:
     return {}
 
 
+def _herzien_afleidt(oud: dict, wijziging: dict) -> dict:
+    """Wat een markering afleidt, hoort alleen bij een Afleidingsregel (`jas_klassen.afleidt_past`). Een uitvoer bij een
+    andere klasse is een 422; wisselt de klasse weg van Afleidingsregel, dan vervalt de oude uitvoer (de beslissing
+    bewaart haar in `voor`). De tekst wordt zonder witruimte aan de randen bewaard."""
+    klasse = wijziging.get("klasse", oud.get("klasse", "")) or ""
+    if "afleidt" in wijziging:
+        afleidt = (wijziging["afleidt"] or "").strip()
+        if not afleidt_past(klasse, afleidt):
+            raise HTTPException(422, {"fout": "afleidt_past_niet", "melding":
+                                      f"Alleen een Afleidingsregel zegt wat zij afleidt, niet een {klasse or 'markering zonder klasse'}."})
+        return {"afleidt": afleidt}
+    if not afleidt_past(klasse, oud.get("afleidt") or ""):
+        return {"afleidt": ""}
+    return {}
+
+
 def _herzien_toelichting(oud: dict, wijziging: dict) -> dict:
     """Een klassewissel zonder nieuwe toelichting: de oude ging over de vorige klasse ("Een rechtsobject is…" bij een
     Rechtsfeit). Ze wijkt voor een zin die zegt wat er gebeurde; de beslissing bewaart haar in `voor`. Een nieuwe grens
@@ -975,13 +991,13 @@ async def _beslis_in(conn, element_id: str, req, verwacht: dict[str, int], snaps
     if req.type in {"edit", "grens"}:
         if req.type == "grens":
             wijziging = _grens_wijziging(old, req.wijziging, nodes)
-        elif set(req.wijziging) - {"klasse", "tekst", "toelichting", "ankers", "jas_subtype"}:
+        elif set(req.wijziging) - {"klasse", "tekst", "toelichting", "ankers", "jas_subtype", "afleidt"}:
             raise HTTPException(422, "Niet-toegestane correctievelden.")
         elif not req.wijziging:
             # Termijnen e2e (20 nov 2026): `klasse` naast `wijziging` in plaats van erin gaf 200, lifecycle edited en
             # geen wijziging. Een bewerking zonder iets te wijzigen is geen oordeel.
             raise HTTPException(422, "Een bewerking zonder wijziging: zet de velden in `wijziging`.")
-        wijziging = {**wijziging, **_herzien_toelichting(old, wijziging), **_herzien_subtype(old, wijziging)}
+        wijziging = {**wijziging, **_herzien_toelichting(old, wijziging), **_herzien_subtype(old, wijziging), **_herzien_afleidt(old, wijziging)}
         candidate = Element.model_validate({**old, **wijziging})
         value.update(valideer(candidate, snapshot, set(nodes)))
         owner = value["eigenaar_iri"]

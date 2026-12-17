@@ -56,6 +56,10 @@ class Anker(BaseModel):
     bron_hash: str
 
 
+#: De klasse die zegt wat zij afleidt (`Element.afleidt`); dezelfde naam als `jas_klassen.AFLEIDINGSREGEL`.
+AFLEIDINGSREGEL = "Afleidingsregel"
+
+
 class Element(BaseModel):
     # Extra velden (aandacht, review_uitleg, geproduceerd_door, …) reizen mee; eigenaar en lifecycle zet de
     # server zelf.
@@ -70,6 +74,19 @@ class Element(BaseModel):
     trace: dict = Field(default_factory=dict)
     # JAS-subtype binnen een samengevoegde klasse; leeg = onbepaald. Expliciet, net als `trace`.
     jas_subtype: str = Field(default="", pattern=r"^(|variabele|variabelewaarde|parameter|parameterwaarde|delegatiebevoegdheid|delegatie-invulling|verbijzondert parameter|verbijzondert variabele)$")
+    # Wat een Afleidingsregel afleidt (de uitvoer, "aantal termijnen"); leeg = nog niet benoemd. Alleen bij die klasse
+    # (`jas_klassen.afleidt_past`). Een afleidingsregel binnen een andere met dezelfde uitvoer is een dubbeling; met een
+    # andere uitvoer mag zij (skill afleidingsregels.md, *Eén regel per uitvoer*; besluit gebruiker 18 dec 2026).
+    afleidt: str = Field(default="", max_length=200)
+
+    @model_validator(mode="after")
+    def _afleidt_bij_de_klasse(self):
+        # Een voorstel dat een uitvoer meegeeft bij een andere klasse, verliest haar stil: de klasse beslist. Een
+        # jurist die het expliciet probeert, krijgt bij de beslissing een 422 (`_herzien_afleidt`).
+        # Het contract laadt ook los (graph-qa `tests/runs/test_contract_drift.py`), dus geen import van `jas_klassen`;
+        # `test_afleidt_kent_een_klasse` houdt deze naam gelijk aan `jas_klassen.AFLEIDINGSREGEL`.
+        self.afleidt = self.afleidt.strip() if self.klasse == AFLEIDINGSREGEL else ""
+        return self
 
 
 class Dekking(BaseModel):

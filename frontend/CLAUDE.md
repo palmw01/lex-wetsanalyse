@@ -392,6 +392,9 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
     2026) staat bij het blok of de rij zelf,
     de tekst wordt op dezelfde plek een invoerveld, en daaronder staat rechts *Annuleren* · *Opslaan* (`BewerkVoet`).
     Escape annuleert, Ctrl/⌘+Enter slaat op, Enter in een veld van één regel ook (`useBewerken`, `lib/bewerken.ts`);
+    opslaan zonder wijziging is annuleren (ook voor de eigenaar, `onAnnuleer`). Verplichte velden gaan in het predicaat
+    `kan` van `useBewerken`, dat knop én sneltoets bewaakt: geef `BewerkVoet` dan `gewijzigd={b.magOpslaan}`, geen eigen
+    `b.gewijzigd && …` ernaast;
     wat onbewaard openstaat meldt zich bij de bewaker. Geen venster om tekst te bewerken. De gegevens van een werkgebied bewerk je op het
     artefact Dossier (`GegevensFormulier`, de startactiviteiten); het overzicht (*Dossier* bij elk blok)
     verwijst daarheen en de kop bewerkt niets (8 dec 2026; de knop *Dossier* in de kop is weg sinds 9 dec 2026). `?bewerk=1` opent het formulier nog meteen. Een keuze die meteen geldt (klasse,

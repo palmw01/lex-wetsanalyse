@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Button, IcoonKnop } from "@/components/ui/Button";
 import { Potlood } from "@/components/ui/Icoon";
+import { KnopHelften } from "@/components/ui/Pagina";
 import { foutTekst } from "@/lib/api";
 import { bewerkToets, isGewijzigd } from "@/lib/bewerken";
 
@@ -28,8 +29,10 @@ export function BewerkKnop({ wat, onClick, disabled, className = "" }: {
   );
 }
 
-/** De voet onder een veld dat je bewerkt: rechts *Annuleren* (rustig) · *Opslaan* (primair). Opslaan staat uit zolang
- *  er niets veranderd is, en zegt *Bezig…* tijdens het opslaan. `submit`: de voet staat in een `<form>`. */
+/** De voet onder een veld dat je bewerkt: *Annuleren* (rustig) · *Opslaan* (primair) als gelijke helften over de breedte
+ *  van het blok (`KnopHelften`, zoals *Valideren* · *Heropenen*; besluit gebruiker 17 dec 2026), onder elkaar als ze niet
+ *  passen. Opslaan staat uit zolang er niets veranderd is, en zegt *Bezig…* tijdens het opslaan. `submit`: de voet staat
+ *  in een `<form>`. */
 export function BewerkVoet({ onAnnuleer, onOpslaan, bezig, gewijzigd, opslaanTekst = "Opslaan", submit = false, fout }: {
   onAnnuleer: () => void;
   onOpslaan?: () => void;
@@ -42,15 +45,13 @@ export function BewerkVoet({ onAnnuleer, onOpslaan, bezig, gewijzigd, opslaanTek
   return (
     <div className="mt-2" data-bewerk-voet>
       {fout && <p role="alert" className="mb-2 text-sm text-fout">{fout}</p>}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="secondary" size="sm" onClick={onAnnuleer} disabled={bezig} className="w-full sm:w-auto">
-          Annuleren
-        </Button>
+      <KnopHelften>
+        <Button type="button" variant="secondary" size="sm" onClick={onAnnuleer} disabled={bezig}>Annuleren</Button>
         <Button type={submit ? "submit" : "button"} size="sm" onClick={submit ? undefined : onOpslaan}
-          disabled={bezig || !gewijzigd} className="w-full sm:w-auto">
+          disabled={bezig || !gewijzigd}>
           {bezig ? "Bezig…" : opslaanTekst}
         </Button>
-      </div>
+      </KnopHelften>
     </div>
   );
 }

@@ -246,3 +246,15 @@ describe("passages toevoegen aan een begrip (?voor=, 17 dec 2026)", () => {
     expect(await screen.findByText("Het begrip kon niet worden geladen.")).toBeTruthy();
   });
 });
+
+describe("afleidingsregels horen bij de regels (handleiding 3b, 17 dec 2026)", () => {
+  it("toont geen blok Regels maar verwijst naar Afleidingsregels › Markeringen", async () => {
+    api.haalDekking.mockResolvedValue({ werkgebied_id: "wg", totaal: 2, nieuw_sinds_run: 0, laatste_run: null, volledig: true,
+      totalen: {}, elementen: [el("r", "invorderbaar zes weken na de dagtekening", "Afleidingsregel"), el("v", "indien", "Voorwaarde")] });
+    const c = await blok();
+    expect(c.querySelector("[data-blok='regels']")).toBeNull();
+    const link = screen.getByRole("link", { name: "Afleidingsregels › Markeringen" });
+    expect(link.getAttribute("href")).toBe("/werkgebieden/wg/artefacten/regels?deel=markeringen");
+    expect(c.querySelector("[data-naar-regelmarkeringen]")!.textContent).toContain("1 afleidingsregel staat nog zonder regel");
+  });
+});

@@ -1501,6 +1501,17 @@ regels op als concept (de regels-agent, R5: *Stel regels op*, actie `regels_opst
   Beleidsregel · Afgewezen · Vervangen*, en zoeken in naam, uitvoer en regeltekst; `regelPast`). Een concept is te doen;
   de gele regel zegt wat accorderen nog vraagt (`regelTeDoen`: eerst de open punten, dan de reden van de poort, anders
   "Beoordelen en accorderen", bij een regel van Lex "Voorstel van Lex: …").
+- **Drie tabs op Afleidingsregels** (vraag gebruiker 17 dec 2026, naar het begrippenkader; handleiding 3b leidend):
+  *Regels* (`?deel` leeg: de kaartjes met de balk, zonder signalen en basisgegevens), *Markeringen* (`?deel=markeringen`,
+  `RegelMarkeringen`) en *Samenhang* (`?deel=samenhang`: de keten als rijen van onder naar boven, met de signalen en de
+  basisgegevens; handleiding §c, een afgeleid begrip is invoer van de volgende regel). `RegelKeten` krijgt `deel`;
+  zonder `deel` (naast het gesprek) staat alles bij elkaar. *Markeringen* toont de akkoord bevonden afleidingsregel- en
+  delegatiemarkeringen waarop geen geldende regel rust (`termenZonderRegel`: niet afgewezen of vervangen, niet onder *Geen
+  begrip*), per term met `MarkeringTermen`, uitgeklapt met een link naar elke markering. De handleiding: een formulering
+  die als afleidingsregel is geclassificeerd, krijgt eerst een begrip "bepalen <uitvoer>" en dan de regel met de
+  begrippen als invoer en uitvoer. Dat begrip ontstaat dus met de regel; Begrippen › Markeringen toont het blok *Regels*
+  daarom niet meer, maar verwijst met één regel naar deze tab (`data-naar-regelmarkeringen`). De regels opstellen doet Lex
+  (*Bespreek met Lex*), de jurist accordeert.
 - **Open punten op de regel** (R3, ADR-018 besluit 7.13; `components/werkgebieden/OpenPunten.tsx`, rekenkern
   `lib/openPunten.ts` met een drifttest op `open_punt_contracts.py`): per punt de soort, het geval, de vraag, de lezingen
   met hun grondslag (opklapbaar, de vorm van `DefinitieOnderbouwing`), wat nog getoetst moet worden en de keuze. Een
@@ -1993,8 +2004,9 @@ die erover gaat, zet je in `TekstEnLijst`; bouw geen eigen kolommen of eigen hoo
   `dragerRevisies` in `lib/annotatieNode.ts`). De uitgeklapte kaart draagt het blok *Relaties* (`elementExtra` van
   `ArtefactInhoud`): een lijst, gelezen vanaf dit element (de inverse als het element `naar` is), een veranderde relatie
   bovenaan met "Een eindpunt is veranderd …", herkomst en oordeel als bij een element. *Akkoord* (`BeslisKnop`) of *Klopt
-  nog* bij een veranderde beoordeelde en *Afwijzen* met een optionele reden als twee gelijke helften (`KnopHelften`), *Heropenen*, en wissen alleen van een eigen
-  relatie (de userid uit de sessie). *Verbind met…* kiest uit wat in beeld is (markeringen en impliciete partijen, geen
+  nog* bij een veranderde beoordeelde en *Afwijzen* met een optionele reden als gelijke delen in één rij (`KnopHelften`), *Heropenen*, en wissen alleen van een eigen
+  relatie (de userid uit de sessie), in dezelfde rij en niet rechtsboven; passen ze niet naast elkaar, dan vallen ze
+  onder elkaar (melding gebruiker 17 dec 2026). Een begriprelatie (`BegripRelaties`) heeft *Verwijderen* zo ook in de rij. *Verbind met…* kiest uit wat in beeld is (markeringen en impliciete partijen, geen
   zoekvenster) en biedt de typen uit `typenTussen` in beide richtingen, met de zin die zegt wat van en wat naar is; een plek
   alleen bij `invoer`/`operand`. *Impliciete partijen* staat bij de bepaling (`extra`): label en verplichte toelichting.
   `verwachte_revisies` is die van de dragerlaag; ligt die niet in beeld, dan volgt een 412 en leest het paneel opnieuw.

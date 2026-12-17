@@ -93,7 +93,7 @@ export function isDossierDeel(s: string | null | undefined): s is DossierDeel {
 /** Het artefact Begrippen draagt de deelweergave *Samenhang* in de URL, het dossier zijn tab (behalve *Overzicht*). */
 export function artefactPad(id: string, soort: ArtefactSoort, extra: { deel?: ArtefactDeel; voor?: string } = {}): string {
   const qs = new URLSearchParams();
-  if (soort === "begrippen" && (extra.deel === "samenhang" || extra.deel === "markeringen")) qs.set("deel", extra.deel);
+  if ((soort === "begrippen" || soort === "regels") && (extra.deel === "samenhang" || extra.deel === "markeringen")) qs.set("deel", extra.deel);
   // *Passages toevoegen* aan een begrip: de pagina Markeringen met dat begrip als doel.
   if (soort === "begrippen" && extra.deel === "markeringen" && extra.voor) qs.set("voor", extra.voor);
   if (soort === "dossier" && extra.deel && extra.deel !== "overzicht" && isDossierDeel(extra.deel)) qs.set("deel", extra.deel);

@@ -1,7 +1,7 @@
 "use client";
 
 import { Leeg } from "@/components/ui/Leeg";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 import { Diagram2c } from "@/components/annotaties/Diagram2c";
 
@@ -18,7 +18,7 @@ import { CENTRALE_KLASSEN } from "@/lib/jasRelaties";
 import { weergaveVersie, type NodeEindpunt, type NodeImpliciet, type NodeRelatie, type NodeWeergave, type RelatieInvoer } from "@/lib/annotatieNode";
 import { KnopHelften } from "@/components/ui/Pagina";
 import {
-  eigenRelatie, relatieAfgehandeld, relatiesBijElement, relatieStatus, typeKeuzes, verbindbaar, type RelatieRegel,
+  eigenRelatie, relatieKnoppen, relatiesBijElement, type RelatieKnoppen, relatieStatus, typeKeuzes, verbindbaar, type RelatieRegel,
   type TypeKeuze, type Verbindbaar,
 } from "@/lib/annotatieNodeAdapter";
 
@@ -136,6 +136,55 @@ function DiagramBlok({ view, elementId }: { view: NodeWeergave; elementId: strin
   );
 }
 
+/** De knoppen van een relatie in één rij gelijke helften (`relatieKnoppen` kiest welke). Elke knop wordt vooraf gemaakt
+ *  en uit een tabel gekozen, zodat de rij geen vertakking per knop heeft. */
+function RelatieKnoppenRij({ r, naam, bezig, bediening, stuur, kanWissen, onAfwijzen }: {
+  r: NodeRelatie;
+  naam: string;
+  bezig: boolean;
+  bediening: RelatieBediening;
+  stuur: (actie: () => Promise<void>) => Promise<unknown>;
+  kanWissen: boolean;
+  onAfwijzen: () => void;
+}) {
+  const knoppen = relatieKnoppen(r, kanWissen);
+  const wis = (
+    <BeslisKnop soort="verwijderen" tekst="Wissen" vraag="Wissen?" label={`Wis relatie: ${naam}`} disabled={bezig}
+      onBevestig={async () => { await stuur(() => bediening.wis(r)); }} />
+  );
+  const afwijzen = (
+    <Button size="sm" variant="afwijzen" disabled={bezig} aria-label={`Wijs af: ${naam}`} onClick={onAfwijzen}>
+      Afwijzen
+    </Button>
+  );
+  const rij: Record<RelatieKnoppen, React.ReactNode[]> = {
+    beslissen: [
+      <BeslisKnop key="a" soort="akkoord" label={`Akkoord: ${naam}`} disabled={bezig}
+        onBevestig={async () => { await stuur(() => bediening.beslis(r, "approve")); }} />,
+      afwijzen,
+    ],
+    klopt_nog: [
+      <Button key="a" size="sm" variant="akkoord" disabled={bezig} aria-label={`Klopt nog: ${naam}`}
+        onClick={() => void stuur(() => bediening.bevestig(r))}>Klopt nog</Button>,
+      afwijzen,
+    ],
+    heropenen: [
+      <Button key="a" size="sm" variant="secondary" disabled={bezig} aria-label={`Heropen: ${naam}`}
+        title="Terugzetten, zodat je er opnieuw over kunt beslissen"
+        onClick={() => void stuur(() => bediening.beslis(r, "heropen"))}>Heropenen</Button>,
+    ],
+    alleen_wissen: [],
+    geen: [],
+  };
+  if (knoppen === "geen") return null;
+  return (
+    <KnopHelften className="w-full">
+      {rij[knoppen].map((k, i) => <Fragment key={i}>{k}</Fragment>)}
+      {kanWissen && wis}
+    </KnopHelften>
+  );
+}
+
 function RelatieRij({ regel, gebruiker, bediening, doe, nadruk = false }: {
   regel: RelatieRegel;
   nadruk?: boolean;
@@ -147,8 +196,6 @@ function RelatieRij({ regel, gebruiker, bediening, doe, nadruk = false }: {
   const [afwijzen, setAfwijzen] = useState(false);
   const [reden, setReden] = useState("");
   const [bezig, setBezig] = useState(false);
-  const afgewezen = r.lifecycle === "rejected";
-  const afgehandeld = relatieAfgehandeld(r);
   const naam = `${zin} ${ander.tekst ?? ""}`.trim();
 
   async function stuur(actie: () => Promise<void>) {
@@ -157,35 +204,16 @@ function RelatieRij({ regel, gebruiker, bediening, doe, nadruk = false }: {
   }
 
   // Een beslissing over de relatie is een paar als twee gelijke helften, zoals *Valideren* · *Heropenen* (besluit
-  // gebruiker 17 dec 2026): *Akkoord* of *Klopt nog* links, *Afwijzen* rechts.
+  // gebruiker 17 dec 2026): *Akkoord* of *Klopt nog* links, *Afwijzen* rechts. *Wissen* (alleen je eigen relatie) staat in
+  // dezelfde rij helften, niet rechtsboven (melding gebruiker 17 dec 2026: dan stond hij niet in lijn met de rest).
   const acties = bediening && !afwijzen && (
-    !afgewezen && (!afgehandeld || r.veranderd) ? (
-      <KnopHelften className="w-full">
-        {r.veranderd && afgehandeld ? (
-          <Button size="sm" variant="akkoord" disabled={bezig} aria-label={`Klopt nog: ${naam}`}
-            onClick={() => void stuur(() => bediening.bevestig(r))}>Klopt nog</Button>
-        ) : (
-          <BeslisKnop soort="akkoord" label={`Akkoord: ${naam}`} disabled={bezig}
-            onBevestig={async () => { await stuur(() => bediening.beslis(r, "approve")); }} />
-        )}
-        <Button size="sm" variant="afwijzen" disabled={bezig} aria-label={`Wijs af: ${naam}`} onClick={() => setAfwijzen(true)}>
-          Afwijzen
-        </Button>
-      </KnopHelften>
-    ) : afgehandeld && !r.veranderd ? (
-      <Button size="sm" variant="secondary" disabled={bezig} aria-label={`Heropen: ${naam}`}
-        title="Terugzetten, zodat je er opnieuw over kunt beslissen"
-        onClick={() => void stuur(() => bediening.beslis(r, "heropen"))}>Heropenen</Button>
-    ) : null
+    <RelatieKnoppenRij r={r} naam={naam} bezig={bezig} bediening={bediening} stuur={stuur}
+      kanWissen={eigenRelatie(r, gebruiker)} onAfwijzen={() => setAfwijzen(true)} />
   );
 
   return (
     <LijstRij data-relatie={r.id} data-nadruk={nadruk || undefined} actief={nadruk}
       titel={<span className="text-sm"><span className="text-muted">{zin}</span> <AndereKant ep={ander} /></span>}
-      status={bediening && eigenRelatie(r, gebruiker) && (
-        <BeslisKnop soort="verwijderen" tekst="Wissen" vraag="Wissen?" label={`Wis relatie: ${naam}`} disabled={bezig}
-          onBevestig={async () => { await stuur(() => bediening.wis(r)); }} />
-      )}
       meta={<>
         {relatieStatus(r, gebruiker)}
         {r.volgorde != null && ` · plek ${r.volgorde}`}

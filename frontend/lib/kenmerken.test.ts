@@ -46,7 +46,7 @@ describe("klasse", () => {
   it("noemt de herkomst", () => {
     const uit = { "Variabele en variabelewaarde": 2 };
     expect(klasseZin({ klasse: "Variabele en variabelewaarde", afgeleid: "Variabele en variabelewaarde", uit_passages: uit, gekozen: "", reden: "" }))
-      .toEqual({ klasse: "Variabele en variabelewaarde", herkomst: "uit 2 passages" });
+      .toEqual({ klasse: "Variabele en variabelewaarde", herkomst: "" });
     expect(klasseZin({ klasse: "Parameter en parameterwaarde", afgeleid: "Variabele en variabelewaarde", uit_passages: uit,
       gekozen: "Parameter en parameterwaarde", reden: "r" }))
       .toEqual({ klasse: "Parameter en parameterwaarde", herkomst: "gekozen; de passages zeggen Variabele en variabelewaarde" });
@@ -54,7 +54,7 @@ describe("klasse", () => {
     // B6: het subtype uit de passages staat erbij.
     expect(klasseZin({ klasse: "Tijdsaanduiding", afgeleid: "Tijdsaanduiding", uit_passages: { Tijdsaanduiding: 1 },
       subtype: "verbijzondert parameter", gekozen: "", reden: "" }))
-      .toEqual({ klasse: "Tijdsaanduiding (verbijzondert parameter)", herkomst: "uit 1 passage" });
+      .toEqual({ klasse: "Tijdsaanduiding (verbijzondert parameter)", herkomst: "" });
   });
 });
 

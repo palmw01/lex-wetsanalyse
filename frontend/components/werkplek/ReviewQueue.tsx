@@ -225,7 +225,8 @@ function DecisionCard({
   // tegenhanger van het in beeld scrollen van de markering in `DocumentPaneel`.
   useEffect(() => {
     if (!actief) return;
-    const rij = document.querySelector(`[data-review-kaart="${CSS.escape(el.id)}"]`);
+    // De kop van de rij: open is een rij soms hoger dan de kolom, en de kop is wat je moet zien.
+    const rij = document.querySelector(`[data-review-kaart="${CSS.escape(el.id)}"] > div`);
     if (!rij) return;
     const rustig = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     rij.scrollIntoView({ block: "nearest", behavior: rustig ? "auto" : "smooth" });

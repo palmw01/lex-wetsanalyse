@@ -348,8 +348,9 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
       `variant="akkoord"` (akkoord, klopt nog, valideren, overnemen) heeft de blauwe tekst van *Openen*,
       `variant="afwijzen"` (afwijzen, verwerpen, uitsluiten) kleurt rood zoals `VerwijderKnop`. Geen groen. Met een tweede
       klik is het `BeslisKnop` (*Akkoord?* blauw gevuld, *Verwijderen?* rood, `SCHERP`).
-      Een paar beslissingen staat als twee gelijke helften in `KnopHelften` (*Valideren* · *Heropenen*, *Akkoord* ·
-      *Afwijzen*).
+      De knoppen van een blok staan als gelijke delen in één rij, `KnopHelften` (*Valideren* · *Heropenen*, *Akkoord* ·
+      *Afwijzen*, bij een relatie ook *Verwijderen*/*Wissen*; niet los rechtsboven). Passen ze niet naast elkaar, dan
+      vallen ze onder elkaar, elk over de volle breedte (melding gebruiker 17 dec 2026).
     - **Icoonknop**: `IcoonKnop`/`ICOON_KNOP` (vorm `ICOON_VORM`), een vierkant van 32px in dezelfde vorm, alleen voor
       gereedschap: ⋯, bewerken (het potlood), ‹ ›, sluiten. Geen icoon voor een beslissing. De enige ronde knop is de
       verstuurknop van het invoerveld.

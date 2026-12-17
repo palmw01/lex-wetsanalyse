@@ -51,8 +51,9 @@ describe("een overzichtskaart eindigt in KaartActies", () => {
   it("twee gelijke helften, even hoog", () => {
     const pagina = bron("components/ui/Pagina.tsx");
     const acties = pagina.slice(pagina.indexOf("function KaartActies"), pagina.indexOf("export function Tellers"));
-    expect(acties).toMatch(/grid grid-cols-2/);
-    expect(acties).toMatch(/\[&>\*\]:w-full/);
+    expect(acties).toMatch(/<KnopHelften/);
+    // Gelijke delen die onder elkaar vallen als ze niet passen (melding gebruiker 17 dec 2026).
+    expect(pagina).toMatch(/KNOP_HELFTEN = "flex flex-wrap gap-2 \[&>\*\]:min-w-fit \[&>\*\]:grow \[&>\*\]:basis-0/);
     // De overzichtskaart (`OverzichtKaart`) draagt de actierij; elke kaart geeft hem alleen zijn VerwijderKnop.
     const kaart = pagina.slice(pagina.indexOf("export function OverzichtKaart"), pagina.indexOf("export function OverzichtRaster"));
     expect(kaart).toMatch(/<KaartActies>/);

@@ -157,7 +157,12 @@ function RelatieRij({ regel, gebruiker, bediening, doe, nadruk = false }: {
   }
 
   // Een beslissing over de relatie is een paar als twee gelijke helften, zoals *Valideren* · *Heropenen* (besluit
-  // gebruiker 17 dec 2026): *Akkoord* of *Klopt nog* links, *Afwijzen* rechts.
+  // gebruiker 17 dec 2026): *Akkoord* of *Klopt nog* links, *Afwijzen* rechts. *Wissen* (alleen je eigen relatie) staat in
+  // dezelfde rij helften, niet rechtsboven (melding gebruiker 17 dec 2026: dan stond hij niet in lijn met de rest).
+  const wis = bediening && eigenRelatie(r, gebruiker) && (
+    <BeslisKnop soort="verwijderen" tekst="Wissen" vraag="Wissen?" label={`Wis relatie: ${naam}`} disabled={bezig}
+      onBevestig={async () => { await stuur(() => bediening.wis(r)); }} />
+  );
   const acties = bediening && !afwijzen && (
     !afgewezen && (!afgehandeld || r.veranderd) ? (
       <KnopHelften className="w-full">
@@ -171,21 +176,21 @@ function RelatieRij({ regel, gebruiker, bediening, doe, nadruk = false }: {
         <Button size="sm" variant="afwijzen" disabled={bezig} aria-label={`Wijs af: ${naam}`} onClick={() => setAfwijzen(true)}>
           Afwijzen
         </Button>
+        {wis}
       </KnopHelften>
     ) : afgehandeld && !r.veranderd ? (
-      <Button size="sm" variant="secondary" disabled={bezig} aria-label={`Heropen: ${naam}`}
-        title="Terugzetten, zodat je er opnieuw over kunt beslissen"
-        onClick={() => void stuur(() => bediening.beslis(r, "heropen"))}>Heropenen</Button>
-    ) : null
+      <KnopHelften className="w-full">
+        <Button size="sm" variant="secondary" disabled={bezig} aria-label={`Heropen: ${naam}`}
+          title="Terugzetten, zodat je er opnieuw over kunt beslissen"
+          onClick={() => void stuur(() => bediening.beslis(r, "heropen"))}>Heropenen</Button>
+        {wis}
+      </KnopHelften>
+    ) : wis ? <KnopHelften className="w-full">{wis}</KnopHelften> : null
   );
 
   return (
     <LijstRij data-relatie={r.id} data-nadruk={nadruk || undefined} actief={nadruk}
       titel={<span className="text-sm"><span className="text-muted">{zin}</span> <AndereKant ep={ander} /></span>}
-      status={bediening && eigenRelatie(r, gebruiker) && (
-        <BeslisKnop soort="verwijderen" tekst="Wissen" vraag="Wissen?" label={`Wis relatie: ${naam}`} disabled={bezig}
-          onBevestig={async () => { await stuur(() => bediening.wis(r)); }} />
-      )}
       meta={<>
         {relatieStatus(r, gebruiker)}
         {r.volgorde != null && ` · plek ${r.volgorde}`}

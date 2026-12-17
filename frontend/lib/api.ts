@@ -111,7 +111,6 @@ import type {
   RelatiesAntwoord,
   RelatieType,
   KandidatenAntwoord,
-  Inventaris,
   KoppelBeoordeling,
   KoppelRol,
   KoppelStand,
@@ -1716,10 +1715,6 @@ export async function haalThemaVoorstel(id: string): Promise<ThemaVoorstel | nul
   } catch {
     return null;
   }
-}
-
-export async function haalInventaris(id: string): Promise<Inventaris> {
-  return json<Inventaris>(await fetch(wg(id, "elementen"), { cache: "no-store" }));
 }
 
 export async function haalWerkgebiedAudit(id: string, limit = 100): Promise<WerkgebiedAuditRegel[]> {

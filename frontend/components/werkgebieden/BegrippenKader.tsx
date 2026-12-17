@@ -39,7 +39,12 @@ const GEDULD_MS = 2500;
  *  - **Markeringen**: wat nog geen begrip heeft, per JAS-klasse (`NogZonderBegrip`); daar maak je een nieuw begrip.
  *
  *  Een kaartje opent de pagina van het begrip of de term; daar lees en besluit je. */
-export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lijst" | "markeringen" | "samenhang" }) {
+export function BegrippenKader({ id, deel = "lijst", voor }: {
+  id: string;
+  deel?: "lijst" | "markeringen" | "samenhang";
+  /** Op de pagina Markeringen: passages toevoegen aan dit begrip. */
+  voor?: string | null;
+}) {
   const [lijst, setLijst] = useState<BegrippenLijst | null>(null);
   // Herbeoordelen (fase F1) vraagt de bronboom en is dus trager dan de lijst; faalt stil, de lijst staat er gewoon.
   const [herbeoordeling, setHerbeoordeling] = useState<Herbeoordelingen | null>(null);
@@ -86,11 +91,13 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
       <div className="space-y-5" data-begrippen-kader data-kader-deel="markeringen">
         {fout && <LaadStand wat="Het begrippenkader" fout={fout} onOpnieuw={() => void laad()} />}
         {/* Geen begrip zonder annotatie (19 nov 2026): een nieuw begrip ontstaat alleen uit markeringen. */}
-        <p className="text-sm text-ink-soft" data-nieuw-begrip-uitleg>
-          Een begrip rust altijd op gemarkeerde passages. Hier staan de akkoord bevonden markeringen die nog geen begrip
-          hebben, per soort: kies een term, of vink meer termen aan en maak er één begrip van.
-        </p>
-        <NogZonderBegrip id={id} begrippen={begrippen} onGewijzigd={() => void laad()} />
+        {!voor && (
+          <p className="text-sm text-ink-soft" data-nieuw-begrip-uitleg>
+            Een begrip rust altijd op gemarkeerde passages. Hier staan de akkoord bevonden markeringen die nog geen begrip
+            hebben, per soort: kies een term, of vink meer termen aan en maak er één begrip van.
+          </p>
+        )}
+        <NogZonderBegrip id={id} begrippen={begrippen} onGewijzigd={() => void laad()} voor={voor} />
       </div>
     );
   }

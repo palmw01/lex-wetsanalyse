@@ -45,7 +45,7 @@ export interface ArtefactInhoudProps {
   kopOpnemen?: string;
   /** Naast de status in de kop: de maat per bepaling (`SluitendLabel`). */
   kopStatus?: React.ReactNode;
-  /** Onder de lijst (de annotatie: *Over deze bepaling*); niet in het tekstvenster, dat is alleen de tekst. */
+  /** Onder de wettekst, in een eigen venster (`TekstEnLijst onderTekst`; de annotatie: *Over deze bepaling*). */
   naTekst?: React.ReactNode;
   /** Een oude versie (de versiekiezer): vergrendeld zoals een afgeronde annotatie, zonder de uitleg over heropenen. */
   alleenLezen?: boolean;
@@ -328,6 +328,9 @@ export function ArtefactInhoud({
             (vergroot, op de pagina, een breed gesleept paneel) staan ze naast elkaar, smal onder elkaar. */}
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-4">
           <TekstEnLijst
+            // *Over deze bepaling* onder de wettekst, in een eigen venster met een eigen scroll (melding gebruiker 17 dec
+            // 2026): tekst en informatie zijn twee dingen, ook bij het scrollen.
+            onderTekst={naTekst}
             tekst={<>
               <AnnotatieTekst
                 regels={regels}
@@ -400,9 +403,7 @@ export function ArtefactInhoud({
               )}
               {historie.length > 0 && <Historie elementen={historie} />}
               {extra}
-              {/* *Over deze bepaling* onder de lijst, niet onder de wettekst: zo is het tekstvenster alleen de tekst en scrolt
-                  die op zichzelf (melding gebruiker 17 dec 2026: tekst en informatie scrolden samen in één klein venster). */}
-              {naTekst && <div data-na-tekst>{naTekst}</div>}
+
             </div>} />
         </div>
 

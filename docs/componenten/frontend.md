@@ -1061,9 +1061,8 @@ bestaat los van de gesprekken.
   van de methode (`BLOKKEN`: sokkel, betrekkingen, variabelen/tijd/parameters, regels; brondefinities, voorwaarden en
   operatoren als open blokken, niet ingeklapt: besluit gebruiker 16 dec 2026). Bovenaan de landing en hoeveel begrippen af zijn (`landingTeller`). Een rij klapt uit naar de
   markeringen (aan te vinken, zo splits je een homoniem) en één handeling tegelijk: *Begrip maken*, *Koppelen aan begrip*
-  (ook *als waarde*, `kan_waarde`) of *Geen begrip* met een reden, elk met `BewerkVoet`. Vink je meer termen aan (het
-  vinkje rechts in de rij), dan verschijnt *Samen één begrip* (`samenGekozen`: de markeringen van de gekozen termen, als
-  duiding). Wat bewust geen begrip kreeg, staat onder *Geen begrip* met de reden en *Terughalen*
+  (ook *als waarde*, `kan_waarde`) of *Geen begrip* met een reden, elk met `BewerkVoet`. Vink je één of meer termen aan (het
+  vinkje rechts in de rij), dan verschijnt *Eén begrip maken*, ook bij één term (`samenGekozen`: de markeringen van de gekozen termen, als duiding; vraag gebruiker 17 dec 2026). Wat bewust geen begrip kreeg, staat onder *Geen begrip* met de reden en *Terughalen*
   (`geenBegrip`, `DELETE …/dekking/buiten-behandeling/{id}`). **Dit is de enige plek waar een begrip uit markeringen
   ontstaat** (plan annotaties-en-begrippen-scheiden A4; `app/begripMaken.test.ts`: `maakBegrip` alleen hier, koppelen
   hier en op de begrippagina). Geen filters, geen tabel en geen bulkknoppen: een voorstel beoordelen gebeurt bij *Te

@@ -170,9 +170,11 @@ async def _huidige_stand(werkgebied: dict, resolve: Resolver) -> tuple[str, str]
         return bewaard[2]
     huidig = await begrip_onderzoek.manifest_en_onderzoek(werkgebied, resolve)
     stand = (huidig["manifest_id"], huidig["onderzoek_id"])
-    # Een onvolledige stand (een bron of de verwijzingen niet bereikbaar) onthouden we niet: als de graaf terugkomt, is
-    # de run meteen verouderd, ook als de sleutel gelijk bleef.
-    if huidig.get("volledig", True) and not huidig["onderzoek"].get("ontbrekend"):
+    # Een stand met een storing (een bron of de verwijzingen niet bereikbaar) onthouden we niet: als de graaf terugkomt,
+    # is de run meteen verouderd, ook als de sleutel gelijk bleef. Wat om een vaste reden ontbreekt (het budget, een
+    # regeling die niet in de graaf staat), is geen storing: dat blijft zo tot de sleutel of de vervaltijd het ververst.
+    storing = any(o.get("reden") == "onbereikbaar" for o in huidig["onderzoek"].get("ontbrekend") or [])
+    if huidig.get("volledig", True) and not storing:
         if len(_STAND) >= 256:
             _STAND.clear()
         _STAND[werkgebied["id"]] = (sleutel, time.monotonic(), stand)

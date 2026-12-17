@@ -74,10 +74,11 @@ def pytest_versie(lock: Path = WORTEL / "api" / "uv.lock") -> str:
     """pytest op de versie uit de lock van de api, zoals `scripts/kruistests.sh` en `scripts/snelle_poort.sh` hem
     pinnen; zonder lock of zonder pytest erin onvast."""
     try:
-        m = re.search(r'^name = "pytest"\nversion = "([^"]+)"$', lock.read_text(encoding="utf-8"), re.MULTILINE)
+        m = re.search(r'^name = "pytest"\nversion = "(\d+(?:\.\d+){0,3})"$', lock.read_text(encoding="utf-8"), re.MULTILINE)
     except OSError:
         m = None
-    return f"pytest=={m.group(1)}" if m else "pytest"
+    # Alleen cijfers: de versie gaat een opdracht in, dus opnieuw opgebouwd uit getallen en niet als tekst uit het bestand.
+    return "pytest==" + ".".join(str(int(d)) for d in m.group(1).split(".")) if m else "pytest"
 
 #: Zoveel testbestanden mogen een module bij naam noemen voordat we ze niet meer allemaal draaien.
 MAX_NOEMERS = 8

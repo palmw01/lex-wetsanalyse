@@ -254,6 +254,10 @@ def test_pytest_staat_overal_vast_op_de_versie_van_de_lock(tmp_path):
                        (WORTEL / "api" / "uv.lock").read_text(encoding="utf-8"), re.MULTILINE).group(1)
     assert s.pytest_versie() == f"pytest=={versie}"
     assert s.pytest_versie(tmp_path / "geen.lock") == "pytest"
+    # Iets anders dan cijfers gaat nooit de opdracht in.
+    vals = tmp_path / "vals.lock"
+    vals.write_text('[[package]]\nname = "pytest"\nversion = "1.0; rm -rf /"\n', encoding="utf-8")
+    assert s.pytest_versie(vals) == "pytest"
     for naam in ("snelle_poort.sh", "kruistests.sh"):
         script = (WORTEL / "scripts" / naam).read_text(encoding="utf-8")
         assert "--with pytest " not in script, f"{naam}: pytest zonder versie"

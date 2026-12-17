@@ -191,7 +191,12 @@ Tot 12 dec 2026 stonden deze secties in `tools/graph-qa/CLAUDE.md`; ze zijn lett
     `ACTIE_TAAK`), en die pas als er bij de stap iets geannoteerd is. Naspelen (4) en de open punten (5) wijst de regie
     aan onder *Aan jou*, ze start ze niet. De stand per fase en eenheid staat bij de api (`werkvoortgang`, soort `regie`,
     onderwerp `<fase>:<eenheid>`): `starten` bij de start van een bevestigd plan, `afronden` als alle kinderen klaar zijn;
-    een voorstel schrijft niets. Een plan langs de volgorde draagt `fase` en `eenheid` in zijn `plan_id`, en de knop
+    een voorstel schrijft niets. Elke stap draagt de revisie die `plan_volgorde` las (`Plan.revisie`, `wv.revisies`): na
+    heropenen of een fase die in behandeling bleef, eist de api die (anders 422 en bleef de fase hangen; review dec 2026,
+    GK2). Een kind van een taakagent is pas *klaar* als de agent minstens één voorstel deed: de regisseur leest de
+    uitkomst van de agent op de run (`run.resultaat["agent_uitkomst"]`, `agent_afloop`), want de run eindigt ook na een
+    weigering of storing als klaar. Een fout of weigering is *mislukt*, gedaan zonder voorstel is *leeg* (in de bundel
+    "niets opgeleverd"); in beide gevallen rondt de regie de fase niet af en zegt ze het (GK1). Een plan langs de volgorde draagt `fase` en `eenheid` in zijn `plan_id`, en de knop
     `volgorde: true` (de werkplek start dan `regie_uitwerken`). `regie_bronnen` en `regie_annoteren` blijven per
     deelvraag, zodat het nulpunt van de regie-meting vergelijkbaar blijft. `tests/centrale_agent/test_werkvolgorde.py`.
   - **het rapport valt niet om op één passage** (meting 14 nov 2026, S03 en D01): elke passage gaat door de toets van een

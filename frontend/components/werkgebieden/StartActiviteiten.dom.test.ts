@@ -39,6 +39,12 @@ describe("startactiviteiten", () => {
     await waitFor(() => expect(api.wijzigWerkgebied).toHaveBeenCalledWith("wg1", { verwachte_revisie: 3, activiteiten: { gekozen: ADV, redenen: {} } }));
   });
 
+  it("Overnemen staat uit zolang een mutatie loopt (FC6)", () => {
+    project.waarde = { wg: wg(), muteer, bezig: true, meldOnbewaard: () => vi.fn() };
+    render(h(StartActiviteiten));
+    expect((screen.getByText("Overnemen") as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("Bewerken opent alles; een keuze slaat pas op bij Opslaan, met alleen wat veranderde", async () => {
     zet(wg());
     render(h(StartActiviteiten));

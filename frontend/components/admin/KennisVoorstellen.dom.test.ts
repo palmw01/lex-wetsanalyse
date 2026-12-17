@@ -3,7 +3,7 @@
 // Beheer › Kennisbank › Voorstellen (plan contenttoets-bronnen, T1): de open voorstellen eerst, met hun herkomst; een
 // regeling neemt de beheerder op in de graaf met de link naar de PR, afwijzen vraagt een reden, en over een eigen
 // voorstel beslist hij niet (vier ogen; de api toetst het ook).
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement as h } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -118,6 +118,27 @@ describe("een document als bron (T2)", () => {
     expect(api.haalVoorstelPaginas).toHaveBeenLastCalledWith("d1", 5);
   });
 
+  it("een laat antwoord van een pagina die je verliet, komt niet in beeld (FC3)", async () => {
+    api.lijstBeheerKennisvoorstellen.mockResolvedValue([voorstel({ id: "d3", bronsoort: "document", titel: "Traag",
+      gegevens: { document_id: "doc3", paginas: 3 }, herkomst: [] })]);
+    const los: Record<number, () => void> = {};
+    api.haalVoorstelPaginas.mockImplementation((_id: string, n: number) =>
+      new Promise((r) => { los[n] = () => r([{ nummer: n, tekst: `Tekst van pagina ${n}` }]); }));
+    render(h(KennisVoorstellen));
+    await screen.findByText("Traag");
+    const lezen = rij("d3").querySelector("[data-kennisvoorstel-document]") as HTMLDetailsElement;
+    lezen.open = true;
+    fireEvent(lezen, new Event("toggle"));
+    await waitFor(() => expect(los[1]).toBeDefined());
+    fireEvent.click(screen.getByLabelText("Volgende pagina"));
+    await waitFor(() => expect(los[2]).toBeDefined());
+    await act(async () => { los[2](); });
+    expect(await screen.findByText("Tekst van pagina 2")).toBeTruthy();
+    await act(async () => { los[1](); });
+    expect(screen.queryByText("Tekst van pagina 1")).toBeNull();
+    expect(rij("d3").querySelector("[data-kennisvoorstel-tekst]")!.textContent).toBe("Tekst van pagina 2");
+  });
+
   it("een leesfout staat in het blok", async () => {
     api.lijstBeheerKennisvoorstellen.mockResolvedValue([voorstel({ id: "d2", bronsoort: "document", titel: "Weg",
       gegevens: { document_id: "doc2", paginas: 1 }, herkomst: [] })]);
@@ -162,6 +183,10 @@ describe("opnemen en aanvulling (T3)", () => {
     render(h(KennisVoorstellen));
     await screen.findByText("Werkinstructie uitstel");
     fireEvent.click(rij("d1").querySelector("[data-kennisvoorstel-aanvulling]")!);
+    // De reden is verplicht: zolang het veld leeg is, staat de knop uit (FC8).
+    expect((rij("d1").querySelector("[data-kennisvoorstel-wijs-af]") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(rij("d1").querySelector("[data-reden]")!, { target: { value: "  " } });
+    expect((rij("d1").querySelector("[data-kennisvoorstel-wijs-af]") as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(rij("d1").querySelector("[data-reden]")!, { target: { value: "Vul de einddatum in." } });
     fireEvent.click(rij("d1").querySelector("[data-kennisvoorstel-wijs-af]")!);
     await waitFor(() => expect(api.beslisKennisvoorstel).toHaveBeenCalledWith("d1", { besluit: "aanvulling", reden: "Vul de einddatum in." }));

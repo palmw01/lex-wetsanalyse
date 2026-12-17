@@ -179,7 +179,7 @@ describe("de adviezen en het signaal", () => {
     const weg = opbouw((r) => { warm(r); r.agenten[0].venster_beurten.weggevallen = 3; });
     expect(adviezen(weg).find((a) => a.id === "beurten_weggevallen")?.tekst).toMatch(/^3 eerdere beurten zitten niet meer/);
     const een = opbouw((r) => { warm(r); r.agenten[0].venster_beurten.weggevallen = 1; });
-    expect(adviezen(een).find((a) => a.id === "beurten_weggevallen")?.tekst).toMatch(/^Eén eerdere beurt zit niet meer/);
+    expect(adviezen(een).find((a) => a.id === "beurten_weggevallen")?.tekst).toMatch(/^1 eerdere beurt zit niet meer/);
   });
 
   it("meer wettools dan bronnen naast de wet geeft geen advies, en een vol venster wel een signaal", () => {

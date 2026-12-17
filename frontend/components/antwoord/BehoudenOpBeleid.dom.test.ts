@@ -204,6 +204,40 @@ describe("een document als bron (T2)", () => {
     vi.useRealTimers();
   });
 
+  it("annuleren tijdens het verwerken breekt af: er wordt niets ingediend (FC1)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    api.uploadDocument.mockResolvedValue(doc({ id: "n3", status: "ontvangen" }));
+    api.haalDocument.mockResolvedValue(doc({ id: "n3", status: "verwerken" }));
+    render(h(ContenttoetsPaneel, { toets, bericht }));
+    await waitFor(() => expect(behoudKnop(1)).not.toBeNull());
+    fireEvent.click(behoudKnop(1)!);
+    fireEvent.click(document.querySelector('[data-behouden-keuze="nieuw"]')!);
+    fireEvent.change(document.querySelector("[data-behouden-bestand]")!, { target: { files: [new File(["x"], "a.pdf", { type: "application/pdf" })] } });
+    gegevens();
+    fireEvent.click(document.querySelector("[data-behouden-vrijgave]")!);
+    fireEvent.click(document.querySelector("[data-behouden-indienen]")!);
+    await screen.findByText("Verwerken…");
+    api.haalDocument.mockResolvedValue(doc({ id: "n3" }));
+    fireEvent.click(beoordeling(1).getByText("Annuleren"));
+    expect(document.querySelector("[data-behouden-formulier]")).toBeNull();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(api.dienKennisvoorstelIn).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it("een fout bij het herladen na indienen zegt dat het voorstel wél is ingediend (FC2)", async () => {
+    render(h(ContenttoetsPaneel, { toets, bericht }));
+    await waitFor(() => expect(behoudKnop(1)).not.toBeNull());
+    fireEvent.click(behoudKnop(1)!);
+    fireEvent.change(document.querySelector("[data-behouden-link]")!, { target: { value: "BWBR0024096" } });
+    fireEvent.click(document.querySelector("[data-behouden-vrijgave]")!);
+    api.haalToetsbesluiten.mockRejectedValue({ status: 502, detail: "Upstream onbereikbaar" });
+    fireEvent.click(document.querySelector("[data-behouden-indienen]")!);
+    expect(await screen.findByText(/Het voorstel is ingediend\. De stand kon niet worden bijgewerkt: Upstream onbereikbaar/)).toBeTruthy();
+    expect(screen.queryByText(/niet ingediend/)).toBeNull();
+    expect(document.querySelector("[data-behouden-formulier]")).toBeNull();
+  });
+
   it("een geweigerd bestand dient niets in", async () => {
     api.uploadDocument.mockResolvedValue(doc({ id: "n2", status: "geweigerd", weigerreden: "Geen tekstlaag." }));
     render(h(ContenttoetsPaneel, { toets, bericht }));

@@ -165,7 +165,8 @@ export function NaspeelModus({ scenario, kan, toonStap, naWijziging }: {
       {stappen.length === 0 ? <Leeg kader>Nog geen stappen om na te spelen.</Leeg> : (
         <ol className="space-y-4" data-naspeel-stappen>
           {stappen.map((st, i) => {
-            const ctx = context.stappen.find((c) => c.stap_id === st.id) ?? context.stappen[i];
+            // Alleen op id: een terugval op de positie zette na een wijziging de context van een andere stap hier (FC12).
+            const ctx = st.id ? context.stappen.find((c) => c.stap_id === st.id) : undefined;
             const o = st.id ? oordelen.get(st.id) : undefined;
             return (
               <li key={st.id ?? i} data-naspeel-stap={st.nr ?? ""} className="rounded-kaart border border-line p-3">
@@ -175,10 +176,12 @@ export function NaspeelModus({ scenario, kan, toonStap, naWijziging }: {
                 </div>
                 <div className="grid gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                   <div>{toonStap(st)}</div>
-                  <Regels className="mt-2 text-sm" data-naspeel-context>
-                    <Veld naam="Begrippen"><Elementen lijst={ctx?.begrippen ?? []} pad={(id) => begripPad(wg, id)} leeg="Geen begrip bij deze stap." /></Veld>
-                    <Veld naam="Regels"><Elementen lijst={ctx?.regels ?? []} pad={(id) => regelPad(wg, id)} leeg="Geen afleidingsregel bij deze stap." /></Veld>
-                  </Regels>
+                  {ctx ? (
+                    <Regels className="mt-2 text-sm" data-naspeel-context>
+                      <Veld naam="Begrippen"><Elementen lijst={ctx.begrippen} pad={(id) => begripPad(wg, id)} leeg="Geen begrip bij deze stap." /></Veld>
+                      <Veld naam="Regels"><Elementen lijst={ctx.regels} pad={(id) => regelPad(wg, id)} leeg="Geen afleidingsregel bij deze stap." /></Veld>
+                    </Regels>
+                  ) : <p className="mt-2 text-sm" data-naspeel-context="geen"><LeegWaarde>Geen context bij deze stap.</LeegWaarde></p>}
                 </div>
                 {o?.oordeel && o.reden && <p className="mt-2 text-xs text-muted" data-stap-reden>{o.reden}</p>}
                 {o?.oordeel === "klopt_niet" && (

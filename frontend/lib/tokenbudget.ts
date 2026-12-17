@@ -6,6 +6,7 @@
  */
 
 import type { Verbruiksstand, VerbruikRegel } from "./types";
+import { aantal } from "./aantal";
 
 /** Gelijk aan `WAARSCHUWINGSDREMPEL` in de api. */
 export const WAARSCHUWINGSDREMPEL = 90;
@@ -157,7 +158,7 @@ export function ankerVoorDatum(datum: string, tijd: string, tijdzone: string): s
 /** "Eén gebruiker zit" / "3 gebruikers zitten" in het nieuwe venster boven zijn budget. */
 export function bovenBudgetMelding(userids: string[]): string {
   if (userids.length === 0) return "";
-  const wie = userids.length === 1 ? "Eén gebruiker zit" : `${userids.length} gebruikers zitten`;
+  const wie = aantal(userids.length, "gebruiker zit", "gebruikers zitten");
   return `${wie} in het nieuwe venster boven ${userids.length === 1 ? "zijn" : "hun"} budget: ${userids.join(", ")}.`;
 }
 

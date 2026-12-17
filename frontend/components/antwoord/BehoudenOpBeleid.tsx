@@ -4,7 +4,7 @@
 // aan en wijst hij de bron aan. Dat maakt een kennisvoorstel, dat een beheerder beoordeelt. Het formulier en de stand van
 // het voorstel; het paneel (`ContenttoetsPaneel`) zet ze bij de bevinding.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { KennisEisen } from "@/components/account/KennisEisen";
 import { Button } from "@/components/ui/Button";
@@ -37,6 +37,9 @@ const KEUZES: readonly { k: Keuze; titel: string; uitleg: string }[] = [
 const PEIL_MS = 1500;
 const PEIL_MAX = 40;
 
+/** Annuleren of sluiten tijdens het uploaden of peilen: de lopende stap stopt stil, er wordt niets ingediend. */
+const AFGEBROKEN = Symbol("afgebroken");
+
 export function BehoudenFormulier({ nr, onIndienen, onAnnuleer }: {
   nr: number; onIndienen: (invoer: BehoudenInvoer) => Promise<void>; onAnnuleer: () => void;
 }) {
@@ -53,6 +56,12 @@ export function BehoudenFormulier({ nr, onIndienen, onAnnuleer }: {
   const [fout, setFout] = useState<string | null>(null);
   const [bezig, setBezig] = useState<string | null>(null);
   const zet = (veld: keyof typeof d) => (e: { target: { value: string } }) => setD({ ...d, [veld]: e.target.value });
+  // *Annuleren* (of het formulier dat verdwijnt) breekt een lopende upload af: elke peilronde en het indienen kijken
+  // hiernaar (codereview dec 2026, FC1). Een geüpload bestand blijft staan bij Mijn documenten.
+  const afgebroken = useRef(false);
+  useEffect(() => () => { afgebroken.current = true; }, []);
+  const doorgaan = () => { if (afgebroken.current) throw AFGEBROKEN; };
+  const annuleer = () => { afgebroken.current = true; onAnnuleer(); };
 
   useEffect(() => {
     if (keuze !== "bestaand" || documenten) return;
@@ -66,10 +75,13 @@ export function BehoudenFormulier({ nr, onIndienen, onAnnuleer }: {
   async function upload(b: File): Promise<string> {
     setBezig("Uploaden…");
     let doc = await uploadDocument(b);
+    doorgaan();
     setBezig("Verwerken…");
     for (let i = 0; i < PEIL_MAX && doc.status !== "klaar" && doc.status !== "geweigerd"; i++) {
       await new Promise((r) => setTimeout(r, PEIL_MS));
+      doorgaan();
       doc = await haalDocument(doc.id);
+      doorgaan();
     }
     if (doc.status === "geweigerd") throw new Error(doc.weigerreden || "Het bestand is geweigerd.");
     if (doc.status !== "klaar") throw new Error("Het bestand wordt nog verwerkt. Probeer het zo opnieuw; het staat bij Mijn documenten.");
@@ -99,15 +111,17 @@ export function BehoudenFormulier({ nr, onIndienen, onAnnuleer }: {
   }
 
   async function doe(bron: () => Promise<RegelingBron | DocumentBron>) {
+    afgebroken.current = false;
     setBezig("Bezig…");
     try {
       const b = await bron();
+      doorgaan();
       setBezig("Bezig…");
       await onIndienen({ bron: b, toelichting: toelichting.trim() });
     } catch (e) {
-      setFout(foutTekst(e, "Het voorstel is niet ingediend."));
+      if (e !== AFGEBROKEN) setFout(foutTekst(e, "Het voorstel is niet ingediend."));
     } finally {
-      setBezig(null);
+      if (!afgebroken.current) setBezig(null);
     }
   }
 
@@ -188,7 +202,7 @@ export function BehoudenFormulier({ nr, onIndienen, onAnnuleer }: {
       {fout && <Melding type="fout" compact>{fout}</Melding>}
       <FormKnoppen>
         <Button size="sm" type="submit" disabled={!vrijgave || !!bezig} data-behouden-indienen>{bezig ?? "Voorstel indienen"}</Button>
-        <Button size="sm" variant="secondary" type="button" onClick={onAnnuleer}>Annuleren</Button>
+        <Button size="sm" variant="secondary" type="button" onClick={annuleer}>Annuleren</Button>
       </FormKnoppen>
     </form>
   );

@@ -53,7 +53,7 @@ await page.route("**/api/**", async (route) => {
   if (m === "POST") posts.push(p);
   if (p === "/api/werkgebieden/wg1") return route.fulfill({ json: wg });
   if (p === "/api/werkgebieden/wg1/begrippen" && m === "GET")
-    return route.fulfill({ json: { kader_iri: "k", primair: {}, begrippen: [samenvatting(g1), samenvatting(b1)] } });
+    return route.fulfill({ json: { kader_iri: "k", primair: {}, generiek_te_gebruiken: 1, begrippen: [samenvatting(g1), samenvatting(b1)] } });
   if (p === "/api/werkgebieden/wg1/herbeoordelingen")
     return route.fulfill({ json: { werkgebied_id: "wg1", begrippen: [], generiek: veranderingen(), volledig: true, open_punten: [] } });
   if (p === "/api/werkgebieden/wg1/begrippen/gebruik/g1/bevestigen") { veranderd = false; return route.fulfill({ json: g1 }); }

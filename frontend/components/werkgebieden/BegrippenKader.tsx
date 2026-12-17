@@ -129,9 +129,12 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
         gekozen={filter}
         onKies={setFilter}
         filterLabel="Status"
-        extra={<Button size="sm" variant="ghost" className="w-full sm:w-auto" onClick={() => setGebruiken(true)}>
-          Generiek begrip gebruiken
-        </Button>}
+        extra={(lijst?.generiek_te_gebruiken ?? 0) > 0 ? (
+          // Alleen als er een generiek begrip is om te gebruiken (vraag gebruiker 17 dec 2026).
+          <Button size="sm" variant="ghost" className="w-full sm:w-auto" onClick={() => setGebruiken(true)}>
+            Generiek begrip gebruiken
+          </Button>
+        ) : undefined}
         zoekterm={zoek}
         onZoek={setZoek}
         zoekLabel="Begrippen doorzoeken"

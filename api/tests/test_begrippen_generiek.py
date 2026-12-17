@@ -54,6 +54,18 @@ async def test_generiek_maken_houdt_identiteit_en_passages_en_dit_werkgebied_geb
     assert [(x["id"], x["kader"]) for x in lijst] == [(g["id"], "generiek")]
 
 
+async def test_de_lijst_zegt_hoeveel_generieke_begrippen_er_te_gebruiken_zijn(client):
+    """Bij nul toont de werkplek *Generiek begrip gebruiken* niet (vraag gebruiker 17 dec 2026)."""
+    _, wg, g = await generiek(client)
+    # Het eigen werkgebied gebruikt het al: niets meer aan te bieden.
+    assert (await client.get(f"/v1/werkgebieden/{wg['id']}/begrippen")).json()["generiek_te_gebruiken"] == 0
+    ander = (await _bron(client, await _nieuw(client, "Ander"), bron_iri=ART))["werkgebied"]
+    assert (await client.get(f"/v1/werkgebieden/{ander['id']}/begrippen")).json()["generiek_te_gebruiken"] == 1
+    r = await client.post(f"/v1/werkgebieden/{ander['id']}/begrippen/gebruik", json={"begrip_id": g["id"]})
+    assert r.status_code == 200, r.text
+    assert (await client.get(f"/v1/werkgebieden/{ander['id']}/begrippen")).json()["generiek_te_gebruiken"] == 0
+
+
 async def test_alleen_een_geaccordeerd_begrip_wordt_generiek(client):
     ids = await _annoteer()
     wg = await _werkgebied(client)

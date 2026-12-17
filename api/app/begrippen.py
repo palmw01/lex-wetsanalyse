@@ -58,7 +58,9 @@ async def get_lijst(werkgebied_id: str, vorm: LijstVorm = "volledig", term: str 
                 "begrippen": [_kort_in_lijst(b) for b in begrippen]}
     return {"kader_iri": store.kader_iri(werkgebied_id), "begrippen": begrippen,
             # Welk begrip elk element primair aanduidt: de inventaris toont het bij het element.
-            "primair": await store.primaire_duidingen(werkgebied_id)}
+            "primair": await store.primaire_duidingen(werkgebied_id),
+            # Of *Generiek begrip gebruiken* iets aan te bieden heeft.
+            "generiek_te_gebruiken": await store.generiek_te_gebruiken(werkgebied_id)}
 
 
 #: `?vorm=stand` (B-1): een wijziging geeft alleen de stand en de inhoud terug (`begrip_store.begripstand`). De standaard

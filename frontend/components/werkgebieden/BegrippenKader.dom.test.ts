@@ -173,12 +173,17 @@ describe("de tab Begrippen", () => {
     await waitFor(() => expect(document.querySelector('[data-begrip-kaart="termijn"]')).toBeTruthy());
   });
 
-  it("opent Generiek begrip gebruiken, en zegt het als er nog niets is", async () => {
-    api.lijstBegrippen.mockResolvedValue({ begrippen: [] });
+  it("toont Generiek begrip gebruiken alleen als er een generiek begrip te gebruiken is", async () => {
+    api.lijstBegrippen.mockResolvedValue({ begrippen: [], generiek_te_gebruiken: 0 });
     api.haalGroepen.mockResolvedValue({ run: null, groepen: [], passages: {} });
     api.haalHerbeoordelingen.mockRejectedValue(new Error("traag"));
-    render(h(BegrippenKader, { id: "wg1" }));
+    const r = render(h(BegrippenKader, { id: "wg1" }));
     expect(await screen.findByText(/Nog geen begrippen\. Maak er een op de tab Markeringen/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Generiek begrip gebruiken" })).toBeNull();
+    r.unmount();
+    api.lijstBegrippen.mockResolvedValue({ begrippen: [], generiek_te_gebruiken: 2 });
+    render(h(BegrippenKader, { id: "wg1" }));
+    expect(await screen.findByRole("button", { name: "Generiek begrip gebruiken" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Generiek begrip gebruiken" }));
     fireEvent.click(screen.getByText("Sluit"));
     expect(document.querySelector("[data-generiek-venster]")).toBeNull();

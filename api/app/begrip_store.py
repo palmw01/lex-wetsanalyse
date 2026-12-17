@@ -182,12 +182,25 @@ async def _herbeoordelen_buiten_passages(conn, werkgebied_id: str, begrip_id: st
 
 
 def _met_herbeoordelen(begrip: dict, redenen: list[str]) -> dict:
-    """Voegt de redenen toe aan de aandachtspunten van een geaccordeerd begrip en rekent de stand opnieuw."""
+    """Voegt de redenen toe aan de aandachtspunten van een geaccordeerd begrip en rekent de stand opnieuw, met
+    `stand_van`: alleen de poort, de passages en deze redenen, nooit een signaal van eenduidigheid dat al tussen de
+    aandachtspunten staat (dat is geen reden om te herbeoordelen)."""
     if not redenen or begrip["status"] != "geaccordeerd":
         return begrip
     begrip["aandachtspunten"] = [*begrip["aandachtspunten"], *redenen]
-    begrip["stand"] = weergavestatus.begrip_kaart(begrip)
+    begrip["stand"] = stand_van(begrip["status"], gevalideerd=bool(begrip.get("validatie")), p=begrip["accorderen"],
+                                koppelingen=begrip["koppelingen"], herbeoordelen=redenen)
     return begrip
+
+
+def stand_van(status: str, *, gevalideerd: bool, p: dict, koppelingen: list[dict], herbeoordelen: Iterable[str] = ()) -> dict:
+    """De weergavestatus van een begrip: één berekening voor de kaart (`_begrip`, `_met_herbeoordelen`) en het overzicht
+    (`begrippen_overzicht`), zodat `GET /v1/begrippen` (filter `stand`, `per_stand`) zegt wat de kaart zegt. `p` is de
+    poort, `koppelingen` met actualiteit, `herbeoordelen` wat naast de passages veranderde
+    (`_herbeoordelen_buiten_passages`). Een open contextkoppeling houdt niets tegen en telt dus niet."""
+    return weergavestatus.van_begrip(
+        status, gevalideerd=gevalideerd and status == "geaccordeerd", poortredenen=p["redenen"],
+        herbeoordelen=[*_aandacht_poort(status, p, koppelingen), *herbeoordelen] if status == "geaccordeerd" else ())
 
 
 
@@ -230,14 +243,18 @@ async def _huidige_elementen(conn, ids: set[str]) -> dict[str, dict]:
     return {v["id"]: annotaties.compact_element(v) for v in rows}
 
 
-async def _koppelingen_van(conn, werkgebied_id: str | None, begrip_id: str | None = None) -> list[dict]:
-    """De koppelingen van een werkgebied; met `None` die van alle werkgebieden (een generiek begrip)."""
+async def _koppelingen_van(conn, werkgebied_id: str | None, begrip_id: str | None = None,
+                           begrip_ids: Iterable[str] | None = None) -> list[dict]:
+    """De koppelingen van een werkgebied; met `None` die van alle werkgebieden (een generiek begrip). Met `begrip_ids`
+    alleen die van deze begrippen, in één lezing (het overzicht)."""
     k = db.begrip_koppelingen
     q = select(k).where(k.c.verwijderd.is_(None))
     if werkgebied_id is not None:
         q = q.where(k.c.werkgebied_id == werkgebied_id)
     if begrip_id:
         q = q.where(k.c.begrip_id == begrip_id)
+    if begrip_ids is not None:
+        q = q.where(k.c.begrip_id.in_(sorted(set(begrip_ids))))
     rows = [_koppeling(r) for r in (await conn.execute(q.order_by(k.c.toegevoegd, k.c.id))).all()]
     # Wat een koppeling verving (herkoppelen, fase F1): de oude bewijsstand blijft zo bij de nieuwe te lezen.
     vervangen = {r.vervangen_door: r for r in (await conn.execute(select(k).where(
@@ -474,7 +491,7 @@ def _begrip(row, koppelingen: list[dict], opvolging: dict | None = None) -> dict
             # Opvolging (fase F2): door welk begrip dit vervangen is, en welke dit vervangt.
             "vervangen_door": o.get("vervangen_door"), "vervangt": o.get("vervangt", [])}
     # De weergavestatus (plan-statussen): één status op het scherm, met de reden als er iets te doen is.
-    return {**uit, "stand": weergavestatus.begrip_kaart(uit)}
+    return {**uit, "stand": stand_van(row.status, gevalideerd=bool(uit["validatie"]), p=p, koppelingen=koppelingen)}
 
 
 #: Wat een besluit over een koppeling kan veranderen. De kaart en het bewijs blijven staan.

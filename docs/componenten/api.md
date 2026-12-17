@@ -1077,7 +1077,11 @@ werkgebieden. Een verwijderd begrip of werkgebied is gewist en bestaat hier dus 
   elke begripkaart en elke regel draagt `stand: {status, reden}` uit `app/weergavestatus.py` (*te_doen · geaccordeerd ·
   gevalideerd · afgewezen · vervangen*; een concept is te doen, herbeoordelen ook, gevalideerd is de hoogste trede).
   `stand=<status>` filtert erop, en `per_stand` telt met dezelfde filters zonder het status- en standfilter: elk object
-  telt één keer, dus de tellers samen zijn alles. `per_status` blijft de opgeslagen status, voor Lex. Dezelfde module geeft
+  telt één keer, dus de tellers samen zijn alles. `per_status` blijft de opgeslagen status, voor Lex. Een begrip krijgt
+  zijn stand op de kaart, in de lijst van het werkgebied en in het overzicht uit één berekening, `begrip_store.stand_van`
+  (de poort, de dragende passages en wat daarnaast veranderde: relaties en een gebruikt generiek begrip); een signaal van
+  eenduidigheid is nooit een reden om te herbeoordelen. Het overzicht leest de koppelingen daarvoor één keer voor alle
+  begrippen en het herbeoordelen buiten de passages één keer per werkgebied (review dec 2026, AW2/AW8). Dezelfde module geeft
   een juridisch scenario (`van_scenario`: gevalideerd na een afgeronde naspeling op deze inhoud waarin elke stap klopte),
   een open punt (`van_open_punt`: *te doen* of *besloten*) en de bronselectie van een deelvraag (`van_bronselectie`:
   beoordeeld is *geaccordeerd*) hun `stand`; de samenvatting van de scenario's telt `per_stand`. Het contract is

@@ -1191,7 +1191,11 @@ uit, alleen acceptatie; dezelfde parameter `documenten` in `main.bicep` als de a
   (`contenttoets.contenttoets_zonder`, `Agent.toolschemas(zonder=)`); dan staat `KENNISBANK_TOETS` in de context van de beurt.
   Zonder stukken is het verzoek byte-gelijk. De poort heeft dan `alleen_kennisbank` (`tool_execution.document_port`):
   geen bijlagen, alleen de kennisbank. Het sjabloon citeert alleen een gelezen pagina uit de kennisbank
-  (`sjablonen/contenttoets.kennisbank_paginas`), en een oordeel dat alleen daarop rust krijgt `grond: "beleid"`. Wijst
+  (`sjablonen/contenttoets.kennisbank_paginas`), en een oordeel dat alleen daarop rust krijgt `grond: "beleid"`. Rust een
+  oordeel op een stuk dat niet (zeker) geldt (`niet_meer_geldig`, `ingetrokken`, `op_peildatum` `nee`/`onbekend`, zoals
+  `document_tools.kennis` ze zet), dan zet de code die reden als twijfel bij het oordeel (`twijfel_geldigheid`; review
+  dec 2026, GT6). `passage_in` zoekt de ankers met `afbreekpatroon`, zoals `documenten._zoek_passage`, en toont de passage
+  zonder U+FFFE en U+00AD (GT7). Wijst
   het rapport een pagina aan die `zoek_in_document` in deze beurt vond maar die niet gelezen is, dan leest de code haar
   vóór het vullen (`contenttoets.vooraf`, `Sjabloon.vooraf`, hoogstens `MAX_VOORAF_LEZEN` stukken); meting T5 op
   acceptatie, 4 dec 2026: anders viel het oordeel stil terug op *niet in de bron*. De vindplaats van een citaat uit de

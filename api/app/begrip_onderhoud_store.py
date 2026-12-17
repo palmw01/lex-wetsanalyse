@@ -501,6 +501,8 @@ async def dekking(werkgebied: dict, resolve: Resolver) -> dict:
         elementen.append({"element_id": e["id"], "tekst": e.get("tekst", ""), "klasse": klasse,
                           "rol": e["rol"], "stand": stand, "verwacht": verwacht, "begrip_af": begrip_af,
                           "kan_waarde": kan_waarde(klasse),
+                          # Wat een afleidingsregel afleidt (`Element.afleidt`): de tab Markeringen groepeert erop.
+                          "afleidt": e.get("afleidt", ""),
                           # Akkoord of aangepast door een jurist: alleen daarop maak je in de werkplek een begrip.
                           "beoordeeld": e.get("lifecycle") in BEOORDEELD,
                           "zonder_samenhang": diagram.is_los(klasse, e["id"], verbonden),

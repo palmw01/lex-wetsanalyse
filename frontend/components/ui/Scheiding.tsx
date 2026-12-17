@@ -36,13 +36,21 @@ export function Scheiding({ label, waarde, min, max, onSleep, onLos, onToets, on
     const doel = e.currentTarget;
     doel.setPointerCapture(e.pointerId);
     setSleept(true);
-    const beweeg = (ev: PointerEvent) => onSleep(plek(ev));
+    // Pas slepen als de wijzer echt beweegt: een klik (of de eerste klik van een dubbelklik) verschuift de lijn niet, anders
+    // valt de tweede klik ernaast en zet de dubbelklik de standaard niet terug.
+    const start = verticaal ? e.clientX : e.clientY;
+    let bewogen = false;
+    const beweeg = (ev: PointerEvent) => {
+      if (!bewogen && Math.abs(plek(ev) - start) < 3) return;
+      bewogen = true;
+      onSleep(plek(ev));
+    };
     const los = (ev: PointerEvent) => {
       doel.removeEventListener("pointermove", beweeg);
       doel.removeEventListener("pointerup", los);
       doel.removeEventListener("pointercancel", los);
       setSleept(false);
-      onLos(plek(ev));
+      if (bewogen) onLos(plek(ev));
     };
     doel.addEventListener("pointermove", beweeg);
     doel.addEventListener("pointerup", los);

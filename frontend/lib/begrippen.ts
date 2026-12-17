@@ -317,16 +317,20 @@ export function interpretatiebronUit(r: { soort: string; vindplaats: string; dui
   return ib;
 }
 
-/** Waarmee een begrip gevalideerd is: "naspeling van scenario S01 (Ouder vraagt aan)" of "review (uitvoering)". */
+/** Waarmee een begrip gevalideerd is, alleen bij een validatie van vóór 17 dec 2026: "naspeling van scenario S01
+ *  (Ouder vraagt aan)" of "review (uitvoering)". Daarna is er geen keuze meer. */
 function validatieZin(v: BegripValidatie): string {
   const w = v.waarmee;
+  if (!w) return "";
   if (w.soort === "naspeling") return `naspeling van scenario ${w.sid ?? ""}${w.scenario ? ` (${w.scenario})` : ""}`.trim();
   return `review (${w.discipline})`;
 }
 
-/** De stempel in één zin: "Gevalideerd door jurist op 8 dec 2026, met een naspeling van scenario S01." */
+/** De stempel in één zin: "Gevalideerd door jurist op 8 dec 2026." (een oude validatie: "…, met een naspeling van
+ *  scenario S01."). De toelichting staat apart. */
 export function gevalideerdZin(v: BegripValidatie): string {
-  return `Gevalideerd door ${v.door} op ${datumKort(v.wanneer)}, met een ${validatieZin(v)}.`;
+  const met = validatieZin(v);
+  return `Gevalideerd door ${v.door} op ${datumKort(v.wanneer)}${met ? `, met een ${met}` : ""}.`;
 }
 
 /** Waarmee het begrip gevalideerd kán worden (K2: een voorstel, de analist valideert zelf). */

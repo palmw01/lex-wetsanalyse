@@ -10,9 +10,9 @@
  *  - naast het gesprek staat hetzelfde blok;
  *  - de regelkaart toont de voorbeelden als tabel en het signaal van een waarde buiten het bereik;
  *  - het kader zet een regelbegrip ingeklapt onder Regelbegrippen, niet tussen de begrippen;
- *  - valideren na naspelen (G6): een geaccordeerd begrip zegt "kan gevalideerd worden" met het scenario, *Valideren* kiest
- *    de naspeling voor en stuurt haar mee; daarna het label *Gevalideerd* (eigen toon) en de stempel, en het kader filtert
- *    op *Gevalideerd* (axe op de beoordeling).
+ *  - valideren (G6): een geaccordeerd begrip zegt "kan gevalideerd worden" met het scenario; *Valideren* vraagt alleen een
+ *    optionele toelichting (de api zet wie valideert, besluit gebruiker 17 dec 2026); daarna het label *Gevalideerd* (eigen
+ *    toon), de stempel met de toelichting, *Heropenen* ernaast, en het kader filtert op *Gevalideerd* (axe op de beoordeling).
  */
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -142,8 +142,7 @@ await page.route("**/api/**", async (route) => {
     const body = req.postDataJSON(), b = begrippen[vm[1]];
     validaties.push(body);
     b.revisie += 1;
-    b.validatie = { door: "j", wanneer: nu, revisie: b.revisie,
-      waarmee: { ...body.waarmee, sid: "S01", scenario: "Aanslag in april", afgerond: nu } };
+    b.validatie = { door: "j", wanneer: nu, revisie: b.revisie, toelichting: body.toelichting };
     return route.fulfill({ json: b });
   }
   if (p === "/api/werkgebieden/wg1/regels/r1" && m === "GET") return route.fulfill({ json: regel });
@@ -263,17 +262,19 @@ try {
     await uitklap.scrollIntoViewIfNeeded();
   });
 
-  // --- Valideren na naspelen (G6) ---
+  // --- Valideren (G6) ---
   await page.goto(`${base}/werkgebieden/wg1/begrippen/b5`);
   const beoordeling = page.locator('[data-blok="beoordeling"]');
   await beoordeling.locator("[data-kan-valideren]").getByText("nagespeeld in scenario S01 (Aanslag in april)", { exact: false }).waitFor();
   await beoordeling.getByRole("button", { name: "Valideren" }).click();
-  assert.equal(await beoordeling.getByLabel("Een naspeling waarin elke stap klopte").isChecked(), true, "de naspeling is voorgekozen");
+  assert.equal(await beoordeling.getByText("Waarmee valideer je?").count(), 0, "geen keuze meer");
+  await beoordeling.getByLabel(/Toelichting/).fill("Nagelezen met de uitvoering.");
   await toetsToegankelijkheid(page, "begrip – valideren", { binnen: '[data-blok="beoordeling"]' });
   await beeld("valideren-desktop", beoordeling);
   await beoordeling.getByRole("group", { name: "Valideren" }).getByRole("button", { name: "Valideren" }).click();
-  await beoordeling.locator("[data-validatie]").getByText("met een naspeling van scenario S01 (Aanslag in april)", { exact: false }).waitFor();
-  assert.deepEqual(validaties.at(-1), { verwachte_revisie: 3, waarmee: { soort: "naspeling", naspeling_id: "n1" } });
+  await beoordeling.locator("[data-validatie-toelichting]").getByText("Nagelezen met de uitvoering.").waitFor();
+  assert.deepEqual(validaties.at(-1), { verwachte_revisie: 3, toelichting: "Nagelezen met de uitvoering." });
+  await beoordeling.getByRole("button", { name: "Heropenen" }).waitFor();
   await beoordeling.locator('[data-stand="gevalideerd"]').waitFor();
   await toetsToegankelijkheid(page, "begrip – gevalideerd", { binnen: '[data-blok="beoordeling"]' });
   await beeld("gevalideerd-desktop", beoordeling);

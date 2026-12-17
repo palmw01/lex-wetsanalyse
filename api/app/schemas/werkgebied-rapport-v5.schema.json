@@ -3009,6 +3009,11 @@
           "default": "",
           "title": "Waarmee",
           "type": "string"
+        },
+        "toelichting": {
+          "default": "",
+          "title": "Toelichting",
+          "type": "string"
         }
       },
       "title": "Validatie",

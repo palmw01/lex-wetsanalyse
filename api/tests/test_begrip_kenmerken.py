@@ -60,12 +60,13 @@ def test_een_ongeldige_interpretatiebron(bron):
         Interpretatiebron(**bron)
 
 
-def test_validatie_vraagt_een_naspeling_of_een_review():
-    assert Validatie(verwachte_revisie=1, waarmee={"soort": "naspeling", "naspeling_id": "n1"})
-    assert Validatie(verwachte_revisie=1, waarmee={"soort": "review", "discipline": "juridisch", "toelichting": "Gelezen."})
-    for fout in ({"soort": "review", "discipline": "juridisch", "toelichting": " "}, {"soort": "anders"}):
-        with pytest.raises(ValidationError):
-            Validatie(verwachte_revisie=1, waarmee=fout)
+def test_validatie_heeft_alleen_een_optionele_toelichting():
+    assert Validatie(verwachte_revisie=1).toelichting == ""
+    assert Validatie(verwachte_revisie=1, toelichting="  Gelezen. ").toelichting == "Gelezen."
+    with pytest.raises(ValidationError):
+        Validatie(verwachte_revisie=1, toelichting="x" * 2001)
+    with pytest.raises(ValidationError):  # de oude vorm met een keuze bestaat niet meer
+        Validatie(verwachte_revisie=1, waarmee={"soort": "review", "discipline": "juridisch", "toelichting": "Gelezen."})
     assert BegripInhoud(naam="x").kenmerk_van == ""
 
 
@@ -162,55 +163,40 @@ async def test_valideren_alleen_na_accorderen(client):
     ids = await _annoteer()
     wg = (await _bron(client, await _nieuw(client), bron_iri=ART))["werkgebied"]
     b = await _begrip(client, wg, "uitstel", ids["ar"])
-    r = await client.post(_b(wg, b, "valideren"), json={"verwachte_revisie": b["revisie"], "waarmee": {
-        "soort": "review", "discipline": "juridisch", "toelichting": "Gelezen."}})
+    r = await client.post(_b(wg, b, "valideren"), json={"verwachte_revisie": b["revisie"]})
     assert r.status_code == 409 and r.json()["detail"]["fout"] == "niet_geaccordeerd"
 
 
-async def test_valideren_met_een_naspeling_alleen_met_een_geldige(client):
+async def test_valideren_zet_de_gebruiker_en_een_optionele_toelichting(client):
     wg, _ids, s, n, b = await _nagespeeld(client)
     st = s["inhoud"]["stappen"][0]["id"]
-    url = _b(wg, b, "valideren")
-    met = lambda nid: {"verwachte_revisie": b["revisie"], "waarmee": {"soort": "naspeling", "naspeling_id": nid}}  # noqa: E731
-    r = await client.post(url, json=met("bestaat-niet"))
-    assert r.status_code == 422 and r.json()["detail"]["fout"] == "naspeling_onbekend"
-    r = await client.post(url, json=met(n["id"]))
-    assert r.status_code == 422 and r.json()["detail"]["fout"] == "naspeling_niet_afgerond"
     assert b["validatie_mogelijk"] == []
     await client.post(_url(wg, s["id"], "naspelingen", n["id"], "oordelen"), json={"stap_id": st, "oordeel": "klopt"})
     b = (await client.get(_b(wg, b))).json()
+    # De naspeling blijft een signaal op de kaart; valideren vraagt er niet om.
     assert [(x["naspeling_id"], x["sid"]) for x in b["validatie_mogelijk"]] == [(n["id"], "S01")]
 
-    r = await client.post(url, json={**met(n["id"]), "verwachte_revisie": b["revisie"]})
+    r = await client.post(_b(wg, b, "valideren"), json={"verwachte_revisie": b["revisie"]})
     assert r.status_code == 200, r.text
     v = r.json()
-    assert v["status"] == "geaccordeerd" and v["revisie"] == b["revisie"] + 1
-    assert v["validatie"]["waarmee"]["soort"] == "naspeling" and v["validatie"]["waarmee"]["sid"] == "S01"
-    assert v["accorderen"]
+    assert v["status"] == "geaccordeerd" and v["revisie"] == b["revisie"] + 1 and v["accorderen"]
+    assert v["validatie"]["door"] and v["validatie"]["toelichting"] == "" and "waarmee" not in v["validatie"]
     lijst = f"/v1/werkgebieden/{wg['id']}/begrippen"
-    rij = next(x for x in (await client.get(lijst)).json()["begrippen"] if x["id"] == b["id"])
-    assert rij["validatie"]["waarmee"]["sid"] == "S01"
     kort = next(x for x in (await client.get(lijst, params={"vorm": "kort"})).json()["begrippen"] if x["id"] == b["id"])
     assert kort["gevalideerd"] is True
     over = (await client.get("/v1/begrippen", params={"q": "uitstel"})).json()
     assert next(x for x in over["resultaten"] if x["id"] == b["id"])["gevalideerd"] is True
 
-
-async def test_een_naspeling_waarin_niet_alles_klopte_valideert_niet(client):
-    wg, _ids, s, n, b = await _nagespeeld(client)
-    st = s["inhoud"]["stappen"][0]["id"]
-    await client.post(_url(wg, s["id"], "naspelingen", n["id"], "oordelen"),
-                      json={"stap_id": st, "oordeel": "klopt_niet", "reden": "Anders."})
-    b = (await client.get(_b(wg, b))).json()
-    r = await client.post(_b(wg, b, "valideren"), json={"verwachte_revisie": b["revisie"], "waarmee": {
-        "soort": "naspeling", "naspeling_id": n["id"]}})
-    assert r.status_code == 422 and r.json()["detail"]["fout"] == "naspeling_klopt_niet"
+    # Een gevalideerd begrip kan altijd heropend worden: het wordt een concept, de stempel is weg.
+    h = await client.post(_b(wg, b, "heropenen"), json={"verwachte_revisie": v["revisie"]})
+    assert h.status_code == 200, h.text
+    assert h.json()["status"] == "concept" and h.json()["validatie"] is None
 
 
 async def test_een_revisie_wist_de_validatie_en_de_projectie_draagt_haar(client):
     wg, _ids, _s, _n, b = await _nagespeeld(client)
-    r = await client.post(_b(wg, b, "valideren"), json={"verwachte_revisie": b["revisie"], "waarmee": {
-        "soort": "review", "discipline": "gegevensspecialist", "toelichting": "Sluit aan op het gegevensmodel."}})
+    r = await client.post(_b(wg, b, "valideren"), json={"verwachte_revisie": b["revisie"],
+                                                         "toelichting": "Sluit aan op het gegevensmodel."})
     assert r.status_code == 200, r.text
     b = r.json()
 
@@ -220,18 +206,17 @@ async def test_een_revisie_wist_de_validatie_en_de_projectie_draagt_haar(client)
     g = projectie.bouw_graaf(inv)
     c = projectie.begrip_iri(b["id"])
     assert (c, WA.status, Literal("geaccordeerd")) in g
-    assert (c, WA.gevalideerdMet, Literal("review")) in g and (c, WA.gevalideerdOp, None) in g
-    assert (c, WA.gevalideerdDoorDiscipline, Literal("gegevensspecialist")) in g
+    assert (c, WA.gevalideerdOp, None) in g and (c, WA.gevalideerdMet, None) not in g
 
     # De export: JSON draagt de validatie, de CSV de kolommen achteraan.
     data = (await client.get(f"/v1/werkgebieden/{wg['id']}/begrippen/export", params={"formaat": "json"})).json()
-    assert next(x for x in data["begrippen"] if x["id"] == b["id"])["validatie"]["waarmee"]["soort"] == "review"
+    assert next(x for x in data["begrippen"] if x["id"] == b["id"])["validatie"]["toelichting"] == "Sluit aan op het gegevensmodel."
     tekst = (await client.get(f"/v1/werkgebieden/{wg['id']}/begrippen/export", params={"formaat": "csv"})).content
     rijen = list(csv.DictReader(io.StringIO(tekst.decode("utf-8-sig"))))
     kop = list(rijen[0])
     assert kop[-4:] == ["kenmerk_van", "interpretatiebronnen", "gevalideerd_op", "gevalideerd_met"]
     assert kop[kop.index("motivatie") + 1] == "definitie_door"
-    assert next(x for x in rijen if x["begrip"] == "uitstel")["gevalideerd_met"] == "review (gegevensspecialist)"
+    assert next(x for x in rijen if x["begrip"] == "uitstel")["gevalideerd_met"] == ""
 
     # Elke volgende revisie wist de stempel.
     r = await _zet(client, wg, b, uitleg="Een nieuwe uitleg.", definitie=b["inhoud"]["definitie"],

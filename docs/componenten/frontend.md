@@ -1220,8 +1220,10 @@ bestaat los van de gesprekken.
     (`kenmerk_van_voorstellen`) staat als `Voorstel` met alleen *Overnemen* of *Afwijzen* (afwijzen zet
     `kenmerk_van_afgewezen`; niets wordt stil gevuld). Een eigen blok *Interpretatiebronnen* (soort, vindplaats, duiding;
     instantie en onherroepelijk alleen bij jurisprudentie). **Gevalideerd is een stempel, geen status** (K1): `ValiderenBlok`
-    in de beoordeling van een geaccordeerd begrip, met de hand (K2) na een naspeling (voorgekozen als
-    `validatie_mogelijk` er een noemt: "Kan gevalideerd worden: nagespeeld in scenario S01 …") of een review;
+    in de beoordeling van een geaccordeerd begrip, met de hand (K2): alleen een optionele toelichting, en "Je valideert als
+    …" uit de sessie (de api zet `door`; geen keuze tussen naspeling en review meer, besluit gebruiker 17 dec 2026).
+    Noemt `validatie_mogelijk` een naspeling, dan staat "Kan gevalideerd worden: nagespeeld in scenario S01 …" erboven;
+    *Heropenen* blijft ook na het valideren;
     *Valideren* en *Heropenen* staan naast elkaar als twee gelijke helften (`KnopHelften` uit `components/ui/Pagina`, de rij
     van `KaartActies`; vraag gebruiker 17 dec 2026);
     `GevalideerdLabel` heeft de eigen toon `gevalideerd` van `StatusLabel`; het kader filtert op *Gevalideerd*

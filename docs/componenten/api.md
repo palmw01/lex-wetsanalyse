@@ -566,13 +566,16 @@ spoor D (*Werkgebied als node*).
     (ECLI bij jurisprudentie, Kamerstuk bij wetsgeschiedenis, `doc:` alleen in de vaste vorm), een korte duiding
     (`MAX_DUIDING`), en bij jurisprudentie instantie en onherroepelijk (ja, nee, onbekend).
   - **Gevalideerd is een stempel, geen status** (K1): `POST …/begrippen/{b}/valideren` (en `/v1/begrippen/{b}/valideren`
-    voor een generiek begrip) met `waarmee` een naspeling (afgerond, alles klopte, `begrippen` noemt het begrip; 422
-    `naspeling_*`) of een review (discipline en toelichting). Alleen op een geaccordeerd begrip (409
+    voor een generiek begrip) met alleen een optionele `toelichting`; wie valideert is de ingelogde gebruiker (`door`,
+    uit `X-User-Id`). De keuze tussen naspeling en review is weg (besluit gebruiker 17 dec 2026); een validatie van
+    daarvoor draagt nog `waarmee`, en de export en de projectie lezen beide vormen. Alleen op een geaccordeerd begrip (409
     `niet_geaccordeerd`), alleen met de hand (K2; niet in `agent_toegang.TOEGESTAAN`). Een eigen revisie die de
-    accordering houdt; **elke volgende revisie wist de stempel** (`_gewijzigd_in` zet `validatie` op None). De kaart noemt
-    `validatie_mogelijk` (de naspelingen die het kunnen); `vorm=kort` en het overzicht dragen `gevalideerd`.
+    accordering houdt; **elke volgende revisie wist de stempel** (`_gewijzigd_in` zet `validatie` op None), ook
+    *Heropenen*, dat een gevalideerd begrip altijd mag. De kaart noemt `validatie_mogelijk` (de naspelingen die het
+    kunnen, als signaal); `vorm=kort` en het overzicht dragen `gevalideerd`.
   - De projectie: `skos:related` + `wa:isKenmerkVan`, `wa:waardesoort`, een `wa:Interpretatiebron` per bron (een ECLI of
-    Kamerstuk ook als `dct:source`), en `wa:gevalideerdOp`/`wa:gevalideerdMet` naast `wa:status geaccordeerd`. De CSV
+    Kamerstuk ook als `dct:source`), en `wa:gevalideerdOp` (en bij een oude validatie `wa:gevalideerdMet`) naast
+    `wa:status geaccordeerd`. Het rapport noemt de toelichting onder de stempel. De CSV
     krijgt achteraan `kenmerk_van`, `interpretatiebronnen` (één cel, met `; `), `gevalideerd_op` en `gevalideerd_met`.
 - **Geen begrip zonder annotatie** (harde regel, besluit gebruiker 19 nov 2026). Een begrip rust altijd op minstens één
   koppeling met een annotatie-element. `maak` weigert een nieuw begrip zonder `element_ids` (422 `geen_passage`, met

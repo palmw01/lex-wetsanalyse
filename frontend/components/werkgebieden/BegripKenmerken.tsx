@@ -6,6 +6,7 @@
 // (met het voorstel uit een markeringrelatie, alleen overnemen of afwijzen), de interpretatiebronnen naast de wettekst en
 // de stempel *gevalideerd* (`ValiderenBlok`, in de beoordeling).
 
+import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { BewerkKnop, BewerkVoet, useBewerken } from "@/components/ui/Bewerkbaar";
@@ -24,7 +25,7 @@ import {
 import { JAS_KLASSEN } from "@/lib/jas";
 import type { BegripStand } from "@/lib/useBegrip";
 import {
-  INTERPRETATIE_SOORTEN, WAARDE_SOORTEN, type Begrip, type BegripInhoud, type Interpretatiebron, type ValidatieWaarmee,
+  INTERPRETATIE_SOORTEN, WAARDE_SOORTEN, type Begrip, type BegripInhoud, type Interpretatiebron,
 } from "@/lib/types";
 
 export function KenmerkenBlok({ stand, begrip, weergave, bewerkbaar, onOnbewaard, vanLex, vanLexWaarde }: {
@@ -300,82 +301,50 @@ function InterpretatieFormulier({ b }: { b: ReturnType<typeof useBewerken<BronRe
 
 // --- Valideren (G6, K1/K2) ----------------------------------------------------------------------------------------------
 
-/** De stempel *gevalideerd* op een geaccordeerd begrip: tonen wat er is, of met de hand valideren na een naspeling (als
- *  die er is, voorgekozen) of een review. Een volgende revisie wist de stempel (api). */
+/** De stempel *gevalideerd* op een geaccordeerd begrip: tonen wat er is, of met de hand valideren. Wie valideert is de
+ *  ingelogde gebruiker (de api zet hem; hier alleen getoond), de toelichting is optioneel; geen keuze tussen naspeling
+ *  en review (besluit gebruiker 17 dec 2026). Een naspeling die het kan, staat er als signaal boven. Een volgende revisie
+ *  wist de stempel (api); *Heropenen* blijft altijd mogelijk. */
 /** `naast`: de knop die naast *Valideren* staat (*Heropenen*), als twee gelijke helften (`KnopHelften`). */
 export function ValiderenBlok({ stand, begrip, naast }: { stand: BegripStand; begrip: Begrip; naast?: ReactNode }) {
   const mogelijk = begrip.validatie_mogelijk ?? [];
+  const { data: sessie } = useSession();
   const [open, setOpen] = useState(false);
-  const [soort, setSoort] = useState<"naspeling" | "review">(mogelijk.length ? "naspeling" : "review");
-  const [naspeling, setNaspeling] = useState(mogelijk[0]?.naspeling_id ?? "");
-  const [discipline, setDiscipline] = useState("");
   const [toelichting, setToelichting] = useState("");
   const [bezig, setBezig] = useState(false);
   if (begrip.status !== "geaccordeerd") return null;
   if (begrip.validatie) {
-    return <><p className="text-ink" data-validatie>{gevalideerdZin(begrip.validatie)}</p>{naast && <KnopHelften>{naast}</KnopHelften>}</>;
+    return (<>
+      <p className="text-ink" data-validatie>{gevalideerdZin(begrip.validatie)}</p>
+      {begrip.validatie.toelichting && <p className="text-sm text-ink" data-validatie-toelichting>{begrip.validatie.toelichting}</p>}
+      {naast && <KnopHelften>{naast}</KnopHelften>}
+    </>);
   }
 
-  function begin() {
-    setSoort(mogelijk.length ? "naspeling" : "review");
-    setNaspeling(mogelijk[0]?.naspeling_id ?? "");
-    setOpen(true);
-  }
-  const waarmee: ValidatieWaarmee | null = soort === "naspeling"
-    ? (naspeling ? { soort, naspeling_id: naspeling } : null)
-    : (discipline.trim() && toelichting.trim() ? { soort, discipline: discipline.trim(), toelichting: toelichting.trim() } : null);
   async function valideer() {
-    if (!waarmee) return;
     setBezig(true);
-    const gelukt = await stand.muteer((r) => stand.api.valideer(r, waarmee), { gelukt: "Gevalideerd." });
+    const gelukt = await stand.muteer((r) => stand.api.valideer(r, toelichting.trim()), { gelukt: "Gevalideerd." });
     setBezig(false);
     if (gelukt !== false) setOpen(false);
   }
+  const wie = sessie?.user?.userid;
 
   return (
     <div className="space-y-2" data-valideren>
       {mogelijk[0] && <p className="text-xs text-ink" data-kan-valideren>{kanValiderenZin(mogelijk[0])}</p>}
       {!open ? (
         <KnopHelften>
-          <Button size="sm" variant="secondary" onClick={begin}>Valideren</Button>
+          <Button size="sm" variant="secondary" onClick={() => { setToelichting(""); setOpen(true); }}>Valideren</Button>
           {naast}
         </KnopHelften>
       ) : (<>
         <div role="group" aria-label="Valideren" className="space-y-3 rounded-kaart border border-line p-3">
-          <fieldset className="space-y-1">
-            <legend className="text-xs font-medium text-ink">Waarmee valideer je?</legend>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="radio" name={`valideren-${begrip.id}`} checked={soort === "naspeling"} disabled={!mogelijk.length}
-                onChange={() => setSoort("naspeling")} />
-              Een naspeling waarin elke stap klopte
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="radio" name={`valideren-${begrip.id}`} checked={soort === "review"} onChange={() => setSoort("review")} />
-              Een review door een andere discipline
-            </label>
-          </fieldset>
-          {soort === "naspeling" ? (
-            mogelijk.length ? (
-              <Field label="Naspeling">
-                <Select value={naspeling} onChange={(e) => setNaspeling(e.target.value)}>
-                  {mogelijk.map((m) => (
-                    <option key={m.naspeling_id} value={m.naspeling_id}>{`Scenario ${m.sid}${m.scenario ? ` (${m.scenario})` : ""}`}</option>
-                  ))}
-                </Select>
-              </Field>
-            ) : <LeegWaarde>Nog geen naspeling waarin dit begrip voorkomt en elke stap klopte.</LeegWaarde>
-          ) : (
-            <>
-              <Field label="Discipline" hint="wie keek: een uitvoerder, een gegevensspecialist" required>
-                <Input value={discipline} onChange={(e) => setDiscipline(e.target.value)} maxLength={120} />
-              </Field>
-              <Field label="Toelichting" hint="wat de review opleverde" required>
-                <AutoTextarea value={toelichting} onChange={(e) => setToelichting(e.target.value)} rows={2} maxLength={2000} />
-              </Field>
-            </>
-          )}
+          <Field label="Toelichting" hint="optioneel">
+            <AutoTextarea value={toelichting} onChange={(e) => setToelichting(e.target.value)} rows={2} maxLength={2000} />
+          </Field>
+          {wie && <p className="text-xs text-muted" data-valideert-als>Je valideert als {wie}.</p>}
           <BewerkVoet onAnnuleer={() => setOpen(false)} onOpslaan={() => void valideer()} bezig={bezig}
-            gewijzigd={!!waarmee} opslaanTekst="Valideren" />
+            gewijzigd opslaanTekst="Valideren" />
         </div>
         {naast && <KnopHelften>{naast}</KnopHelften>}
       </>)}

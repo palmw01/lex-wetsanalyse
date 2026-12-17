@@ -1308,51 +1308,20 @@ async def accordeer_in(conn, werkgebied_id: str | None, begrip_id: str, verwacht
 
 
 async def valideer(werkgebied_id: str | None, begrip_id: str, v: Validatie, actor: str) -> dict:
-    """Valideren (V3, G6; K1 en K2): een stempel op een geaccordeerd begrip, met de hand. `waarmee` is een naspeling
-    (afgerond, elke stap klopte, en ze noemt dit begrip) of een review (discipline en toelichting). Een eigen revisie en
-    auditregel; de status blijft geaccordeerd. Een volgende revisie wist de stempel."""
-    waarmee = v.waarmee.model_dump(mode="json")
-    detail: dict = {"waarmee": waarmee}
+    """Valideren (V3, G6; K1 en K2): een stempel op een geaccordeerd begrip, met de hand. Wie valideert is `actor` (de
+    ingelogde gebruiker), met een optionele toelichting. Een eigen revisie en auditregel; de status blijft geaccordeerd.
+    Een volgende revisie wist de stempel. Een validatie van vóór 17 dec 2026 draagt nog `waarmee` (naspeling of review)."""
     async with _gewijzigd(werkgebied_id, begrip_id, v.verwachte_revisie, actor, "begrip-gevalideerd",
-                          detail) as (conn, row, stand):
+                          {"toelichting": v.toelichting}) as (_, row, stand):
         if row.status != "geaccordeerd":
             raise HTTPException(409, {"fout": "niet_geaccordeerd", "melding": "Alleen een geaccordeerd begrip kun je "
                                       "valideren. Accordeer het eerst."})
-        if waarmee["soort"] == "naspeling":
-            waarmee.update(await _naspeling_voor(conn, werkgebied_id, begrip_id, waarmee["naspeling_id"]))
-        validatie = {"door": actor, "wanneer": db.utcnow().isoformat(), "waarmee": waarmee,
+        validatie = {"door": actor, "wanneer": db.utcnow().isoformat(), "toelichting": v.toelichting,
                      "revisie": row.revisie + 1}
         stand["status"] = "geaccordeerd"
         # De accordering blijft: de revisie die het valideren maakt, verandert de inhoud niet.
         stand["waarden"] = {"validatie": validatie, "geaccordeerd_revisie": row.revisie + 1}
     return await haal(werkgebied_id, begrip_id)
-
-
-async def _naspeling_voor(conn, werkgebied_id: str | None, begrip_id: str, naspeling_id: str) -> dict:
-    """De naspeling waarmee een begrip gevalideerd wordt, getoetst: afgerond, elke stap klopte (dan staat `begrippen`
-    er), en dit begrip staat erin. Geeft wat de validatie over de naspeling bewaart."""
-    n, s = db.scenario_naspelingen, db.scenarios
-    q = select(n, s.c.nr, s.c.inhoud.label("scenario_inhoud")).join(s, s.c.id == n.c.scenario_id).where(
-        n.c.id == naspeling_id)
-    if werkgebied_id is not None:
-        q = q.where(n.c.werkgebied_id == werkgebied_id)
-    x = (await conn.execute(q)).first()
-    if x is None:
-        raise HTTPException(422, {"fout": "naspeling_onbekend", "melding": "Deze naspeling bestaat niet in dit werkgebied."})
-    if x.afgerond is None:
-        raise HTTPException(422, {"fout": "naspeling_niet_afgerond",
-                                  "melding": "Deze naspeling is nog niet afgerond: niet elke stap heeft een oordeel."})
-    noemt = {b.get("id") for b in (x.begrippen or [])}
-    if x.begrippen is None:
-        raise HTTPException(422, {"fout": "naspeling_klopt_niet",
-                                  "melding": "In deze naspeling klopte niet elke stap. Valideren kan na een naspeling "
-                                             "waarin alles klopte."})
-    if begrip_id not in noemt:
-        raise HTTPException(422, {"fout": "naspeling_noemt_begrip_niet",
-                                  "melding": "Deze naspeling noemt dit begrip niet: het kwam in geen stap voor."})
-    return {"werkgebied_id": x.werkgebied_id, "scenario_id": x.scenario_id, "sid": f"S{x.nr:02d}",
-            "scenario": (x.scenario_inhoud or {}).get("naam", ""), "scenario_revisie": x.scenario_revisie,
-            "afgerond": db.aware(x.afgerond).isoformat()}
 
 
 async def _validatie_mogelijk(conn, werkgebied_id: str | None, begrip_id: str) -> list[dict]:

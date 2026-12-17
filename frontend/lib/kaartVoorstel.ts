@@ -8,9 +8,10 @@
 
 import { aantal } from "./aantal";
 import { AANDACHTSPUNT } from "@/lib/begripVoorstellen";
+import { waardebereikZin } from "@/lib/begrippen";
 import type {
   Begrip, DefinitieOnderbouwing, DefinitieWaarde, Duiding, InterpretatieWaarde, KaartVeld, KaartVoorstel, TekstWaarde,
-  VindplaatsSoort,
+  VindplaatsSoort, WaardebereikWaarde,
 } from "@/lib/types";
 
 /** De codes van graph-qa `kaartacties.TEKST`; `kaartVoorstel.test.ts` leest die bron. */
@@ -26,6 +27,8 @@ export const AANDACHTSPUNT_LEX: Record<string, string> = {
   GEEN_TEGENVOORBEELD: "Er is geen tegenvoorbeeld; een voorbeeld dat er net buiten valt, toetst de grens.",
   DOOR_LEX_UITLEG: "Deze uitleg is door Lex geschreven; toets haar aan de definitie en de passages.",
   DOOR_LEX_TOELICHTING: "Deze toelichting is door Lex geschreven; toets haar aan de definitie en de passages.",
+  DOOR_LEX_WAARDEBEREIK: "Dit waardebereik is door Lex voorgesteld; toets het aan de passages.",
+  WAARDE_NIET_IN_BRON: "Een grens of waarde staat niet letterlijk in de bepalingen waarop het waardebereik rust; controleer haar aan de bron.",
   B1_LANGE_ZIN: "Een zin is langer dan 20 woorden; maak er twee zinnen van.",
   B1_TE_LANG: "De uitleg heeft meer dan vijf zinnen; houd het bij één korte alinea.",
   B1_LIJDENDE_VORM: "De uitleg gebruikt een lijdende vorm; zeg wie iets doet.",
@@ -62,6 +65,11 @@ export const VERGELIJKING_LABEL: Record<NonNullable<TekstWaarde["vergelijking"]>
 /** Een voorstel voor één interpretatiebron (G12): de bron met de passage die Lex las; overnemen voegt hem toe. */
 export function isInterpretatie(v: KaartVoorstel): v is KaartVoorstel & { waarde: InterpretatieWaarde } {
   return v.veld === "interpretatie";
+}
+
+/** Een voorstel voor het waardebereik: overnemen vult het in; aanpassen gaat daarna op de kaart (*Kenmerken*). */
+export function isWaardebereik(v: KaartVoorstel): v is KaartVoorstel & { waarde: WaardebereikWaarde } {
+  return v.veld === "waardebereik";
 }
 
 export function isDefinitie(v: KaartVoorstel): v is KaartVoorstel & { waarde: DefinitieWaarde } {
@@ -146,7 +154,9 @@ export function definitieDoor(inhoud: Begrip["inhoud"]): string {
 
 /** De open voorstellen per veld, in de volgorde van de api (nieuwste run eerst, dan de volgorde van Lex). */
 export function openPerVeld(voorstellen: readonly KaartVoorstel[]): Record<KaartVeld, KaartVoorstel[]> {
-  const uit: Record<KaartVeld, KaartVoorstel[]> = { definitie: [], uitleg: [], context: [], voorbeelden: [], interpretatie: [] };
+  const uit: Record<KaartVeld, KaartVoorstel[]> = {
+    definitie: [], uitleg: [], context: [], voorbeelden: [], interpretatie: [], waardebereik: [],
+  };
   for (const v of voorstellen) if (v.status === "open") uit[v.veld].push(v);
   return uit;
 }
@@ -155,6 +165,7 @@ export function openPerVeld(voorstellen: readonly KaartVoorstel[]): Record<Kaart
  *  duiding: de bron en de passage pas je niet aan. */
 export function voorstelTekst(v: KaartVoorstel): string {
   if (isInterpretatie(v)) return v.waarde.bron.duiding ?? "";
+  if (isWaardebereik(v)) return waardebereikZin(v.waarde.waardebereik);
   return isDefinitie(v) ? v.waarde.definitie : (v.waarde as TekstWaarde).tekst;
 }
 

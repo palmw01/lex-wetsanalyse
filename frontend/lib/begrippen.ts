@@ -226,6 +226,15 @@ export const WAARDE_SOORT_LABEL: Record<WaardeSoort, string> = {
   opsomming: "een van een vaste lijst", percentage: "percentage",
 };
 
+/** De klassen waarbij een waardebereik hoort: een kopie van `api/app/begrip_store.MET_WAARDEBEREIK` (drift-test in
+ *  `lib/begrippen.test.ts`). */
+export const KLASSEN_MET_WAARDEBEREIK = ["Variabele en variabelewaarde", "Parameter en parameterwaarde"] as const;
+
+/** Hoort bij deze klasse een waardebereik? Alleen dan toont de kaart de regel *Waarde* zonder waardebereik. */
+export function vraagtWaardebereik(klasse: BegripKlasse | null | undefined): boolean {
+  return (KLASSEN_MET_WAARDEBEREIK as readonly string[]).includes(klasse?.klasse ?? "");
+}
+
 /** Het waardebereik in één regel: "bedrag in euro, 0 decimalen, vanaf 0" of "een van: april, mei". */
 export function waardebereikZin(w: Waardebereik | null | undefined): string {
   if (!w) return "";

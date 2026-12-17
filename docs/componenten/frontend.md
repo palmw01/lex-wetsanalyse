@@ -1208,7 +1208,11 @@ bestaat los van de gesprekken.
     vindplaats als link naar de bepaling, en de duiding. Op de kaart alleen zolang de tekst de bewaarde is.
   - **Kenmerken** (V2/V4 van het plan lessen Termijnen-bibliotheek, `BegripKenmerken.tsx`): een eigen blok onder
     Betekenis met de klasse (van de api, of gekozen met een reden), het waardebereik (`waardebereikZin`) en de eigenaar;
-    bewerken per blok zoals de andere. De rekenkern staat in `lib/begrippen.ts` (`klasseZin`, `waardebereikUit`). In het
+    bewerken per blok zoals de andere. De regel *Waarde* staat er alleen bij een variabele of parameter
+    (`vraagtWaardebereik`, een kopie van `begrip_store.MET_WAARDEBEREIK`) of als er al een waardebereik is (vraag
+    gebruiker 17 dec 2026). Het voorstel van Lex voor het waardebereik (`isWaardebereik`, veld `waardebereik`) staat
+    onder de kenmerken (`vanLexWaarde`), met *Overnemen* en *Afwijzen* maar zonder *Aanpassen*: dat gaat daarna met
+    *Bewerken*. De rekenkern staat in `lib/begrippen.ts` (`klasseZin`, `waardebereikUit`). In het
     kader staan begrippen die een regel benoemen (`regelbegrip`) ingeklapt onder *Regelbegrippen* (V11), en op de regelkaart
     staan de voorbeelden van een geval ook als tabel (`voorbeeldTabel` in `lib/regels.ts`, V3). Tests: `lib/kenmerken.test.ts`.
   - **Begripskenmerken G6** (fase 3a van de methode-gaten, `BegripKenmerken.tsx`): het waardebereik kent `percentage`;

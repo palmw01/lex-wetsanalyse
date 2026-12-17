@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   AANDACHTSPUNT_LEX, aandachtTekst, definitieDoor, duidingTekst, duidingZin, herkomstLabel, onderbouwingKop, onderzoekTekst,
-  isInterpretatie, openPerVeld, voorstelTekst, rustOp, verouderdReden, verouderdUit,
+  isInterpretatie, isWaardebereik, openPerVeld, voorstelTekst, rustOp, verouderdReden, verouderdUit,
   voorbeeldTekst,
 } from "./kaartVoorstel";
 import { revisieZin } from "./begrippen";
@@ -151,5 +151,18 @@ describe("een interpretatiebron van Lex (G12)", () => {
     expect(voorstelTekst(bron)).toBe("telt mee");
     expect(voorstelTekst(voorstel({ ...bron, waarde: { bron: { soort: "beleid", vindplaats: "x" }, passage: "p" } }))).toBe("");
     expect(openPerVeld([bron, voorstel()]).interpretatie.map((v) => v.id)).toEqual(["v9"]);
+  });
+});
+
+describe("een waardebereik van Lex (vraag gebruiker 17 dec 2026)", () => {
+  const wb = voorstel({ id: "w1", actie: "waardebereik", veld: "waardebereik",
+    waarde: { waardebereik: { soort: "duur", eenheid: "weken", minimum: "zes" }, fragmenten: [] } });
+
+  it("toont het bereik in één regel en staat bij het eigen veld", () => {
+    expect(isWaardebereik(wb)).toBe(true);
+    expect(isWaardebereik(voorstel())).toBe(false);
+    expect(herkomstLabel(wb)).toBe("Voorgesteld door Lex");
+    expect(voorstelTekst(wb)).toBe("duur in weken, vanaf zes");
+    expect(openPerVeld([wb, voorstel()]).waardebereik.map((v) => v.id)).toEqual(["w1"]);
   });
 });

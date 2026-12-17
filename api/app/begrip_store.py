@@ -388,11 +388,15 @@ def gemengde_klassen(koppelingen: list[dict]) -> str:
             "klasse bij Kenmerken als het toch één begrip is.")
 
 
+#: De klassen waarbij een waardebereik hoort (ook de kaartactie van Lex, `begrip_voorstel_store`).
+MET_WAARDEBEREIK = (_VARIABELE, _PARAMETER)
+
+
 def waardebereik_onbekend(inhoud: dict, klasse: str) -> bool:
     """Een variabele of parameter zonder waardebereik (kwaliteitsrubriek, aspect Begrippen: "het waardebereik is bekend";
     V2): zonder is een voorbeeld niet te toetsen en een regel niet te bouwen. `klasse` is wat `klasse_van` zegt. Een
     signaal voor de werkgebiedtoets (G5), geen poort."""
-    return klasse in (_VARIABELE, _PARAMETER) and not (inhoud.get("waardebereik") or {}).get("soort")
+    return klasse in MET_WAARDEBEREIK and not (inhoud.get("waardebereik") or {}).get("soort")
 
 
 def _is_kenmerk(bewijs: dict) -> bool:

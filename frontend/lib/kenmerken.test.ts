@@ -1,8 +1,13 @@
 // Klasse, waardebereik en eigenaar van een begrip, en de voorbeeldtabel van een regel (plan lessen
 // Termijnen-bibliotheek, V2–V4).
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
-import { geldigheidZin, klasseZin, waardebereikUit, waardebereikZin } from "./begrippen";
+import {
+  geldigheidZin, KLASSEN_MET_WAARDEBEREIK, klasseZin, vraagtWaardebereik, waardebereikUit, waardebereikZin,
+} from "./begrippen";
 import { voorbeeldTabel, type Regel } from "./regels";
 
 const leeg = { soort: "", eenheid: "", decimalen: "", minimum: "", maximum: "", waarden: "", toelichting: "" };
@@ -21,6 +26,19 @@ describe("waardebereik", () => {
       .toEqual({ soort: "aantal", eenheid: "", decimalen: 0, minimum: "1", maximum: "", toelichting: "", waarden: [] });
     expect(waardebereikUit({ ...leeg, soort: "opsomming", waarden: "april\n\n mei " })?.waarden).toEqual(["april", "mei"]);
     expect(waardebereikUit({ ...leeg, soort: "datum", waarden: "x" })?.waarden).toEqual([]);
+  });
+});
+
+describe("bij welke klasse een waardebereik hoort", () => {
+  it("een variabele of parameter, gelijk aan de api", () => {
+    const api = readFileSync(resolve(__dirname, "../../api/app/begrip_store.py"), "utf8");
+    const naam = (c: string) => api.match(new RegExp(`^${c} = "([^"]+)"`, "m"))?.[1];
+    expect(api).toMatch(/^MET_WAARDEBEREIK = \(_VARIABELE, _PARAMETER\)$/m);
+    expect([naam("_VARIABELE"), naam("_PARAMETER")]).toEqual([...KLASSEN_MET_WAARDEBEREIK]);
+    const k = (klasse: string) => ({ klasse, afgeleid: klasse, uit_passages: {}, gekozen: "", reden: "" });
+    expect(vraagtWaardebereik(k("Parameter en parameterwaarde"))).toBe(true);
+    expect(vraagtWaardebereik(k("Rechtsobject"))).toBe(false);
+    expect(vraagtWaardebereik(null)).toBe(false);
   });
 });
 

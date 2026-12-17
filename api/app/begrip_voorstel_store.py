@@ -8,7 +8,8 @@ rekent (`agent/begrip_kaart.py`), de api legt de invoer vast, toetst en bewaart:
   audit) – in dezelfde transactie als het besluit over het voorstel.
 - **Niets stil overschreven.** Een definitievoorstel bewaart de definitie waarop het rust (`basis`).
   Staat er intussen een andere, dan weigert overnemen met 409 `voorstel_verouderd` en de drie waarden
-  (toen, nu, voorstel). Uitleg, toelichting, voorbeelden en interpretatiebronnen worden toegevoegd, nooit vervangen.
+  (toen, nu, voorstel). Uitleg, toelichting, voorbeelden en interpretatiebronnen worden toegevoegd, nooit vervangen;
+  een waardebereik (bij een variabele of parameter) alleen ingevuld zolang er geen staat.
 - **Op een voorgestelde definitie** (B-6, 16 nov 2026). Een uitleg, toelichting of voorbeeld kan rusten op een open
   definitievoorstel (`op_voorstel_id`): de invoer draagt dan die definitie, en het voorstel draagt haar als `basis`
   met `voorstel_id`. Zolang dat definitievoorstel open is, wacht het (`wacht_op_definitie`; overnemen: 409
@@ -141,7 +142,9 @@ async def start(werkgebied: dict, begrip_id: str, s: KaartRunStart, actor: str, 
         raise HTTPException(409, {"fout": "inventaris_onvolledig",
                                   "melding": "Niet elke bron van het werkgebied kon worden opgehaald; probeer het zo opnieuw."})
     leden = _leden(begrip, m["manifest"])
-    if s.actie in ("scherper", "betekenisverschil", "interpretatie") and not leden:
+    if s.actie == "waardebereik":
+        _toets_waardebereik_start(begrip)
+    if s.actie in ("scherper", "betekenisverschil", "interpretatie", "waardebereik") and not leden:
         raise HTTPException(409, {"fout": "geen_passages",
                                   "melding": "Dit begrip heeft nog geen actuele dragende passage; daar kan Lex niets op baseren."})
     invoer = {
@@ -179,6 +182,18 @@ async def start(werkgebied: dict, begrip_id: str, s: KaartRunStart, actor: str, 
                                 "begrip_revisie": begrip["revisie"], **({"ander_begrip_id": ander["id"]} if ander else {})})
         row = (await conn.execute(select(r).where(r.c.id == rid))).first()
     return _run(row), True
+
+
+def _toets_waardebereik_start(begrip: dict) -> None:
+    """Een waardebereik hoort bij een variabele of parameter (`begrip_store.waardebereik_onbekend`), en Lex vult aan:
+    staat er al een, dan pas je het aan op de kaart."""
+    klasse = (begrip.get("klasse") or {}).get("klasse") or ""
+    if klasse not in begrip_store.MET_WAARDEBEREIK:
+        raise HTTPException(409, {"fout": "geen_waardebereik_klasse",
+                                  "melding": "Een waardebereik hoort bij een variabele of een parameter."})
+    if (begrip["inhoud"].get("waardebereik") or {}).get("soort"):
+        raise HTTPException(409, {"fout": "waardebereik_bekend",
+                                  "melding": "Dit begrip heeft al een waardebereik; pas het aan op de kaart."})
 
 
 async def _basisvoorstel(werkgebied_id: str, begrip: dict, voorstel_id: str) -> dict:
@@ -257,6 +272,8 @@ def _waarde(v: VoorstelInvoer) -> dict:
         b = v.interpretatiebron.model_dump(mode="json")
         return {"bron": {k: x for k, x in b.items() if k != "passage" and x not in ("", None)},
                 "passage": b["passage"]}
+    if v.waardebereik is not None:
+        return {"waardebereik": v.waardebereik.model_dump(mode="json"), "fragmenten": [f.model_dump() for f in v.fragmenten]}
     if v.definitie is not None:
         uit = v.definitie.model_dump(mode="json")
         if v.duiding is not None:                     # spoor M: bij het voorstel, niet in het begrip
@@ -436,6 +453,8 @@ def _neem_veld_over(inhoud: dict, row, o: VoorstelOvername, basis_status: str = 
         return uit, aangepast
     if row.veld == "interpretatie":
         return _neem_interpretatie_over(inhoud, w, o)
+    if row.veld == "waardebereik":
+        return _neem_waardebereik_over(inhoud, w, o)
     tekst = (o.aanpassing or "").strip() or w["tekst"]
     aangepast = tekst != w["tekst"] or (o.oordeel is not None and o.oordeel.value != w.get("oordeel"))
     if row.veld in ("uitleg", "context"):
@@ -447,6 +466,20 @@ def _neem_veld_over(inhoud: dict, row, o: VoorstelOvername, basis_status: str = 
             vbs.append({"tekst": tekst, "oordeel": (o.oordeel.value if o.oordeel else w["oordeel"])})
         uit["voorbeelden"] = vbs
     return uit, aangepast
+
+
+def _neem_waardebereik_over(inhoud: dict, w: dict, o: VoorstelOvername) -> tuple[dict, bool]:
+    """Het waardebereik in het begrip, alleen als er nog geen staat: niets stil vervangen. Aanpassen gaat daarna op de
+    kaart (*Kenmerken* › *Bewerken*), niet met een tekst."""
+    if o.aanpassing:
+        raise HTTPException(422, {"fout": "aanpassing", "melding": "Een waardebereik pas je na overnemen aan op de kaart."})
+    if (inhoud.get("waardebereik") or {}).get("soort"):
+        if inhoud["waardebereik"] == w["waardebereik"]:
+            return dict(inhoud), False
+        raise HTTPException(409, {"fout": "waardebereik_bekend",
+                                  "melding": "Er staat intussen een waardebereik; pas het aan op de kaart of wijs dit "
+                                             "voorstel af."})
+    return {**inhoud, "waardebereik": w["waardebereik"]}, False
 
 
 def _neem_interpretatie_over(inhoud: dict, w: dict, o: VoorstelOvername) -> tuple[dict, bool]:

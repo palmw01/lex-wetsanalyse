@@ -971,7 +971,13 @@ Acceptatie: *een gewijzigde dragende passage verschijnt bij de geraakte begrippe
   (`shapes/begrippen-wa.ttl`: herkomst van de definitie, geaccordeerd-op, koppeling → element +
   hash, bron bij een dragende passage, schone wettekst). Een begrip is **conform** als het profiel geen
   Violation geeft op het begrip of zijn bronnen; waarschuwingen en eigen meldingen staan erbij. Zonder
-  pyshacl `conform: null`, nooit `true`.
+  pyshacl `conform: null`, nooit `true`. **Rekenen** (17 dec 2026): SHACL op een werkgebied van een paar duizend
+  triples kost tientallen seconden pure Python, en in een thread hield dat via de GIL het hele api-proces vast (elk
+  scherm traag, ook een begrip maken). `conformiteit_van` rekent daarom in één eigen proces (`ProcessPoolExecutor`,
+  spawn), één keer per werkgebied en projectiehash (`_CONFORM`, met één rekening voor gelijktijdige vragen). Is er een
+  nieuwe stand, dan geeft hij na `WACHT_MET_VORIGE_S` de vorige uitkomst met `bezig: true`; zonder vorige na
+  `WACHT_ZONDER_VORIGE_S` een lege uitkomst met `bezig: true`, nooit een 504. Een gestorven rekenproces start bij de
+  volgende vraag opnieuw.
 - **Turtle-export** (`GET …/begrippen/export?formaat=ttl[&inclusief=alle]`): dezelfde `bouw_graaf`,
   standaard alleen geaccordeerde begrippen (en relaties tussen twee die meegaan), met `dct:conformsTo`
   NL-SBB, `wa:nlSbbVersie`, `prov:generatedAtTime` en per begrip `wa:nlSbbConform`. `foaf:page` komt

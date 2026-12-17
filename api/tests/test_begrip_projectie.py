@@ -92,6 +92,80 @@ async def test_conformiteit_per_begrip(client):
     assert {k: v["conform"] for k, v in r.json()["begrippen"].items()} == {a["id"]: True, b["id"]: False}
 
 
+async def test_conformiteit_rekent_eens_per_stand_en_geeft_de_vorige_zolang_de_nieuwe_rekent(client, monkeypatch):
+    """SHACL kost tientallen seconden en legt in een thread het api-proces vast (17 dec 2026): het rekent in een eigen
+    proces, één keer per projectiehash, en een nieuwe stand toont tot hij klaar is de vorige uitkomst."""
+    _ids, wg, a, b = await _werkgebied_met_begrippen(client)
+    wid = wg["id"]
+    rekeningen: list[str] = []
+    poort = asyncio.Event()
+    poort.set()
+
+    async def nep(inv):
+        rekeningen.append(bp.invoer_hash(inv))
+        await poort.wait()
+        return bp._reken_conformiteit(inv)
+
+    monkeypatch.setattr(bp, "_reken_los", nep)
+    eerste = await bp.conformiteit_van(wid)
+    assert eerste["begrippen"][a["id"]]["conform"] is True and "bezig" not in eerste
+    assert await bp.conformiteit_van(wid) is eerste and len(rekeningen) == 1
+
+    # Een nieuwe stand: zolang die rekent, de vorige uitkomst met `bezig`, en maar één rekening voor twee vragen.
+    poort.clear()
+    monkeypatch.setattr(bp, "WACHT_MET_VORIGE_S", 0.01)
+    r = await client.patch(_url(wg, b), json={"verwachte_revisie": b["revisie"],
+                                              "inhoud": {"definitie": "Een aanslag achteraf."}})
+    assert r.status_code == 200, r.text
+    voorlopig = await bp.conformiteit_van(wid)
+    assert voorlopig["bezig"] is True and voorlopig["begrippen"] == eerste["begrippen"]
+    assert (await bp.conformiteit_van(wid))["bezig"] is True and len(rekeningen) == 2
+    poort.set()
+    for _ in range(50):
+        await asyncio.sleep(0)
+    nieuw = await bp.conformiteit_van(wid)
+    assert "bezig" not in nieuw and len(rekeningen) == 2
+
+    # Zonder vorige uitkomst en zonder geduld: leeg met `bezig`, nooit een 504.
+    bp.leeg_cache()
+    poort.clear()
+    monkeypatch.setattr(bp, "WACHT_ZONDER_VORIGE_S", 0.01)
+    assert await bp.conformiteit_van(wid) == {"beschikbaar": True, "nl_sbb_versie": "1.0.0", "begrippen": {},
+                                              "kader": [], "bezig": True}
+    poort.set()
+
+
+async def test_een_mislukte_rekening_wordt_niet_onthouden(client, monkeypatch):
+    _ids, wg, _a, _b = await _werkgebied_met_begrippen(client)
+
+    async def stuk(_inv):
+        raise RuntimeError("rekenproces weg")
+
+    monkeypatch.setattr(bp, "_reken_los", stuk)
+    with pytest.raises(RuntimeError):
+        await bp.conformiteit_van(wg["id"])
+    await asyncio.sleep(0)
+    assert not bp._CONFORM and not bp._CONFORM_BEZIG
+
+
+async def test_het_rekenproces_rekent_echt_en_start_opnieuw_na_een_breuk(client, monkeypatch):
+    from concurrent.futures.process import BrokenProcessPool
+
+    _ids, wg, a, _b = await _werkgebied_met_begrippen(client)
+    inv = await _invoer(wg["id"])
+    uit = await bp._reken_los(inv)
+    assert uit["begrippen"][a["id"]]["conform"] is True
+
+    class Kapot:
+        def submit(self, *_a, **_k):
+            raise BrokenProcessPool("weg")
+
+    monkeypatch.setattr(bp, "_REKENAAR", Kapot())
+    with pytest.raises(BrokenProcessPool):
+        await bp._reken_los(inv)
+    assert bp._REKENAAR is None
+
+
 def test_eigen_shapes_vangen_een_kapotte_koppeling():
     inv = {"schema": 1, "werkgebied": {"id": "w1", "naam": "W", "analysevraag": ""}, "relaties": [],
            "begrippen": [{"id": "b1", "status": "geaccordeerd", "revisie": 2, "geaccordeerd_op": None,

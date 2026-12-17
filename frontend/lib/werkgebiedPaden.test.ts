@@ -20,6 +20,9 @@ describe("paden", () => {
 
   it("het analysedossier heeft tabs: overzicht zonder parameter, herleiding en toets met (G4, G5)", () => {
     expect(artefactPad("wg1", "dossier")).toBe("/werkgebieden/wg1/artefacten/dossier");
+    expect(artefactPad("wg1", "begrippen", { deel: "markeringen", voor: "b 1" }))
+      .toBe("/werkgebieden/wg1/artefacten/begrippen?deel=markeringen&voor=b+1");
+    expect(artefactPad("wg1", "begrippen", { voor: "b1" })).toBe("/werkgebieden/wg1/artefacten/begrippen");
     expect(artefactPad("wg1", "dossier", { deel: "overzicht" })).toBe("/werkgebieden/wg1/artefacten/dossier");
     expect(artefactPad("wg1", "dossier", { deel: "herleiding" })).toBe("/werkgebieden/wg1/artefacten/dossier?deel=herleiding");
     expect(artefactPad("wg1", "dossier", { deel: "toets" })).toBe("/werkgebieden/wg1/artefacten/dossier?deel=toets");

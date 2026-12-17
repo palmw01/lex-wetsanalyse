@@ -48,7 +48,8 @@ export interface TermRij {
   blok: BlokId;
   elementen: DekkingElement[];
   /** Mag een markering als waarde bij een begrip landen (skill `ook_waarde`)? */
-  kanWaarde: boolean;
+  kanWaarde: boolean;  /** De begrippen die een markering van deze term al aanduidt (alleen bij *Alle markeringen*, `termenVoorBegrip`). */
+  begrippen?: string[];
 }
 
 function meestVoorkomend(klassen: string[]): string {
@@ -65,16 +66,36 @@ const OPEN = (g: Betekenisgroep) => g.besluit === "open" || g.besluit === "gepar
 export function termenZonderBegrip(dekking: Dekking | null, groepen: GroepenAntwoord | null): TermRij[] {
   if (!dekking) return [];
   const inVoorstel = new Set((groepen?.groepen ?? []).filter(OPEN).flatMap((g) => g.leden.map((l) => l.element_id)));
-  const perTerm = new Map<string, DekkingElement[]>();
-  for (const e of dekking.elementen) {
-    if (e.stand !== "te_verwerken" || e.beoordeeld === false || inVoorstel.has(e.element_id)) continue;
+  return perTerm(dekking.elementen.filter((e) =>
+    e.stand === "te_verwerken" && e.beoordeeld !== false && !inVoorstel.has(e.element_id)));
+}
+
+/** De markeringen die je aan een bestaand begrip kunt toevoegen (*Passages toevoegen*, vraag gebruiker 17 dec 2026): met
+ *  `alle` elk akkoord bevonden element dat niet onder *Geen begrip* staat en nog niet bij dit begrip hoort – een passage die
+ *  al een ander begrip aanduidt kan de definitie van dit begrip dragen –, anders alleen de termen zonder begrip. Bij
+ *  `alle` noemt de rij de begrippen die de term al aanduidt. */
+export function termenVoorBegrip(dekking: Dekking | null, groepen: GroepenAntwoord | null, begripId: string,
+  alle: boolean): TermRij[] {
+  if (!dekking) return [];
+  const bijDit = (e: DekkingElement) => e.begrippen.some((b) => b.begrip_id === begripId);
+  if (!alle) return termenZonderBegrip({ ...dekking, elementen: dekking.elementen.filter((e) => !bijDit(e)) }, groepen);
+  return perTerm(dekking.elementen.filter((e) =>
+    e.stand !== "buiten_behandeling" && e.beoordeeld !== false && !bijDit(e))).map((r) => {
+    const namen = [...new Set(r.elementen.flatMap((e) => e.begrippen.map((b) => b.naam)))];
+    return namen.length ? { ...r, begrippen: namen } : r;
+  });
+}
+
+function perTerm(elementen: readonly DekkingElement[]): TermRij[] {
+  const groep = new Map<string, DekkingElement[]>();
+  for (const e of elementen) {
     const k = `${blokVan(e.klasse)}\u0000${normTerm(e.tekst)}`;
-    perTerm.set(k, [...(perTerm.get(k) ?? []), e]);
+    groep.set(k, [...(groep.get(k) ?? []), e]);
   }
-  return [...perTerm].map(([k, elementen]) => {
+  return [...groep].map(([k, leden]) => {
     const [blok, term] = k.split("\u0000") as [BlokId, string];
-    return { sleutel: `${blok}:${term}`, naam: zonderLidwoord(elementen[0].tekst), klasse: meestVoorkomend(elementen.map((e) => e.klasse)),
-      blok, elementen, kanWaarde: elementen.some((e) => e.kan_waarde) };
+    return { sleutel: `${blok}:${term}`, naam: zonderLidwoord(leden[0].tekst), klasse: meestVoorkomend(leden.map((e) => e.klasse)),
+      blok, elementen: leden, kanWaarde: leden.some((e) => e.kan_waarde) };
   });
 }
 

@@ -141,6 +141,7 @@ export function Zijpaneel({ sleutel, hersteld = false, vast = false, tabs, inkla
         <Scheiding label="Breedte van het paneel" waarde={breedte ?? maat.paneel} min={min} max={max} data-paneel-scheiding
           onSleep={(x) => setBreedte(begrens(rechts() - x, container()))}
           onLos={(x) => zet(begrens(rechts() - x, container()))}
+          onAfbreek={setBreedte}
           onToets={(toets) => {
             const nieuw = naToets(huidig(), toets, container());
             if (nieuw === null) return false;

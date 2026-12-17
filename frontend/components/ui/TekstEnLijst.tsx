@@ -76,7 +76,7 @@ export function TekstEnLijst({ tekst, onderTekst, lijst, standaard = AANDEEL_STA
           <div ref={kolom} data-tekst-kolom data-gedeeld style={{ "--onder-aandeel": `${onder}%` } as React.CSSProperties}>
             <div data-tekst-scroll>{tekst}</div>
             <Scheiding richting="horizontaal" label="Verdeling tussen tekst en informatie" waarde={onder} min={ONDER_MIN}
-              max={ONDER_MAX} data-onder-scheiding onSleep={(y) => setOnder(onderUit(y))} onLos={(y) => zetOnder(onderUit(y))}
+              max={ONDER_MAX} data-onder-scheiding onSleep={(y) => setOnder(onderUit(y))} onLos={(y) => zetOnder(onderUit(y))} onAfbreek={setOnder}
               onToets={(toets) => {
                 const nieuw = onderNaToets(onder, toets);
                 if (nieuw === null) return false;
@@ -89,7 +89,7 @@ export function TekstEnLijst({ tekst, onderTekst, lijst, standaard = AANDEEL_STA
         ) : <div data-tekst-kolom>{tekst}</div>}
         {/* Alleen naast elkaar te zien (de CSS); onder elkaar is er niets te verdelen. */}
         <Scheiding label={label} waarde={aandeel} min={AANDEEL_MIN} max={AANDEEL_MAX}
-          data-tekst-scheiding onSleep={(x) => setAandeel(uitPositie(x))} onLos={(x) => zet(uitPositie(x))}
+          data-tekst-scheiding onSleep={(x) => setAandeel(uitPositie(x))} onLos={(x) => zet(uitPositie(x))} onAfbreek={setAandeel}
           onToets={(toets) => {
             const nieuw = aandeelNaToets(aandeel, toets);
             if (nieuw === null) return false;

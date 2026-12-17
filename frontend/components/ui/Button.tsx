@@ -8,13 +8,13 @@ type Size = "sm" | "md";
 // (besluit gebruiker 17 dec 2026): *Annuleren* en elke andere tweede handeling is een tweede keuze.
 //
 // Een beslissing is een knop met tekst in die vorm, en de kleur zegt wat hij doet (besluit gebruiker 17 dec 2026, één
-// lijn door de app): `akkoord` (akkoord, klopt nog, valideren, overnemen) kleurt groen bij hover, `afwijzen` (afwijzen,
+// lijn door de app): `akkoord` (akkoord, klopt nog, valideren, overnemen) is groen (vraag gebruiker 17 dec 2026: een groene en een witte knop), `afwijzen` (afwijzen,
 // verwerpen, uitsluiten) rood, net als *Verwijderen* (`VerwijderKnop`). Bij een tweede klik (`BeslisKnop`) is de knop
 // gevuld in die kleur (`SCHERP`). Een icoon zonder tekst is alleen gereedschap: ⋯, bewerken, ‹ ›.
 const variants: Record<Variant, string> = {
   primary: "bg-accent text-paper hover:bg-accent-soft border-transparent",
   secondary: "bg-paper text-lint hover:border-lint/40 border-line",
-  akkoord: "bg-paper text-lint border-line hover:border-aandacht-groen-rand hover:bg-aandacht-groen-bg hover:text-aandacht-groen-tekst",
+  akkoord: "border-aandacht-groen-rand bg-aandacht-groen-bg text-aandacht-groen-tekst hover:border-aandacht-groen-tekst",
   afwijzen: "bg-paper text-lint border-line hover:border-aandacht-rood-rand hover:bg-aandacht-rood-bg hover:text-aandacht-rood-tekst",
   danger: "bg-transparent text-fout hover:bg-fout/10 border-fout/40",
 };
@@ -38,7 +38,7 @@ const metSchaduw = (variant: Variant) => variant === "danger" ? "" : ` ${SCHADUW
 
 /** De tweede stand van een beslissing (`BeslisKnop`): gevuld in de kleur van wat er gaat gebeuren. */
 export const SCHERP = {
-  akkoord: "border-aandacht-groen-rand bg-aandacht-groen-bg text-aandacht-groen-tekst hover:bg-aandacht-groen-bg hover:text-aandacht-groen-tekst",
+  akkoord: "border-aandacht-groen-tekst bg-aandacht-groen-bg text-aandacht-groen-tekst ring-1 ring-aandacht-groen-tekst hover:bg-aandacht-groen-bg hover:text-aandacht-groen-tekst",
   afwijzen: "border-aandacht-rood-rand bg-aandacht-rood-bg text-aandacht-rood-tekst hover:bg-aandacht-rood-bg hover:text-aandacht-rood-tekst",
 } as const;
 

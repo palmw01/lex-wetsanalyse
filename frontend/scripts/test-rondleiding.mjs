@@ -345,7 +345,7 @@ try {
   const akkoord = kaart.getByRole("button", { name: /^Akkoord/ }).first();
   await akkoord.waitFor();
   await akkoord.focus();
-  // Het icoon-idioom (spoor I4): de eerste Enter zet het vinkje op *Akkoord?*, de tweede beslist.
+  // `BeslisKnop`: de eerste Enter zet *Akkoord* op *Akkoord?*, de tweede beslist.
   await page.keyboard.press("Enter");
   await kaart.getByRole("button", { name: "Akkoord?" }).waitFor();
   await page.keyboard.press("Enter");

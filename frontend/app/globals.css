@@ -264,8 +264,9 @@ a {
     background-size: 1px 100%;
   }
   /* Compacter op breed, zonder iets weg te laten: minder lucht in en tussen de kaartjes. */
-  .tekst-en-lijst [data-review-kaart] {
-    padding: 0.5rem 0.75rem;
+  .tekst-en-lijst [data-review-kaart] > div > button {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
   }
   .tekst-en-lijst [data-kaart-citaat] {
     margin-top: 0.375rem;

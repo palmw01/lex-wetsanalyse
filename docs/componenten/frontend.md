@@ -1935,14 +1935,15 @@ die erover gaat, zet je in `TekstEnLijst`; bouw geen eigen kolommen of eigen hoo
   **geel = "Keuze voor jou"** (twijfel die de reviewer niet besliste). De UI kent ook **rood =
   "Waarschijnlijk fout"**, maar de keten zet dat niet: de resolver in graph-qa geeft alleen groen of
   geel. Het veld `review_uitleg` draagt de uitleg van de review en staat uitgeklapt als "Review: …".
-- **De aandacht is een badge met tekst**, in dezelfde vorm als de documentstatus-badge
-  (`StatusLabel`): één badgevorm in de app. Kleur
-  doet mee via de linker accentrand en de zachte tint (het scan-signaal), maar draagt het oordeel niet
-  alleen. De badge staat op volle sterkte terwijl de kaart dezelfde tint op 40% draagt – anders
-  verdwijnt hij in zijn kleurfamilie.
-- **De kaartkop is mobiel gestapeld en op `sm:` één regel**: aandacht-badge en lidnummer mét de
-  acties, de klassebadge daaronder over de volle breedte. Klassenamen zijn canoniek en mogen niet
-  korter ("Parameter en parameterwaarde"), dus de ruimte moet mee.
+- **Een markering is een rij** (vraag gebruiker 17 dec 2026, zoals het tabblad Markeringen van de begrippen): de lijst
+  is `GROEP_LIJST` met per markering een `GroepRij` die openklapt. Dicht staan het citaat (afgekapt; een langer citaat
+  staat open voluit in `PassageCitaat`), de herkomst met tijd en lid, en de labels: de klasse (`KlasseLabel`, of geel
+  *Geen klasse*), de aandacht, twijfel, *gedegradeerd*, *niet in de tekst* en het oordeel. Open staan de klasse als knop
+  (het palet), de toelichting, *Waarom?*, de alternatieven en grenzen, de relaties, *Vraag Lex*, en onderaan de
+  beslissing als twee gelijke helften (`KnopHelften`): een groene *Akkoord* (`BeslisKnop`, een tweede klik beslist) en
+  een witte *Verwerpen* of *Wissen* die rood kleurt; een beoordeelde rij toont *Heropenen*. Een rij openen is de
+  markering kiezen (`onKies`), dus de tekst ernaast licht dezelfde markering uit.
+- **De aandacht is een label met tekst** (`StatusLabel`), geen gekleurde rand of tint (17 dec 2026).
 - **Het lidnummer staat alleen op de kaart als het document meer dan één lid beslaat** (`toonLid`,
   afgeleid van `doc.lid`, niet van de elementen – anders verschijnt en verdwijnt het tijdens het
   reviewen).

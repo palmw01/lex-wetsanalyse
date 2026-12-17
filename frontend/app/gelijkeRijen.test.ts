@@ -11,17 +11,25 @@ const bron = (pad: string) => readFileSync(join(ROOT, pad), "utf8");
 describe("de review in lijn met begrip en regel", () => {
   const kaart = bron("components/werkplek/ReviewQueue.tsx");
 
-  // Besluit gebruiker 17 dec 2026: het kader is dat van elke kaart, de aandacht staat alleen als label.
-  it("het kaartje heeft het kader van een rij (RIJ_KADER), de vorm van een kaart, zonder gekleurde rand", () => {
-    expect(kaart).toMatch(/className=\{`\$\{RIJ_KADER\} transition/);
-    expect(kaart).not.toMatch(/border-l-4|border-l-aandacht/);
-    expect(bron("components/ui/Pagina.tsx")).toMatch(/RIJ_KADER = "rounded-kaart border border-line bg-paper [^"]*shadow-zacht"/);
-    expect(bron("components/ui/Pagina.tsx")).toMatch(/\$\{RIJ_KADER\} text-left transition/);
+  // Vraag gebruiker 17 dec 2026: de review is een lijst rijen zoals het tabblad Markeringen; open een rij voor de beslissing.
+  it("de review is een lijst GroepRij's in het kader GROEP_LIJST, zonder eigen kaartje of gekleurde rand", () => {
+    expect(kaart).toMatch(/<ul aria-label="Markeringen om te beoordelen" className=\{GROEP_LIJST\}>/);
+    expect(kaart).toMatch(/<GroepRij\b/);
+    expect(kaart).toMatch(/uitklap=\{\{ open: actief, onWissel: onKies/);
+    expect(kaart).not.toMatch(/RIJ_KADER|border-l-4|border-l-aandacht/);
+    expect(bron("components/ui/Pagina.tsx")).toMatch(/<ul aria-label=\{label\} className=\{GROEP_LIJST\}>/);
   });
 
-  it("het citaat is de gedeelde PassageCitaat, net als bij een begrip", () => {
-    expect(kaart).toMatch(/<PassageCitaat data-kaart-citaat/);
-    expect(kaart).not.toMatch(/italic text-ink">“\{el\.tekst\}”/);
+  it("open een rij: een groene Akkoord en een witte Verwerpen als twee gelijke helften", () => {
+    const beslissing = kaart.slice(kaart.indexOf("function KaartBeslissing"));
+    expect(beslissing).toMatch(/<KnopHelften>/);
+    expect(beslissing).toMatch(/<BeslisKnop soort="akkoord"/);
+    expect(beslissing).toMatch(/knopKlasse\("afwijzen", "sm"\)/);
+  });
+
+  it("een lang citaat staat open voluit, in de gedeelde PassageCitaat", () => {
+    expect(kaart).toMatch(/\{lang && <PassageCitaat tekst=\{el\.tekst\} \/>\}/);
+    expect(kaart).toMatch(/<span data-kaart-citaat>/);
     expect(bron("components/werkgebieden/BegripPassages.tsx")).toMatch(/<PassageCitaat tekst=/);
   });
 

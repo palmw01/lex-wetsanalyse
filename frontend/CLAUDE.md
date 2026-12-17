@@ -345,7 +345,7 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
       kleinere rijactie (xs) en geen knop zonder rand (ghost) meer: *Annuleren* en elke tweede handeling is
       `secondary`. Bij hover wordt de rand lintblauw en de schaduw dieper.
     - **Een beslissing is een knop met tekst, en de kleur zegt wat ze doet**: `variant="akkoord"` (akkoord, klopt nog,
-      valideren, overnemen) kleurt groen bij hover, `variant="afwijzen"` (afwijzen, verwerpen, uitsluiten) rood, zoals
+      valideren, overnemen) is groen, `variant="afwijzen"` (afwijzen, verwerpen, uitsluiten) rood, zoals
       `VerwijderKnop`. Met een tweede klik is het `BeslisKnop` (*Akkoord?*, *Verwijderen?*, gevuld in die kleur, `SCHERP`).
       Een paar beslissingen staat als twee gelijke helften in `KnopHelften` (*Valideren* · *Heropenen*, *Akkoord* ·
       *Afwijzen*).
@@ -379,12 +379,12 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
   - **kaarten zijn één familie**: `rounded-kaart`, een lichte rand en `shadow-zacht`; klikbaar met `KLIK_KAART`
     (`components/ui/Pagina`: een lichte lift, een lintblauwe rand en `shadow-kaart` bij hover, zoals het
     artefactkaartje in het gesprek) – de tellers, de artefactkaarten en de drie overzichtskaarten. Een rij die een eigen
-    vak is (`RIJ_KADER`: de reviewkaart, `ObjectRij`) heeft dezelfde vorm, zonder gekleurde linkerrand: de aandacht
-    staat als label (17 dec 2026);
+    vak is (`RIJ_KADER`, `ObjectRij`) heeft dezelfde vorm, zonder gekleurde linkerrand. Een lijst rijen die openklappen is
+    `GroepRij` in `GROEP_LIJST` (`Groep`): het tabblad Markeringen en de review van een annotatie (17 dec 2026);
   - **een beslissing met een tweede klik in een rij** is `BeslisKnop` (`components/ui/BeslisKnop`, tot 17 dec 2026 het
     icoon-idioom `IcoonBevestig`): *Akkoord* of *Verwijderen* als knop met tekst, die bij de eerste klik groen *Akkoord?*
     of rood *Verwijderen?* toont; de tweede voert uit (een `BevestigKnop`, dus ontwapenen na een paar seconden, bij blur
-    of met Escape). Voor voorbeelden, passages, relaties en het akkoord op de reviewkaart;
+    of met Escape). Voor voorbeelden, passages, relaties en het akkoord in de review;
   - **bewerken gaat overal ter plekke** (4 nov 2026, naar het voorbeeld van Claude: een bericht aanpassen;
     `components/ui/Bewerkbaar`): *Bewerken* (`BewerkKnop`, een icoonknop met het potlood, "… bewerken" als naam en tooltip; 17 dec
     2026) staat bij het blok of de rij zelf,

@@ -213,6 +213,9 @@ export function ObjectRij({ href, onKies, titel, sub, status, voor, ...rest }: {
   );
 }
 
+/** Het kader van een lijst rijen (`Groep`, de reviewlijst): één kaart met een scheidingslijn tussen de rijen. */
+export const GROEP_LIJST = "divide-y divide-line rounded-kaart border border-line bg-paper shadow-zacht [&>li:first-child]:rounded-t-kaart [&>li:last-child]:rounded-b-kaart [&>li>*:first-child]:rounded-[inherit]";
+
 /** Een groep rijen in één kader (spoor K, de `groupbox` van de mock-up): een kop met telling en status, en
  *  daaronder de rijen met een scheidingslijn – rustiger dan losse kaartjes, en geen boom. */
 export function Groep({ kop, sub, telling, status, label, children, leeg, ...rest }: {
@@ -236,7 +239,7 @@ export function Groep({ kop, sub, telling, status, label, children, leeg, ...res
         {sub && <p className="w-full text-xs text-muted">{sub}</p>}
       </div>
       {kinderen.length ? (
-        <ul aria-label={label} className="divide-y divide-line rounded-kaart border border-line bg-paper shadow-zacht [&>li:first-child]:rounded-t-kaart [&>li:last-child]:rounded-b-kaart [&>li>*:first-child]:rounded-[inherit]">
+        <ul aria-label={label} className={GROEP_LIJST}>
           {kinderen}
         </ul>
       ) : leeg ? <Leeg>{leeg}</Leeg> : null}

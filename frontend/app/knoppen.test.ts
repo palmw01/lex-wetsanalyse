@@ -36,7 +36,7 @@ describe("één bedieningsstijl", () => {
   });
 
   it("een beslissing kleurt naar wat ze doet: akkoord groen, afwijzen rood", () => {
-    expect(knopKlasse("akkoord", "sm")).toMatch(/hover:text-aandacht-groen-tekst/);
+    expect(knopKlasse("akkoord", "sm")).toMatch(/bg-aandacht-groen-bg text-aandacht-groen-tekst/);
     expect(knopKlasse("afwijzen", "sm")).toMatch(/hover:text-aandacht-rood-tekst/);
     expect(SCHERP.akkoord).toMatch(/bg-aandacht-groen-bg/);
     expect(SCHERP.afwijzen).toMatch(/bg-aandacht-rood-bg/);

@@ -2274,7 +2274,9 @@ reeks) en `doelen`.
   stand `starten`/`afronden` bij de api), `volledigheidstoets` (de gaten van de api, niet nagerekend), `uitsluiting_toetsen`
   (per paar gevallen: sluiten uit, sluiten niet uit, niet vast te stellen; en kringen in de keten) en `voorbeelden`
   (normaal, niet vervuld en grenswaarden uit de voorwaarden van één regel, uitkomst open). **Hij leest, hij bouwt niet na**:
-  de weergaven `lijst` en `skelet`, de begrippen met `primair`, de regels en de hiërarchie komen van de api. Een
+  de weergaven `lijst` en `skelet`, de begrippen met `primair`, de regels en de hiërarchie komen van de api; de
+  weergaven leest `lees_dossier` tegelijk, hoogstens `PARALLEL_LEZEN` (8) aanroepen, in de volgorde van de bronnen
+  (review dec 2026, GK7; eerder tot 120 aanroepen na elkaar). Een
   conceptregel is een voorstel: accorderen doet de jurist, en een ontbrekend begrip maakt de agent niet (het staat in
   `ontbreekt`, ook als de tekst van de invoer begrippen noemt). Een voorwaarde zonder eigen begrip is een signaal, geen
   ontbrekend onderdeel (de api meldt het gat `voorwaarde_zonder_begrip`); de tekst van een Rechtsbetrekking levert geen

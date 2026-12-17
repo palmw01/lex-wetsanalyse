@@ -81,8 +81,8 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
         {fout && <Melding type="fout">{fout}</Melding>}
         {/* Geen begrip zonder annotatie (19 nov 2026): een nieuw begrip ontstaat alleen uit markeringen. */}
         <p className="text-sm text-ink-soft" data-nieuw-begrip-uitleg>
-          Een begrip rust altijd op gemarkeerde passages. Hier staan de markeringen die nog geen begrip hebben, per soort:
-          kies een term, of vink meer termen aan en maak er één begrip van.
+          Een begrip rust altijd op gemarkeerde passages. Hier staan de akkoord bevonden markeringen die nog geen begrip
+          hebben, per soort: kies een term, of vink meer termen aan en maak er één begrip van.
         </p>
         <NogZonderBegrip id={id} begrippen={begrippen} onGewijzigd={() => void laad()} />
       </div>

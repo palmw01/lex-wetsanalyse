@@ -76,7 +76,7 @@ export function NogZonderBegrip({ id, begrippen, onGewijzigd }: {
   return (
     <section className="space-y-4" aria-label="Nog zonder begrip" data-nog-zonder-begrip>
       {/* Geen kop met tellingen erboven: de blokken eronder zijn de termen zonder begrip (vraag gebruiker 17 dec 2026). */}
-      {aantalTermen === 0 && <Leeg>Elke markering landt bij een begrip, in een voorstel of bij haar drager.</Leeg>}
+      {aantalTermen === 0 && <Leeg>Elke akkoord bevonden markering landt bij een begrip, in een voorstel of bij haar drager.</Leeg>}
       {gekozen.size > 1 && <SamenEenBegrip id={id} {...samenGekozen(termen, gekozen)} aantalTermen={gekozen.size}
         onWis={() => setGekozen(new Set())} />}
       {blokken.map(({ blok, rijen }) => {

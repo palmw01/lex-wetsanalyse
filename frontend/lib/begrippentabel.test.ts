@@ -57,6 +57,11 @@ describe("termenZonderBegrip", () => {
     expect(blokken.map((b) => b.blok.id)).toEqual(["sokkel", "variabelen", "operatoren"]);
     expect(blokken[0].rijen.map((r) => r.naam)).toEqual(["Ontvanger", "belastingaanslag", "schuld"]);
   });
+  it("een markering die nog niet beoordeeld is, telt niet", () => {
+    const rijen = termenZonderBegrip(dekking([el("a", "schuld", "Rechtsobject", { beoordeeld: true }),
+      el("b", "aanslag", "Rechtsobject", { beoordeeld: false })]), null);
+    expect(rijen.map((r) => r.naam)).toEqual(["schuld"]);
+  });
   it("zonder dekking is er niets", () => {
     expect(termenZonderBegrip(null, null)).toEqual([]);
   });

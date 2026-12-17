@@ -312,6 +312,9 @@ async def test_dekking_telt_elk_element_een_keer(client):
     assert d["totalen"] == {"te_verwerken": 1, "voorstel": 0, "gekoppeld": 2, "bij_drager": 0, "buiten_behandeling": 0}
     assert (d["geland"], d["begrip_af"], d["begrippen"]) == (2, 1, {"totaal": 2, "af": 1})
     assert d["totaal"] == 3 and d["laatste_run"] is None and d["nieuw_sinds_run"] == 0
+    # Alleen een akkoord bevonden markering is beoordeeld; daarop maakt de werkplek een begrip (vraag gebruiker 17 dec 2026).
+    beoordeeld = {e["element_id"]: e["beoordeeld"] for e in d["elementen"]}
+    assert beoordeeld[ids["lid1"]] is True and beoordeeld[ids["lid2"]] is False
 
     r = await client.post(url + "/buiten-behandeling", json={"element_ids": ["vreemd"], "reden": "x"})
     assert r.status_code == 422 and r.json()["detail"]["element_ids"] == ["vreemd"]

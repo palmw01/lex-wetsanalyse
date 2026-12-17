@@ -1059,7 +1059,7 @@ bestaat los van de gesprekken.
   begrippen-uit-markeringen S2): alleen wat tussen *Te doen* (de voorstellen van Lex) en de begrippen in valt – de
   markeringen die nergens landen en in geen open voorstel zitten, per term (`termenZonderBegrip`) en per blok in de volgorde
   van de methode (`BLOKKEN`: sokkel, betrekkingen, variabelen/tijd/parameters, regels; brondefinities, voorwaarden en
-  operatoren als open blokken, niet ingeklapt: besluit gebruiker 16 dec 2026). Er staat geen kop met tellingen boven: de blokken zijn de termen zonder begrip (vraag gebruiker 17 dec 2026). Een rij klapt uit naar de
+  operatoren als open blokken, niet ingeklapt: besluit gebruiker 16 dec 2026). Er staat geen kop met tellingen boven: de blokken zijn de termen zonder begrip (vraag gebruiker 17 dec 2026). Alleen akkoord bevonden markeringen tellen (`beoordeeld` in de dekking: akkoord, aangepast of gepubliceerd); een voorstel van Lex dat nog niemand beoordeelde, staat er niet tussen (vraag gebruiker 17 dec 2026). Een rij klapt uit naar de
   markeringen (aan te vinken, zo splits je een homoniem) en één handeling tegelijk: *Begrip maken*, *Koppelen aan begrip*
   (ook *als waarde*, `kan_waarde`) of *Geen begrip* met een reden, elk met `BewerkVoet`. Vink je meer termen aan (het
   vinkje rechts in de rij), dan verschijnt *Eén begrip maken* (`samenGekozen`: de markeringen van de gekozen termen, als duiding). Eén term maak je een begrip in de uitgeklapte rij. Een nieuw begrip opent meteen, zodat je het daar uitwerkt (met *Bespreek met Lex*; vraag gebruiker 17 dec 2026). Wat bewust geen begrip kreeg, staat onder *Geen begrip* met de reden en *Terughalen*

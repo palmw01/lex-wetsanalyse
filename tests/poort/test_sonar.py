@@ -82,7 +82,8 @@ def test_elk_onderdeel_bewaart_zijn_meting_waar_het_script_zoekt():
     assert "KRUIS_DEKKING: ${{ github.workspace }}/dekking" in JOBS["kruistests"]
     kruis = (WORTEL / "scripts" / "kruistests.sh").read_text(encoding="utf-8")
     assert '"$KRUIS_DEKKING/scripts/scripts-1.coverage"' in kruis and '"$KRUIS_DEKKING/scripts/junit-scripts-1.xml"' in kruis
-    assert "source = scripts" in (WORTEL / "scripts" / "dekking.coveragerc").read_text(encoding="utf-8")
+    bron = (WORTEL / "scripts" / "dekking.coveragerc").read_text(encoding="utf-8").split("source =", 1)[1]
+    assert {"scripts", "deploy/azure"} <= {r.strip() for r in bron.split("relative_files", 1)[0].splitlines()}
     assert 'cp coverage/coverage-final.json coverage/lcov.info "$GITHUB_WORKSPACE/dekking/frontend/"' in JOBS["frontend"]
     assert '-f json -o "$GITHUB_WORKSPACE/dekking/frontend/eslint.json"' in JOBS["frontend"]
     assert 'naam="${map#tools/wetsanalyse-}"' in JOBS["mcp-tools"]

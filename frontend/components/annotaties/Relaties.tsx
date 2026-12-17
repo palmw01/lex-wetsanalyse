@@ -18,7 +18,7 @@ import { CENTRALE_KLASSEN } from "@/lib/jasRelaties";
 import { weergaveVersie, type NodeEindpunt, type NodeImpliciet, type NodeRelatie, type NodeWeergave, type RelatieInvoer } from "@/lib/annotatieNode";
 import { KnopHelften } from "@/components/ui/Pagina";
 import {
-  eigenRelatie, relatieAfgehandeld, relatiesBijElement, relatieStatus, typeKeuzes, verbindbaar, type RelatieRegel,
+  eigenRelatie, relatieKnoppen, relatiesBijElement, relatieStatus, typeKeuzes, verbindbaar, type RelatieRegel,
   type TypeKeuze, type Verbindbaar,
 } from "@/lib/annotatieNodeAdapter";
 
@@ -147,8 +147,6 @@ function RelatieRij({ regel, gebruiker, bediening, doe, nadruk = false }: {
   const [afwijzen, setAfwijzen] = useState(false);
   const [reden, setReden] = useState("");
   const [bezig, setBezig] = useState(false);
-  const afgewezen = r.lifecycle === "rejected";
-  const afgehandeld = relatieAfgehandeld(r);
   const naam = `${zin} ${ander.tekst ?? ""}`.trim();
 
   async function stuur(actie: () => Promise<void>) {
@@ -159,33 +157,34 @@ function RelatieRij({ regel, gebruiker, bediening, doe, nadruk = false }: {
   // Een beslissing over de relatie is een paar als twee gelijke helften, zoals *Valideren* · *Heropenen* (besluit
   // gebruiker 17 dec 2026): *Akkoord* of *Klopt nog* links, *Afwijzen* rechts. *Wissen* (alleen je eigen relatie) staat in
   // dezelfde rij helften, niet rechtsboven (melding gebruiker 17 dec 2026: dan stond hij niet in lijn met de rest).
-  const wis = bediening && eigenRelatie(r, gebruiker) && (
+  const wis = bediening && eigenRelatie(r, gebruiker) ? (
     <BeslisKnop soort="verwijderen" tekst="Wissen" vraag="Wissen?" label={`Wis relatie: ${naam}`} disabled={bezig}
       onBevestig={async () => { await stuur(() => bediening.wis(r)); }} />
-  );
-  const acties = bediening && !afwijzen && (
-    !afgewezen && (!afgehandeld || r.veranderd) ? (
-      <KnopHelften className="w-full">
-        {r.veranderd && afgehandeld ? (
-          <Button size="sm" variant="akkoord" disabled={bezig} aria-label={`Klopt nog: ${naam}`}
-            onClick={() => void stuur(() => bediening.bevestig(r))}>Klopt nog</Button>
-        ) : (
-          <BeslisKnop soort="akkoord" label={`Akkoord: ${naam}`} disabled={bezig}
-            onBevestig={async () => { await stuur(() => bediening.beslis(r, "approve")); }} />
-        )}
+  ) : null;
+  const knoppen = bediening && !afwijzen ? relatieKnoppen(r, wis !== null) : "geen";
+  const beslissen = knoppen === "beslissen" || knoppen === "klopt_nog";
+  const acties = bediening && knoppen !== "geen" && (
+    <KnopHelften className="w-full">
+      {knoppen === "klopt_nog" && (
+        <Button size="sm" variant="akkoord" disabled={bezig} aria-label={`Klopt nog: ${naam}`}
+          onClick={() => void stuur(() => bediening.bevestig(r))}>Klopt nog</Button>
+      )}
+      {knoppen === "beslissen" && (
+        <BeslisKnop soort="akkoord" label={`Akkoord: ${naam}`} disabled={bezig}
+          onBevestig={async () => { await stuur(() => bediening.beslis(r, "approve")); }} />
+      )}
+      {beslissen && (
         <Button size="sm" variant="afwijzen" disabled={bezig} aria-label={`Wijs af: ${naam}`} onClick={() => setAfwijzen(true)}>
           Afwijzen
         </Button>
-        {wis}
-      </KnopHelften>
-    ) : afgehandeld && !r.veranderd ? (
-      <KnopHelften className="w-full">
+      )}
+      {knoppen === "heropenen" && (
         <Button size="sm" variant="secondary" disabled={bezig} aria-label={`Heropen: ${naam}`}
           title="Terugzetten, zodat je er opnieuw over kunt beslissen"
           onClick={() => void stuur(() => bediening.beslis(r, "heropen"))}>Heropenen</Button>
-        {wis}
-      </KnopHelften>
-    ) : wis ? <KnopHelften className="w-full">{wis}</KnopHelften> : null
+      )}
+      {wis}
+    </KnopHelften>
   );
 
   return (

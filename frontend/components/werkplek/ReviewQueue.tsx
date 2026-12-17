@@ -397,7 +397,7 @@ function KaartKlasse({ el, k, openRij, wijzig }: {
   </>);
 }
 
-/** De beslissing van een open rij, zoals op elke kaart (besluit gebruiker 17 dec 2026): een groene *Akkoord* (een tweede
+/** De beslissing van een open rij, zoals op elke kaart (besluit gebruiker 17 dec 2026): *Akkoord* (blauw, een tweede
  *  klik beslist) en een witte *Verwerpen* of *Wissen* die rood kleurt, als twee gelijke helften; beslist: *Heropenen*. */
 function KaartBeslissing({ el, k, openRij, verstuur, onAkkoord }: {
   el: AnnotatieElement; k: KaartStand; openRij: (rij: OpenRij) => void; verstuur: (req: BeslissingInvoer) => Promise<void>;

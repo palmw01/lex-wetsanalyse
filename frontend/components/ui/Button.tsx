@@ -8,14 +8,15 @@ type Size = "sm" | "md";
 // (besluit gebruiker 17 dec 2026): *Annuleren* en elke andere tweede handeling is een tweede keuze.
 //
 // Een beslissing is een knop met tekst in die vorm, en de kleur zegt wat hij doet (besluit gebruiker 17 dec 2026, één
-// lijn door de app): `akkoord` (akkoord, klopt nog, valideren, overnemen) is groen (vraag gebruiker 17 dec 2026: een groene en een witte knop), `afwijzen` (afwijzen,
-// verwerpen, uitsluiten) rood, net als *Verwijderen* (`VerwijderKnop`). Bij een tweede klik (`BeslisKnop`) is de knop
-// gevuld in die kleur (`SCHERP`). Een icoon zonder tekst is alleen gereedschap: ⋯, bewerken, ‹ ›.
+// lijn door de app): `akkoord` (akkoord, klopt nog, valideren, overnemen) heeft de blauwe tekst
+// van *Openen*, `afwijzen` (afwijzen, verwerpen, uitsluiten) kleurt rood zoals *Verwijderen* (`VerwijderKnop`). Geen groen
+// (vraag gebruiker 17 dec 2026: "zoals dit, dat die blauw rood wordt"). Bij een tweede klik (`BeslisKnop`) is de knop
+// gevuld: blauw of rood (`SCHERP`). Een icoon zonder tekst is alleen gereedschap: ⋯, bewerken, ‹ ›.
 const variants: Record<Variant, string> = {
   primary: "bg-accent text-paper hover:bg-accent-soft border-transparent",
   secondary: "bg-paper text-lint hover:border-lint/40 border-line",
-  akkoord: "border-aandacht-groen-rand bg-aandacht-groen-bg text-aandacht-groen-tekst hover:border-aandacht-groen-tekst",
-  afwijzen: "bg-paper text-lint border-line hover:border-aandacht-rood-rand hover:bg-aandacht-rood-bg hover:text-aandacht-rood-tekst",
+  akkoord: "bg-paper text-lint hover:border-lint/40 border-line",
+  afwijzen: "bg-paper text-muted border-line hover:border-fout/40 hover:text-fout",
   danger: "bg-transparent text-fout hover:bg-fout/10 border-fout/40",
 };
 
@@ -38,8 +39,8 @@ const metSchaduw = (variant: Variant) => variant === "danger" ? "" : ` ${SCHADUW
 
 /** De tweede stand van een beslissing (`BeslisKnop`): gevuld in de kleur van wat er gaat gebeuren. */
 export const SCHERP = {
-  akkoord: "border-aandacht-groen-tekst bg-aandacht-groen-bg text-aandacht-groen-tekst ring-1 ring-aandacht-groen-tekst hover:bg-aandacht-groen-bg hover:text-aandacht-groen-tekst",
-  afwijzen: "border-aandacht-rood-rand bg-aandacht-rood-bg text-aandacht-rood-tekst hover:bg-aandacht-rood-bg hover:text-aandacht-rood-tekst",
+  akkoord: "border-lint bg-lint text-paper hover:bg-lint hover:text-paper",
+  afwijzen: "border-fout bg-fout text-paper hover:bg-fout hover:text-paper",
 } as const;
 
 const base =

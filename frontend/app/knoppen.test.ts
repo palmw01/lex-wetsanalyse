@@ -35,11 +35,12 @@ describe("één bedieningsstijl", () => {
     }
   });
 
-  it("een beslissing kleurt naar wat ze doet: akkoord groen, afwijzen rood", () => {
-    expect(knopKlasse("akkoord", "sm")).toMatch(/bg-aandacht-groen-bg text-aandacht-groen-tekst/);
-    expect(knopKlasse("afwijzen", "sm")).toMatch(/hover:text-aandacht-rood-tekst/);
-    expect(SCHERP.akkoord).toMatch(/bg-aandacht-groen-bg/);
-    expect(SCHERP.afwijzen).toMatch(/bg-aandacht-rood-bg/);
+  it("een beslissing zoals Openen · Verwijderen: akkoord blauw, afwijzen wordt rood; geen groen", () => {
+    expect(knopKlasse("akkoord", "sm")).toContain("bg-paper text-lint");
+    expect(knopKlasse("afwijzen", "sm")).toMatch(/hover:text-fout/);
+    expect(SCHERP.akkoord).toMatch(/bg-lint text-paper/);
+    expect(SCHERP.afwijzen).toMatch(/bg-fout text-paper/);
+    expect(knopKlasse("akkoord", "sm") + SCHERP.akkoord).not.toMatch(/groen/);
     const beslis = bron("components/ui/BeslisKnop.tsx");
     expect(beslis).toMatch(/knopKlasse\(s\.toon, "sm"\)/);
     expect(beslis).not.toMatch(/<Icoon|Prullenbak|Vinkje/);

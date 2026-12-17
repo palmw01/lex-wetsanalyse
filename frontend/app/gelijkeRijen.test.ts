@@ -20,7 +20,7 @@ describe("de review in lijn met begrip en regel", () => {
     expect(bron("components/ui/Pagina.tsx")).toMatch(/<ul aria-label=\{label\} className=\{GROEP_LIJST\}>/);
   });
 
-  it("open een rij: een groene Akkoord en een witte Verwerpen als twee gelijke helften", () => {
+  it("open een rij: Akkoord en Verwerpen zoals Openen · Verwijderen, als twee gelijke helften", () => {
     const beslissing = kaart.slice(kaart.indexOf("function KaartBeslissing"));
     expect(beslissing).toMatch(/<KnopHelften>/);
     expect(beslissing).toMatch(/<BeslisKnop soort="akkoord"/);

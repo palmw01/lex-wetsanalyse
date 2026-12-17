@@ -1940,8 +1940,8 @@ die erover gaat, zet je in `TekstEnLijst`; bouw geen eigen kolommen of eigen hoo
   staat open voluit in `PassageCitaat`), de herkomst met tijd en lid, en de labels: de klasse (`KlasseLabel`, of geel
   *Geen klasse*), de aandacht, twijfel, *gedegradeerd*, *niet in de tekst* en het oordeel. Open staan de klasse als knop
   (het palet), de toelichting, *Waarom?*, de alternatieven en grenzen, de relaties, *Vraag Lex*, en onderaan de
-  beslissing als twee gelijke helften (`KnopHelften`): een groene *Akkoord* (`BeslisKnop`, een tweede klik beslist) en
-  een witte *Verwerpen* of *Wissen* die rood kleurt; een beoordeelde rij toont *Heropenen*. Een rij openen is de
+  beslissing als twee gelijke helften (`KnopHelften`): *Akkoord* (`BeslisKnop`, een tweede klik beslist) en *Verwerpen*
+  of *Wissen* die rood kleurt, zoals *Openen* · *Verwijderen* op een overzichtskaart; een beoordeelde rij toont *Heropenen*. Een rij openen is de
   markering kiezen (`onKies`), dus de tekst ernaast licht dezelfde markering uit.
 - **De aandacht is een label met tekst** (`StatusLabel`), geen gekleurde rand of tint (17 dec 2026).
 - **Het lidnummer staat alleen op de kaart als het document meer dan één lid beslaat** (`toonLid`,

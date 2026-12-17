@@ -344,9 +344,10 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
       `rounded-kaart` (md) en `rounded-knop` (sm, de vorm van *Valideren* en *Openen*), met een zachte schaduw. Er is geen
       kleinere rijactie (xs) en geen knop zonder rand (ghost) meer: *Annuleren* en elke tweede handeling is
       `secondary`. Bij hover wordt de rand lintblauw en de schaduw dieper.
-    - **Een beslissing is een knop met tekst, en de kleur zegt wat ze doet**: `variant="akkoord"` (akkoord, klopt nog,
-      valideren, overnemen) is groen, `variant="afwijzen"` (afwijzen, verwerpen, uitsluiten) rood, zoals
-      `VerwijderKnop`. Met een tweede klik is het `BeslisKnop` (*Akkoord?*, *Verwijderen?*, gevuld in die kleur, `SCHERP`).
+    - **Een beslissing is een knop met tekst, zoals *Openen* · *Verwijderen*** (besluit gebruiker 17 dec 2026):
+      `variant="akkoord"` (akkoord, klopt nog, valideren, overnemen) heeft de blauwe tekst van *Openen*,
+      `variant="afwijzen"` (afwijzen, verwerpen, uitsluiten) kleurt rood zoals `VerwijderKnop`. Geen groen. Met een tweede
+      klik is het `BeslisKnop` (*Akkoord?* blauw gevuld, *Verwijderen?* rood, `SCHERP`).
       Een paar beslissingen staat als twee gelijke helften in `KnopHelften` (*Valideren* · *Heropenen*, *Akkoord* ·
       *Afwijzen*).
     - **Icoonknop**: `IcoonKnop`/`ICOON_KNOP` (vorm `ICOON_VORM`), een vierkant van 32px in dezelfde vorm, alleen voor

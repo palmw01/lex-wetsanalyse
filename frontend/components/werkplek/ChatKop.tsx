@@ -35,7 +35,7 @@ export function ChatKop({
   /** Hernoemen ter plekke (4 nov 2026), zoals in de lijst van gesprekken. */
   onHernoem?: (titel: string) => Promise<unknown> | void;
 }) {
-  const bw = useBewerken({ begin: titel, opslaan: async (t: string) => { if (t.trim()) await onHernoem?.(t.trim()); } });
+  const bw = useBewerken({ begin: titel, opslaan: async (t: string) => { await onHernoem?.(t.trim()); }, kan: (t) => !!t.trim() });
   // De naam hoort bij het id waarvoor hij geladen is: na een verplaatsing staat er tot het laden "…",
   // niet de naam van het vorige werkgebied.
   const [geladen, setGeladen] = useState<{ id: string; naam: string } | null>(null);
@@ -63,7 +63,7 @@ export function ChatKop({
               onKeyDown={bw.toetsen(true)}
               className="w-full rounded-field border border-lint bg-paper px-2 py-1 text-sm text-ink focus:outline-none" />
             <BewerkVoet onAnnuleer={bw.annuleer} onOpslaan={() => void bw.slaOp()} bezig={bw.bezig}
-              gewijzigd={bw.gewijzigd && !!bw.concept.trim()} fout={bw.fout} />
+              gewijzigd={bw.magOpslaan} fout={bw.fout} />
           </div>
         ) : (
           <h1 className="hidden truncate text-sm font-semibold text-ink lg:block">{titel}</h1>

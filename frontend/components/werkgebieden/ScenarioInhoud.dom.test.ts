@@ -58,6 +58,38 @@ describe("het stapformulier", () => {
   });
 });
 
+describe("de sneltoets in het stapformulier (FC4)", () => {
+  const metStap = () => {
+    const s = scenario();
+    s.inhoud.stappen = [{ id: "st1", nr: 1, gebeurtenis: "Aanvraag", moment: "", soort: "gebeurtenis", rechtsfeit: null,
+      toestand_voor: [], toestand_na: [], rechtsgevolgen: [], bronnen: [], buiten_werkgebied: null, toelichting: "" }] as never;
+    return s;
+  };
+
+  it("Ctrl+Enter zonder wijziging sluit het formulier, zoals Annuleren", async () => {
+    const st = stand(metStap());
+    render(h(ScenarioInhoud, { stand: st }));
+    fireEvent.click(screen.getByRole("button", { name: "Stap 1 bewerken" }));
+    const formulier = document.querySelector("[data-stap-formulier]") as HTMLElement;
+    fireEvent.keyDown(formulier.querySelector("input")!, { key: "Enter", ctrlKey: true });
+    await waitFor(() => expect(document.querySelector("[data-stap-formulier]")).toBeNull());
+    expect(st.muteer).not.toHaveBeenCalled();
+  });
+
+  it("Ctrl+Enter zonder gebeurtenis slaat niets op, net als de knop", async () => {
+    const st = stand(metStap());
+    render(h(ScenarioInhoud, { stand: st }));
+    fireEvent.click(screen.getByRole("button", { name: "Stap 1 bewerken" }));
+    const veld = document.querySelector("[data-stap-formulier] input") as HTMLInputElement;
+    fireEvent.change(veld, { target: { value: "  " } });
+    expect((screen.getByRole("button", { name: "Opslaan" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(veld, { key: "Enter", ctrlKey: true });
+    await act(async () => undefined);
+    expect(st.muteer).not.toHaveBeenCalled();
+    expect(document.querySelector("[data-stap-formulier]")).toBeTruthy();
+  });
+});
+
 describe("de historie", () => {
   const rijen = () => (document.querySelector("[data-scenario-historie]")!.textContent!.match(/Gewijzigd/g) ?? []).length;
   const openHistorie = () => {

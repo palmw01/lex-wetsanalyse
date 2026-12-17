@@ -1,7 +1,7 @@
 import { AnnotatiePaginaSchil } from "@/components/annotaties/AnnotatiePaginaSchil";
 import { NodeAnnotatiePaneel } from "@/components/annotaties/NodeAnnotatiePaneel";
 import { Melding } from "@/components/ui/Melding";
-import { overzichtUrl } from "@/lib/annotatieOverzicht";
+import { overzichtUrl, werkgebiedUitParam } from "@/lib/annotatieOverzicht";
 
 export const metadata = { title: "Annotatie · Wetsanalyse" };
 
@@ -12,7 +12,7 @@ export default async function NodeAnnotatiePagina({ searchParams }: {
   const { bron_iri, snapshot_id, element, werkgebied } = await searchParams;
   // Vanuit het overzicht van een werkgebied: de pagina weet in welke analyse je kijkt (het begrip op de reviewkaart), en
   // *Alle annotaties* gaat terug naar dat overzicht.
-  const werkgebiedId = werkgebied && /^[A-Za-z0-9-]{1,64}$/.test(werkgebied) ? werkgebied : undefined;
+  const werkgebiedId = werkgebiedUitParam(werkgebied);
   return (
     <AnnotatiePaginaSchil titel="Annotatie" terugHref={overzichtUrl("alle", werkgebiedId)}>
       {bron_iri ? (

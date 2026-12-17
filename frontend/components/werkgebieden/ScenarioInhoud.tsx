@@ -32,6 +32,7 @@ import { AanvulSignalen, NaspeelModus } from "@/components/werkgebieden/Scenario
 import { VoorstelUitAnalyse } from "@/components/werkgebieden/ScenarioVoorstel";
 import type { Werkgebied } from "@/lib/types";
 import { begripPad, elementPad, scenarioPad } from "@/lib/werkgebiedPaden";
+import { aantal } from "@/lib/aantal";
 
 /** De stand van een scenario in een kop: status, soort en revisie. */
 export function ScenarioStatus({ scenario }: { scenario: Scenario }) {
@@ -527,7 +528,7 @@ function Beoordeling({ stand, scenario }: { stand: ScenarioStand; scenario: Scen
       </Regels>
       {scenario.status === "concept" && open > 0 && (
         <Melding type="uitleg" compact className="mt-3">
-          {open === 1 ? "Eén stap heeft" : `${open} stappen hebben`} nog geen rechtsfeit. Accorderen kan wel: het scenario is dan
+          {aantal(open, "stap heeft", "stappen hebben")} nog geen rechtsfeit. Accorderen kan wel: het scenario is dan
           het pad, de analyse volgt.
         </Melding>
       )}

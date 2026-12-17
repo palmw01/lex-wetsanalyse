@@ -26,6 +26,7 @@ import type { Rang } from "@/lib/antwoord";
 import { begripPad, generiekPad, regelPad } from "@/lib/werkgebiedPaden";
 import { datumTekst } from "@/lib/datum";
 import type { Bron } from "@/lib/types";
+import { aantal } from "@/lib/aantal";
 
 /** Waar de definitie geldt, in woorden met de regeling (`lib/geldigheid.ts`); de formule zelf als titel. Een ouder
  *  bericht draagt alleen de formule. */
@@ -112,7 +113,7 @@ const BLOKKEN: { [S in BlokSoort]: (p: Props<S>) => React.ReactNode } = {
                 : <span className="font-medium">{r.naam || r.uitvoer || r.id}</span>}
               <StandLabel klein stand={standUitAntwoord(r)} />
               {r.beleidsregel && <span className="text-xs text-muted">Beleidsregel</span>}
-              {r.open_punten > 0 && <span className="text-xs text-muted">{r.open_punten} open {r.open_punten === 1 ? "punt" : "punten"}</span>}
+              {r.open_punten > 0 && <span className="text-xs text-muted">{aantal(r.open_punten, "open punt", "open punten")}</span>}
             </p>
             {r.vervangen_door && <p className="text-xs text-muted">Vervangen door {r.vervangen_door.naam || r.vervangen_door.id}</p>}
             {r.vervangt.length > 0 && <p className="text-xs text-muted">Vervangt {r.vervangt.map((v) => v.naam || v.id).join(", ")}</p>}

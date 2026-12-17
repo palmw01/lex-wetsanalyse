@@ -267,7 +267,8 @@ knop zelf). Niemand anders roept `navigator.clipboard` aan.
 
 **Een aantal met het juiste woord** (generieke componenten, 15 nov 2026; `app/aantal.test.ts`) is `aantal(n, "bron",
 "bronnen")` uit `lib/aantal.ts`: "1 bron", "3 bronnen"; het woord mag een woordgroep zijn ("passage veranderde"). Niet
-zelf `n === 1 ? "1 …" : …`, `${n} ${n === 1 ? … }` of `regeling{n === 1 ? "" : "en"}`, en geen eigen hulpje.
+zelf `n === 1 ? "1 …" : …`, `${n} ${n === 1 ? … }`, `{n} open {n === 1 ? "punt" : "punten"}` (een woord ertussen),
+`n === 1 ? "Eén stap heeft" : …` of `regeling{n === 1 ? "" : "en"}`, en geen eigen hulpje.
 
 **Het afgelegde pad** (plan kennis-retrieval X3a, `lib/pad.ts`): het `pad`-event van graph-qa (`onPad`) en `Bericht.pad`
 (na herladen) staan op het antwoorditem; `ThreadRij` geeft `pad.knopen` mee in de samenhang van het bericht

@@ -22,7 +22,6 @@ import { GegevensFormulier, ProjectKop, datum } from "@/components/werkgebieden/
 import { SamenhangTab } from "@/components/werkgebieden/SamenhangTab";
 import { OpenPuntenLijst } from "@/components/werkgebieden/OpenPuntenLijst";
 import { RegelKeten } from "@/components/werkgebieden/RegelKeten";
-import { Validatiegevallen } from "@/components/werkgebieden/Validatiegevallen";
 import { ScenarioLijst } from "@/components/werkgebieden/ScenarioLijst";
 import { useWerkgebied } from "@/components/werkgebieden/WerkgebiedProject";
 import { VraagLexKnop } from "@/components/werkplek/VraagLexKnop";
@@ -81,10 +80,7 @@ export function ArtefactPagina({ soort, deel }: {
       {soort === "dossier" && <DossierTabs deel={isDossierDeel(deel) ? deel : "overzicht"} />}
       {soort === "annotaties" && <Annotaties />}
       {soort === "begrippen" && <Begrippenkader deel={deel === "samenhang" || deel === "markeringen" ? deel : "lijst"} />}
-      {soort === "regels" && <>
-        <RegelKeten werkgebiedId={wg.id} />
-        <Validatiegevallen werkgebiedId={wg.id} />
-      </>}
+      {soort === "regels" && <RegelKeten werkgebiedId={wg.id} />}
       {soort === "open-punten" && <OpenPuntenLijst werkgebiedId={wg.id} naam={wg.naam} />}
       {soort === "scenarios" && <ScenarioLijst werkgebiedId={wg.id} wg={wg} onGewijzigd={() => void laad()} />}
     </div>

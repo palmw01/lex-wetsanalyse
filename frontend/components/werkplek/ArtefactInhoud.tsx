@@ -45,7 +45,7 @@ export interface ArtefactInhoudProps {
   kopOpnemen?: string;
   /** Naast de status in de kop: de maat per bepaling (`SluitendLabel`). */
   kopStatus?: React.ReactNode;
-  /** Onder de wettekst, in dezelfde kolom (de annotatie: *Wat de graaf weet*). */
+  /** Onder de lijst (de annotatie: *Over deze bepaling*); niet in het tekstvenster, dat is alleen de tekst. */
   naTekst?: React.ReactNode;
   /** Een oude versie (de versiekiezer): vergrendeld zoals een afgeronde annotatie, zonder de uitleg over heropenen. */
   alleenLezen?: boolean;
@@ -352,7 +352,6 @@ export function ArtefactInhoud({
                   en selecteer opnieuw om die in te korten of uit te breiden.
                 </p>
               )}
-              {naTekst && <div className="mt-5">{naTekst}</div>}
             </>}
             lijst={<div className="space-y-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {fout && (
@@ -401,6 +400,9 @@ export function ArtefactInhoud({
               )}
               {historie.length > 0 && <Historie elementen={historie} />}
               {extra}
+              {/* *Over deze bepaling* onder de lijst, niet onder de wettekst: zo is het tekstvenster alleen de tekst en scrolt
+                  die op zichzelf (melding gebruiker 17 dec 2026: tekst en informatie scrolden samen in één klein venster). */}
+              {naTekst && <div data-na-tekst>{naTekst}</div>}
             </div>} />
         </div>
 

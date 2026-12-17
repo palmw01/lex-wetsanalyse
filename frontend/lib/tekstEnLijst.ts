@@ -4,13 +4,17 @@
  *  hoe de verdeling te verslepen is. Puur, getest in `tekstEnLijst.test.ts`; die toetst ook dat de CSS dezelfde waarden
  *  gebruikt, want de CSS kan geen constante lezen. */
 
-/** Vanaf deze breedte van het blok zelf (niet van het scherm) twee kolommen: een vergroot paneel en de pagina wel, een
- *  paneel naast het gesprek niet (hoogstens 60% van de werkplek), tenzij je het breed sleept. */
-export const TEKST_EN_LIJST_BREED = "56rem";
+/** Vanaf deze breedte van het blok zelf (niet van het scherm) staat een paneel in twee kolommen, op elke plek dezelfde
+ *  (besluit gebruiker 17 dec 2026: "kies een passende px voor de panelen", voor alle panelen): 768 px. Een breed paneel
+ *  naast het gesprek krijgt ze dus al, niet pas een vergroot paneel; de lijst houdt dan ±320 px, de inhoud naast een
+ *  zijkolom van 20rem ±430 px. */
+export const TWEE_KOLOMMEN = "48rem";
 
-/** Vanaf deze breedte van het blok staat een object in twee kolommen (`SplitDetail`: inhoud plus een zijkolom van 20rem).
- *  Lager dan `TEKST_EN_LIJST_BREED`: de zijkolom is smal en vast, de inhoud houdt dan nog 24rem. */
-export const SPLIT_DETAIL_BREED = "44rem";
+/** Tekst en lijst (`TekstEnLijst`): de annotatie en het diagram. */
+export const TEKST_EN_LIJST_BREED = TWEE_KOLOMMEN;
+
+/** Een object met een zijkolom (`SplitDetail`: inhoud plus een zijkolom van 20rem): het begrip, de regel, het element. */
+export const SPLIT_DETAIL_BREED = TWEE_KOLOMMEN;
 
 /** Smal staat de tekst bovenin, hoogstens zo hoog; de lijst krijgt de rest. */
 export const TEKST_MAX_SMAL = "45%";

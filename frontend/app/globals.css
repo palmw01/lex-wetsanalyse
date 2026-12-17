@@ -244,7 +244,7 @@ a {
 .tekst-en-lijst > [data-tekst-scheiding] {
   display: none;
 }
-@container tekst-en-lijst (min-width: 56rem) {
+@container tekst-en-lijst (min-width: 48rem) {
   .tekst-en-lijst {
     flex-direction: row;
   }
@@ -279,7 +279,7 @@ a {
 /* Smal en doorlopend (`TekstEnLijst smal="doorlopend"`, de tab Diagram): niet twee vensters met elk een eigen scroll, maar
    één kolom die als geheel scrolt, elk deel zo hoog als zijn inhoud. Een diagram kreeg anders 45% van de hoogte en een
    lege keuze de rest (melding gebruiker 24 nov 2026: veel witruimte onder het diagram). */
-@container tekst-en-lijst (width < 56rem) {
+@container tekst-en-lijst (width < 48rem) {
   .tekst-en-lijst[data-smal="doorlopend"] {
     overflow-y: auto;
   }
@@ -319,7 +319,7 @@ a {
   display: grid;
   gap: 1rem;
 }
-@container split-detail (min-width: 44rem) {
+@container split-detail (min-width: 48rem) {
   .split-detail {
     grid-template-columns: minmax(0, 1fr) 20rem;
   }

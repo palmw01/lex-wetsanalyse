@@ -65,4 +65,30 @@ describe("de knoppen van een relatie in één rij", () => {
     toon(rel({ lifecycle: "rejected", veranderd: true }), bediening(), "piet");
     expect(screen.queryByRole("button", { name: /^Wis relatie/ })).toBeNull();
   });
+
+  it("Akkoord met een tweede klik; Afwijzen opent de reden en beslist", async () => {
+    const b = bediening();
+    toon(rel({ herkomst: "agent", aangemaakt_door: "" }), b);
+    expect(rij("Akkoord")!.textContent).toBe("AkkoordAfwijzen");
+    fireEvent.click(screen.getByRole("button", { name: /^Akkoord/ }));
+    fireEvent.click(screen.getByText("Akkoord?"));
+    await waitFor(() => expect(b.beslis).toHaveBeenCalledWith(expect.objectContaining({ id: "R1" }), "approve"));
+    fireEvent.click(screen.getByRole("button", { name: /^Wijs af/ }));
+    expect(screen.queryByRole("button", { name: /^Akkoord/ })).toBeNull();
+    const veld = screen.getByPlaceholderText("Waarom niet? (optioneel)");
+    fireEvent.change(veld, { target: { value: " te ruim " } });
+    fireEvent.submit(veld.closest("form")!);
+    await waitFor(() => expect(b.beslis).toHaveBeenCalledWith(expect.objectContaining({ id: "R1" }), "reject", "te ruim"));
+  });
+
+  it("een mislukte beslissing zegt het; zonder bediening alleen te lezen", async () => {
+    const b = bediening();
+    (b.bevestig as ReturnType<typeof vi.fn>).mockRejectedValue({ status: 409, detail: "Al veranderd." });
+    toon(rel({ lifecycle: "human_approved", veranderd: true }), b);
+    fireEvent.click(screen.getByRole("button", { name: /^Klopt nog/ }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Al veranderd.");
+    cleanup();
+    render(h(RelatieBlok, { view: view(rel()), elementId: "subject", gebruiker: "jan", zonderDiagram: true }));
+    expect(screen.queryByRole("button")).toBeNull();
+  });
 });

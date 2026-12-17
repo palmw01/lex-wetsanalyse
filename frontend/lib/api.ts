@@ -91,7 +91,6 @@ import type {
   AkkoordAntwoord,
   AkkoordInvoer,
   Begrip,
-  ValidatieWaarmee,
   BegripInhoud,
   BegrippenRun,
   BronnenRun,
@@ -1910,11 +1909,11 @@ export async function heropenBegrip(id: string, begripId: string, verwachteRevis
     jsonInit("POST", { verwachte_revisie: verwachteRevisie })));
 }
 
-/** Valideren (G6, K1/K2): een stempel op een geaccordeerd begrip, na een naspeling of een review. */
+/** Valideren (G6, K1/K2): een stempel op een geaccordeerd begrip; de api zet wie valideert, de toelichting is optioneel. */
 export async function valideerBegrip(id: string, begripId: string, verwachteRevisie: number,
-  waarmee: ValidatieWaarmee): Promise<Begrip> {
+  toelichting: string): Promise<Begrip> {
   return json<Begrip>(await fetch(wg(id, "begrippen", begripId, "valideren"),
-    jsonInit("POST", { verwachte_revisie: verwachteRevisie, waarmee })));
+    jsonInit("POST", { verwachte_revisie: verwachteRevisie, toelichting })));
 }
 
 export async function haalBegripRevisies(id: string, begripId: string): Promise<BegripRevisie[]> {
@@ -1967,8 +1966,8 @@ export async function heropenGeneriek(begripId: string, verwachteRevisie: number
   return json<Begrip>(await fetch(generiek(begripId, "heropenen"), jsonInit("POST", { verwachte_revisie: verwachteRevisie })));
 }
 
-export async function valideerGeneriek(begripId: string, verwachteRevisie: number, waarmee: ValidatieWaarmee): Promise<Begrip> {
-  return json<Begrip>(await fetch(generiek(begripId, "valideren"), jsonInit("POST", { verwachte_revisie: verwachteRevisie, waarmee })));
+export async function valideerGeneriek(begripId: string, verwachteRevisie: number, toelichting: string): Promise<Begrip> {
+  return json<Begrip>(await fetch(generiek(begripId, "valideren"), jsonInit("POST", { verwachte_revisie: verwachteRevisie, toelichting })));
 }
 
 export async function verwijderGeneriek(begripId: string, verwachteRevisie: number): Promise<void> {

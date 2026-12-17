@@ -393,6 +393,7 @@ class Validatie(_Deel):
     door: str = ""
     op: str | None = None
     waarmee: str = ""
+    toelichting: str = ""
 
 
 class Begrip(_Deel):
@@ -1371,6 +1372,15 @@ def _passage(p: Passage) -> list[Regel]:
     return uit
 
 
+def _validatie_regels(v: Validatie) -> list[Regel]:
+    """De stempel: wie en wanneer, waarmee (alleen bij een validatie van vóór 17 dec 2026) en de toelichting."""
+    met = f", met {v.waarmee}" if v.waarmee else ""
+    uit: list[Regel] = [("Meta", f"Gevalideerd door {v.door} op {datum(v.op)}{met}.")]
+    if v.toelichting:
+        uit.append(("BodyText", f"Toelichting bij de validatie: {v.toelichting}"))
+    return uit
+
+
 def _begrip(b: Begrip) -> list[Regel]:
     """Eén begrip op een eigen pagina: elke pagina heeft dezelfde kopjes in dezelfde volgorde, ook als er niets staat."""
     meta = [_BEGRIPSTATUS.get(b.status, b.status)]
@@ -1429,7 +1439,7 @@ def _begrip(b: Begrip) -> list[Regel]:
     if b.status == "geaccordeerd":
         uit.append(("Meta", f"Geaccordeerd door {b.geaccordeerd_door} op {datum(b.geaccordeerd_op)}" + (f". Reden: {b.reden}" if b.reden else ".")))
         if b.validatie:
-            uit.append(("Meta", f"Gevalideerd door {b.validatie.door} op {datum(b.validatie.op)}, met {b.validatie.waarmee}."))
+            uit += _validatie_regels(b.validatie)
     elif b.vervangen:
         uit.append(("Meta", "Vervangen door een opvolger; dit begrip is alleen nog te lezen."))
     else:

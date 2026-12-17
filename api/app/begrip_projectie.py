@@ -337,7 +337,8 @@ def _kenmerken(g: Graph, c: URIRef, b: dict, i: dict) -> None:
     if b["status"] == "geaccordeerd" and v:
         if v.get("wanneer"):
             g.add((c, WA.gevalideerdOp, Literal(v["wanneer"], datatype=XSD.dateTime)))
-        g.add((c, WA.gevalideerdMet, Literal(v.get("soort", ""))))
+        if v.get("soort"):
+            g.add((c, WA.gevalideerdMet, Literal(v["soort"])))
         if v.get("scenario"):
             g.add((c, WA.gevalideerdInScenario, Literal(v["scenario"])))
         if v.get("discipline"):

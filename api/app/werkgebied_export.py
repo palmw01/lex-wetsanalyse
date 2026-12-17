@@ -612,7 +612,8 @@ def _begrip(b: dict, data: dict, elementen: dict[str, dict], nodes: dict[str, di
                                                 instantie=x.get("instantie") or "", onherroepelijk=x.get("onherroepelijk") or "")
                               for x in i.get("interpretatiebronnen") or []],
         validatie=Validatie(door=b["validatie"].get("door") or "", op=b["validatie"].get("wanneer"),
-                            waarmee=validatie_tekst(b["validatie"])) if b.get("validatie") else None,
+                            waarmee=validatie_tekst(b["validatie"]),
+                            toelichting=b["validatie"].get("toelichting") or "") if b.get("validatie") else None,
         door="bron" if i.get("definitie_herkomst") == "letterlijk" else "lex" if i.get("definitie_door") == "lex" else "analist")
 
 

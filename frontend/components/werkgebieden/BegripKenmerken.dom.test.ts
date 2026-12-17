@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 //
-// De begripskenmerken van fase 3a (G6): valideren na een naspeling of een review (een stempel, geen status; de
-// naspeling staat voorgekozen als die er is), *kenmerk van* met het voorstel uit een markeringrelatie (alleen overnemen
+// De begripskenmerken van fase 3a (G6): valideren (een stempel, geen status; de ingelogde gebruiker valideert, de
+// toelichting is optioneel, besluit gebruiker 17 dec 2026), *kenmerk van* met het voorstel uit een markeringrelatie (alleen overnemen
 // of afwijzen), en de interpretatiebronnen.
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement as h } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { userid: "palmw01" } } }) }));
 
 import type { Begrip, KaartVoorstel } from "@/lib/types";
 import type { BegripStand } from "@/lib/useBegrip";
@@ -28,36 +30,40 @@ function stand(over: Partial<BegripStand> = {}) {
 afterEach(() => cleanup());
 
 describe("valideren", () => {
-  it("zegt dat het kan na een naspeling en kiest die voor", async () => {
+  it("noemt de naspeling als signaal, maar vraagt geen keuze", async () => {
     const s = stand();
     render(h(ValiderenBlok, { stand: s, begrip: begrip({ validatie_mogelijk: [NASPELING] }) }));
     expect(screen.getByText(/Kan gevalideerd worden: nagespeeld in scenario S01 \(Ouder vraagt aan\)/)).toBeTruthy();
     fireEvent.click(screen.getByText("Valideren"));
-    expect((screen.getByLabelText("Een naspeling waarin elke stap klopte") as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(screen.getAllByText("Valideren").at(-1)!);
-    await waitFor(() => expect(s.api.valideer).toHaveBeenCalledWith(4, { soort: "naspeling", naspeling_id: "n1" }));
+    expect(screen.queryByText(/Waarmee valideer je/)).toBeNull();
+    expect(screen.queryByLabelText(/Discipline/)).toBeNull();
   });
 
-  it("zonder naspeling een review, met discipline en toelichting verplicht", async () => {
+  it("valideert als de ingelogde gebruiker, met een optionele toelichting", async () => {
     const s = stand();
     render(h(ValiderenBlok, { stand: s, begrip: begrip() }));
-    expect(screen.queryByText(/Kan gevalideerd worden/)).toBeNull();
     fireEvent.click(screen.getByText("Valideren"));
-    expect((screen.getByLabelText("Een naspeling waarin elke stap klopte") as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText("Je valideert als palmw01.")).toBeTruthy();
     const knop = () => screen.getAllByText("Valideren").at(-1) as HTMLButtonElement;
-    expect(knop().disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(/Discipline/), { target: { value: " uitvoering " } });
-    fireEvent.change(screen.getByLabelText(/Toelichting/), { target: { value: "klopt in de praktijk" } });
+    expect(knop().disabled).toBe(false);
     fireEvent.click(knop());
-    await waitFor(() => expect(s.api.valideer).toHaveBeenCalledWith(4,
-      { soort: "review", discipline: "uitvoering", toelichting: "klopt in de praktijk" }));
+    await waitFor(() => expect(s.api.valideer).toHaveBeenCalledWith(4, ""));
   });
 
-  it("een gevalideerd begrip toont de stempel, een concept niets", () => {
-    const validatie = { door: "jurist", wanneer: "2026-12-08T10:00:00+00:00", revisie: 5,
-      waarmee: { soort: "naspeling" as const, naspeling_id: "n1", sid: "S01", scenario: "Ouder vraagt aan" } };
+  it("geeft een ingevulde toelichting mee", async () => {
+    const s = stand();
+    render(h(ValiderenBlok, { stand: s, begrip: begrip() }));
+    fireEvent.click(screen.getByText("Valideren"));
+    fireEvent.change(screen.getByLabelText(/Toelichting/), { target: { value: " klopt in de praktijk " } });
+    fireEvent.click(screen.getAllByText("Valideren").at(-1)!);
+    await waitFor(() => expect(s.api.valideer).toHaveBeenCalledWith(4, "klopt in de praktijk"));
+  });
+
+  it("een gevalideerd begrip toont de stempel en de toelichting, een concept niets", () => {
+    const validatie = { door: "jurist", wanneer: "2026-12-08T10:00:00+00:00", revisie: 5, toelichting: "Nagelezen." };
     const { unmount } = render(h(ValiderenBlok, { stand: stand(), begrip: begrip({ validatie }) }));
-    expect(screen.getByText(/Gevalideerd door jurist op 8 dec 2026, met een naspeling van scenario S01/)).toBeTruthy();
+    expect(screen.getByText("Gevalideerd door jurist op 8 dec 2026.")).toBeTruthy();
+    expect(screen.getByText("Nagelezen.")).toBeTruthy();
     expect(screen.queryByText("Valideren")).toBeNull();
     unmount();
     render(h(ValiderenBlok, { stand: stand(), begrip: begrip({ status: "concept" }) }));

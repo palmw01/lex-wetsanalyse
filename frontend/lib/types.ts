@@ -1245,16 +1245,14 @@ export interface BegripValidatie {
   door: string;
   wanneer: string;
   revisie: number;
-  waarmee:
+  /** De optionele toelichting (sinds 17 dec 2026; wie valideert, zet de api uit de sessie). */
+  toelichting?: string;
+  /** Alleen bij een validatie van vóór 17 dec 2026: waarmee er gevalideerd werd. */
+  waarmee?:
     | { soort: "naspeling"; naspeling_id: string; werkgebied_id?: string; scenario_id?: string; sid?: string;
         scenario?: string; afgerond?: string }
     | { soort: "review"; discipline: string; toelichting: string };
 }
-
-/** Waarmee de analist valideert: een naspeling of een review (`Validatie.waarmee` in de api). */
-export type ValidatieWaarmee =
-  | { soort: "naspeling"; naspeling_id: string }
-  | { soort: "review"; discipline: string; toelichting: string };
 
 /** Een afgeronde naspeling waarin alles klopte en die dit begrip noemt: hiermee kan het gevalideerd worden (K2). */
 export interface ValidatieMogelijk {

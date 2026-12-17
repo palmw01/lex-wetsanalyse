@@ -127,6 +127,8 @@ describe("begripskenmerken G6", () => {
     expect(gevalideerdZin({ door: "jurist", wanneer: "2026-12-08T10:00:00+00:00", revisie: 5,
       waarmee: { soort: "review", discipline: "uitvoering", toelichting: "t" } }))
       .toBe("Gevalideerd door jurist op 8 dec 2026, met een review (uitvoering).");
+    expect(gevalideerdZin({ door: "jurist", wanneer: "2026-12-08T10:00:00+00:00", revisie: 5, toelichting: "t" }))
+      .toBe("Gevalideerd door jurist op 8 dec 2026.");
     expect(kanValiderenZin({ naspeling_id: "n", werkgebied_id: "w", scenario_id: "s", sid: "S02", scenario: "",
       afgerond: "2026-12-08T10:00:00+00:00" })).toBe("Kan gevalideerd worden: nagespeeld in scenario S02 op 8 dec 2026.");
   });

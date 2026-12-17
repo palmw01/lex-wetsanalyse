@@ -377,32 +377,17 @@ class Accordering(Revisie):
         return v.strip()
 
 
-class ValidatieNaspeling(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    soort: Literal["naspeling"]
-    naspeling_id: str = Field(min_length=1, max_length=64)
-
-
-class ValidatieReview(BaseModel):
-    """Een review door iemand van een andere discipline (een uitvoerder, een gegevensspecialist): wie keek, en wat."""
-    model_config = ConfigDict(extra="forbid")
-    soort: Literal["review"]
-    discipline: str = Field(min_length=1, max_length=120)
-    toelichting: str = Field(min_length=1, max_length=2000)
-
-    @field_validator("discipline", "toelichting")
-    @classmethod
-    def _gevuld(cls, v: str) -> str:
-        if not v.strip():
-            raise ValueError("is verplicht")
-        return v.strip()
-
-
 class Validatie(Revisie):
-    """Valideren (V3, G6; K1): een stempel op een geaccordeerd begrip, geen nieuwe status. Met de hand (K2): na een
-    naspeling waarin elke stap klopte en die het begrip noemt, of na een review."""
+    """Valideren (V3, G6; K1): een stempel op een geaccordeerd begrip, geen nieuwe status. Met de hand (K2): wie
+    valideert is de ingelogde gebruiker (de api zet hem), de toelichting is optioneel (besluit gebruiker 17 dec 2026:
+    geen keuze tussen naspeling en review meer)."""
     model_config = ConfigDict(extra="forbid")
-    waarmee: ValidatieNaspeling | ValidatieReview = Field(discriminator="soort")
+    toelichting: str = Field(default="", max_length=2000)
+
+    @field_validator("toelichting")
+    @classmethod
+    def _toelichting(cls, v: str) -> str:
+        return v.strip()
 
 
 class KoppelSelectie(BaseModel):

@@ -156,6 +156,13 @@ async def test_de_uitkomst_wordt_getoetst_en_is_idempotent(client):
     [groep] = g["groepen"]
     assert groep["besluit"] == "open"
     assert [(x["tekst"], x["vindplaats"]) for x in groep["leden"]] == [("Alfa", "Artikel 9 · Lid 1 – Wet")] * 2
+    # De dekking van de begrippen leest dezelfde leden zonder de groepen op te bouwen (`open_leden`).
+    from app import begrippen_run_store
+    async with db.get_engine().connect() as conn:
+        klaar = await begrippen_run_store._laatste_klare(conn, wg["id"])
+        assert await begrippen_run_store.open_leden(conn, wg["id"], klaar) == {x["element_id"] for x in groep["leden"]}
+    dekking = (await client.get(f"/v1/werkgebieden/{wg['id']}/dekking")).json()
+    assert {e["element_id"]: e["stand"] for e in dekking["elementen"]}[ids["alfa1"]] == "voorstel"
 
 
 async def test_mislukt_en_loopt(client):

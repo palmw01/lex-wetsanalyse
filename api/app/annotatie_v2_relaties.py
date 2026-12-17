@@ -620,7 +620,8 @@ async def bij_elementen_per(groepen: list[set[str]]) -> list[list[dict]]:
     """`bij_elementen` voor meer groepen markeringen tegelijk (de maat per bepaling in de werkgebiedtoets, G5): de tabellen
     één keer gelezen, per groep dezelfde keuze."""
     async with leestransactie() as conn:
-        elementen = await _alle(conn, db.annotatie_v2_elementen)
+        # Compact: de beschrijving van een eindpunt leest klasse, tekst, ankers en status, nooit het spoor (`ZWAAR`).
+        elementen = {e["id"]: e for e in await compacte_elementen(conn)}
         impliciet = await _alle(conn, db.annotatie_v2_impliciet)
         alle = {i: r for i, r in (await _alle(conn, db.annotatie_v2_relaties)).items()
                 if r.get("lifecycle") not in NIET_ACTUEEL}   # vervangen: historie, niet in het rapport

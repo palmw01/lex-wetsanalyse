@@ -388,7 +388,9 @@ spoor D (*Werkgebied als node*).
   Verder leest elke route alleen wat bij haar doel hoort: de dekking alleen de metingen onder of boven de bepaling (het
   bereik van een meting ligt onder haar eigen bronnode), de werkvoorraad alleen de lagen, elementen en metingen van de
   regelingen van het werkgebied, met de elementen per eigenaar gegroepeerd in plaats van per eenheid de hele lijst; het
-  overzicht groepeert de elementen één keer per laag.
+  overzicht groepeert de elementen één keer per laag. De relaties bij een set markeringen (`bij_elementen`, voor de
+  dekking, de toets en het rapport) lezen de elementen compact, en de dekking van de begrippen vraagt alleen de leden
+  van de groepen die op een besluit wachten (`begrippen_run_store.open_leden`), niet de opgebouwde groepen.
 - **De inventaris** (`GET {id}/elementen`) leest per regeling één bronboom en de actuele
   elementen. Elk element staat één keer in de inventaris; `analyseren` wint van `context`;
   `deels_buiten` als een anker buiten de selecties valt; afgewezen elementen staan apart in `afgewezen` (de tab toont ze

@@ -308,6 +308,19 @@ async def groepen_telling(werkgebied_id: str) -> dict:
     return {"open": besluiten.count("open"), "geparkeerd": besluiten.count("geparkeerd")}
 
 
+async def open_leden(conn, werkgebied_id: str, run) -> set[str]:
+    """De passages in een groep van `run` die nog op een besluit wacht (open of geparkeerd): wat `groepen` als `leden` van
+    zo'n groep geeft, zonder de groepen op te bouwen (de dekking van de begrippen)."""
+    g = db.betekenisgroepen
+    ids = await _geldende_groep_ids(conn, werkgebied_id, run)
+    if not ids:
+        return set()
+    passages = {f["element_id"] for f in run.manifest["formuleringen"]}
+    rijen = (await conn.execute(select(g.c.leden, g.c.afgehandeld).where(
+        g.c.werkgebied_id == werkgebied_id, g.c.id.in_(ids), g.c.besluit.in_(("open", "geparkeerd"))))).all()
+    return {e for x in rijen for e in _rest(x) if e in passages}
+
+
 async def groepen(werkgebied_id: str) -> dict:
     """De groepen van de laatste klare run, met hun passages, besluit en de bestaande begrippen die
     erop lijken (deelt een passage, of draagt dezelfde naam als term). Per open groep ook wat de poort

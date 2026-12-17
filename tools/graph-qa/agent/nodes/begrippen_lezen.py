@@ -22,7 +22,7 @@ from ..state import State
 from ..tool_execution import begrip_port, execute_tool
 from ..tools.begrip_tools import STATUSSEN, dispatch_begrip
 
-LIMIET = 25
+LIMIET = 50
 
 # De woorden van de vraag naar de ene status (`agent/stand.py`): "welke begrippen zijn nog te doen?" is `te_doen`.
 _STATUS = {"te_doen": re.compile(r"\bte doen\b|\bnog niet geaccordeerd\b|\bconcept(en)?\b|\bherbeoordel\w*\b"),

@@ -118,8 +118,8 @@ def test_zoekterm_en_status_uit_de_vraag():
     assert zoekterm_uit("welke begrippen hebben we?") == ""
     # Gevalideerd is de trede boven geaccordeerd: wie naar de geaccordeerde vraagt, krijgt die ook (plan-statussen).
     assert zoekfilters({"question": "welke begrippen zijn al geaccordeerd?"}) == \
-        {"limit": 25, "status": ["geaccordeerd", "gevalideerd"]}
-    assert zoekfilters({"question": "welke begrippen zijn nog te doen?"}) == {"limit": 25, "status": ["te_doen"]}
+        {"limit": 50, "status": ["geaccordeerd", "gevalideerd"]}
+    assert zoekfilters({"question": "welke begrippen zijn nog te doen?"}) == {"limit": 50, "status": ["te_doen"]}
     assert zoekfilters({"question": "welke begrippen zijn nog niet geaccordeerd?"})["status"] == ["te_doen"]
 
 
@@ -279,6 +279,22 @@ def test_meer_kandidaten_dan_een_portie_is_niet_onvolledig():
     out = json.loads(dispatch_begrip("search_begrippen", {}, graaf([(r["id"], WG) for r in rijen], {WG: "h"}),
                                      Halverwege(rijen, hashes={WG: "h"})))
     assert out["status"] == "unavailable"
+
+
+def test_een_afgekapte_zoekslag_die_later_heel_kwam_is_niet_onvolledig():
+    """Acceptatie 17 dec 2026: *geaccordeerd* gaf eerst 25 van 45 (terecht onvolledig); het model zocht daarna met
+    limit 50 en kreeg alles, maar het antwoord droeg toch *onvolledig*. Een latere volledige zoekslag met dezelfde vraag
+    haalt de afgekapte in; een met een andere vraag niet."""
+    rijen = [rij(f"b{i:02}", f"Begrip {i:02}", status="geaccordeerd") for i in range(30)]
+    g = graaf([(r["id"], WG) for r in rijen], {WG: "h"})
+    port = Port(rijen, hashes={WG: "h"})
+    kort = dispatch_begrip("search_begrippen", {"status": ["geaccordeerd"], "limit": 25}, g, port)
+    heel = dispatch_begrip("search_begrippen", {"status": ["geaccordeerd"], "limit": 50}, g, port)
+    assert json.loads(kort)["volledig"] is False and json.loads(heel)["volledig"] is True
+    antwoord = begrens_begrippen_antwoord("x", [("search_begrippen", kort), ("search_begrippen", heel)])
+    assert antwoord == "x"
+    ander = dispatch_begrip("search_begrippen", {"status": ["te_doen"], "limit": 50}, g, port)
+    assert "onvolledig" in begrens_begrippen_antwoord("x", [("search_begrippen", kort), ("search_begrippen", ander)])
 
 
 def test_een_achterlopende_projectie_is_onvolledig():

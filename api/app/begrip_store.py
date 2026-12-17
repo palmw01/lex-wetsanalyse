@@ -36,7 +36,7 @@ from typing import Any, Awaitable, Callable
 
 from bronmodel.begrip import eigen_toelichting  # de vindplaatsregel telt niet als toelichting (S6), ook voor graph-qa
 from fastapi import HTTPException
-from sqlalchemy import and_, delete, func, insert, or_, select, update
+from sqlalchemy import and_, delete, func, insert, or_, select, tuple_, update
 
 from . import annotatie_v2_store as annotaties, db, weergavestatus
 from .annotatie_export import cel
@@ -196,9 +196,10 @@ def poort(inhoud: dict, koppelingen: list[dict]) -> dict:
 async def _huidige_elementen(conn, ids: set[str]) -> dict[str, dict]:
     if not ids:
         return {}
+    # Compact: wie de stand van een passage vraagt, leest tekst, klasse, ankers en status, nooit het spoor.
     e = db.annotatie_v2_elementen
-    rows = (await conn.execute(select(e.c.inhoud).where(e.c.id.in_(sorted(ids))))).scalars().all()
-    return {v["id"]: v for v in rows}
+    rows = (await conn.execute(select(annotaties.compacte_inhoud(conn)).where(e.c.id.in_(sorted(ids))))).scalars().all()
+    return {v["id"]: annotaties.compact_element(v) for v in rows}
 
 
 async def _koppelingen_van(conn, werkgebied_id: str | None, begrip_id: str | None = None) -> list[dict]:
@@ -612,8 +613,11 @@ async def lijst(werkgebied_id: str) -> list[dict]:
         met_kenmerk = await _met_kenmerk(conn, {k["element_id"] for k in alle})
     uit = []
     namen = _namen(rows)
+    per_begrip: dict[str, list[dict]] = {}
+    for k in alle:
+        per_begrip.setdefault(k["begrip_id"], []).append(k)
     for row in rows:
-        ks = [k for k in alle if k["begrip_id"] == row.id]
+        ks = per_begrip.get(row.id, [])
         volledig = _begrip(row, ks, opvolging)
         if row.status != "vervangen":
             volledig["aandachtspunten"] = [*volledig["aandachtspunten"],
@@ -622,6 +626,26 @@ async def lijst(werkgebied_id: str) -> list[dict]:
                     "aantal_koppelingen": len(ks), "regelbegrip": row.id in regelbegrippen,
                     "element_ids": sorted({k["element_id"] for k in ks})})
     return uit
+
+
+async def vergelijkbaar(werkgebied_id: str) -> list[dict]:
+    """De begrippen in beeld bij het werkgebied in de vorm die `lijkt_op` en hergebruik lezen (zoals `generieke_buiten`):
+    id, kader, status, inhoud, de passages en de klasse. Zonder poort, actualiteit en aandachtspunten: de groepen lezen
+    die niet, en `lijst` rekent ze voor elk begrip (performance, 17 dec 2026)."""
+    b, k = db.begrippen, db.begrip_koppelingen
+    async with db.get_engine().connect() as conn:
+        rows = (await conn.execute(select(b.c.id, b.c.werkgebied_id, b.c.status, b.c.inhoud)
+                                   .where(in_werkgebied(werkgebied_id)).order_by(b.c.aangemaakt, b.c.id))).all()
+        per_begrip: dict[str, list[dict]] = {}
+        for x in (await conn.execute(select(k.c.begrip_id, k.c.element_id, k.c.rol, k.c.beoordeling, k.c.bewijs,
+                                            k.c.bevestigingen).where(
+                k.c.werkgebied_id == werkgebied_id, k.c.verwijderd.is_(None)))).all():
+            per_begrip.setdefault(x.begrip_id, []).append(
+                {"element_id": x.element_id, "rol": x.rol, "beoordeling": x.beoordeling,
+                 "bewijs": bevestigde_stand(x.bewijs, x.bevestigingen)})
+    return [{"id": r.id, "kader": GENERIEK if r.werkgebied_id is None else "werkgebied", "status": r.status,
+             "inhoud": slank(r.inhoud), "element_ids": sorted({x["element_id"] for x in per_begrip.get(r.id, [])}),
+             "klasse": klasse_van(r.inhoud or {}, per_begrip.get(r.id, []))} for r in rows]
 
 
 async def generieke_buiten(werkgebied_id: str) -> list[dict]:
@@ -1533,8 +1557,14 @@ async def generiek_veranderd(conn, werkgebied_id: str, begrip_id: str | None = N
     if begrip_id:
         q = q.where(b.c.id == begrip_id)
     uit = []
-    for x in (await conn.execute(q)).all():
-        toen = (await conn.execute(select(r.c.inhoud).where(r.c.begrip_id == x.id, r.c.revisie == x.gezien_revisie))).scalar()
+    rijen = (await conn.execute(q)).all()
+    # Eén query voor alle revisies die het werkgebied zag, niet één per begrip.
+    paren = sorted({(x.id, x.gezien_revisie) for x in rijen})
+    gezien = {(y.begrip_id, y.revisie): y.inhoud for y in (await conn.execute(
+        select(r.c.begrip_id, r.c.revisie, r.c.inhoud).where(tuple_(r.c.begrip_id, r.c.revisie).in_(paren)))).all()} \
+        if paren else {}
+    for x in rijen:
+        toen = gezien.get((x.id, x.gezien_revisie))
         toen, nu = slank(toen or {}), slank(x.inhoud)
         # De startmigratie haalde de slotpunt alleen uit de huidige inhoud, niet uit de revisies: een punt telt niet.
         toen["definitie"] = zonder_slotpunt(toen.get("definitie") or "")

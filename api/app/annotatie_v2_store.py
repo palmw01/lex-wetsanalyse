@@ -699,14 +699,19 @@ def _met_veroudering(value: dict, nodes: dict) -> dict:
     return value
 
 
-async def compacte_elementen(conn, laag_ids: Iterable[str] | None = None) -> list[dict]:
-    """Alle elementen zonder `ZWAAR`, of die van deze lagen. `ZWAAR` is het grootste deel van een element, dus op
-    Postgres valt het al in de query weg: elke leesroute over de hele tabel betaalt anders het parsen op de event loop."""
+def compacte_inhoud(conn) -> ColumnElement:
+    """De kolom `inhoud` van een element zonder `ZWAAR`: op Postgres al in de query, anders doet `compact_element` het."""
     inhoud: ColumnElement = db.annotatie_v2_elementen.c.inhoud
     if conn.dialect.name == "postgresql":
         for veld in sorted(ZWAAR):
             inhoud = inhoud.op("-", return_type=JSONB)(literal_column(f"'{veld}'"))
-    vraag = select(inhoud)
+    return inhoud
+
+
+async def compacte_elementen(conn, laag_ids: Iterable[str] | None = None) -> list[dict]:
+    """Alle elementen zonder `ZWAAR`, of die van deze lagen. `ZWAAR` is het grootste deel van een element, dus op
+    Postgres valt het al in de query weg: elke leesroute over de hele tabel betaalt anders het parsen op de event loop."""
+    vraag = select(compacte_inhoud(conn))
     if laag_ids is not None:
         vraag = vraag.where(db.annotatie_v2_elementen.c.laag_id.in_(sorted(set(laag_ids))))
     return [compact_element(v) for v in (await conn.execute(vraag)).scalars().all()]

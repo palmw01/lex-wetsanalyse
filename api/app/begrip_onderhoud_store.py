@@ -193,6 +193,27 @@ def opvolgers(ref: dict, oud_element_id: str, kandidaten: list[dict], primair: d
     return uit[:MAX_OPVOLGERS]
 
 
+def _per_plek(elementen: list[dict]) -> dict[str, list[dict]]:
+    """De elementen per bronnode van hun ankers en per eigenaar (`eigenaar:`-sleutel): zo zoekt `opvolgers` alleen in de
+    bepalingen van de oude passage, niet per geraakte koppeling in de hele inventaris (performance, 17 dec 2026)."""
+    uit: dict[str, list[dict]] = {}
+    for e in elementen:
+        sleutels = {a["bron_iri"] for a in e.get("ankers") or []}
+        if e.get("eigenaar_iri"):
+            sleutels.add("eigenaar:" + e["eigenaar_iri"])
+        for s in sleutels:
+            uit.setdefault(s, []).append(e)
+    return uit
+
+
+def _kandidaten(ref: dict, plekken: dict[str, list[dict]]) -> list[dict]:
+    """De elementen die `opvolgers` kan kiezen: op een bronnode van de oude ankers of met dezelfde eigenaar, één keer."""
+    sleutels = [a["bron_iri"] for a in ref.get("ankers", [])]
+    if ref.get("eigenaar_iri"):
+        sleutels.append("eigenaar:" + ref["eigenaar_iri"])
+    return list({e["id"]: e for s in sleutels for e in plekken.get(s, [])}.values())
+
+
 def _stand(bewijs: dict) -> dict:
     return {k: bewijs.get(k) for k in ("tekst", "klasse", "jas_subtype", "ankers", "vindplaats", "lifecycle",
                                         "snapshot_id", "eigenaar_iri")}
@@ -223,13 +244,17 @@ async def herbeoordelingen(werkgebied: dict, resolve: Resolver, begrip_id: str |
         # Generieke begrippen die dit werkgebied gebruikt en die veranderden (ADR-006).
         generiek = await begrip_store.generiek_veranderd(conn, werkgebied["id"], begrip_id)
     primair = await begrip_store.primaire_duidingen(werkgebied["id"])
+    per_begrip: dict[str, list[dict]] = {}
+    for k in koppelingen:
+        per_begrip.setdefault(k["begrip_id"], []).append(k)
+    plekken = _per_plek(inv["elementen"])
     uit = []
     for row in rows:
         if row.status == "vervangen":
             continue                                 # alleen-lezen; de opvolger draagt het werk
         geraakt = []
-        for k in koppelingen:
-            if k["begrip_id"] != row.id or k["rol"] not in begrip_store.DRAGEND or k["beoordeling"] == "afgewezen":
+        for k in per_begrip.get(row.id, []):
+            if k["rol"] not in begrip_store.DRAGEND or k["beoordeling"] == "afgewezen":
                 continue
             h = huidig.get(k["element_id"])
             bron = bron_signalen(referentie_ankers(k), nodes, opgehaald)
@@ -244,7 +269,8 @@ async def herbeoordelingen(werkgebied: dict, resolve: Resolver, begrip_id: str |
             kan_bevestigen = (h is not None and h.get("lifecycle") != "rejected" and not h.get("verouderd") and not is_vervangen(h)
                               and all(x["stand"] == "ongewijzigd" or (x["stand"] == "gewijzigd" and x["fragment_gelijk"])
                                       for x in bron_signalen(h.get("ankers", []), nodes, opgehaald)))
-            opv = opvolgers(ref, k["element_id"], inv["elementen"], primair, row.id, k["rol"]) if kan_opvolgen else []
+            opv = opvolgers(ref, k["element_id"], _kandidaten(ref, plekken), primair, row.id, k["rol"]) \
+                if kan_opvolgen else []
             opnieuw = sorted({x["bron_iri"] for x in bron if x["stand"] == "gewijzigd" and not x["fragment_gelijk"]})
             geraakt.append({
                 "koppeling_id": k["id"], "element_id": k["element_id"], "rol": k["rol"],

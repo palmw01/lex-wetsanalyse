@@ -68,3 +68,16 @@ def test_een_leestool_bij_de_api_maakt_zijn_client_en_weigert_ongeldige_argument
     uit = json.loads(tools.dispatch(naam, FakeGraph(), args, make_settings()))
     assert uit["status"] == "invalid_request" and uit["reden"] == "ongeldige_argumenten" and uit["volledig"] is False
     assert uit["melding"].startswith("Ongeldige argumenten voor ")
+
+
+def test_een_onbekend_argument_faalt_zichtbaar(monkeypatch):
+    """Acceptatie 16 dec 2026: `search_wetgeving` met `status: te_doen` gaf stil nul treffers. Een argument dat het
+    schema niet kent, wordt een fout die zegt waar een statusfilter wel hoort; de handler draait dan niet."""
+    gedraaid = []
+    _vervang_handler(monkeypatch, "search_wetgeving", lambda _g, a: gedraaid.append(a) or "{}")
+    uit = json.loads(tools.dispatch("search_wetgeving", FakeGraph(), {"query": "te doen", "status": "te_doen"}))
+    assert uit["status"] == "error" and uit["reden"] == "onbekend_argument" and uit["onbekend"] == ["status"]
+    assert "search_begrippen" in uit["melding"] and not gedraaid
+    uit = json.loads(tools.dispatch("search_wetgeving", FakeGraph(), {"query": "x", "kleur": "rood"}))
+    assert uit["onbekend"] == ["kleur"] and "search_begrippen" not in uit["melding"]
+    assert tools.dispatch("search_wetgeving", FakeGraph(), {"query": "x"}) == "{}"

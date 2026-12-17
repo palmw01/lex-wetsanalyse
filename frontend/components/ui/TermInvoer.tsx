@@ -34,7 +34,8 @@ const HINT = "Typ / om een begrip, woord of waarde te kiezen; vrije tekst wordt 
 export function TermInvoer({ waarde, onWijzig, keuzes, label, plaatshouder = "Typ / om te kiezen", uitgeschakeld = false }: {
   waarde: readonly Term[];
   onWijzig: (termen: Term[]) => void;
-  /** Wat er te kiezen is: de begrippen van het werkgebied, de woorden (`woordKeuzes()`) en de waarden van een bereik. */
+  /** Wat er te kiezen is: de begrippen van het werkgebied, de woorden uit het register (`lib/regelWoorden.ts`, met code en
+   *  label) en de waarden van een bereik. De aanroeper maakt ze; deze component kent het register niet. */
   keuzes: readonly TermKeuze[];
   /** De naam van het veld, voor een schermlezer ("Uitkomst", "Voorwaarde 2"). */
   label: string;

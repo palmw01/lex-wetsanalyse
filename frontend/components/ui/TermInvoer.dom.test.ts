@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render } from "@testing-library/react";
 import { createElement as h, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { woordKeuzes, type Term, type TermKeuze } from "@/lib/termen";
+import type { Term, TermKeuze } from "@/lib/termen";
 
 import { TermInvoer } from "./TermInvoer";
 
@@ -16,7 +16,9 @@ afterEach(() => cleanup());
 const KEUZES: TermKeuze[] = [
   { soort: "begrip", begrip_id: "b1", naam: "belastingschuld", hulp: "wat verschuldigd is" },
   { soort: "begrip", begrip_id: "b2", naam: "invorderingsrente" },
-  ...woordKeuzes(["min", "plus", "kleiner dan", "en"]),
+  // Zoals de aanroeper ze uit het register maakt (`lib/regelWoorden.ts`): code en label.
+  ...[["min", "min"], ["plus", "plus"], ["kleiner_dan", "kleiner dan"], ["ten_minste", "ten minste"]]
+    .map(([woord, label]): TermKeuze => ({ soort: "woord", woord, label })),
   { soort: "waarde", waarde: "onbekend" },
 ];
 
@@ -86,11 +88,12 @@ describe("TermInvoer: het menu", () => {
     expect(t.opties()).toHaveLength(0);
   });
 
-  it("de beste treffer over de groepen heen: /en kiest het woord, niet een begrip dat 'en' bevat", () => {
+  it("een woord: Enter bewaart zijn code, de chip toont zijn label", () => {
     const t = opzet();
-    t.typ("/en");
+    t.typ("/kleiner");
     t.toets("Enter");
-    expect(t.laatste()).toEqual([{ soort: "woord", woord: "en" }]);
+    expect(t.laatste()).toEqual([{ soort: "woord", woord: "kleiner_dan" }]);
+    expect(t.chips()).toEqual(["kleiner dan"]);
   });
 
   it("/ midden in de regel: wat ervoor stond blijft staan, de keuze wordt een term", () => {

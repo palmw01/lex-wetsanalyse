@@ -1587,15 +1587,19 @@ regels op als concept (de regels-agent, R5: *Stel regels op*, actie `regels_opst
 Een regel verwijst alleen naar begrippen, vaste taal en waarden (afleidingsregels terug naar de basis, besluit gebruiker
 18 dec 2026). De bouwsteen daarvoor is `TermInvoer` (`components/ui/TermInvoer.tsx`), met de logica in `lib/termen.ts`:
 
-- **De waarde is `Term[]`**: `{soort: "begrip", begrip_id}`, `{soort: "woord", woord}` (vaste taal, zoals een operator:
-  `OPERATOR_WOORDEN`, `woordKeuzes()`) of `{soort: "waarde", waarde}` (een getal, datum, duur, `onbekend` of een waarde uit
-  een bereik). De termen staan als chips op één regel voor het veld; een begrip toont zijn naam uit de keuzes, of
-  "onbekend begrip".
+- **De waarde is `Term[]`**, het contract van ADR-021 bijlage A: `{soort: "begrip", begrip_id}`, `{soort: "woord", woord}`
+  (een `WoordCode` uit het register `lib/regelWoorden.ts`, zoals `kleiner_dan`) of `{soort: "waarde", waarde}` (een getal,
+  een datum als `JJJJ-MM-DD`, een duur, `onbekend` of een waarde uit een bereik; hoogstens 200 tekens). De termen staan als
+  chips op één regel voor het veld; een begrip toont zijn naam, een woord zijn label (beide uit de keuzes), of
+  "onbekend begrip" en de code met spaties.
+- **De keuzes geeft de aanroeper mee** (`keuzes: TermKeuze[]`): de begrippen van het werkgebied, de woorden uit het register
+  (code en label) en de waarden van een bereik. `TermInvoer` en `lib/termen.ts` importeren het register niet; een woord vind
+  je op zijn label en op zijn code.
 - **Kiezen gaat met `/`**, ook midden in de regel: de tekst na de laatste `/` is de zoekterm (`zoekVan`), en een combobox
   toont de keuzes van de aanroeper (`keuzes: TermKeuze[]`) in drie groepen in vaste volgorde: Begrippen, Woorden, Waarden
   (`termOpties`). Binnen een groep staat de beste treffer eerst (exact, begin, woordbegin, erin, in de hulp: `treffer`);
   Enter kiest de beste treffer over alle groepen. Na de keuze houdt het veld alleen wat vóór de `/` stond (`kiesTerm`).
-- **Een waarde mag je typen** (`herkenWaarde`): na `/` staat ze bovenaan de waarden als beste treffer, en zonder `/`
+- **Een waarde mag je typen** (`herkenWaarde`; `1-1-2027` wordt `2027-01-01`): na `/` staat ze bovenaan de waarden als beste treffer, en zonder `/`
   bevestigt Enter haar (`bevestigWaarde`). **Vrije tekst wordt nooit een term**: Enter laat de tekst staan en toont de
   uitleg (`data-term-hint`).
 - **Verwijderen**: Backspace in een leeg veld verwijdert de laatste chip (`zonderLaatste`), het kruisje op een chip die chip

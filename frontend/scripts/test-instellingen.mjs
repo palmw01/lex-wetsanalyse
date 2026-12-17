@@ -193,7 +193,7 @@ try {
   await budget.getByRole("button", { name: /bewerken/i }).click();
   await budget.getByLabel(/^Reset op(?! dag)/).selectOption({ label: "Maandag" });
   await budget.getByLabel(/^Om/).fill("00:00");
-  await budget.locator("[data-budget-boven]").getByText("Eén gebruiker zit in het nieuwe venster boven zijn budget: jdevries.").waitFor();
+  await budget.locator("[data-budget-boven]").getByText("1 gebruiker zit in het nieuwe venster boven zijn budget: jdevries.").waitFor();
   await budget.locator("[data-budget-proef]").getByText("maandag 2 november om 00:00", { exact: false }).waitFor();
   await budget.getByRole("button", { name: "Opslaan" }).click();
   await budget.getByText("Per week, reset op", { exact: false }).waitFor();

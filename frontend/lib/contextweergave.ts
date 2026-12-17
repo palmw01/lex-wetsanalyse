@@ -9,6 +9,7 @@
  *  exact, een categorie is een schatting. Geen veld heet `token`. */
 import { CONTEXTDELEN, contextdeel, type Contextdeel } from "./contextdelen";
 import type { Bericht } from "./types";
+import { aantal } from "./aantal";
 
 interface Cache { lees: number; schrijf: number; nieuw: number }
 interface Deel { categorie: string; omvang: number }
@@ -255,7 +256,7 @@ export function adviezen(nu: Contextopbouw, vorige?: Contextopbouw): Advies[] {
   if ((beurten?.weggevallen ?? 0) > 0) {
     const n = beurten!.weggevallen;
     uit.push({ id: "beurten_weggevallen", signaal: true,
-      tekst: `${n === 1 ? "Eén eerdere beurt zit" : `${n} eerdere beurten zitten`} niet meer in de context. Met /nieuw begin je een schoon gesprek.` });
+      tekst: `${aantal(n, "eerdere beurt zit", "eerdere beurten zitten")} niet meer in de context. Met /nieuw begin je een schoon gesprek.` });
   }
   if (beginKoud(a)) {
     const vorigeAgent = vorige?.agenten.find((x) => x.rol === a.rol);

@@ -58,24 +58,35 @@ export function BewerkVoet({ onAnnuleer, onOpslaan, bezig, gewijzigd, opslaanTek
 
 /** Concept, open/dicht, opslaan en de toetsen van één bewerkveld. `opslaan` mag gooien: de fout blijft bij het veld en
  *  het veld blijft open. `onOnbewaard` meldt aan de bewaker van niet-bewaarde wijzigingen (`useOnbewaardBewaker`) of
- *  er iets openstaat dat nog niet bewaard is. `onAnnuleer` volgt elk annuleren, ook met Escape: voor een formulier dat
- *  zijn eigenaar zelf laat verdwijnen (een stap van een scenario), zodat het niet zonder *Opslaan* blijft staan. */
-export function useBewerken<T>({ begin, opslaan, onOnbewaard, onAnnuleer }: {
+ *  er iets openstaat dat nog niet bewaard is. `onAnnuleer` volgt elk annuleren, ook met Escape en met opslaan zonder
+ *  wijziging: voor een formulier dat zijn eigenaar zelf laat verdwijnen (een stap van een scenario), zodat het niet
+ *  zonder *Opslaan* blijft staan.
+ *
+ *  `kan` is de controle van de verplichte velden (een naam, een vindplaats): zolang hij `false` geeft, staat *Opslaan*
+ *  uit (`magOpslaan`, voor `BewerkVoet gewijzigd`) en doet Ctrl/⌘+Enter niets. Zo bewaakt één predicaat knop én toets
+ *  (codereview dec 2026, FC4). `nieuw`: een object dat nog niet bestaat, dus opslaan mag ook zonder wijziging. */
+export function useBewerken<T>({ begin, opslaan, onOnbewaard, onAnnuleer, kan, nieuw = false }: {
   begin: T;
   opslaan: (nu: T) => Promise<unknown> | unknown;
   onOnbewaard?: (onbewaard: boolean) => void;
   onAnnuleer?: () => void;
+  kan?: (nu: T) => boolean;
+  nieuw?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [concept, zet] = useState<T>(begin);
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
   const gewijzigd = open && isGewijzigd(begin, concept);
+  const magOpslaan = open && (nieuw || gewijzigd) && (kan?.(concept) ?? true);
   useEffect(() => { onOnbewaard?.(gewijzigd); }, [gewijzigd, onOnbewaard]);
   const start = () => { zet(begin); setFout(null); setOpen(true); };
   const annuleer = () => { if (bezig) return; setOpen(false); setFout(null); zet(begin); onAnnuleer?.(); };
   const slaOp = async () => {
-    if (bezig || !isGewijzigd(begin, concept)) { if (!bezig) setOpen(false); return; }
+    if (bezig) return;
+    // Niets gewijzigd is annuleren: ook de eigenaar van het formulier hoort het (anders bleef het staan, dicht).
+    if (!nieuw && !isGewijzigd(begin, concept)) { annuleer(); return; }
+    if (kan && !kan(concept)) return;
     setBezig(true); setFout(null);
     try {
       const uit = await opslaan(concept);
@@ -98,5 +109,5 @@ export function useBewerken<T>({ begin, opslaan, onOnbewaard, onAnnuleer }: {
     if (wat === "annuleren") annuleer();
     else void slaOp();
   };
-  return { open, start, concept, zet, annuleer, slaOp, bezig, fout, gewijzigd, toetsen };
+  return { open, start, concept, zet, annuleer, slaOp, bezig, fout, gewijzigd, magOpslaan, toetsen };
 }

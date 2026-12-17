@@ -50,6 +50,7 @@ export function KenmerkenBlok({ stand, begrip, weergave, bewerkbaar, onOnbewaard
       ...i, eigenaar: c.eigenaar.trim(), waardebereik: waardebereikUit(c), geldig_vanaf: c.geldig_vanaf, geldig_tot: c.geldig_tot,
       klasse_keuze: c.klasse ? { klasse: c.klasse, reden: c.reden.trim() } : null, kenmerk_van: c.kenmerk_van,
     } as BegripInhoud), { gelukt: "Opgeslagen." }),
+    kan: (c) => { const f = kenmerkenFouten(c); return !f.zonderWaarden && !f.omgekeerd; },
   });
   // Andere begrippen om *kenmerk van* uit te kiezen: die van het werkgebied, niet zichzelf en niet vervangen.
   const andere = (stand.lijst?.begrippen ?? []).filter((x) => x.id !== begrip.id && x.status !== "vervangen")
@@ -102,7 +103,7 @@ function KenmerkenFormulier({ b, begrip, andere }: {
 }) {
   const c = b.concept;
   const zet = (v: Partial<Kenmerken>) => b.zet({ ...c, ...v });
-  const { zonderWaarden, omgekeerd } = kenmerkenFouten(c);
+  const { omgekeerd } = kenmerkenFouten(c);
   return (
         <div className="space-y-4" role="group" aria-label="Kenmerken bewerken" onKeyDown={b.toetsen(false)}>
           <Field label="Klasse" hint={begrip.klasse?.afgeleid ? `uit de passages: ${begrip.klasse.afgeleid}` : "nog geen passage"}>
@@ -158,7 +159,7 @@ function KenmerkenFormulier({ b, begrip, andere }: {
             </Select>
           </Field>
           <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig}
-            gewijzigd={b.gewijzigd && !zonderWaarden && !omgekeerd}
+            gewijzigd={b.magOpslaan}
             fout={b.fout ?? (omgekeerd ? "Geldig tot ligt vóór geldig vanaf." : undefined)} />
         </div>
   );
@@ -192,10 +193,10 @@ function KenmerkenLezen({ stand, begrip, bewerkbaar }: { stand: BegripStand; beg
                 <Voorstel key={v.begrip_id} data-kenmerk-voorstel={v.begrip_id}
                   titel={<>Kenmerk van <strong>{v.naam}</strong>: een passage van dit begrip is in de annotatie een kenmerk van een passage van {v.naam}.</>}
                   acties={<>
-                    <Button variant="akkoord" size="sm" className="w-full sm:w-auto"
+                    <Button variant="akkoord" size="sm" className="w-full sm:w-auto" disabled={stand.bezig}
                       onClick={() => void stand.muteer((r) => stand.api.wijzig(r, { ...i, kenmerk_van: v.begrip_id }),
                         { gelukt: "Overgenomen; dat is een nieuwe revisie." })}>Overnemen</Button>
-                    <Button size="sm" variant="afwijzen" className="w-full sm:w-auto"
+                    <Button size="sm" variant="afwijzen" className="w-full sm:w-auto" disabled={stand.bezig}
                       onClick={() => void stand.muteer((r) => stand.api.wijzig(r, {
                         ...i, kenmerk_van_afgewezen: [...(i.kenmerk_van_afgewezen ?? []), v.begrip_id],
                       }), { gelukt: "Afgewezen; Lex stelt dit niet opnieuw voor." })}>Afwijzen</Button>
@@ -234,6 +235,7 @@ function InterpretatieBlok({ stand, begrip, weergave, bewerkbaar, onOnbewaard, v
     opslaan: (rijen) => stand.muteer((r) => stand.api.wijzig(r, {
       ...i, interpretatiebronnen: rijen.filter((x) => x.vindplaats.trim()).map(interpretatiebronUit),
     }), { gelukt: "Opgeslagen." }),
+    kan: (rijen) => rijen.every((x) => x.vindplaats.trim()),
   });
   return (
     <BegripBlok weergave={weergave} titel="Interpretatiebronnen" telling={bronnen.length || undefined} data-blok="interpretatiebronnen"
@@ -294,7 +296,7 @@ function InterpretatieFormulier({ b }: { b: ReturnType<typeof useBewerken<BronRe
         Interpretatiebron toevoegen
       </Button>
       <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig}
-        gewijzigd={b.gewijzigd && rijen.every((x) => x.vindplaats.trim())} fout={b.fout ?? undefined} />
+        gewijzigd={b.magOpslaan} fout={b.fout ?? undefined} />
     </div>
   );
 }

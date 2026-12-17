@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { lijstBegrippen } from "@/lib/api";
+import { lijstBegrippen, maakBegrip } from "@/lib/api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -32,5 +32,27 @@ describe("lijstBegrippen deelt een lopend verzoek (gedeeldeGet)", () => {
     vi.stubGlobal("fetch", f);
     await Promise.all([lijstBegrippen("wg1"), lijstBegrippen("wg2")]);
     expect(f).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("een mutatie vergeet de lopende gedeelde GET's (FL1)", () => {
+  it("een herlaadactie na een mutatie sluit niet aan bij een GET van vóór de mutatie", async () => {
+    let stand = "oud";
+    let losGet: (() => void) | undefined;
+    const f = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") { stand = "nieuw"; return antwoord({ ok: true }); }
+      const nu = stand;
+      if (!losGet) await new Promise<void>((r) => { losGet = r; });
+      return antwoord({ stand: nu });
+    });
+    vi.stubGlobal("fetch", f);
+    const vooraf = lijstBegrippen("wg1");
+    await vi.waitFor(() => expect(losGet).toBeDefined());
+    await maakBegrip("wg1", { term: "x" } as never).catch(() => undefined);
+    const erna = lijstBegrippen("wg1");
+    losGet?.();
+    expect(await vooraf).toEqual({ stand: "oud" });
+    expect(await erna).toEqual({ stand: "nieuw" });
+    expect(f).toHaveBeenCalledTimes(3);
   });
 });

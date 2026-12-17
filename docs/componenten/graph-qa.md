@@ -2245,7 +2245,7 @@ reeks) en `doelen`.
   zonder termen uit de herschreven vraag (`register.parameters`: `herschreven`): een herschrijving voegde een begrip toe
   dat niemand noemde (e2e 5 nov 2026). Noemt de vraag twee begrippen, dan wint de vraag van het onderwerp; het onderwerp
   vult alleen aan wat ontbreekt, en is nooit zijn eigen vergelijking (`zonder`). Geen exacte naam: `naaste` (de kern van
-  de naam, zonder haakje, in de term of andersom; de meeste gedeelde woorden). Meer dan één: de **keuzekaart**
+  de naam, zonder haakje, in de term of andersom; de meeste gedeelde woorden). Meer dan één, en noemt de getypte vraag er precies één bij zijn volle naam of een alternatieve term (op woordgrenzen; bij meer de langste), dan is het dat begrip (`kaart_beurt.in_de_vraag`, de vraag via `Context.extra`): acceptatie 17 dec 2026, de term was alleen "aantal" bij "werk het begrip aantal termijnen uit". Anders: de **keuzekaart**
   (`keuzekaart`, `modus: "begrip"`, stap `begrip_kiezen`, `intake_id` `bk-<werkgebied>`; `Uitkomst.vraagkaart`). De klik
   draagt taak en id's in de `waarde` (`uit_keuze`) en gaat zonder model terug naar de taak (`_begrip_keuze` in
   `nodes/supervisie.py`). Een term die niets oplevert, wordt een zin, nooit het onderwerp. Bij een vergelijking noemt elke

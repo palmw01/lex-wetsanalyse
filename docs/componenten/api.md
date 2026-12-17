@@ -1466,7 +1466,8 @@ open punt.
   leest de audit). Een stap heet S01.3 (`nr`, de plaats in de tijd) en houdt een eigen `id` (`st-…`): een stap met een
   bekend id blijft die stap, ook als er een stap tussen komt. Daarop hangt straks de koppeling stap ↔ deelvraag (2c).
 - **De inhoud**: naam, `praktijkvoorbeeld_id` (G7), `happy` (hoogstens één per werkgebied, 409 `al_een_happy`),
-  `variant_van` + `afwijking`, `rechtssubject {rol, naam}` en de stappen: gebeurtenis in de term van de wet, moment,
+  `variant_van` + `afwijking` (nooit van zichzelf en nooit in een kring, 422 `variant_van`: een kring is anders niet te
+  wissen), `rechtssubject {rol, naam}` en de stappen: gebeurtenis in de term van de wet, moment,
   soort (handeling, gebeurtenis, tijdsverloop), rechtsfeit (markering en/of begrip), toestand ervoor en erna
   (rechtsbetrekkingen: een verwijzing naar een begrip of markering, of vrije tekst; `stand` leidt de api af:
   `geanalyseerd` of `nog_niet_geanalyseerd`), rechtsgevolgen (`effect` ontstaat, wijzigt of eindigt, met als

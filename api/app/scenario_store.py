@@ -158,6 +158,10 @@ async def _toets_verwijzingen(conn, werkgebied_id: str, wg_row, inhoud: dict, ei
                                              + ", ".join(f"{x['soort']} {x['id']}" for x in onbekend) + "."})
     if eigen_id and inhoud.get("variant_van") == eigen_id:
         raise HTTPException(422, {"fout": "variant_van", "melding": "Een scenario is geen variant van zichzelf."})
+    if eigen_id and inhoud.get("variant_van") and await _in_kring(conn, werkgebied_id, eigen_id, inhoud["variant_van"]):
+        # Een kring (S01 variant van S02, S02 van S01) is nergens meer te wissen: elk heeft een variant (409).
+        raise HTTPException(422, {"fout": "variant_van", "melding": "Dat maakt een kring van varianten: het scenario "
+                                                                    "waarvan dit een variant wordt, is er zelf een van."})
     for n, stap in enumerate(inhoud.get("stappen", []), start=1):
         for g in stap.get("rechtsgevolgen", []):
             if not g.get("grondslag"):
@@ -167,6 +171,20 @@ async def _toets_verwijzingen(conn, werkgebied_id: str, wg_row, inhoud: dict, ei
                 raise HTTPException(422, {"fout": "grondslag_type", "stap": n, "relatie_id": g["grondslag"]["relatie_id"],
                                           "melding": f"Stap {n}: een rechtsbetrekking die {g['effect']}, rust op een "
                                                      f"relatie {verwacht}, niet op {type_ or 'een ander type'}."})
+
+
+async def _in_kring(conn, werkgebied_id: str, eigen_id: str, variant_van: str) -> bool:
+    """Komt de keten `variant_van` vanaf dit scenario weer bij `eigen_id` uit? Eén lezing van het werkgebied."""
+    t = db.scenarios
+    ouder = {r.id: (r.inhoud or {}).get("variant_van") or "" for r in (await conn.execute(
+        select(t.c.id, t.c.inhoud).where(t.c.werkgebied_id == werkgebied_id))).all()}
+    gezien, huidig = set(), variant_van
+    while huidig and huidig not in gezien:
+        if huidig == eigen_id:
+            return True
+        gezien.add(huidig)
+        huidig = ouder.get(huidig, "")
+    return False
 
 
 # --- lezen -----------------------------------------------------------------------------------------------

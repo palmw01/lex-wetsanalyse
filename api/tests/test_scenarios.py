@@ -639,3 +639,19 @@ async def test_een_verworpen_of_vervangen_bron_en_een_begrip_buiten_het_werkgebi
     zonder = {"gebeurtenis": "verlenen van uitstel", "soort": "handeling", "rechtsfeit": {"begrip_id": vreemd["id"]}}
     r = await client.patch(_url(wg, s["id"]), json={"verwachte_revisie": 1, "inhoud": _happy(wg, stappen=[zonder])})
     assert r.status_code == 422 and r.json()["detail"]["verwijzingen"] == [{"soort": "begrip", "id": vreemd["id"]}]
+
+
+async def test_een_kring_van_varianten_kan_niet(client):
+    """Review dec 2026, AW8: S02 variant van S03 en S03 van S02 is een kring die niet meer te wissen is (elk heeft een
+    variant, 409). Bij schrijven een 422 `variant_van`; een gewone keten mag."""
+    wg = await _wg_met_voorbeelden(client)
+    happy = (await client.post(_url(wg), json={"inhoud": _happy(wg)})).json()
+    variant = {"naam": "Te laat", "variant_van": happy["id"], "stappen": [{"gebeurtenis": "verzoek om uitstel"}]}
+    a = (await client.post(_url(wg), json={"inhoud": variant})).json()
+    b = (await client.post(_url(wg), json={"inhoud": {**variant, "naam": "Bezwaar", "variant_van": a["id"]}})).json()
+    assert b["variant_van_sid"] == "S02"
+    r = await client.patch(_url(wg, a["id"]), json={"verwachte_revisie": 1, "inhoud": {**variant, "variant_van": b["id"]}})
+    assert r.status_code == 422 and r.json()["detail"]["fout"] == "variant_van", r.text
+    # Zonder kring kan alles weer weg.
+    for x in (b, a, happy):
+        assert (await client.delete(_url(wg, x["id"]), params={"verwachte_revisie": 1})).status_code == 200

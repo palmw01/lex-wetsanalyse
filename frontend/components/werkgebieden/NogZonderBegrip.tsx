@@ -3,25 +3,31 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { kortCitaat } from "@/lib/begripVoorstellen";
 import { aantal } from "@/lib/aantal";
-import { Button } from "@/components/ui/Button";
+import Link from "next/link";
+
+import { Button, LinkButton } from "@/components/ui/Button";
 import { ButtonRow } from "@/components/ui/ButtonRow";
 import { BewerkVoet } from "@/components/ui/Bewerkbaar";
 import { Input, Select } from "@/components/ui/Field";
+import { FilterChip, KeuzeRij } from "@/components/ui/FilterChip";
 import { LaadRegel, LaadStand } from "@/components/ui/LaadStand";
 import { Leeg } from "@/components/ui/Leeg";
 import { KlasseLabel } from "@/components/ui/Lijst";
 import { Melding } from "@/components/ui/Melding";
-import { Groep, GroepRij } from "@/components/ui/Pagina";
+import { Groep, GroepRij, RIJ_KADER } from "@/components/ui/Pagina";
+import { MarkeringKeuze, MarkeringTermen, TermRegel } from "@/components/werkgebieden/MarkeringTermen";
 import {
   foutTekst, haalBegrip, haalDekking, haalGroepen, koppelElementen, maakBegrip, zetBuitenBehandeling, zetTerugInBehandeling,
 } from "@/lib/api";
 import {
-  geenBegrip, koppelbaar, perBlok, samenGekozen, termenZonderBegrip, type TermRij,
+  geenBegrip, koppelbaar, perBlok, samenGekozen, termenVoorBegrip, termenZonderBegrip, type TermRij,
 } from "@/lib/begrippentabel";
 import { bewerkToets } from "@/lib/bewerken";
-import type { BegripSamenvatting, Dekking, GroepenAntwoord } from "@/lib/types";
+import { KOPPELROL_LABEL } from "@/lib/begrippen";
+import type { Begrip, BegripSamenvatting, Dekking, GroepenAntwoord, KoppelRol } from "@/lib/types";
+
+const KOPPELROLLEN = Object.keys(KOPPELROL_LABEL) as KoppelRol[];
 import { isRevisieConflict } from "@/lib/werkgebied";
 import { begripPad } from "@/lib/werkgebiedPaden";
 
@@ -36,11 +42,13 @@ import { begripPad } from "@/lib/werkgebiedPaden";
  *  van voorstellen, dan staat er een `LaadStand` en geen termen: zonder de voorstellen zou een term
  *  die al in een voorstel van Lex zit hier nog eens staan (review 17 dec 2026). Na een handeling zegt een
  *  `aria-live`-regel wat er gebeurde, en de focus gaat naar het blok, want de rij met de knop is dan weg. */
-export function NogZonderBegrip({ id, begrippen, onGewijzigd }: {
+export function NogZonderBegrip({ id, begrippen, onGewijzigd, voor }: {
   id: string;
   begrippen: readonly BegripSamenvatting[];
   /** Na een handeling: de begrippen erboven opnieuw laden. */
   onGewijzigd: () => void;
+  /** *Passages toevoegen* aan dit begrip (`?voor=` op de pagina): de markeringen zijn dan de kiezer van het begrip. */
+  voor?: string | null;
 }) {
   const [dekking, setDekking] = useState<Dekking | null>(null);
   const [groepen, setGroepen] = useState<GroepenAntwoord | null>(null);
@@ -82,6 +90,7 @@ export function NogZonderBegrip({ id, begrippen, onGewijzigd }: {
         onOpnieuw={() => void laad()} />
     </section>
   );
+  if (voor) return <PassagesToevoegen id={id} begripId={voor} dekking={dekking} groepen={groepen} />;
   const aantalTermen = blokken.reduce((n, b) => n + b.rijen.length, 0);
 
   const klaar = async (melding: string) => {
@@ -109,21 +118,15 @@ export function NogZonderBegrip({ id, begrippen, onGewijzigd }: {
       {/* De sleutel volgt de keuze: kies je andere termen, dan begint de voorgestelde naam opnieuw. */}
       {gekozen.size > 1 && <SamenEenBegrip key={[...gekozen].sort((a, b) => a.localeCompare(b)).join("\u0000")} id={id} {...samenGekozen(termen, gekozen)}
         aantalTermen={gekozen.size} onWis={() => setGekozen(new Set())} />}
-      {blokken.map(({ blok, rijen }) => {
-        return (
-          <Groep key={blok.id} kop={blok.kop} telling={rijen.length} sub={blok.uitleg} label={blok.kop} data-blok={blok.id}>
-            {rijen.map((r) => (
-              <TermRijItem key={r.sleutel} id={id} rij={r} doelen={doelen} open={open === r.sleutel}
-                onWissel={() => setOpen((o) => (o === r.sleutel ? null : r.sleutel))} onKlaar={klaar}
-                gekozen={gekozen.has(r.sleutel)} onKies={() => setGekozen((g) => {
-                  const n = new Set(g);
-                  if (n.has(r.sleutel)) n.delete(r.sleutel); else n.add(r.sleutel);
-                  return n;
-                })} />
-            ))}
-          </Groep>
-        );
-      })}
+      <MarkeringTermen blokken={blokken} rij={(r) => (
+        <TermRijItem key={r.sleutel} id={id} rij={r} doelen={doelen} open={open === r.sleutel}
+          onWissel={() => setOpen((o) => (o === r.sleutel ? null : r.sleutel))} onKlaar={klaar}
+          gekozen={gekozen.has(r.sleutel)} onKies={() => setGekozen((g) => {
+            const n = new Set(g);
+            if (n.has(r.sleutel)) n.delete(r.sleutel); else n.add(r.sleutel);
+            return n;
+          })} />
+      )} />
       {geen.length > 0 && <GeenBegrip id={id} elementen={geen} onKlaar={klaar} />}
     </section>
   );
@@ -142,12 +145,8 @@ function TermRijItem({ id, rij: r, doelen, open, onWissel, onKlaar, gekozen, onK
   onKies: () => void;
 }) {
   return (
-    <GroepRij data-term-rij={r.sleutel} uitklap={{ open, onWissel, label: `${r.naam}: markeringen en handelingen` }}
-      eind={<label className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
-        <input type="checkbox" checked={gekozen} onChange={onKies} aria-label={`Kies de term “${r.naam}” voor één begrip`} />
-      </label>}
-      titel={kortCitaat(r.naam, 70)} sub={aantal(r.elementen.length, "markering", "markeringen")}
-      status={r.klasse ? <KlasseLabel klasse={r.klasse} klein /> : undefined}
+    <TermRegel rij={r} uitklap={{ open, onWissel, label: `${r.naam}: markeringen en handelingen` }}
+      vink={{ aan: gekozen, onZet: onKies, label: `Kies de term “${r.naam}” voor één begrip` }}
       onder={open ? <TermHandelingen id={id} rij={r} doelen={doelen} onKlaar={onKlaar} /> : undefined} />
   );
 }
@@ -197,16 +196,7 @@ function TermHandelingen({ id, rij: r, doelen, onKlaar }: {
   }
 
   async function koppel() {
-    const rol = alsWaarde ? "waarde" : "duiding";
-    // Met de revisie van nu; één keer opnieuw als iemand het begrip intussen wijzigde.
-    for (let poging = 0; ; poging++) {
-      const huidig = await haalBegrip(id, doel);
-      try {
-        return await koppelElementen(id, doel, { verwachte_revisie: huidig.revisie, element_ids: ids, rol });
-      } catch (e) {
-        if (poging > 0 || !isRevisieConflict(e)) throw e;
-      }
-    }
+    return koppelAan(id, doel, ids, alsWaarde ? "waarde" : "duiding");
   }
 
   const sluit = () => { setStap(null); setFout(null); };
@@ -226,23 +216,11 @@ function TermHandelingen({ id, rij: r, doelen, onKlaar }: {
 
   return (
     <div className="space-y-3 border-t border-line px-4 py-3" data-term-handelingen>
-      {r.elementen.length > 1 ? (
-        <fieldset className="space-y-1.5">
-          <legend className="sr-only">Welke markeringen</legend>
-          {r.elementen.map((e) => (
-            <label key={e.element_id} className="flex items-start gap-2 text-sm text-ink">
-              <input type="checkbox" className="mt-1" checked={gekozen.has(e.element_id)} onChange={() => setGekozen((g) => {
-                const n = new Set(g);
-                if (n.has(e.element_id)) n.delete(e.element_id); else n.add(e.element_id);
-                return n;
-              })} />
-              <span>“{e.tekst}” <span className="text-muted">· {e.klasse}</span></span>
-            </label>
-          ))}
-        </fieldset>
-      ) : (
-        <p className="text-sm text-ink">“{r.elementen[0].tekst}” <span className="text-muted">· {r.elementen[0].klasse}</span></p>
-      )}
+      <MarkeringKeuze rij={r} gekozen={gekozen} onZet={(e) => setGekozen((g) => {
+        const n = new Set(g);
+        if (n.has(e)) n.delete(e); else n.add(e);
+        return n;
+      })} />
 
       {stap === null && (
         <ButtonRow align="start">
@@ -384,5 +362,117 @@ function GeenBegrip({ id, elementen, onKlaar }: {
         ))}
     </Groep>
     </div>
+  );
+}
+
+/** Markeringen aan een bestaand begrip koppelen, met de revisie van nu; één keer opnieuw als iemand het begrip
+ *  intussen wijzigde. */
+async function koppelAan(id: string, begripId: string, ids: string[], rol: KoppelRol) {
+  for (let poging = 0; ; poging++) {
+    const huidig = await haalBegrip(id, begripId);
+    try {
+      return await koppelElementen(id, begripId, { verwachte_revisie: huidig.revisie, element_ids: ids, rol });
+    } catch (e) {
+      if (poging > 0 || !isRevisieConflict(e)) throw e;
+    }
+  }
+}
+
+/** *Passages toevoegen* aan een begrip (vraag gebruiker 17 dec 2026: aansluiten op de pagina Markeringen in plaats van
+ *  een eigen venster met een bronboom). Dezelfde termen per blok, met een vinkje per term en, uitgeklapt, per markering;
+ *  bovenaan het begrip, de rol en *Toevoegen*. *Alle markeringen* toont ook wat al een ander begrip aanduidt: zo'n
+ *  passage kan de definitie van dit begrip dragen. Na het toevoegen ga je terug naar het begrip. */
+function PassagesToevoegen({ id, begripId, dekking, groepen }: {
+  id: string;
+  begripId: string;
+  dekking: Dekking;
+  groepen: GroepenAntwoord | null;
+}) {
+  const router = useRouter();
+  const [begrip, setBegrip] = useState<Begrip | null>(null);
+  const [begripFout, setBegripFout] = useState<string | null>(null);
+  const [alle, setAlle] = useState(false);
+  const [gekozen, setGekozen] = useState<ReadonlySet<string>>(() => new Set());
+  const [open, setOpen] = useState<string | null>(null);
+  const [rol, setRol] = useState<KoppelRol>("duiding");
+  const [bezig, setBezig] = useState(false);
+  const [fout, setFout] = useState<string | null>(null);
+  const laadBegrip = useCallback(() => {
+    setBegripFout(null);
+    haalBegrip(id, begripId).then(setBegrip, (e) => setBegripFout(foutTekst(e, "Het begrip kon niet worden geladen.")));
+  }, [id, begripId]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { laadBegrip(); }, [laadBegrip]);
+  const termen = useMemo(() => termenVoorBegrip(dekking, groepen, begripId, alle), [dekking, groepen, begripId, alle]);
+  const blokken = useMemo(() => perBlok(termen), [termen]);
+  const terug = begripPad(id, begripId);
+
+  if (begripFout) return <LaadStand wat="Het begrip" fout={begripFout} onOpnieuw={laadBegrip} />;
+  if (!begrip) return <LaadRegel>Het begrip wordt opgehaald…</LaadRegel>;
+  const naam = begrip.inhoud.naam;
+  const zet = (ids: string[], aan: boolean) => setGekozen((g) => {
+    const n = new Set(g);
+    for (const e of ids) { if (aan) n.add(e); else n.delete(e); }
+    return n;
+  });
+
+  async function voegToe() {
+    setBezig(true);
+    setFout(null);
+    try {
+      await koppelAan(id, begripId, [...gekozen], rol);
+      router.push(terug);
+    } catch (e) {
+      setFout(foutTekst(e, "De passages zijn niet toegevoegd."));
+      setBezig(false);
+    }
+  }
+
+  return (
+    <section className="space-y-4" aria-label={`Passages toevoegen aan ${naam}`} data-passages-toevoegen={begripId}>
+      <div className={`space-y-3 ${RIJ_KADER}`} data-toevoegen-balk>
+        <p className="text-sm text-ink">
+          Kies de markeringen die je als passage toevoegt aan <Link href={terug} className="font-semibold text-lint hover:underline">{naam}</Link>.
+        </p>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <Select value={rol} onChange={(e) => setRol(e.target.value as KoppelRol)} aria-label="Rol van de nieuwe passages"
+            className="sm:w-56">
+            {KOPPELROLLEN.map((r) => <option key={r} value={r}>{KOPPELROL_LABEL[r]}</option>)}
+          </Select>
+          <KeuzeRij label="Welke markeringen">
+            <FilterChip gekozen={!alle} onKies={() => setAlle(false)}>Zonder begrip</FilterChip>
+            <FilterChip gekozen={alle} onKies={() => setAlle(true)}>Alle markeringen</FilterChip>
+          </KeuzeRij>
+        </div>
+        {fout && <Melding type="fout" compact>{fout}</Melding>}
+        <ButtonRow align="start">
+          <Button size="sm" disabled={!gekozen.size || bezig} onClick={() => void voegToe()}>
+            {bezig ? "Bezig…" : gekozen.size ? `${aantal(gekozen.size, "passage", "passages")} toevoegen` : "Toevoegen"}
+          </Button>
+          <LinkButton href={terug} size="sm" variant="secondary">Annuleren</LinkButton>
+        </ButtonRow>
+      </div>
+      {blokken.length === 0 && (
+        <Leeg>{alle ? "Elke akkoord bevonden markering hoort al bij dit begrip of staat onder Geen begrip."
+          : "Geen markering zonder begrip. Kies Alle markeringen voor wat al een ander begrip aanduidt."}</Leeg>
+      )}
+      <MarkeringTermen blokken={blokken} rij={(r) => {
+        const ids = r.elementen.map((e) => e.element_id);
+        const aan = ids.filter((e) => gekozen.has(e)).length;
+        const uit = open === r.sleutel;
+        return (
+          <TermRegel key={r.sleutel} rij={r}
+            vink={{ aan: aan === ids.length, half: aan > 0 && aan < ids.length, onZet: () => zet(ids, aan < ids.length),
+              label: `Kies de term “${r.naam}”` }}
+            uitklap={ids.length > 1 ? { open: uit, onWissel: () => setOpen(uit ? null : r.sleutel), label: `${r.naam}: de markeringen` }
+              : undefined}
+            onder={uit ? (
+              <div className="border-t border-line px-4 py-3">
+                <MarkeringKeuze rij={r} gekozen={gekozen} onZet={(e) => zet([e], !gekozen.has(e))} />
+              </div>
+            ) : undefined} />
+        );
+      }} />
+    </section>
   );
 }

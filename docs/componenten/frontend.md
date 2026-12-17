@@ -1938,7 +1938,7 @@ die erover gaat, zet je in `TekstEnLijst`; bouw geen eigen kolommen of eigen hoo
 - **Een markering is een rij** (vraag gebruiker 17 dec 2026, zoals het tabblad Markeringen van de begrippen): de lijst
   is `GROEP_LIJST` met per markering een `GroepRij` die openklapt. Dicht staan het citaat (afgekapt; een langer citaat
   staat open voluit in `PassageCitaat`), de herkomst met tijd en lid, en de labels: de klasse (`KlasseLabel`, of geel
-  *Geen klasse*), de aandacht, twijfel, *gedegradeerd*, *niet in de tekst* en het oordeel. Open staan de klasse als knop
+  *Geen klasse*), de aandacht, *gedegradeerd*, *niet in de tekst* en het oordeel. Open staan de klasse als knop
   (het palet), de toelichting, *Waarom?*, de alternatieven en grenzen, de relaties, *Vraag Lex*, en onderaan de
   beslissing als twee gelijke helften (`KnopHelften`): *Akkoord* (`BeslisKnop`, een tweede klik beslist) en *Verwerpen*
   of *Wissen* die rood kleurt, zoals *Openen* · *Verwijderen* op een overzichtskaart; een beoordeelde rij toont *Heropenen*. Een rij openen is de

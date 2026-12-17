@@ -66,11 +66,11 @@ describe("dicht", () => {
     expect(screen.getByText(/einde/)).toBeTruthy();
   });
 
-  it("toont twijfel, gedegradeerd en een oordeel als label", () => {
+  it("toont gedegradeerd en een oordeel als label; twijfel staat pas open", () => {
     render(h(Lijst, { s, elementen: [el({ alternatieven: [{ klasse: "Rechtsobject" }] as AnnotatieElement["alternatieven"],
       trace: { kandidaat: { gedegradeerd: true } } as AnnotatieElement["trace"], lifecycle: "rejected" })] }));
     expect(screen.getByText("afgewezen")).toBeTruthy();
-    expect(screen.getByLabelText("twijfel")).toBeTruthy();
+    expect(screen.queryByLabelText("twijfel")).toBeNull();
     expect(screen.getByText("gedegradeerd")).toBeTruthy();
   });
 });

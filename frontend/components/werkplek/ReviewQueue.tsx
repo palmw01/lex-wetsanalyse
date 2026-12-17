@@ -11,7 +11,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { LIFECYCLE_LABEL, groeneVoorstellen, isBeslist, slotVan, type ReviewFilter } from "@/lib/annotatie";
 import { BevestigKnop } from "@/components/ui/BevestigKnop";
-import { ChevronOmlaag, Ruit, Vinkje, Waarschuwing } from "@/components/ui/Icoon";
+import { ChevronOmlaag, Vinkje, Waarschuwing } from "@/components/ui/Icoon";
 import { Meter } from "@/components/ui/Meter";
 import { JAS_KLASSEN, JAS_SUBTYPEN, jasStyle } from "@/lib/jas";
 import { redenVoorAlternatief } from "@/lib/waarom";
@@ -328,10 +328,7 @@ function RijLabels({ el, k, zwevend }: { el: AnnotatieElement; k: KaartStand; zw
   return (<>
     {el.klasse ? <KlasseLabel klasse={el.klasse} klein /> : <StatusLabel toon="geel">Geen klasse</StatusLabel>}
     {k.aandacht && <StatusLabel toon={k.aandacht.toon} uitleg={el.review_uitleg || undefined}>{k.aandacht.label}</StatusLabel>}
-    {/* Twijfel is geen bezwaar: een neutraal merkje, geen kleur uit de aandacht-as. */}
-    {!el.aandacht && el.alternatieven.length > 0 && (
-      <span role="img" title="Twijfel tussen klassen – zie de alternatieven" aria-label="twijfel" className="text-xs text-muted"><Ruit /></span>
-    )}
+    {/* Twijfel tussen klassen staat open bij de alternatieven, niet als merkje in de rij (vraag gebruiker 17 dec 2026). */}
     {/* Zonder zinsontleding zag de keten minder; dat weegt mee in hoe je het voorstel leest. */}
     {k.gedegradeerd && <StatusLabel uitleg="Beoordeeld zonder zinsontleding: alleen de woordpatronen spraken mee">gedegradeerd</StatusLabel>}
     {zwevend && <StatusLabel toon="geel">niet in de tekst</StatusLabel>}

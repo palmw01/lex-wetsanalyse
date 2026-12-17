@@ -839,7 +839,7 @@ sidebar blijft staan.
   `stand: {status, reden}`: *Te doen · Geaccordeerd · Gevalideerd · Besloten · Afgewezen · Vervangen*. Een concept gaat op in *Te
   doen*, herbeoordelen ook; *Gevalideerd* is de hoogste trede (geen stempel ernaast); *Afgewezen* is neutraal. Een
   kaartje, rij of kop toont hoogstens één status, met `StandLabel` (`components/ui/Lijst`), en bij *Te doen* de reden als
-  gele regel eronder (`OverzichtKaart stand`): "Beoordelen: 2 markeringen staan nog open.", "Accorderen: eerst 1 open
+  gele regel onderaan, vlak boven de knoppen (`OverzichtKaart stand`): "Beoordelen: 2 markeringen staan nog open.", "Accorderen: eerst 1 open
   punt besluiten.", "Herbeoordelen: …", "Voorstel van Lex: …". Kenmerken (Generiek, Beleidsregel, context) staan in de
   ondertitel, niet als tweede label. `lib/status.ts` draagt alleen woord en toon, als kopie van de api
   (`api/tests/test_weergavestatus.py` bewaakt de drift); de webapp rekent geen status, behalve *Te doen* voor de

@@ -80,7 +80,8 @@ export function BegripInhoud({ stand, weergave, onOnbewaard, onNaarBegrip, onGew
   const betekenis = <BetekenisBlok stand={stand} begrip={begrip} weergave={weergave} onbewaard={onbewaard} onOnbewaard={meldBetekenis} />;
   const kenmerken = <KenmerkenBlok stand={stand} begrip={begrip} weergave={weergave} bewerkbaar={magBewerken(stand, begrip)}
     onOnbewaard={meldKenmerken}
-    vanLex={<VanLex stand={stand} begrip={begrip} veld="interpretatie" onbewaard={onbewaard} />} />;
+    vanLex={<VanLex stand={stand} begrip={begrip} veld="interpretatie" onbewaard={onbewaard} />}
+    vanLexWaarde={<VanLex stand={stand} begrip={begrip} veld="waardebereik" onbewaard={onbewaard} />} />;
   const voorbeelden = <VoorbeeldenBlok stand={stand} begrip={begrip} weergave={weergave} onbewaard={onbewaard} onOnbewaard={meldVoorbeelden} />;
   const melding = stand.melding && <Melding type={stand.melding.type} compact>{stand.melding.tekst}</Melding>;
 
@@ -467,11 +468,12 @@ function BeoordelingBlok({ stand, begrip, weergave, onbewaard, onNaarBegrip }: O
             </p>
             {begrip.aandachtspunten.map((a) => <p key={a} className="text-xs text-aandacht-geel-tekst">{a}</p>)}
             <NlSbbStand stand={stand} begrip={begrip} />
-            <ValiderenBlok stand={stand} begrip={begrip} />
-            <Button size="sm" variant="secondary" className="w-full sm:w-auto" disabled={bezig}
-              onClick={() => void doe((r) => stand.api.heropen(r), "Heropend.")}>
-              Heropenen
-            </Button>
+            <ValiderenBlok stand={stand} begrip={begrip} naast={
+              <Button size="sm" variant="secondary" disabled={bezig}
+                onClick={() => void doe((r) => stand.api.heropen(r), "Heropend.")}>
+                Heropenen
+              </Button>
+            } />
           </>
         ) : (
           <>

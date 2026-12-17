@@ -190,7 +190,7 @@ def samenvatting(actie: str, naam: str, werkgebied: str, aantal: int, melding: s
                  ander: str = "") -> str:
     plek = {"brondefinitie": "onder de definitie", "scherper": "onder de definitie", "uitleg": "bij de uitleg",
             "toelichting": "bij de toelichting", "betekenisverschil": "bij de uitleg",
-            "voorbeelden": "bij de voorbeelden"}.get(actie, "op de kaart")
+            "voorbeelden": "bij de voorbeelden", "waardebereik": "bij de kenmerken"}.get(actie, "op de kaart")
     # Bij een vergelijking staan altijd beide begrippen in de zin: de analist moet zien wat Lex vergeleek.
     kop = (f"{NAAM.get(actie, actie)} tussen *{naam}* en *{ander}* (werkgebied {werkgebied})" if ander
            else f"{NAAM.get(actie, actie)} voor *{naam}* (werkgebied {werkgebied})")
@@ -222,6 +222,8 @@ async def als_rij(ctx: Context, werkgebied_id: str, begrip_id: str) -> dict[str,
             "uitleg": inhoud.get("uitleg") or "", "context": inhoud.get("context") or "",
             "alternatieve_termen": inhoud.get("alternatieve_termen") or [],
             "voorbeelden": inhoud.get("voorbeelden") or [],
+            # Voor het waardebereik bij het uitwerken: de klasse die geldt (api `klasse_van`) en wat er al staat.
+            "klasse": (b.get("klasse") or {}).get("klasse") or "", "waardebereik": inhoud.get("waardebereik") or {},
             "vervangen_door": b.get("vervangen_door") or {}}
 
 

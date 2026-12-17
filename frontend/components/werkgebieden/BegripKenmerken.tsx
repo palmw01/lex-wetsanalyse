@@ -15,10 +15,11 @@ import { Field, Input, Select } from "@/components/ui/Field";
 import { IcoonBevestig } from "@/components/ui/IcoonBevestig";
 import { LeegWaarde } from "@/components/ui/Leeg";
 import { Lijst, LijstRij, Regel, Regels, Voorstel } from "@/components/ui/Lijst";
+import { KnopHelften } from "@/components/ui/Pagina";
 import { BegripBlok, type BegripWeergaveVorm } from "@/components/werkgebieden/BegripBlok";
 import {
   geldigheidZin, gevalideerdZin, interpretatiebronUit, interpretatiebronZin, INTERPRETATIE_SOORT_LABEL, kanValiderenZin,
-  klasseZin, regels, VINDPLAATS_HINT, waardebereikUit, waardebereikZin, WAARDE_SOORT_LABEL,
+  klasseZin, regels, VINDPLAATS_HINT, vraagtWaardebereik, waardebereikUit, waardebereikZin, WAARDE_SOORT_LABEL,
 } from "@/lib/begrippen";
 import { JAS_KLASSEN } from "@/lib/jas";
 import type { BegripStand } from "@/lib/useBegrip";
@@ -26,7 +27,7 @@ import {
   INTERPRETATIE_SOORTEN, WAARDE_SOORTEN, type Begrip, type BegripInhoud, type Interpretatiebron, type ValidatieWaarmee,
 } from "@/lib/types";
 
-export function KenmerkenBlok({ stand, begrip, weergave, bewerkbaar, onOnbewaard, vanLex }: {
+export function KenmerkenBlok({ stand, begrip, weergave, bewerkbaar, onOnbewaard, vanLex, vanLexWaarde }: {
   stand: BegripStand;
   begrip: Begrip;
   weergave: BegripWeergaveVorm;
@@ -34,6 +35,8 @@ export function KenmerkenBlok({ stand, begrip, weergave, bewerkbaar, onOnbewaard
   onOnbewaard: (onbewaard: boolean) => void;
   /** De voorstellen van Lex voor een interpretatiebron (G12, kaartactie `interpretatie`), uit `BegripInhoud`. */
   vanLex?: ReactNode;
+  /** De voorstellen van Lex voor het waardebereik (kaartactie `waardebereik`), onder de kenmerken. */
+  vanLexWaarde?: ReactNode;
 }) {
   const i = begrip.inhoud;
   const [open, setOpen] = useState({ kenmerken: false, bronnen: false });
@@ -61,6 +64,7 @@ export function KenmerkenBlok({ stand, begrip, weergave, bewerkbaar, onOnbewaard
         acties={bewerkbaar && !b.open && <BewerkKnop wat="Kenmerken" onClick={b.start} />}>
         {b.open ? <KenmerkenFormulier b={b} begrip={begrip} andere={andere} />
           : <KenmerkenLezen stand={stand} begrip={begrip} bewerkbaar={bewerkbaar} />}
+        {!b.open && vanLexWaarde}
       </BegripBlok>
       <InterpretatieBlok stand={stand} begrip={begrip} weergave={weergave} bewerkbaar={bewerkbaar} onOnbewaard={meldBronnen}
         vanLex={vanLex} />
@@ -172,9 +176,12 @@ function KenmerkenLezen({ stand, begrip, bewerkbaar }: { stand: BegripStand; beg
               {i.klasse_keuze?.reden && <span className="block text-xs text-muted">{i.klasse_keuze.reden}</span>}</>
               : <LeegWaarde>Nog geen passage.</LeegWaarde>}
           </Regel>
-          <Regel naam="Waarde">
-            {w ? waardebereikZin(w) : <LeegWaarde>Nog geen waardebereik.</LeegWaarde>}
-          </Regel>
+          {/* Alleen een variabele of parameter heeft een waardebereik; staat er toch een, dan blijft het zichtbaar. */}
+          {(w || vraagtWaardebereik(begrip.klasse)) && (
+            <Regel naam="Waarde">
+              {w ? waardebereikZin(w) : <LeegWaarde>Nog geen waardebereik.</LeegWaarde>}
+            </Regel>
+          )}
           {geldig && <Regel naam="Geldig">{geldig}</Regel>}
           {i.eigenaar && <Regel naam="Eigenaar">{i.eigenaar}</Regel>}
           {begrip.kenmerk_van && <Regel naam="Kenmerk van"><span data-kenmerk-van>{begrip.kenmerk_van.naam}</span></Regel>}
@@ -295,7 +302,8 @@ function InterpretatieFormulier({ b }: { b: ReturnType<typeof useBewerken<BronRe
 
 /** De stempel *gevalideerd* op een geaccordeerd begrip: tonen wat er is, of met de hand valideren na een naspeling (als
  *  die er is, voorgekozen) of een review. Een volgende revisie wist de stempel (api). */
-export function ValiderenBlok({ stand, begrip }: { stand: BegripStand; begrip: Begrip }) {
+/** `naast`: de knop die naast *Valideren* staat (*Heropenen*), als twee gelijke helften (`KnopHelften`). */
+export function ValiderenBlok({ stand, begrip, naast }: { stand: BegripStand; begrip: Begrip; naast?: ReactNode }) {
   const mogelijk = begrip.validatie_mogelijk ?? [];
   const [open, setOpen] = useState(false);
   const [soort, setSoort] = useState<"naspeling" | "review">(mogelijk.length ? "naspeling" : "review");
@@ -304,7 +312,9 @@ export function ValiderenBlok({ stand, begrip }: { stand: BegripStand; begrip: B
   const [toelichting, setToelichting] = useState("");
   const [bezig, setBezig] = useState(false);
   if (begrip.status !== "geaccordeerd") return null;
-  if (begrip.validatie) return <p className="text-ink" data-validatie>{gevalideerdZin(begrip.validatie)}</p>;
+  if (begrip.validatie) {
+    return <><p className="text-ink" data-validatie>{gevalideerdZin(begrip.validatie)}</p>{naast && <KnopHelften>{naast}</KnopHelften>}</>;
+  }
 
   function begin() {
     setSoort(mogelijk.length ? "naspeling" : "review");
@@ -326,8 +336,11 @@ export function ValiderenBlok({ stand, begrip }: { stand: BegripStand; begrip: B
     <div className="space-y-2" data-valideren>
       {mogelijk[0] && <p className="text-xs text-ink" data-kan-valideren>{kanValiderenZin(mogelijk[0])}</p>}
       {!open ? (
-        <Button size="sm" variant="secondary" className="w-full sm:w-auto" onClick={begin}>Valideren</Button>
-      ) : (
+        <KnopHelften>
+          <Button size="sm" variant="secondary" onClick={begin}>Valideren</Button>
+          {naast}
+        </KnopHelften>
+      ) : (<>
         <div role="group" aria-label="Valideren" className="space-y-3 rounded-kaart border border-line p-3">
           <fieldset className="space-y-1">
             <legend className="text-xs font-medium text-ink">Waarmee valideer je?</legend>
@@ -364,7 +377,8 @@ export function ValiderenBlok({ stand, begrip }: { stand: BegripStand; begrip: B
           <BewerkVoet onAnnuleer={() => setOpen(false)} onOpslaan={() => void valideer()} bezig={bezig}
             gewijzigd={!!waarmee} opslaanTekst="Valideren" />
         </div>
-      )}
+        {naast && <KnopHelften>{naast}</KnopHelften>}
+      </>)}
     </div>
   );
 }

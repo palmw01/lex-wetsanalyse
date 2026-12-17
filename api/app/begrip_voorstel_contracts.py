@@ -9,14 +9,14 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from .begrip_contracts import GeciteerdeBron, Oordeel
+from .begrip_contracts import GeciteerdeBron, Oordeel, Waardebereik
 from .begrippen_run_contracts import Duiding, KaartFragment
 
 Actie = Literal["brondefinitie", "scherper", "uitleg", "toelichting", "betekenisverschil", "voorbeelden",
-                "interpretatie"]
+                "interpretatie", "waardebereik"]
 # `context` is het veld toelichting van NL-SBB (`skos:scopeNote`); in beeld heet het *Toelichting*. `interpretatie` is
 # één bron voor `interpretatiebronnen` (G12; de kolom `veld` is 16 tekens, vandaar de korte naam).
-Veld = Literal["definitie", "uitleg", "context", "voorbeelden", "interpretatie"]
+Veld = Literal["definitie", "uitleg", "context", "voorbeelden", "interpretatie", "waardebereik"]
 
 #: Welke velden een actie mag voorstellen.
 VELDEN: dict[str, set[str]] = {
@@ -31,10 +31,13 @@ VELDEN: dict[str, set[str]] = {
     # G12 (plan methode-gaten fase 5, 5d): een bron uit de wetsgeschiedenis, de rechtspraak, het beleid of de literatuur
     # die de betekenis mee bepaalt, met de letterlijke passage. Overnemen voegt haar toe aan `interpretatiebronnen`.
     "interpretatie": {"interpretatie"},
+    # Vraag gebruiker 17 dec 2026: wat voor waarde een variabele of parameter heeft (`begrip_contracts.Waardebereik`).
+    # Alleen bij die klassen en zolang er geen staat; overnemen vult het in, vervangt nooit.
+    "waardebereik": {"waardebereik"},
 }
 
 #: Acties die het model gebruiken (en dus tokens kosten); brondefinitie is een graafquery.
-MODEL_ACTIES = {"scherper", "uitleg", "toelichting", "betekenisverschil", "voorbeelden", "interpretatie"}
+MODEL_ACTIES = {"scherper", "uitleg", "toelichting", "betekenisverschil", "voorbeelden", "interpretatie", "waardebereik"}
 #: Acties die op een definitie rusten: zonder definitie 409 `geen_definitie`, tenzij ze op een voorgestelde rusten.
 OP_DEFINITIE = {"uitleg", "toelichting", "voorbeelden"}
 
@@ -98,12 +101,16 @@ class VoorstelInvoer(BaseModel):
     kenmerk: str = Field(default="", max_length=1000)
     # Bij een interpretatie (G12): de bron met de letterlijke passage uit het stuk dat Lex las.
     interpretatiebron: GeciteerdeBron | None = None
+    # Bij een waardebereik: de soort, eenheid, grenzen en waarden zoals Lex ze uit de passages las.
+    waardebereik: Waardebereik | None = None
 
     @model_validator(mode="after")
     def _vorm(self) -> "VoorstelInvoer":
         if (self.veld == "interpretatie") != (self.interpretatiebron is not None):
             raise ValueError("een interpretatievoorstel draagt een interpretatiebron, en alleen dat voorstel")
-        if self.veld == "interpretatie":
+        if (self.veld == "waardebereik") != (self.waardebereik is not None):
+            raise ValueError("een voorstel voor het waardebereik draagt een waardebereik, en alleen dat voorstel")
+        if self.veld in ("interpretatie", "waardebereik"):
             return self
         if self.veld == "definitie":
             if self.definitie is None:

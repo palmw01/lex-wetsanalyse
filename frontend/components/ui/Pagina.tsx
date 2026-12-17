@@ -304,7 +304,13 @@ export const KLIK_KAART = "focus-ring rounded-kaart border border-line bg-paper 
  *  even hoog (`knopKlasse`/`VerwijderKnop` in maat `sm`); `mt-auto` zet de rij onderaan, ook als kaarten naast elkaar
  *  verschillend hoog zijn. Ontbreekt *Verwijderen*, dan blijft *Openen* op zijn plek. */
 function KaartActies({ children }: { children: React.ReactNode }) {
-  return <div data-kaart-acties className="mt-auto grid grid-cols-2 gap-2 pt-1 [&>*]:w-full">{children}</div>;
+  return <KnopHelften data-kaart-acties className="mt-auto pt-1">{children}</KnopHelften>;
+}
+
+/** Twee knoppen als gelijke helften naast elkaar, op elke breedte: de rij van `KaartActies`, ook in een blok van een
+ *  paneel (*Valideren* · *Heropenen* in de beoordeling; vraag gebruiker 17 dec 2026). Eén knop vult de linkerhelft. */
+export function KnopHelften({ children, className = "", ...rest }: React.HTMLAttributes<HTMLDivElement>) {
+  return <div className={`grid grid-cols-2 gap-2 [&>*]:w-full ${className}`} {...rest}>{children}</div>;
 }
 
 /** Eén kaart in een overzicht (`/annotaties`, `/begrippen`, `/werkgebieden`; generieke componenten, 15 nov 2026,

@@ -795,11 +795,18 @@ laatste klare run. graph-qa rekent (`agent/begrippen_verdieping.py`), de api bew
 ## Lex naast de kaart
 
 `begrip_voorstellen.py`, `begrip_voorstel_store.py`, `begrip_voorstel_contracts.py`; PLAN spoor D, fase E.
-Zeven acties op één begrip: `brondefinitie` (een graafquery, geen model), `scherper`, `uitleg` (spoor I2: de
+Acht acties op één begrip: `brondefinitie` (een graafquery, geen model), `scherper`, `uitleg` (spoor I2: de
 uitleg in B1, alleen op een definitie – anders 409 `geen_definitie`, net als `toelichting` en `voorbeelden`),
 `toelichting` (B-6: het veld `context`, skos:scopeNote), `betekenisverschil` (met een ander begrip,
-`ander_begrip_id`), `voorbeelden` en `interpretatie` (G12: één interpretatiebron voor `interpretatiebronnen`). graph-qa
-rekent, de api legt vast en toetst.
+`ander_begrip_id`), `voorbeelden`, `interpretatie` (G12: één interpretatiebron voor `interpretatiebronnen`) en
+`waardebereik` (vraag gebruiker 17 dec 2026). graph-qa rekent, de api legt vast en toetst.
+
+- **Een waardebereik** (actie en veld `waardebereik`): alleen bij een variabele of parameter (`begrip_store.MET_WAARDEBEREIK`,
+  de klasse die `klasse_van` geeft; anders 409 `geen_waardebereik_klasse`) zonder waardebereik (409 `waardebereik_bekend`),
+  en met dragende passages (409 `geen_passages`); een definitie is niet nodig. Het voorstel draagt `waardebereik` (de vorm
+  van `begrip_contracts.Waardebereik`, met dezelfde toetsen) en geen tekst. Overnemen vult `inhoud.waardebereik` in
+  (`_neem_waardebereik_over`), alleen zolang er geen staat: een ander waardebereik geeft 409 `waardebereik_bekend`, nooit
+  stil vervangen. Aanpassen met een tekst kan niet (422); dat gaat daarna op de kaart.
 
 - **Een interpretatiebron** (actie en veld `interpretatie`; de kolom `veld` is 16 tekens): het voorstel draagt
   `interpretatiebron`, een `GeciteerdeBron` (`begrip_contracts`: een `Interpretatiebron` met vormtoets plus de letterlijke

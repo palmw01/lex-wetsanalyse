@@ -6,7 +6,7 @@
 | `meedenken` | de verdieping (`begrippen_verdieping.verdieping_kern`); zonder `bevestigd` het voorstel | ja, na bevestiging |
 | `brondefinitie` | kaart-run, graafquery op `bwb:definieertBegrip` | nee |
 | `scherper`, `uitleg`, `voorbeelden`, `betekenisverschil` | kaart-run, één strict tool + `toetsen` (`kaart_beurt.kaart_kern`); na een definitievoorstel van `scherper` meteen de voorbeelden erop (besluit gebruiker 15 dec 2026) | ja, één stap (scherper: twee) |
-| `uitwerken` | in één beurt (B-6): brondefinitie → zonder definitie scherper → uitleg in B1, toelichting en voorbeelden, op de overgenomen definitie of anders op de voorgestelde (die hun basis is) | waar de deelstap het heeft |
+| `uitwerken` | in één beurt (B-6): brondefinitie → zonder definitie scherper → uitleg in B1, toelichting en voorbeelden, op de overgenomen definitie of anders op de voorgestelde (die hun basis is), en bij een variabele of parameter het waardebereik | waar de deelstap het heeft |
 | `relaties` | de relaties en de voorstellen van de keten (`GET …/relaties`) | nee |
 
 Het begrip komt van *Vraag Lex* (het onderwerp) of uit de vraag (de term, opgelost via de api). De
@@ -180,10 +180,30 @@ async def relaties(ctx: Context, b: dict[str, Any]) -> Uitkomst:
                     meting={"vastgelegd": len(vast), "voorgesteld": len(voorstel), "model": False})
 
 
+#: De klassen met een waardebereik (api `begrip_store.waardebereik_onbekend`): een variabele of een parameter.
+MET_WAARDEBEREIK = frozenset({"Variabele en variabelewaarde", "Parameter en parameterwaarde"})
+
+
+def waardebereik_nodig(b: dict[str, Any]) -> bool:
+    """Vraagt dit begrip een waardebereik dat er nog niet staat? Alleen dan stelt Lex er bij het uitwerken een voor."""
+    return b.get("klasse") in MET_WAARDEBEREIK and not (b.get("waardebereik") or {}).get("soort")
+
+
+def voorbeelden_compleet(voorbeelden: list[dict[str, Any]] | None) -> bool:
+    """Toetsen de voorbeelden de grens al: minstens één dat eronder valt (`wel`) en één dat er niet onder valt (`niet`)?
+    Dan vult Lex ze bij het uitwerken niet aan; met alleen het ene oordeel wel (vraag gebruiker 17 dec 2026: een
+    begrip met alleen een positief voorbeeld kreeg er geen tegenvoorbeeld bij). Wie Lex expliciet om voorbeelden
+    vraagt (de taak `voorbeelden`), krijgt ze altijd."""
+    oordelen = {str(v.get("oordeel") or "") for v in voorbeelden or []}
+    return {"wel", "niet"} <= oordelen
+
+
 async def uitwerken(ctx: Context, b: dict[str, Any]) -> Uitkomst:
     """Een begrip volledig uitwerken in één beurt (B-6, besluit 16 nov 2026), in de volgorde van de methode: eerst de
     brondefinitie; staat er dan nog geen definitie en vond Lex er geen, een scherpere (een definitievoorstel). Daarna
-    de uitleg in B1, de toelichting en de voorbeelden (elk als die er nog niet zijn), en tot slot de relaties met
+    de uitleg in B1, de toelichting en de voorbeelden (elk als die er nog niet zijn; voorbeelden zolang er niet al een
+    staat dat eronder valt én een dat er niet onder valt, `voorbeelden_compleet`), bij een variabele of parameter het
+    waardebereik als dat er nog niet staat (`waardebereik_nodig`), en tot slot de relaties met
     andere begrippen (zonder model, uit de begrippenketen). Is er geen overgenomen definitie, dan rusten uitleg,
     toelichting en voorbeelden op de voorgestelde: de api legt dat definitievoorstel vast als hun basis, en neemt de
     analist het niet of anders over, dan zijn ze verouderd. Alles blijft een voorstel per veld. Aan het eind zegt Lex
@@ -206,15 +226,20 @@ async def uitwerken(ctx: Context, b: dict[str, Any]) -> Uitkomst:
             # Wat er al staat, vult Lex niet opnieuw. De vindplaatsregel die een begrip bij het aanmaken als toelichting
             # krijgt, is geen toelichting (`bronmodel.begrip`): de poort telt haar niet, dus Lex stelt er een voor.
             if ctx.gestopt() or (veld == "context" and eigen_toelichting(b.get(veld))) \
-                    or (veld == "uitleg" and (b.get(veld) or "").strip()) or (actie == "voorbeelden" and b.get("voorbeelden")):
+                    or (veld == "uitleg" and (b.get(veld) or "").strip()) or (actie == "voorbeelden" and voorbeelden_compleet(b.get("voorbeelden"))):
                 continue
             stappen.append(await kaart_kern(ctx, actie, b, volgende=False, op_voorstel=op))
+    # Een variabele of parameter zonder waardebereik: Lex stelt er een voor (vraag gebruiker 17 dec 2026). Het rust op
+    # de passages, niet op de definitie, dus ook zonder definitie.
+    if not ctx.gestopt() and waardebereik_nodig(b):
+        stappen.append(await kaart_kern(ctx, "waardebereik", b, volgende=False))
     laatste = next((s.artefact for s in reversed(stappen) if s.artefact), None)
     # De relaties tot slot, zonder model. Hun voorstellen zijn geen kaartvoorstellen (een ander soort id), dus ze tellen
     # niet mee in `voorstellen`; het artefact blijft dat van de laatste kaartstap.
     alle = [*stappen, *([] if ctx.gestopt() else await _relaties_erbij(ctx, b))]
     zinnen = [s.gesprekstekst for s in alle if s.gesprekstekst]
-    voorgesteld = [s.taak for s in stappen if s.voorstellen and s.taak in ("uitleg", "toelichting", "voorbeelden")]
+    voorgesteld = [s.taak for s in stappen if s.voorstellen and s.taak in ("uitleg", "toelichting", "voorbeelden",
+                                                                          "waardebereik")]
     relatievoorstellen = sum(int(s.meting.get("voorgesteld") or 0) for s in alle if s.taak == "relaties")
     zinnen.append(_nog_open(heeft_definitie, basis, voorgesteld, relatievoorstellen))
     status: Literal["ok", "fout"] = "fout" if all(s.status == "fout" for s in stappen) else "ok"
@@ -237,11 +262,11 @@ async def _relaties_erbij(ctx: Context, b: dict[str, Any]) -> list[Uitkomst]:
 async def scherper_met_voorbeelden(ctx: Context, b: dict[str, Any]) -> Uitkomst:
     """Een definitievoorstel, en meteen de voorbeelden die het toetsen (besluit gebruiker 15 dec 2026: zonder voorbeeld
     is een begrip niet af, en een voorbeeld toetst de afbakening van juist deze definitie). De voorbeelden rusten op het
-    voorstel (B-6): neemt de analist de definitie niet of anders over, dan vervallen ze. Heeft het begrip al
-    voorbeelden, of kwam er geen voorstel, dan blijft het bij de definitie."""
+    voorstel (B-6): neemt de analist de definitie niet of anders over, dan vervallen ze. Toetsen de voorbeelden de
+    grens al (`voorbeelden_compleet`), of kwam er geen voorstel, dan blijft het bij de definitie."""
     eerst = await kaart_kern(ctx, "scherper", b, volgende=False)
     b = (await als_rij(ctx, b["werkgebied_id"], b["id"])) or b
-    if ctx.gestopt() or not eerst.voorstellen or b.get("voorbeelden"):
+    if ctx.gestopt() or not eerst.voorstellen or voorbeelden_compleet(b.get("voorbeelden")):
         return eerst
     basis = await _voorgestelde_definitie(ctx, b, list(eerst.voorstellen))
     if basis is None:
@@ -272,7 +297,8 @@ async def _voorgestelde_definitie(ctx: Context, b: dict[str, Any], runs: list[st
                                           v.get("volgorde", 0))) if kandidaten else None
 
 
-_VELDNAAM = {"uitleg": "de uitleg", "toelichting": "de toelichting", "voorbeelden": "de voorbeelden"}
+_VELDNAAM = {"uitleg": "de uitleg", "toelichting": "de toelichting", "voorbeelden": "de voorbeelden",
+             "waardebereik": "het waardebereik"}
 
 
 def _opsomming(delen: list[str]) -> str:
@@ -285,6 +311,9 @@ def _nog_open(heeft_definitie: bool, basis: dict[str, Any] | None = None, voorge
     noemde een toelichting die er al stond, en relaties die er niet waren)."""
     rel = (" Leg " + ("de voorgestelde relatie" if relaties == 1 else f"de {relaties} voorgestelde relaties")
            + " vast op de tab Samenhang of de kaart." if relaties else "")
+    if not heeft_definitie and "waardebereik" in (voorgesteld or []):
+        # Het waardebereik rust op de passages, niet op de definitie: het staat los van wat hieronder volgt.
+        rel = " Het voorgestelde waardebereik staat bij de kenmerken." + rel
     if heeft_definitie:
         if not voorgesteld:
             return ("Er is niets nieuws voorgesteld bij de uitleg, de toelichting of de voorbeelden." + rel).strip()

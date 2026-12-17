@@ -538,10 +538,17 @@ def test_uitwerken_volgt_de_methode():
                                                                 "uitleg": "Zo lang heb je.", "context": "Niet de dag."}})
     _taak(api, "uitwerken", begrip_id="b1")
     assert [c[3] for c in api.calls if c[0] == "start"] == ["brondefinitie", "voorbeelden"]
-    # En met voorbeelden ook geen nieuwe voorbeelden: wat er al staat, vult Lex niet opnieuw.
+    # Met alleen een voorbeeld dat eronder valt, vult Lex aan: de grens is nog niet getoetst (vraag gebruiker 17 dec 2026).
     api = KaartApi([], begrip={"status": "concept", "inhoud": {"naam": "Termijn", "definitie": "Een tijdvak.",
                                                                 "uitleg": "Zo lang heb je.", "context": "Niet de dag.",
                                                                 "voorbeelden": [{"tekst": "x", "oordeel": "wel"}]}})
+    _taak(api, "uitwerken", begrip_id="b1")
+    assert [c[3] for c in api.calls if c[0] == "start"] == ["brondefinitie", "voorbeelden"]
+    # Met een voorbeeld dat eronder valt én een dat er niet onder valt, niet opnieuw.
+    api = KaartApi([], begrip={"status": "concept", "inhoud": {"naam": "Termijn", "definitie": "Een tijdvak.",
+                                                                "uitleg": "Zo lang heb je.", "context": "Niet de dag.",
+                                                                "voorbeelden": [{"tekst": "x", "oordeel": "wel"},
+                                                                                {"tekst": "y", "oordeel": "niet"}]}})
     _taak(api, "uitwerken", begrip_id="b1")
     assert [c[3] for c in api.calls if c[0] == "start"] == ["brondefinitie"]
 
@@ -620,7 +627,7 @@ def test_uitwerken_zonder_brondefinitie_rust_op_de_scherpere(monkeypatch):
 
 def test_een_definitievoorstel_komt_met_voorbeelden_erop():
     """Besluit gebruiker 15 dec 2026: zonder voorbeeld is een begrip niet af. Na *scherper* stelt Lex in dezelfde beurt
-    voorbeelden voor, op het nieuwe definitievoorstel (B-6); heeft het begrip al voorbeelden, dan niet."""
+    voorbeelden voor, op het nieuwe definitievoorstel (B-6); toetsen de voorbeelden de grens al, dan niet."""
     api = KaartApi([], begrip={"status": "concept", "inhoud": {"naam": "Termijn", "definitie": ""}},
                    kaartvoorstellen=[_definitievoorstel("v1")])
     uit = _taak(api, "scherper", begrip_id="b1")
@@ -630,10 +637,43 @@ def test_een_definitievoorstel_komt_met_voorbeelden_erop():
     assert "Zonder voorbeeld kun je het begrip niet accorderen" in uit.tekst
     assert uit.meting["op_voorgestelde_definitie"] is True
     api = KaartApi([], begrip={"status": "concept", "inhoud": {
-        "naam": "Termijn", "definitie": "", "voorbeelden": [{"tekst": "x", "oordeel": "wel"}]}},
+        "naam": "Termijn", "definitie": "", "voorbeelden": [{"tekst": "x", "oordeel": "wel"},
+                                                            {"tekst": "y", "oordeel": "niet"}]}},
         kaartvoorstellen=[_definitievoorstel("v1")])
     _taak(api, "scherper", begrip_id="b1")
     assert [c[3] for c in api.calls if c[0] == "start"] == ["scherper"]
+
+
+def test_uitwerken_stelt_een_waardebereik_voor_bij_een_variabele():
+    """Vraag gebruiker 17 dec 2026: bij een variabele of parameter zonder waardebereik stelt Lex er een voor, ook zonder
+    definitie; met een waardebereik, of bij een andere klasse, niet."""
+    api = KaartApi([], begrip={"status": "concept", "klasse": {"klasse": "Variabele en variabelewaarde"}, "inhoud": {
+        "naam": "Termijn", "definitie": "Een tijdvak.", "uitleg": "Zo lang heb je.", "context": "Niet de dag.",
+        "voorbeelden": [{"tekst": "x", "oordeel": "wel"}, {"tekst": "y", "oordeel": "niet"}]}})
+    uit = _taak(api, "uitwerken", begrip_id="b1")
+    assert [c[3] for c in api.calls if c[0] == "start"] == ["brondefinitie", "waardebereik"]
+    assert "neem het waardebereik over" in uit.tekst
+    api = KaartApi([], begrip={"status": "concept", "klasse": {"klasse": "Parameter en parameterwaarde"},
+                               "inhoud": {"naam": "Termijn", "definitie": ""}})
+    uit = _taak(api, "uitwerken", begrip_id="b1")
+    assert [c[3] for c in api.calls if c[0] == "start"] == ["brondefinitie", "waardebereik"]
+    assert "Het voorgestelde waardebereik staat bij de kenmerken." in uit.tekst
+    api = KaartApi([], begrip={"status": "concept", "klasse": {"klasse": "Parameter en parameterwaarde"},
+                               "inhoud": {"naam": "Termijn", "definitie": "", "waardebereik": {"soort": "duur"}}})
+    _taak(api, "uitwerken", begrip_id="b1")
+    assert "waardebereik" not in [c[3] for c in api.calls if c[0] == "start"]
+    api = KaartApi([], begrip={"status": "concept", "klasse": {"klasse": "Rechtsobject"},
+                               "inhoud": {"naam": "Termijn", "definitie": ""}})
+    _taak(api, "uitwerken", begrip_id="b1")
+    assert "waardebereik" not in [c[3] for c in api.calls if c[0] == "start"]
+
+
+def test_voorbeelden_compleet_vraagt_beide_oordelen():
+    from agent.agents.begrippen import voorbeelden_compleet
+    assert not voorbeelden_compleet(None) and not voorbeelden_compleet([])
+    assert not voorbeelden_compleet([{"oordeel": "wel"}, {"oordeel": "wel"}])
+    assert not voorbeelden_compleet([{"oordeel": "niet"}, {"oordeel": "onzeker"}])
+    assert voorbeelden_compleet([{"oordeel": "wel"}, {"oordeel": "onzeker"}, {"oordeel": "niet"}])
 
 
 def test_uitwerken_zonder_brondefinitie(monkeypatch):

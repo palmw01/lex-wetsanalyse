@@ -145,3 +145,63 @@ describe("een interpretatiebron van Lex (G12)", () => {
     await waitFor(() => expect(onOvernemen).toHaveBeenCalledWith({}));
   });
 });
+
+describe("het waardebereik (vraag gebruiker 17 dec 2026)", () => {
+  const VAR = "Variabele en variabelewaarde";
+  const klasse = (k: string) => ({ klasse: k, afgeleid: k, uit_passages: { [k]: 3 }, gekozen: "", reden: "" });
+  const waarde = () => document.querySelector("[data-begrip-kenmerken]")?.textContent ?? "";
+
+  it("de regel Waarde staat er alleen bij een variabele of parameter, of als er een waardebereik is", () => {
+    const { unmount } = render(h(KenmerkenBlok, { stand: stand(), begrip: begrip({ klasse: klasse("Rechtsobject") } as Partial<Begrip>),
+      weergave: "paneel", bewerkbaar: false, onOnbewaard: () => {} }));
+    expect(waarde()).not.toContain("Waarde");
+    unmount();
+    const r = render(h(KenmerkenBlok, { stand: stand(), begrip: begrip({ klasse: klasse(VAR) } as Partial<Begrip>),
+      weergave: "paneel", bewerkbaar: false, onOnbewaard: () => {} }));
+    expect(screen.getByText("Nog geen waardebereik.")).toBeTruthy();
+    r.unmount();
+    render(h(KenmerkenBlok, { stand: stand(), begrip: begrip({ klasse: klasse("Rechtsobject"),
+      inhoud: { naam: "x", waardebereik: { soort: "aantal" } } } as Partial<Begrip>),
+      weergave: "paneel", bewerkbaar: false, onOnbewaard: () => {} }));
+    expect(screen.getByText("aantal")).toBeTruthy();
+  });
+
+  it("het voorstel van Lex staat onder de kenmerken, met overnemen en afwijzen maar zonder aanpassen", async () => {
+    const v = {
+      id: "w1", begrip_id: "c1", run_id: "r1", actie: "waardebereik", veld: "waardebereik", volgorde: 0,
+      basis: { revisie: 4, definitie: "", definitie_herkomst: null },
+      waarde: { waardebereik: { soort: "duur", eenheid: "weken" }, fragmenten: [] },
+      motivatie: "", aandacht: "geel", aandachtspunten: ["DOOR_LEX_WAARDEBEREIK"], door: { bron: "model", model: "m", promptversie: "p" },
+      status: "open", reden: "", besloten_door: null, besloten_op: null, begrip_revisie: null, gemaakt: "2026-12-17T10:00:00Z",
+    } as unknown as KaartVoorstel;
+    const onOvernemen = vi.fn().mockResolvedValue(true);
+    const kaart = h(KaartVoorstelKaart, { v, verouderd: null, onbewaard: false, geaccordeerd: false, onOvernemen,
+      onAfwijzen: vi.fn().mockResolvedValue(true) });
+    render(h(KenmerkenBlok, { stand: stand(), begrip: begrip({ klasse: klasse(VAR) } as Partial<Begrip>), weergave: "paneel",
+      bewerkbaar: true, onOnbewaard: () => {}, vanLexWaarde: kaart }));
+    const blok = document.querySelector('[data-blok="kenmerken"]') as HTMLElement;
+    expect(blok.querySelector('[data-voorstel="w1"]')).toBeTruthy();
+    expect(screen.getByText("duur in weken")).toBeTruthy();
+    expect(screen.getByText("Dit waardebereik is door Lex voorgesteld; toets het aan de passages.")).toBeTruthy();
+    expect(screen.queryByText("Aanpassen")).toBeNull();
+    fireEvent.click(screen.getByText("Overnemen"));
+    await waitFor(() => expect(onOvernemen).toHaveBeenCalledWith({}));
+  });
+});
+
+describe("valideren en heropenen naast elkaar (vraag gebruiker 17 dec 2026)", () => {
+  it("staan als twee gelijke helften, ook na het valideren", () => {
+    const heropen = h("button", { type: "button" }, "Heropenen");
+    const { unmount } = render(h(ValiderenBlok, { stand: stand(), begrip: begrip(), naast: heropen }));
+    const rij = screen.getByText("Valideren").parentElement!;
+    expect(rij.className).toMatch(/grid-cols-2/);
+    expect(rij.textContent).toBe("ValiderenHeropenen");
+    fireEvent.click(screen.getByText("Valideren"));
+    expect(screen.getByText("Heropenen")).toBeTruthy();
+    unmount();
+    const validatie = { door: "jurist", wanneer: "2026-12-08T10:00:00+00:00", revisie: 5,
+      waarmee: { soort: "review" as const, discipline: "uitvoering", toelichting: "ok" } };
+    render(h(ValiderenBlok, { stand: stand(), begrip: begrip({ validatie } as Partial<Begrip>), naast: heropen }));
+    expect(screen.getByText("Heropenen").parentElement!.className).toMatch(/grid-cols-2/);
+  });
+});

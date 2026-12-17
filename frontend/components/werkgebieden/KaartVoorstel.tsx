@@ -12,7 +12,8 @@ import { Input } from "@/components/ui/Field";
 import { OordeelKeuze, OordeelLabel } from "@/components/werkgebieden/Voorbeelden";
 import { Melding } from "@/components/ui/Melding";
 import {
-  VERGELIJKING_LABEL, aandachtTekst, duidingTekst, herkomstLabel, isDefinitie, isInterpretatie, onderzoekTekst, rustOp, verouderdReden,
+  VERGELIJKING_LABEL, aandachtTekst, duidingTekst, herkomstLabel, isDefinitie, isInterpretatie, isWaardebereik, onderzoekTekst, rustOp,
+  verouderdReden,
   voorbeeldTekst, voorstelTekst, type Verouderd,
 } from "@/lib/kaartVoorstel";
 import { interpretatiebronZin } from "@/lib/begrippen";
@@ -92,6 +93,7 @@ export function KaartVoorstelKaart({ v, verouderd, onbewaard, geaccordeerd, onOv
       )}
 
       <VoorstelKnoppen stand={stand} setStand={setStand} uit={uit} bezig={bezig} isVerouderd={isVerouderd} tekst={tekst}
+        aanpasbaar={!isWaardebereik(v)}
         onOvernemen={() => void doe(() => onOvernemen(bewust))} onAangepast={overnemenAangepast}
         onAfwijzen={() => void doe(() => onAfwijzen(reden))} />
       {isVerouderd && stand === "rust" && (
@@ -200,8 +202,10 @@ function AanpasVeld({ v, tekst, setTekst, oordeel, setOordeel, onAnnuleer, onOve
 }
 
 /** Overnemen, aanpassen of afwijzen; in elke stand de knoppen die erbij horen. */
-function VoorstelKnoppen({ stand, setStand, uit, bezig, isVerouderd, tekst, onOvernemen, onAangepast, onAfwijzen }: {
+function VoorstelKnoppen({ stand, setStand, uit, bezig, isVerouderd, tekst, aanpasbaar, onOvernemen, onAangepast, onAfwijzen }: {
   stand: Stand; setStand: (s: Stand) => void; uit: boolean; bezig: boolean; isVerouderd: boolean; tekst: string;
+  /** Een waardebereik pas je na overnemen aan op de kaart (*Kenmerken*), niet als tekst. */
+  aanpasbaar: boolean;
   onOvernemen: () => void; onAangepast: () => void; onAfwijzen: () => void;
 }) {
   return (
@@ -211,9 +215,11 @@ function VoorstelKnoppen({ stand, setStand, uit, bezig, isVerouderd, tekst, onOv
             <Button type="button" size="sm" className="w-full sm:w-auto" disabled={uit} onClick={onOvernemen}>
               {isVerouderd ? "Toch overnemen" : "Overnemen"}
             </Button>
-            <Button type="button" size="sm" variant="secondary" className="w-full sm:w-auto" disabled={uit} onClick={() => setStand("aanpassen")}>
-              Aanpassen
-            </Button>
+            {aanpasbaar && (
+              <Button type="button" size="sm" variant="secondary" className="w-full sm:w-auto" disabled={uit} onClick={() => setStand("aanpassen")}>
+                Aanpassen
+              </Button>
+            )}
             <Button type="button" size="sm" variant="ghost" className="w-full sm:w-auto" disabled={bezig} onClick={() => setStand("afwijzen")}>
               Afwijzen
             </Button>

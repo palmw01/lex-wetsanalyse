@@ -1724,6 +1724,13 @@ endpoint `/v1/kaart-runs` is met F3e vervallen.
   feit van het geval zijn. Een termijn die wél in de aangewezen bepaling staat maar bij een ander geval hoort, ziet
   de toets niet; daarvoor ziet de jurist het anker. Bedragen en datums toetst hij niet. `tests/begrippen/test_feitentoets.py`.
 - **Budget** vóór een model-actie (`verbruik.budget_poort`); het verbruik op `kaart-<run>`, ook bij een fout.
+- **Stel een waardebereik voor** (vraag gebruiker 17 dec 2026, `kaartacties.waardebereik`): bij een variabele of
+  parameter zonder waardebereik, ook zonder definitie. Eén strict tool (`stel_waardebereik_voor`: de soort als `enum`
+  uit `WAARDE_SOORTEN`, gelijk aan de api, eenheid, decimalen, grenzen, waarden en fragmenten); de code toetst de vorm
+  (`_waardebereik_uit`: waarden alleen bij een opsomming, decimalen 0–10) en zegt `WAARDE_NIET_IN_BRON` als een grens of
+  waarde niet letterlijk in de gekozen fragmenten staat. Altijd geel. *Werk het begrip uit* doet het als laatste stap
+  vóór de relaties (`agents/begrippen.waardebereik_nodig`, met de klasse uit `kaart_beurt.als_rij`). Geen eigen taak van
+  de taakagent: de centrale agent kent het alleen via het uitwerken.
 - **Codes**: de aandachtspunten van deze acties staan in `kaartacties.TEKST`, los van `toetsen.TEKST`
   (de werkplek leest die laatste letterlijk mee; een nieuwe code daar breekt de frontend-drift-test).
 - **Contract**: `tests/begrippen/test_begrip_kaart.py` leest `api/app/begrip_voorstel_contracts.py` uit de bron.
@@ -2222,7 +2229,9 @@ reeks) en `doelen`.
   stelt Lex in dezelfde beurt voorbeelden voor op dat voorstel, `scherper_met_voorbeelden`, omdat een begrip zonder
   voorbeeld niet te accorderen is), `uitwerken`
   (B-6, in één beurt: brondefinitie (niet als er al een letterlijk overgenomen definitie staat: die vond alleen nog dezelfde term in andere wetten) → zonder definitie scherper → de uitleg in B1 en de toelichting (als ze er nog
-  niet zijn) en voorbeelden (als het begrip er nog geen heeft), en tot slot de relaties (`relaties`, zonder model; een
+  niet zijn) en voorbeelden (tenzij er al een voorbeeld staat dat eronder valt én een dat er niet onder valt,
+  `voorbeelden_compleet`; met alleen het ene oordeel vult Lex aan, vraag gebruiker 17 dec 2026; dezelfde regel geldt
+  voor `scherper_met_voorbeelden`, en wie expliciet om voorbeelden vraagt, krijgt ze altijd), en tot slot de relaties (`relaties`, zonder model; een
   storing bij de api kost alleen die stap, en hun voorstellen tellen niet mee als kaartvoorstellen). Zonder overgenomen
   definitie rusten uitleg, toelichting en voorbeelden op het definitievoorstel van de beurt (`op_voorstel` naar de
   kaart-run, `_voorgestelde_definitie`); de api maakt ze verouderd als de analist die definitie niet of anders overneemt.

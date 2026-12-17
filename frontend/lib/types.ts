@@ -1862,9 +1862,11 @@ export interface GroepenAntwoord {
 
 // --- Lex naast de kaart (spoor D, fase E) ------------------------------------------------------
 
-type KaartActie = "brondefinitie" | "scherper" | "uitleg" | "toelichting" | "betekenisverschil" | "voorbeelden" | "interpretatie";
-/** `context` is het veld toelichting (NL-SBB `skos:scopeNote`); `interpretatie` is één bron voor `interpretatiebronnen` (G12). */
-export type KaartVeld = "definitie" | "uitleg" | "context" | "voorbeelden" | "interpretatie";
+type KaartActie = "brondefinitie" | "scherper" | "uitleg" | "toelichting" | "betekenisverschil" | "voorbeelden" | "interpretatie"
+  | "waardebereik";
+/** `context` is het veld toelichting (NL-SBB `skos:scopeNote`); `interpretatie` is één bron voor `interpretatiebronnen` (G12);
+ *  `waardebereik` het waardebereik van een variabele of parameter. */
+export type KaartVeld = "definitie" | "uitleg" | "context" | "voorbeelden" | "interpretatie" | "waardebereik";
 export type VindplaatsSoort = "" | "werkgebied" | "regeling" | "definitieverwijzing" | "elders";
 
 /** Een definitie zoals Lex haar voorstelt (`api/app/begrip_voorstel_contracts.DefinitieWaarde`). */
@@ -1906,6 +1908,12 @@ export interface InterpretatieWaarde {
   fragmenten?: KaartFragment[];
 }
 
+/** Een voorstel `waardebereik` (vraag gebruiker 17 dec 2026): het waardebereik zoals Lex het uit de passages las. */
+export interface WaardebereikWaarde {
+  waardebereik: Waardebereik;
+  fragmenten?: KaartFragment[];
+}
+
 export interface KaartVoorstel {
   id: string;
   begrip_id: string;
@@ -1916,7 +1924,7 @@ export interface KaartVoorstel {
   /** Waarop het voorstel rust. Met `voorstel_id` (B-6) is de definitie een open definitievoorstel van Lex, niet de
    *  bewaarde: *Werk het begrip volledig uit* in één beurt. */
   basis: { revisie: number; definitie: string; definitie_herkomst: DefinitieHerkomst | null; voorstel_id?: string };
-  waarde: DefinitieWaarde | TekstWaarde | InterpretatieWaarde;
+  waarde: DefinitieWaarde | TekstWaarde | InterpretatieWaarde | WaardebereikWaarde;
   motivatie: string;
   aandacht: "groen" | "geel";
   aandachtspunten: string[];

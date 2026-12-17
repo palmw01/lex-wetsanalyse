@@ -343,8 +343,12 @@ async def groepen(werkgebied_id: str) -> dict:
     passages = {f["element_id"]: f for f in run.manifest["formuleringen"]}
     labels = {b["bron_iri"]: b["label"] for b in run.manifest["bronnen"]}
     # Ook de generieke begrippen die dit werkgebied nog niet gebruikt: "lijkt op" is hoe Lex ze voorstelt (ADR-006).
-    begrippen = await begrip_store.lijst(werkgebied_id)
+    begrippen = await begrip_store.vergelijkbaar(werkgebied_id)
     begrippen += await begrip_store.generieke_buiten(werkgebied_id)
+    # Per begrip één keer de passages en de genormaliseerde namen, niet opnieuw voor elke groep.
+    vergelijk = [(b, set(b["element_ids"]),
+                  {_norm(b["inhoud"]["naam"]), *(_norm(t) for t in b["inhoud"].get("alternatieve_termen", []))})
+                 for b in begrippen if b["status"] != "vervangen"]
     uit = []
     for gid in ids:
         x = rows.get(gid)
@@ -354,10 +358,8 @@ async def groepen(werkgebied_id: str) -> dict:
         leden = set(rest)
         termen = {_norm(x.voorstel["naam"]), *(_norm(t) for t in (x.kaart or {}).get("alternatieve_termen", []))}
         lijkt = [{"begrip_id": b["id"], "naam": b["inhoud"]["naam"], "generiek": b.get("kader") == "generiek",
-                  "gedeeld": sorted(leden & set(b["element_ids"]))}
-                 for b in begrippen if b["status"] != "vervangen"
-                 if leden & set(b["element_ids"]) or termen &
-                 {_norm(b["inhoud"]["naam"]), *(_norm(t) for t in b["inhoud"].get("alternatieve_termen", []))}]
+                  "gedeeld": sorted(leden & ids_b)}
+                 for b, ids_b, namen_b in vergelijk if leden & ids_b or termen & namen_b]
         hergebruik = _hergebruik(x, rest, passages, begrippen)
         vooraf = None
         if x.besluit in ("open", "geparkeerd") and rest:

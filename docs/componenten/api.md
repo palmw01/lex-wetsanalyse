@@ -391,6 +391,11 @@ spoor D (*Werkgebied als node*).
   overzicht groepeert de elementen één keer per laag. De relaties bij een set markeringen (`bij_elementen`, voor de
   dekking, de toets en het rapport) lezen de elementen compact, en de dekking van de begrippen vraagt alleen de leden
   van de groepen die op een besluit wachten (`begrippen_run_store.open_leden`), niet de opgebouwde groepen.
+  De groepen lezen de begrippen licht (`begrip_store.vergelijkbaar`: naam, termen, passages en klasse, zonder poort en
+  aandachtspunten) en rekenen per begrip één keer de passages en namen voor `lijkt_op`. De stand van een passage
+  (`_huidige_elementen`) leest het element compact, zonder spoor. `lijst` en de herbeoordelingen groeperen de
+  koppelingen één keer per begrip; de opvolgers zoeken via een index per bronnode en eigenaar (`_per_plek`), niet per
+  koppeling in de hele inventaris; `generiek_veranderd` leest de geziene revisies in één query.
 - **De inventaris** (`GET {id}/elementen`) leest per regeling één bronboom en de actuele
   elementen. Elk element staat één keer in de inventaris; `analyseren` wint van `context`;
   `deels_buiten` als een anker buiten de selecties valt; afgewezen elementen staan apart in `afgewezen` (de tab toont ze

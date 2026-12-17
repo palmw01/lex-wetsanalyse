@@ -975,7 +975,8 @@ bestaat los van de gesprekken.
   zet `WerkgebiedProject` om alle pagina's eronder: die laadt het werkgebied één keer, draagt `muteer`,
   verwijderen, de meldingen en de bewaker van niet-bewaarde wijzigingen, en laadt de stand voor tellers en
   kaarten (`useWerkgebiedStand`: eigen gesprekken, begrippen, kandidaten, annotatie-werkvoorraad – elk faalt
-  stil, dan geen getal). Pagina's lezen het met `useWerkgebied()`. Een tabwissel is een navigatie (eigen URL,
+  stil, dan geen getal). Vraagt een pagina tegelijk hetzelfde (de begrippen in het kader), dan deelt ze het lopende
+  verzoek (`gedeeldeGet` in `lib/api.ts`). Pagina's lezen het met `useWerkgebied()`. Een tabwissel is een navigatie (eigen URL,
   Terug werkt) maar laadt niets opnieuw: de layout blijft staan.
   - **Vijf tabs als paden, zes met de proefvlag `documenten`** (`PROJECT_TABS`, `projectPad` in `lib/werkgebiedPaden.ts`): Overzicht
     (`OverzichtTab`: tellers, de analyseopdracht met de analysevraag centraal (activiteit 1: analysevraag,

@@ -202,6 +202,22 @@ async function json<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
 }
 
+const lopendeGets = new Map<string, Promise<unknown>>();
+
+/** Een GET die gelijktijdige identieke aanroepen één verzoek laat delen: de werkgebiedschil en een artefact vragen bij het
+ *  laden soms hetzelfde (de begrippen), en de api rekent dat anders twee keer (performance, 17 dec 2026). Alleen zolang
+ *  het verzoek loopt: daarna vraagt de volgende aanroep weer vers. Elke aanroeper krijgt een eigen kopie. */
+async function gedeeldeGet<T>(url: string): Promise<T> {
+  let lopend = lopendeGets.get(url) as Promise<T> | undefined;
+  if (!lopend) {
+    lopend = fetch(url, { cache: "no-store" }).then((res) => json<T>(res));
+    lopendeGets.set(url, lopend);
+    const weg = () => { if (lopendeGets.get(url) === lopend) lopendeGets.delete(url); };
+    lopend.then(weg, weg);
+  }
+  return structuredClone(await lopend);
+}
+
 /** JSON.parse dat `null` teruggeeft in plaats van te gooien. Bewust `unknown`: wat er binnenkomt
  *  staat niet vast, en dat is precies waarom de aanroeper het langs een schema haalt. */
 function veiligJson(s: string): unknown {
@@ -1744,7 +1760,7 @@ export async function zoekBegrippen(params: URLSearchParams): Promise<BegrippenO
 // --- Begrippen (per werkgebied; elke mutatie stuurt de revisie van het begrip in beeld mee) -----
 
 export async function lijstBegrippen(id: string): Promise<BegrippenLijst> {
-  return json<BegrippenLijst>(await fetch(wg(id, "begrippen"), { cache: "no-store" }));
+  return gedeeldeGet<BegrippenLijst>(wg(id, "begrippen"));
 }
 
 export async function maakBegrip(

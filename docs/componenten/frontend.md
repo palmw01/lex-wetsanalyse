@@ -1903,8 +1903,9 @@ die erover gaat, zet je in `TekstEnLijst`; bouw geen eigen kolommen of eigen hoo
 - **Compacter op breed**: minder lucht in en tussen de kaartjes (`data-review-kaart`, `data-kaart-citaat`,
   `data-kaart-meta`), niets weggelaten.
 - Onder de wettekst staat ***Over deze bepaling*** (`OverDezeBepaling`, hetzelfde blok als in het bronvenster), in een
-  eigen venster met een eigen scroll (`TekstEnLijst onderTekst`, hoogstens 40% van de kolom; melding gebruiker 17 dec
-  2026): de tekst en de informatie scrollen los van elkaar. Een
+  eigen venster met een eigen scroll (`TekstEnLijst onderTekst`; melding gebruiker 17 dec 2026): de tekst en de
+  informatie scrollen los van elkaar, en de verdeling ertussen sleep je (`Scheiding richting="horizontaal"`, ook met ↑ ↓;
+  standaard 35%, per browser bewaard in `lex.tekstEnLijst.onder`). Een
   verwijzing opent in de werkplek als tab (`useOpenBron`), daarbuiten op de bronpagina. Niet bij een oude versie.
 - **Eén principe voor twee kolommen**: `TekstEnLijst` (tekst en lijst, elk een eigen scroll) en `SplitDetail`
   (een object met een zijkolom, in de scroll van de pagina) kiezen allebei op de breedte van het blok, met één grens:

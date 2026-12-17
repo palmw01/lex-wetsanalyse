@@ -27,6 +27,37 @@ export const AANDEEL_MAX = 75;
 /** Eén pijltjesstap op de scheiding. */
 export const AANDEEL_STAP = 2;
 
+/** Het deel van de hoogte van de tekstkolom voor het venster onder de tekst (`TekstEnLijst onderTekst`, *Over deze
+ *  bepaling*), standaard en de grenzen bij verslepen (vraag gebruiker 17 dec 2026: groter en kleiner te maken). */
+export const ONDER_STANDAARD = 35;
+export const ONDER_MIN = 15;
+export const ONDER_MAX = 75;
+export const OPSLAG_ONDER = "lex.tekstEnLijst.onder";
+
+export function begrensOnder(aandeel: number): number {
+  return Math.round(Math.min(ONDER_MAX, Math.max(ONDER_MIN, aandeel)));
+}
+
+/** Het deel voor het venster onder de tekst als de scheiding op `y` staat, in een kolom van `boven` tot `boven + hoogte`. */
+export function onderUitPositie(y: number, boven: number, hoogte: number): number {
+  if (hoogte <= 0) return ONDER_STANDAARD;
+  return begrensOnder(((boven + hoogte - y) / hoogte) * 100);
+}
+
+/** Het deel na een toets op de scheiding; `null` = geen toets ervoor. Het venster staat onder: ↑ maakt het groter. */
+export function onderNaToets(huidig: number, toets: string): number | null {
+  if (toets === "ArrowUp") return begrensOnder(huidig + AANDEEL_STAP);
+  if (toets === "ArrowDown") return begrensOnder(huidig - AANDEEL_STAP);
+  if (toets === "Home") return ONDER_MAX;
+  if (toets === "End") return ONDER_MIN;
+  return null;
+}
+
+/** Een bewaard deel voor het venster onder de tekst, of `undefined` als het geen geldig getal binnen de grenzen is. */
+export function leesOnder(ruw: unknown): number | undefined {
+  return typeof ruw === "number" && Number.isFinite(ruw) && ruw >= ONDER_MIN && ruw <= ONDER_MAX ? ruw : undefined;
+}
+
 /** Per browser bewaard (`lib/opslag.ts`): één verdeling voor elke plek, want het is een leesvoorkeur. */
 export const OPSLAG_AANDEEL = "lex.tekstEnLijst.aandeel";
 

@@ -474,7 +474,10 @@ Tot 12 dec 2026 stonden deze secties in `tools/graph-qa/CLAUDE.md`; ze zijn lett
   van het model haalt de code niets op. Een markering "niet opgehaald" bestaat bewust niet. **Wat al gelezen is, neemt de code zelf
   over** (hermeting spoor X, BK-07: twee weigeringen, daarna tekst met een citaat dat niet letterlijk was, *ongegrond*):
   noemt de uitleg een artikel dat een gelezen bepaling noemt, dan zet de code de zin die het noemt erbij
-  (`duiding.uit_gelezen_tekst`; hoogstens `MAX_AANVULLEN`, `waarom` leeg, logregel `passage overgenomen`). Is de tekst van
+  (`duiding.uit_gelezen_tekst`; hoogstens `MAX_AANVULLEN`, `waarom` leeg, logregel `passage overgenomen`), alleen als de
+  regeling klopt (de uitleg en de zin noemen bij het artikel geen van beide een regeling, of dezelfde: `_regeling_na`) en
+  met een `Leemte` dat het artikel zelf niet gelezen is (`overgenomen_tekst`; review dec 2026, GT2). Klopt de regeling niet,
+  dan blijft het een weigering met de passage als voorstel (`genoemd_in_tekst`). Is de tekst van
   het artikel zelf gelezen zonder aangewezen passage, dan weigert de code niet, maar plakt ze er ook geen eerste zin bij:
   die is letterlijk, maar draagt de bewering niet. Een `Leemte` zegt dan dat de bewering niet met een citaat gestaafd is
   (`zonder_citaat_tekst`; review graph-qa punt 17). Alleen wat niet gelezen is, blijft een weigering (`genoemd_op_te_halen`,

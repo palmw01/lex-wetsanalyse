@@ -1074,6 +1074,20 @@ bestaat los van de gesprekken.
   ontstaat** (plan annotaties-en-begrippen-scheiden A4; `app/begripMaken.test.ts`: `maakBegrip` alleen hier, koppelen
   hier en op de begrippagina). Geen filters, geen tabel en geen bulkknoppen: een voorstel beoordelen gebeurt bij *Te
   doen*, Lex aan het werk zetten via *Bespreek met Lex*.
+- **Passages toevoegen aan een begrip** (vraag gebruiker 17 dec 2026: aansluiten op de pagina Markeringen in plaats van
+  een eigen venster met een bronboom): *Passages toevoegen* in het blok *Passages* van een begrip is een link naar de tab
+  *Markeringen* met het begrip als doel (`artefactPad(id, "begrippen", { deel: "markeringen", voor })`, `?voor=`). Daar
+  staat bovenaan het begrip met de rol van de nieuwe passages en *n passages toevoegen* · *Annuleren* (terug naar het
+  begrip); de keuze *Zonder begrip* / *Alle markeringen* (`termenVoorBegrip`): alle toont ook wat al een ander begrip
+  aanduidt ("duidt al “…” aan"), want zo'n passage kan de definitie van dit begrip dragen, maar nooit wat al bij dit
+  begrip hoort of onder *Geen begrip* staat. Een term kies je met het vinkje rechts (half als je een deel koos), losse
+  markeringen in de uitgeklapte rij. Toevoegen koppelt met de revisie van nu (één keer opnieuw na een 412) en gaat terug
+  naar het begrip. *Geen begrip* en *Eén begrip maken* staan er dan niet.
+- **Eén weergave van markeringen per term** (generieke componenten, 17 dec 2026; `app/markeringTermen.test.ts`):
+  `components/werkgebieden/MarkeringTermen.tsx` – `MarkeringTermen` (de blokken als `Groep`), `TermRegel` (de rij van een
+  term met het vinkje, het aantal markeringen, de begrippen die hij al aanduidt en de klasse) en `MarkeringKeuze` (de
+  markeringen van een term, elk met een vinkje). *Nog zonder begrip* en *Passages toevoegen* gebruiken ze; geen eigen rij
+  met `data-term-rij` ernaast.
 - **Het artefact JAS-annotaties is het annotatieoverzicht** (plan annotaties-en-begrippen-scheiden A3): dezelfde
   `AnnotatieOverzicht` als op `/annotaties`, met het werkgebied vast (`werkgebiedId`, geen keuzelijst). Per regeling de
   lagen van het werkgebied (`GET /v1/annotatie/node-lagen?werkgebied_id=`), een contextbron met het label *context*, en

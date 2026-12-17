@@ -208,6 +208,7 @@ function Annotaties() {
 function Begrippenkader({ deel }: { deel: "lijst" | "markeringen" | "samenhang" }) {
   const { wg, muteer } = useWerkgebied();
   const router = useRouter();
+  const voor = useSearchParams().get("voor");
   return (
     <>
       <TabLinks label="Begrippenkader" actief={deel} tabs={[
@@ -217,7 +218,7 @@ function Begrippenkader({ deel }: { deel: "lijst" | "markeringen" | "samenhang" 
       ]} />
       {deel === "samenhang"
         ? <SamenhangTab wg={wg} muteer={muteer} onKiesBegrip={(b) => router.push(begripPad(wg.id, b))} />
-        : <BegrippenKader id={wg.id} deel={deel} />}
+        : <BegrippenKader id={wg.id} deel={deel} voor={deel === "markeringen" ? voor : null} />}
     </>
   );
 }

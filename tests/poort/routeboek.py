@@ -207,7 +207,8 @@ def _template(tekst: str, begin: int) -> tuple[str, int]:
 
 
 def client_aanroepen() -> list[Aanroep]:
-    """Wat de browser naar de BFF stuurt: `fetch`, `wg(...)`, `nodeRequest` en `sendBeacon`."""
+    """Wat de browser naar de BFF stuurt: `fetch` of `bff` (de fetch van `lib/api.ts` die na een mutatie de lopende
+    gedeelde GET's vergeet), `wg(...)`, `nodeRequest` en `sendBeacon`."""
     bestanden = [
         *(FRONTEND / "lib").rglob("*.ts"), *(FRONTEND / "components").rglob("*.ts*"),
         *(FRONTEND / "app").rglob("*.tsx"),
@@ -217,7 +218,7 @@ def client_aanroepen() -> list[Aanroep]:
         if ".test." in bestand.name or bestand.name in ("server.ts", "uiSpoor.test.ts"):
             continue
         s = bestand.read_text(encoding="utf-8")
-        for m in re.finditer(r"\bfetch\(", s):
+        for m in re.finditer(r"\b(?:fetch|bff)\(", s):
             binnen = s[m.end():_sluit(s, m.end() - 1)]
             methode = re.search(r'method:\s*"(\w+)"', binnen) or re.search(r'jsonInit\("(\w+)"', binnen)
             soort = methode.group(1) if methode else "GET"

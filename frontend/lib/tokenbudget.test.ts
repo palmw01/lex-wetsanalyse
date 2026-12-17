@@ -220,7 +220,7 @@ describe("het resetmoment kiezen", () => {
 
   it("de melding telt wie boven zijn budget zit", () => {
     expect(bovenBudgetMelding([])).toBe("");
-    expect(bovenBudgetMelding(["jdevries"])).toBe("Eén gebruiker zit in het nieuwe venster boven zijn budget: jdevries.");
+    expect(bovenBudgetMelding(["jdevries"])).toBe("1 gebruiker zit in het nieuwe venster boven zijn budget: jdevries.");
     expect(bovenBudgetMelding(["a", "b"])).toBe("2 gebruikers zitten in het nieuwe venster boven hun budget: a, b.");
   });
 });

@@ -201,13 +201,27 @@ async function json<T>(res: Response): Promise<T> {
 
 const lopendeGets = new Map<string, Promise<unknown>>();
 
+/** Elke aanroep naar de eigen `/api/**` loopt hierlangs. Een mutatie (alles behalve GET/HEAD) vergeet de lopende gedeelde
+ *  GET's, bij het versturen én als hij terug is: een herlaadactie na de mutatie mag niet aansluiten bij een GET die vóór
+ *  of tijdens de mutatie startte, anders staat de oude stand in beeld (codereview dec 2026, FL1; na een 412 meldt de
+ *  webapp "De nieuwste stand staat nu in beeld"). */
+function bff(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const methode = (init?.method ?? "GET").toUpperCase();
+  if (methode === "GET" || methode === "HEAD") return fetch(input, init);
+  lopendeGets.clear();
+  const vergeet = () => lopendeGets.clear();
+  const uit = fetch(input, init);
+  uit.then(vergeet, vergeet);
+  return uit;
+}
+
 /** Een GET die gelijktijdige identieke aanroepen één verzoek laat delen: de werkgebiedschil en een artefact vragen bij het
  *  laden soms hetzelfde (de begrippen), en de api rekent dat anders twee keer (performance, 17 dec 2026). Alleen zolang
  *  het verzoek loopt: daarna vraagt de volgende aanroep weer vers. Elke aanroeper krijgt een eigen kopie. */
 async function gedeeldeGet<T>(url: string): Promise<T> {
   let lopend = lopendeGets.get(url) as Promise<T> | undefined;
   if (!lopend) {
-    lopend = fetch(url, { cache: "no-store" }).then((res) => json<T>(res));
+    lopend = bff(url, { cache: "no-store" }).then((res) => json<T>(res));
     lopendeGets.set(url, lopend);
     const weg = () => { if (lopendeGets.get(url) === lopend) lopendeGets.delete(url); };
     lopend.then(weg, weg);
@@ -244,13 +258,13 @@ export function foutTekst(e: unknown, terugval = "Er ging iets mis."): string {
 // --- De catalogus van Lex (ADR-014): alleen lezen -----------------------------
 
 export async function haalCatalogus(): Promise<Catalogus> {
-  const uit = parseCatalogus(await json<unknown>(await fetch("/api/catalogus", { cache: "no-store" })));
+  const uit = parseCatalogus(await json<unknown>(await bff("/api/catalogus", { cache: "no-store" })));
   if (!uit) throw new Error("Onverwacht antwoord van de catalogus.");
   return uit;
 }
 
 export async function haalOnderdeel(soort: string, naam: string): Promise<OnderdeelDetail> {
-  const uit = parseOnderdeel(await json<unknown>(await fetch(
+  const uit = parseOnderdeel(await json<unknown>(await bff(
     `/api/catalogus/${pathSegment(soort)}/${pathSegment(naam)}`, { cache: "no-store" })));
   if (!uit) throw new Error("Onverwacht antwoord van de catalogus.");
   return uit;
@@ -262,7 +276,7 @@ export async function haalOnderdeel(soort: string, naam: string): Promise<Onderd
  *  omgeving zonder werkplaats er precies zo uitziet als voorheen. */
 export async function haalWerkplaatsStand(): Promise<WerkplaatsStand> {
   try {
-    const res = await fetch("/api/werkplaats/stand", { cache: "no-store" });
+    const res = await bff("/api/werkplaats/stand", { cache: "no-store" });
     return res.ok ? parseStand(await res.json()) : WERKPLAATS_UIT;
   } catch {
     return WERKPLAATS_UIT;
@@ -270,12 +284,12 @@ export async function haalWerkplaatsStand(): Promise<WerkplaatsStand> {
 }
 
 export async function haalConcepten(): Promise<WerkplaatsOnderdeel[]> {
-  return parseOnderdelen(await json<unknown>(await fetch("/api/werkplaats/onderdelen", { cache: "no-store" })));
+  return parseOnderdelen(await json<unknown>(await bff("/api/werkplaats/onderdelen", { cache: "no-store" })));
 }
 
 /** Een nieuw concept: leeg (met de verplichte velden), of met `uit_image` de versie die nu draait (*Bewerken*). */
 export async function maakConcept(v: { soort: WerkplaatsSoort; naam: string; uit_image?: boolean }): Promise<WerkplaatsOnderdeel> {
-  const uit = parseWerkplaatsOnderdeel(await json<unknown>(await fetch("/api/werkplaats/onderdelen", {
+  const uit = parseWerkplaatsOnderdeel(await json<unknown>(await bff("/api/werkplaats/onderdelen", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v),
   })));
   if (!uit) throw new Error("Onverwacht antwoord van de werkplaats.");
@@ -283,14 +297,14 @@ export async function maakConcept(v: { soort: WerkplaatsSoort; naam: string; uit
 }
 
 export async function haalConcept(id: string): Promise<WerkplaatsOnderdeel> {
-  const uit = parseWerkplaatsOnderdeel(await json<unknown>(await fetch(
+  const uit = parseWerkplaatsOnderdeel(await json<unknown>(await bff(
     `/api/werkplaats/onderdelen/${pathSegment(id)}`, { cache: "no-store" })));
   if (!uit) throw new Error("Onverwacht antwoord van de werkplaats.");
   return uit;
 }
 
 export async function haalConceptVersie(id: string, nummer: number): Promise<WerkplaatsVersie> {
-  const uit = parseVersie(await json<unknown>(await fetch(
+  const uit = parseVersie(await json<unknown>(await bff(
     `/api/werkplaats/onderdelen/${pathSegment(id)}/versies/${nummer}`, { cache: "no-store" })));
   if (!uit) throw new Error("Onverwacht antwoord van de werkplaats.");
   return uit;
@@ -298,7 +312,7 @@ export async function haalConceptVersie(id: string, nummer: number): Promise<Wer
 
 /** Poort 1 zonder op te slaan: wat de controle van deze bestanden vindt. */
 export async function toetsConcept(v: { soort: WerkplaatsSoort; naam: string; bestanden: Record<string, string> }, signal?: AbortSignal): Promise<Toets> {
-  const uit = parseToets(await json<unknown>(await fetch("/api/werkplaats/toets", {
+  const uit = parseToets(await json<unknown>(await bff("/api/werkplaats/toets", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v), signal,
   })));
   if (!uit) throw new Error("Onverwacht antwoord van de werkplaats.");
@@ -309,7 +323,7 @@ export async function toetsConcept(v: { soort: WerkplaatsSoort; naam: string; be
 export async function slaConceptOp(id: string, v: { bestanden: Record<string, string>; na_versie: number; toelichting: string;
   /** De gebruiker heeft verwerkt wat er nu draait: de versie bouwt voort op deze hash uit het image. */
   basis_hash?: string }): Promise<WerkplaatsVersie> {
-  const uit = parseVersie(await json<unknown>(await fetch(`/api/werkplaats/onderdelen/${pathSegment(id)}/versies`, {
+  const uit = parseVersie(await json<unknown>(await bff(`/api/werkplaats/onderdelen/${pathSegment(id)}/versies`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v),
   })));
   if (!uit) throw new Error("Onverwacht antwoord van de werkplaats.");
@@ -318,25 +332,25 @@ export async function slaConceptOp(id: string, v: { bestanden: Record<string, st
 
 /** De versie die nu draait, met de bestanden; voor een concept dat achterloopt. */
 export async function haalImageOnderdeel(soort: WerkplaatsSoort, naam: string): Promise<ImageOnderdeel> {
-  const uit = parseImageOnderdeel(await json<unknown>(await fetch(
+  const uit = parseImageOnderdeel(await json<unknown>(await bff(
     `/api/werkplaats/image/${pathSegment(soort)}/${pathSegment(naam)}`, { cache: "no-store" })));
   if (!uit) throw new Error("Onverwacht antwoord van de werkplaats.");
   return uit;
 }
 
 export async function trekConceptIn(id: string): Promise<void> {
-  await json<unknown>(await fetch(`/api/werkplaats/onderdelen/${pathSegment(id)}/intrekken`, { method: "POST" }));
+  await json<unknown>(await bff(`/api/werkplaats/onderdelen/${pathSegment(id)}/intrekken`, { method: "POST" }));
 }
 
 // --- Admin: LLM-modelprofielen ----------------------------------------------
 
 export async function listProfiles(): Promise<LlmProfileOut[]> {
-  const res = await fetch("/api/admin/profiles", { cache: "no-store" });
+  const res = await bff("/api/admin/profiles", { cache: "no-store" });
   return json<LlmProfileOut[]>(res);
 }
 
 export async function saveProfile(name: string, body: LlmProfileIn): Promise<LlmProfileOut> {
-  const res = await fetch(`/api/admin/profiles/${encodeURIComponent(name)}`, {
+  const res = await bff(`/api/admin/profiles/${encodeURIComponent(name)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -345,29 +359,29 @@ export async function saveProfile(name: string, body: LlmProfileIn): Promise<Llm
 }
 
 export async function deleteProfile(name: string): Promise<void> {
-  const res = await fetch(`/api/admin/profiles/${encodeURIComponent(name)}`, { method: "DELETE" });
+  const res = await bff(`/api/admin/profiles/${encodeURIComponent(name)}`, { method: "DELETE" });
   if (!res.ok) throw await parseError(res);
 }
 
 export async function setDefaultProfile(name: string): Promise<LlmProfileOut> {
-  const res = await fetch(`/api/admin/profiles/${encodeURIComponent(name)}/default`, { method: "POST" });
+  const res = await bff(`/api/admin/profiles/${encodeURIComponent(name)}/default`, { method: "POST" });
   return json<LlmProfileOut>(res);
 }
 
 export async function testProfile(name: string): Promise<TestResult> {
-  const res = await fetch(`/api/admin/profiles/${encodeURIComponent(name)}/test`, { method: "POST" });
+  const res = await bff(`/api/admin/profiles/${encodeURIComponent(name)}/test`, { method: "POST" });
   return json<TestResult>(res);
 }
 
 // --- Admin: gebruikers ------------------------------------------------------
 
 export async function listUsers(): Promise<UserOut[]> {
-  const res = await fetch("/api/admin/users", { cache: "no-store" });
+  const res = await bff("/api/admin/users", { cache: "no-store" });
   return json<UserOut[]>(res);
 }
 
 export async function createUser(userid: string, email: string, role: Role): Promise<UserCreated> {
-  const res = await fetch("/api/admin/users", {
+  const res = await bff("/api/admin/users", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ userid, email, role }),
@@ -379,7 +393,7 @@ export async function patchUser(
   userid: string,
   body: { role?: Role; active?: boolean },
 ): Promise<UserOut> {
-  const res = await fetch(`/api/admin/users/${encodeURIComponent(userid)}`, {
+  const res = await bff(`/api/admin/users/${encodeURIComponent(userid)}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -388,22 +402,22 @@ export async function patchUser(
 }
 
 export async function resetUserPassword(userid: string): Promise<TempPassword> {
-  const res = await fetch(`/api/admin/users/${encodeURIComponent(userid)}/reset-password`, { method: "POST" });
+  const res = await bff(`/api/admin/users/${encodeURIComponent(userid)}/reset-password`, { method: "POST" });
   return json<TempPassword>(res);
 }
 
 export async function resetUser2fa(userid: string): Promise<void> {
-  const res = await fetch(`/api/admin/users/${pathSegment(userid)}/2fa-reset`, { method: "POST" });
+  const res = await bff(`/api/admin/users/${pathSegment(userid)}/2fa-reset`, { method: "POST" });
   if (!res.ok) throw await parseError(res);
 }
 
 export async function resetVerbruik(userid: string): Promise<VerbruikRegel> {
-  const res = await fetch(`/api/admin/users/${pathSegment(userid)}/verbruik-reset`, { method: "POST" });
+  const res = await bff(`/api/admin/users/${pathSegment(userid)}/verbruik-reset`, { method: "POST" });
   return json<VerbruikRegel>(res);
 }
 
 export async function deleteUser(userid: string): Promise<void> {
-  const res = await fetch(`/api/admin/users/${encodeURIComponent(userid)}`, { method: "DELETE" });
+  const res = await bff(`/api/admin/users/${encodeURIComponent(userid)}`, { method: "DELETE" });
   if (!res.ok) throw await parseError(res);
 }
 
@@ -411,13 +425,13 @@ export async function deleteUser(userid: string): Promise<void> {
 
 /** De eigen stand. Stil falen is hier NIET gepast: de aanroeper beslist wat hij toont. */
 export async function getVerbruik(): Promise<Verbruiksstand> {
-  const res = await fetch("/api/account/verbruik", { cache: "no-store" });
+  const res = await bff("/api/account/verbruik", { cache: "no-store" });
   return json<Verbruiksstand>(res);
 }
 
 /** Wat de beheerder aanzette, voor het menu *Bronnen en plugins* (ADR-013). */
 export async function haalConnectors(): Promise<{ aan: string[]; connectors: BeschikbareConnector[] }> {
-  const res = await fetch("/api/connectors", { cache: "no-store" });
+  const res = await bff("/api/connectors", { cache: "no-store" });
   return json<{ aan: string[]; connectors: BeschikbareConnector[] }>(res);
 }
 
@@ -425,7 +439,7 @@ export async function haalConnectors(): Promise<{ aan: string[]; connectors: Bes
 export async function haalPlugins(): Promise<import("./plugins").AangebodenPlugin[]> {
   const { parsePlugins } = await import("./plugins");
   try {
-    const res = await fetch("/api/plugins", { cache: "no-store" });
+    const res = await bff("/api/plugins", { cache: "no-store" });
     return res.ok ? parsePlugins(await res.json()) : [];
   } catch {
     return [];
@@ -436,12 +450,12 @@ export async function haalPlugins(): Promise<import("./plugins").AangebodenPlugi
 export interface PluginBeheer { naam: string; label: string; beschrijving: string; commando: string; aan: boolean; door: string; bijgewerkt: string }
 
 export async function listPlugins(): Promise<PluginBeheer[]> {
-  const res = await fetch("/api/admin/plugins", { cache: "no-store" });
+  const res = await bff("/api/admin/plugins", { cache: "no-store" });
   return json<PluginBeheer[]>(res);
 }
 
 export async function zetPlugin(naam: string, aan: boolean): Promise<PluginBeheer> {
-  const res = await fetch(`/api/admin/plugins/${pathSegment(naam)}`, {
+  const res = await bff(`/api/admin/plugins/${pathSegment(naam)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ aan }),
@@ -450,12 +464,12 @@ export async function zetPlugin(naam: string, aan: boolean): Promise<PluginBehee
 }
 
 export async function listConnectors(): Promise<Connector[]> {
-  const res = await fetch("/api/admin/connectors", { cache: "no-store" });
+  const res = await bff("/api/admin/connectors", { cache: "no-store" });
   return json<Connector[]>(res);
 }
 
 export async function zetConnector(naam: string, aan: boolean): Promise<Connector> {
-  const res = await fetch(`/api/admin/connectors/${pathSegment(naam)}`, {
+  const res = await bff(`/api/admin/connectors/${pathSegment(naam)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ aan }),
@@ -465,32 +479,32 @@ export async function zetConnector(naam: string, aan: boolean): Promise<Connecto
 
 /** Welk model Lex per agentprofiel en stap gebruikt, voor iedereen (plan instellingen-aanpassingen, PR 5). */
 export async function haalModelkeuzes(): Promise<ModelStand> {
-  const uit = parseModelStand(await json<unknown>(await fetch("/api/modelkeuzes", { cache: "no-store" })));
+  const uit = parseModelStand(await json<unknown>(await bff("/api/modelkeuzes", { cache: "no-store" })));
   if (!uit) throw new Error("Onverwacht antwoord over de modelkeuzes.");
   return uit;
 }
 
 /** De modelkeuzes voor het beheer: per sleutel het gekozen profiel, per profiel waar het gekozen is. */
 export async function haalModelkeuzesBeheer(): Promise<ModelOverzicht> {
-  const uit = parseModelOverzicht(await json<unknown>(await fetch("/api/admin/modelkeuzes", { cache: "no-store" })));
+  const uit = parseModelOverzicht(await json<unknown>(await bff("/api/admin/modelkeuzes", { cache: "no-store" })));
   if (!uit) throw new Error("Onverwacht antwoord over de modelkeuzes.");
   return uit;
 }
 
 /** Een profiel kiezen voor een agentprofiel of stap, of `null`: terug naar de standaard. */
 export async function zetModelkeuze(sleutel: string, profiel: string | null): Promise<void> {
-  await json<unknown>(await fetch(`/api/admin/modelkeuzes/${pathSegment(sleutel)}`, {
+  await json<unknown>(await bff(`/api/admin/modelkeuzes/${pathSegment(sleutel)}`, {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profiel }),
   }));
 }
 
 export async function connectorAudit(naam: string): Promise<ConnectorAuditRegel[]> {
-  const res = await fetch(`/api/admin/connectors/${pathSegment(naam)}/audit`, { cache: "no-store" });
+  const res = await bff(`/api/admin/connectors/${pathSegment(naam)}/audit`, { cache: "no-store" });
   return json<ConnectorAuditRegel[]>(res);
 }
 
 export async function getBudgetBeleid(): Promise<BudgetBeleid> {
-  const res = await fetch("/api/admin/budget", { cache: "no-store" });
+  const res = await bff("/api/admin/budget", { cache: "no-store" });
   return json<BudgetBeleid>(res);
 }
 
@@ -504,7 +518,7 @@ export interface BudgetBeleidIn {
 }
 
 export async function zetBudgetBeleid(body: BudgetBeleidIn): Promise<BudgetBeleid> {
-  const res = await fetch("/api/admin/budget", {
+  const res = await bff("/api/admin/budget", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -514,7 +528,7 @@ export async function zetBudgetBeleid(body: BudgetBeleidIn): Promise<BudgetBelei
 
 /** Wat dit beleid zou doen, zonder het op te slaan: het venster en wie daarin boven zijn budget zit. */
 export async function proefBudgetBeleid(body: BudgetBeleidIn): Promise<BudgetProef> {
-  const res = await fetch("/api/admin/budget/proef", {
+  const res = await bff("/api/admin/budget/proef", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -523,7 +537,7 @@ export async function proefBudgetBeleid(body: BudgetBeleidIn): Promise<BudgetPro
 }
 
 export async function zetRolBudget(rol: string, tokens: number): Promise<RolBudget> {
-  const res = await fetch(`/api/admin/budget/rollen/${pathSegment(rol)}`, {
+  const res = await bff(`/api/admin/budget/rollen/${pathSegment(rol)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ tokens }),
@@ -532,7 +546,7 @@ export async function zetRolBudget(rol: string, tokens: number): Promise<RolBudg
 }
 
 export async function listVerbruik(): Promise<VerbruikRegel[]> {
-  const res = await fetch("/api/admin/verbruik", { cache: "no-store" });
+  const res = await bff("/api/admin/verbruik", { cache: "no-store" });
   return json<VerbruikRegel[]>(res);
 }
 
@@ -540,7 +554,7 @@ export async function listVerbruik(): Promise<VerbruikRegel[]> {
 
 export async function listRegistraties(status?: string): Promise<RegistratieOut[]> {
   const q = status ? `?status=${encodeURIComponent(status)}` : "";
-  const res = await fetch(`/api/admin/registraties${q}`, { cache: "no-store" });
+  const res = await bff(`/api/admin/registraties${q}`, { cache: "no-store" });
   return json<RegistratieOut[]>(res);
 }
 
@@ -549,7 +563,7 @@ export async function approveRegistratie(
   id: number,
   body: { userid?: string; role: Role },
 ): Promise<UserOut> {
-  const res = await fetch(`/api/admin/registraties/${id}/goedkeuren`, {
+  const res = await bff(`/api/admin/registraties/${id}/goedkeuren`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -558,7 +572,7 @@ export async function approveRegistratie(
 }
 
 export async function rejectRegistratie(id: number, reden: string): Promise<void> {
-  const res = await fetch(`/api/admin/registraties/${id}/afwijzen`, {
+  const res = await bff(`/api/admin/registraties/${id}/afwijzen`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ reden }),
@@ -570,7 +584,7 @@ export async function approveRegistraties(
   ids: number[],
   role: Role,
 ): Promise<RegistratieBulkRegel[]> {
-  const res = await fetch("/api/admin/registraties/goedkeuren", {
+  const res = await bff("/api/admin/registraties/goedkeuren", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ids, role }),
@@ -580,20 +594,20 @@ export async function approveRegistraties(
 
 /** Verwijderen is de enige manier om het e-mailadres weer vrij te geven. */
 export async function deleteRegistratie(id: number): Promise<void> {
-  const res = await fetch(`/api/admin/registraties/${id}`, { method: "DELETE" });
+  const res = await bff(`/api/admin/registraties/${id}`, { method: "DELETE" });
   if (!res.ok) throw await parseError(res);
 }
 
 // --- Admin: genereerbare API-tokens -----------------------------------------
 
 export async function listApiTokens(): Promise<ApiTokenOut[]> {
-  const res = await fetch("/api/admin/api-tokens", { cache: "no-store" });
+  const res = await bff("/api/admin/api-tokens", { cache: "no-store" });
   return json<ApiTokenOut[]>(res);
 }
 
 /** Zonder `userid` een admin-token, met `userid` een accounttoken dat als dat account inlogt. */
 export async function createApiToken(label: string, userid?: string): Promise<ApiTokenCreated> {
-  const res = await fetch("/api/admin/api-tokens", {
+  const res = await bff("/api/admin/api-tokens", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(userid ? { label, userid } : { label }),
@@ -602,7 +616,7 @@ export async function createApiToken(label: string, userid?: string): Promise<Ap
 }
 
 export async function revokeApiToken(id: string): Promise<void> {
-  const res = await fetch(`/api/admin/api-tokens/${encodeURIComponent(id)}`, { method: "DELETE" });
+  const res = await bff(`/api/admin/api-tokens/${encodeURIComponent(id)}`, { method: "DELETE" });
   if (!res.ok) throw await parseError(res);
 }
 
@@ -614,7 +628,7 @@ export async function loginVerify(
   userid: string,
   password: string,
 ): Promise<LoginVerifyResult> {
-  const res = await fetch("/api/login-verify", {
+  const res = await bff("/api/login-verify", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ userid, password }),
@@ -637,7 +651,7 @@ export async function login2fa(
   totp: string,
   remember: boolean,
 ): Promise<LoginVerifyResult> {
-  const res = await fetch("/api/login-2fa", {
+  const res = await bff("/api/login-2fa", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ userid, totp, remember }),
@@ -654,13 +668,13 @@ export async function login2fa(
 // --- PoC-disclaimer ----------------------------------------------------------
 
 export async function accepteerDisclaimer(): Promise<void> {
-  const res = await fetch("/api/disclaimer", { method: "POST" });
+  const res = await bff("/api/disclaimer", { method: "POST" });
   if (!res.ok) throw await parseError(res);
 }
 
 /** Bij het uitloggen: de sessiecookie overleeft anders een logout in dezelfde browsersessie. */
 export async function wisDisclaimer(): Promise<void> {
-  await fetch("/api/disclaimer", { method: "DELETE" }).catch(() => {
+  await bff("/api/disclaimer", { method: "DELETE" }).catch(() => {
     /* uitloggen mag hier nooit op stuklopen */
   });
 }
@@ -668,7 +682,7 @@ export async function wisDisclaimer(): Promise<void> {
 // --- Account (self-service): 2FA --------------------------------------------
 
 export async function getAccount(): Promise<MeAccount> {
-  const res = await fetch("/api/account/me", { cache: "no-store" });
+  const res = await bff("/api/account/me", { cache: "no-store" });
   return json<MeAccount>(res);
 }
 
@@ -676,7 +690,7 @@ export async function getAccount(): Promise<MeAccount> {
 export async function zetRondleiding(
   wijziging: { aangeboden?: number; knop?: boolean },
 ): Promise<Pick<MeAccount, "rondleiding_aangeboden" | "rondleiding_knop">> {
-  const res = await fetch("/api/account/rondleiding", {
+  const res = await bff("/api/account/rondleiding", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(wijziging),
@@ -687,7 +701,7 @@ export async function zetRondleiding(
 /** Start een koppeling. Met `totp` (een code van de huidige app of een herstelcode) is het opnieuw koppelen terwijl
  *  2FA aan blijft: de nieuwe app vervangt de oude pas bij `activate2fa`. */
 export async function begin2fa(password: string, totp?: string): Promise<TotpBegin> {
-  const res = await fetch("/api/account/2fa/begin", {
+  const res = await bff("/api/account/2fa/begin", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(totp ? { password, totp } : { password }),
@@ -697,7 +711,7 @@ export async function begin2fa(password: string, totp?: string): Promise<TotpBeg
 
 /** Geeft de herstelcodes: die zijn hierna nergens meer op te vragen. */
 export async function activate2fa(totp: string): Promise<string[]> {
-  const res = await fetch("/api/account/2fa/activate", {
+  const res = await bff("/api/account/2fa/activate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ totp }),
@@ -708,7 +722,7 @@ export async function activate2fa(totp: string): Promise<string[]> {
 
 /** Een nieuwe set herstelcodes, op vertoon van een code uit de app of een herstelcode. */
 export async function vervangHerstelcodes(totp: string): Promise<string[]> {
-  const res = await fetch("/api/account/2fa/herstelcodes", {
+  const res = await bff("/api/account/2fa/herstelcodes", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ totp }),
@@ -718,7 +732,7 @@ export async function vervangHerstelcodes(totp: string): Promise<string[]> {
 }
 
 export async function disable2fa(totp: string): Promise<void> {
-  const res = await fetch("/api/account/2fa/disable", {
+  const res = await bff("/api/account/2fa/disable", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ totp }),
@@ -727,7 +741,7 @@ export async function disable2fa(totp: string): Promise<void> {
 }
 
 export async function changePassword(current: string, nieuw: string): Promise<void> {
-  const res = await fetch("/api/account/password", {
+  const res = await bff("/api/account/password", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ current, new: nieuw }),
@@ -742,7 +756,7 @@ export async function changePassword(current: string, nieuw: string): Promise<vo
 export async function lijstLagen(opties: { mijn?: boolean; limit?: number } = {}): Promise<DocumentSamenvatting[]> {
   const qs = new URLSearchParams({ limit: String(opties.limit ?? 200) });
   if (opties.mijn) qs.set("mijn", "true");
-  return json<DocumentSamenvatting[]>(await fetch(`/api/annotatie/v2/node-lagen?${qs}`, { cache: "no-store" }));
+  return json<DocumentSamenvatting[]>(await bff(`/api/annotatie/v2/node-lagen?${qs}`, { cache: "no-store" }));
 }
 
 /** De lagen van één werkgebied, met de eenheden van de werkvoorraad (plan annotaties-en-begrippen-scheiden A1/A2): wat
@@ -753,7 +767,7 @@ export async function lijstWerkgebiedLagen(werkgebiedId: string, opties: { mijn?
   const blad = async (offset: number) => {
     const qs = new URLSearchParams({ limit: String(WERKGEBIED_LAGEN_PER_BLAD), offset: String(offset), werkgebied_id: werkgebiedId });
     if (opties.mijn) qs.set("mijn", "true");
-    return json<WerkgebiedLagen>(await fetch(`/api/annotatie/v2/node-lagen?${qs}`, { cache: "no-store" }));
+    return json<WerkgebiedLagen>(await bff(`/api/annotatie/v2/node-lagen?${qs}`, { cache: "no-store" }));
   };
   const eerste = await blad(0);
   const lagen = [...eerste.lagen];
@@ -784,7 +798,7 @@ export async function lijstGesprekken(
   if (opties.q?.trim()) qs.set("q", opties.q.trim());
   if (opties.limit !== undefined) qs.set("limit", String(opties.limit));
   if (opties.offset) qs.set("offset", String(opties.offset));
-  return json<GesprekSamenvatting[]>(await fetch(qs.size ? `/api/gesprekken?${qs}` : "/api/gesprekken", { cache: "no-store" }));
+  return json<GesprekSamenvatting[]>(await bff(qs.size ? `/api/gesprekken?${qs}` : "/api/gesprekken", { cache: "no-store" }));
 }
 
 /** De delegaties van één eigen gesprek (ADR-016 §A5, ADR-012), nieuwste eerst: de stand van zijn subagents of regie.
@@ -796,7 +810,7 @@ export function haalDelegaties(gesprekId: string): Promise<import("./types").Del
   const bestaand = delegatieCache.get(gesprekId);
   if (bestaand) return bestaand;
   const qs = new URLSearchParams({ gesprek_id: gesprekId, limit: "50" });
-  const belofte = fetch(`/api/delegaties?${qs}`, { cache: "no-store" })
+  const belofte = bff(`/api/delegaties?${qs}`, { cache: "no-store" })
     .then((res) => json<unknown>(res))
     .then((body) => parseDelegaties(body))
     .catch(() => {
@@ -847,7 +861,7 @@ export async function laadGesprekken(
 }
 
 export async function maakGesprek(titel = "", werkgebiedId = ""): Promise<Gesprek> {
-  const res = await fetch("/api/gesprekken", {
+  const res = await bff("/api/gesprekken", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ titel, werkgebied_id: werkgebiedId }),
@@ -856,13 +870,13 @@ export async function maakGesprek(titel = "", werkgebiedId = ""): Promise<Gespre
 }
 
 export async function haalGesprek(id: string): Promise<Gesprek> {
-  return json<Gesprek>(await fetch(`/api/gesprekken/${pathSegment(id)}`, { cache: "no-store" }));
+  return json<Gesprek>(await bff(`/api/gesprekken/${pathSegment(id)}`, { cache: "no-store" }));
 }
 
 /** De contextopbouw van de deelgesprekken van een gesprek: de boom van de contextweergave. Een vorm die niet past, is
  *  een lege boom. */
 export async function haalContextBoom(id: string): Promise<ContextBoom> {
-  const v = await json<unknown>(await fetch(`/api/gesprekken/${pathSegment(id)}/contextopbouw`, { cache: "no-store" }));
+  const v = await json<unknown>(await bff(`/api/gesprekken/${pathSegment(id)}/contextopbouw`, { cache: "no-store" }));
   const kinderen = typeof v === "object" && v !== null && Array.isArray((v as { kinderen?: unknown }).kinderen)
     ? (v as { kinderen: unknown[] }).kinderen : [];
   return {
@@ -877,7 +891,7 @@ export async function haalContextBoom(id: string): Promise<ContextBoom> {
 }
 
 export async function voegBerichtToe(id: string, bericht: BerichtInvoer): Promise<Bericht> {
-  const res = await fetch(`/api/gesprekken/${pathSegment(id)}/berichten`, {
+  const res = await bff(`/api/gesprekken/${pathSegment(id)}/berichten`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(bericht),
@@ -895,7 +909,7 @@ export async function wijzigGesprek(
   wijziging: { titel?: string; werkgebied_id?: string; gearchiveerd?: boolean; connectors?: string[] | null;
     plugins?: string[] | null },
 ): Promise<Gesprek> {
-  const res = await fetch(`/api/gesprekken/${pathSegment(id)}`, {
+  const res = await bff(`/api/gesprekken/${pathSegment(id)}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(wijziging),
@@ -905,13 +919,13 @@ export async function wijzigGesprek(
 
 /** De besluiten over de contenttoets in het bericht van een run (plan contenttoets, C7). */
 export async function haalToetsbesluiten(gesprekId: string, runId: string): Promise<Toetsbesluit[]> {
-  const res = await fetch(`/api/gesprekken/${pathSegment(gesprekId)}/runs/${pathSegment(runId)}/toetsbesluiten`, { cache: "no-store" });
+  const res = await bff(`/api/gesprekken/${pathSegment(gesprekId)}/runs/${pathSegment(runId)}/toetsbesluiten`, { cache: "no-store" });
   return json<Toetsbesluit[]>(res);
 }
 
 /** Het besluit over één bevinding; een lege invoer wist het. Geeft alle besluiten van de toets terug. */
 export async function zetToetsbesluit(gesprekId: string, runId: string, nr: number, invoer: ToetsbesluitInvoer): Promise<Toetsbesluit[]> {
-  const res = await fetch(`/api/gesprekken/${pathSegment(gesprekId)}/runs/${pathSegment(runId)}/toetsbesluiten/${nr}`, {
+  const res = await bff(`/api/gesprekken/${pathSegment(gesprekId)}/runs/${pathSegment(runId)}/toetsbesluiten/${nr}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(invoer),
@@ -923,7 +937,7 @@ export async function zetToetsbesluit(gesprekId: string, runId: string, nr: numb
  *  gevraagd werd. Anders levert een tweede klik – of een tabblad dat hetzelfde gesprek al opruimde –
  *  de melding "Het gesprek is niet verwijderd" over iets dat wél verwijderd is. */
 export async function verwijderGesprek(id: string): Promise<void> {
-  const res = await fetch(`/api/gesprekken/${pathSegment(id)}`, { method: "DELETE" });
+  const res = await bff(`/api/gesprekken/${pathSegment(id)}`, { method: "DELETE" });
   if (!res.ok && res.status !== 404) throw await parseError(res);
 }
 
@@ -938,17 +952,17 @@ export interface GesprekkenBulkUitkomst {
 }
 
 export async function gesprekkenTelling(): Promise<Record<GesprekGroep, number>> {
-  return json<Record<GesprekGroep, number>>(await fetch(`/api/gesprekken/telling`, { cache: "no-store" }));
+  return json<Record<GesprekGroep, number>>(await bff(`/api/gesprekken/telling`, { cache: "no-store" }));
 }
 
 /** Verwijder alle eigen gesprekken in een groep, met het geheugen van Lex erover. Een lopende beurt stopt. */
 export async function verwijderGesprekkenGroep(groep: GesprekGroep): Promise<GesprekkenBulkUitkomst> {
-  return json<GesprekkenBulkUitkomst>(await fetch(`/api/gesprekken/groep/${groep}`, { method: "DELETE" }));
+  return json<GesprekkenBulkUitkomst>(await bff(`/api/gesprekken/groep/${groep}`, { method: "DELETE" }));
 }
 
 /** Zet alle recente gesprekken in het archief. */
 export async function archiveerGesprekkenGroep(groep: "recent"): Promise<GesprekkenBulkUitkomst> {
-  return json<GesprekkenBulkUitkomst>(await fetch(`/api/gesprekken/groep/${groep}/archiveren`, { method: "POST" }));
+  return json<GesprekkenBulkUitkomst>(await bff(`/api/gesprekken/groep/${groep}/archiveren`, { method: "POST" }));
 }
 
 /** De callbacks waarmee een beurt binnenkomt. Gedeeld door het starten van een run (`startRun`) en
@@ -1078,7 +1092,7 @@ export async function startRun(
     plugins?: string[];
   },
 ): Promise<RunStart> {
-  const res = await fetch("/api/annotatie/run", {
+  const res = await bff("/api/annotatie/run", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ question: prompt, conversation_id: conversationId, ...runVelden(extra) }),
@@ -1161,7 +1175,7 @@ export async function volgRun(
   vanaf = 0,
   signal?: AbortSignal,
 ): Promise<void> {
-  const res = await fetch(`/api/annotatie/run/${pathSegment(runId)}/events?vanaf=${vanaf}`, {
+  const res = await bff(`/api/annotatie/run/${pathSegment(runId)}/events?vanaf=${vanaf}`, {
     cache: "no-store",
     signal,
   });
@@ -1171,7 +1185,7 @@ export async function volgRun(
 /** Vraag een run te stoppen. Een verzoek, geen feit: de agent-nodes zijn synchroon, dus een lopende
  *  LLM-call maakt zichzelf af en de run eindigt pas op de eerstvolgende grens. */
 export async function stopRun(runId: string): Promise<void> {
-  const res = await fetch(`/api/annotatie/run/${pathSegment(runId)}/cancel`, { method: "POST" });
+  const res = await bff(`/api/annotatie/run/${pathSegment(runId)}/cancel`, { method: "POST" });
   if (!res.ok) throw await parseError(res);
 }
 
@@ -1183,7 +1197,7 @@ export async function haalActieveRun(gesprekId: string): Promise<RunStart | null
   // "ik kon het niet vaststellen". Die twee op één hoop gooien leverde een melding op dat je beurt
   // was afgebroken zodra het netwerk één keer hikte – terwijl hij gewoon doorliep.
   try {
-    const res = await fetch(`/api/annotatie/run?gesprek=${encodeURIComponent(gesprekId)}`, {
+    const res = await bff(`/api/annotatie/run?gesprek=${encodeURIComponent(gesprekId)}`, {
       cache: "no-store",
     });
     if (!res.ok) return "onbekend";
@@ -1450,7 +1464,7 @@ export async function stuurFeedback(body: {
   tekst: string;
   pagina?: string;
 }): Promise<{ id: number }> {
-  const res = await fetch("/api/feedback", {
+  const res = await bff("/api/feedback", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -1476,7 +1490,7 @@ export interface FeedbackPaginaOut {
 }
 
 export async function getFeedback(offset = 0, limit = 50): Promise<FeedbackPaginaOut> {
-  const res = await fetch(
+  const res = await bff(
     `/api/admin/feedback?offset=${offset}&limit=${limit}`,
     { cache: "no-store" },
   );
@@ -1484,13 +1498,13 @@ export async function getFeedback(offset = 0, limit = 50): Promise<FeedbackPagin
 }
 
 export async function getOngelezenFeedbackAantal(): Promise<number> {
-  const res = await fetch("/api/admin/feedback/ongelezen-aantal", { cache: "no-store" });
+  const res = await bff("/api/admin/feedback/ongelezen-aantal", { cache: "no-store" });
   const data = await json<{ aantal: number }>(res);
   return data.aantal;
 }
 
 export async function markeerFeedbackGezien(tot?: string): Promise<void> {
-  const res = await fetch("/api/admin/feedback/markeer-gezien", {
+  const res = await bff("/api/admin/feedback/markeer-gezien", {
     method: "POST",
     headers: tot ? { "Content-Type": "application/json" } : {},
     body: tot ? JSON.stringify({ tot }) : undefined,
@@ -1499,7 +1513,7 @@ export async function markeerFeedbackGezien(tot?: string): Promise<void> {
 }
 
 export async function verwijderFeedback(id: number): Promise<void> {
-  const res = await fetch(`/api/admin/feedback/${encodeURIComponent(id)}`, { method: "DELETE" });
+  const res = await bff(`/api/admin/feedback/${encodeURIComponent(id)}`, { method: "DELETE" });
   if (!res.ok) throw await parseError(res);
 }
 
@@ -1507,25 +1521,25 @@ export async function verwijderFeedback(id: number): Promise<void> {
 
 export async function listBerichten(): Promise<BerichtOut[]> {
   const data = await json<BerichtenPaginaOut>(
-    await fetch("/api/berichten?ongelezen=true&per_pagina=100", { cache: "no-store" }),
+    await bff("/api/berichten?ongelezen=true&per_pagina=100", { cache: "no-store" }),
   );
   return data.items;
 }
 
 export async function listBerichtenPagina(pagina: number): Promise<BerichtenPaginaOut> {
   return json<BerichtenPaginaOut>(
-    await fetch(`/api/berichten?pagina=${pagina}`, { cache: "no-store" }),
+    await bff(`/api/berichten?pagina=${pagina}`, { cache: "no-store" }),
   );
 }
 
 export async function getOngelezenAantal(): Promise<OngelezenAantalOut> {
   return json<OngelezenAantalOut>(
-    await fetch("/api/berichten/ongelezen-aantal", { cache: "no-store" }),
+    await bff("/api/berichten/ongelezen-aantal", { cache: "no-store" }),
   );
 }
 
 export async function markeerAllesGelezen(): Promise<void> {
-  const res = await fetch("/api/berichten/lees-alles", { method: "POST" });
+  const res = await bff("/api/berichten/lees-alles", { method: "POST" });
   if (!res.ok) throw await parseError(res);
 }
 
@@ -1533,13 +1547,13 @@ export async function markeerAllesGelezen(): Promise<void> {
 
 export async function listAlleBerichten(pagina = 1, perPagina = 20): Promise<AdminBerichtenPaginaOut> {
   return json<AdminBerichtenPaginaOut>(
-    await fetch(`/api/admin/berichten?pagina=${pagina}&per_pagina=${perPagina}`, { cache: "no-store" }),
+    await bff(`/api/admin/berichten?pagina=${pagina}&per_pagina=${perPagina}`, { cache: "no-store" }),
   );
 }
 
 export async function maakBericht(body: BerichtAanmakenIn): Promise<AdminBerichtOut> {
   return json<AdminBerichtOut>(
-    await fetch("/api/admin/berichten", {
+    await bff("/api/admin/berichten", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -1549,7 +1563,7 @@ export async function maakBericht(body: BerichtAanmakenIn): Promise<AdminBericht
 
 export async function updateBericht(id: number, body: BerichtAanmakenIn): Promise<AdminBerichtOut> {
   return json<AdminBerichtOut>(
-    await fetch(`/api/admin/berichten/${id}`, {
+    await bff(`/api/admin/berichten/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -1560,7 +1574,7 @@ export async function updateBericht(id: number, body: BerichtAanmakenIn): Promis
 export async function zetPublicatie(id: number, gepubliceerd: boolean): Promise<AdminBerichtOut> {
   const body: BerichtPublicatieIn = { gepubliceerd };
   return json<AdminBerichtOut>(
-    await fetch(`/api/admin/berichten/${id}/publicatie`, {
+    await bff(`/api/admin/berichten/${id}/publicatie`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -1569,7 +1583,7 @@ export async function zetPublicatie(id: number, gepubliceerd: boolean): Promise<
 }
 
 export async function verwijderBericht(id: number): Promise<void> {
-  const res = await fetch(`/api/admin/berichten/${id}`, { method: "DELETE" });
+  const res = await bff(`/api/admin/berichten/${id}`, { method: "DELETE" });
   if (!res.ok) throw await parseError(res);
 }
 
@@ -1588,27 +1602,27 @@ export async function lijstWerkgebieden(opties: { mijn?: boolean; bronIri?: stri
   if (opties.mijn) qs.set("mijn", "true");
   // Alleen de werkgebieden met een selectie die deze bepaling omvat (de bronpagina, spoor G3).
   if (opties.bronIri) qs.set("bron_iri", opties.bronIri);
-  const res = await fetch(qs.size ? `/api/werkgebieden?${qs}` : "/api/werkgebieden", { cache: "no-store" });
+  const res = await bff(qs.size ? `/api/werkgebieden?${qs}` : "/api/werkgebieden", { cache: "no-store" });
   return (await json<{ werkgebieden: WerkgebiedSamenvatting[] }>(res)).werkgebieden;
 }
 
 export async function maakWerkgebied(invoer: WerkgebiedInvoer): Promise<Werkgebied> {
-  return json<Werkgebied>(await fetch("/api/werkgebieden", jsonInit("POST", invoer)));
+  return json<Werkgebied>(await bff("/api/werkgebieden", jsonInit("POST", invoer)));
 }
 
 export async function haalWerkgebied(id: string): Promise<Werkgebied> {
-  return json<Werkgebied>(await fetch(wg(id), { cache: "no-store" }));
+  return json<Werkgebied>(await bff(wg(id), { cache: "no-store" }));
 }
 
 export async function wijzigWerkgebied(id: string, wijziging: WerkgebiedWijziging): Promise<Werkgebied> {
-  return json<Werkgebied>(await fetch(wg(id), jsonInit("PATCH", wijziging)));
+  return json<Werkgebied>(await bff(wg(id), jsonInit("PATCH", wijziging)));
 }
 
 /** Echt wissen, net als een annotatie (`lib/verwijderen.ts`): het werkgebied met alles wat eraan hangt;
  *  de annotaties blijven. Daarna geeft het een 404 met de verwijderd-stand. */
 export async function verwijderWerkgebied(id: string, verwachteRevisie: number): Promise<void> {
   const qs = new URLSearchParams({ verwachte_revisie: String(verwachteRevisie) });
-  await json<unknown>(await fetch(`${wg(id)}?${qs}`, { method: "DELETE" }));
+  await json<unknown>(await bff(`${wg(id)}?${qs}`, { method: "DELETE" }));
 }
 
 /** Neemt een bepaling op. `nieuw` is false als dezelfde bron met dezelfde rol en hetzelfde bereik er
@@ -1617,7 +1631,7 @@ export async function voegBronToe(
   id: string,
   invoer: BronselectieInvoer,
 ): Promise<{ selectie: Bronselectie; werkgebied: Werkgebied; nieuw: boolean }> {
-  const res = await fetch(wg(id, "bronnen"), jsonInit("POST", invoer));
+  const res = await bff(wg(id, "bronnen"), jsonInit("POST", invoer));
   const body = await json<{ selectie: Bronselectie; werkgebied: Werkgebied }>(res);
   return { ...body, nieuw: res.status === 201 };
 }
@@ -1627,12 +1641,12 @@ export async function wijzigBron(
   selectieId: string,
   wijziging: { verwachte_revisie: number; rol?: BronRol; reden?: string },
 ): Promise<Werkgebied> {
-  return json<Werkgebied>(await fetch(wg(id, "bronnen", selectieId), jsonInit("PATCH", wijziging)));
+  return json<Werkgebied>(await bff(wg(id, "bronnen", selectieId), jsonInit("PATCH", wijziging)));
 }
 
 export async function verwijderBron(id: string, selectieId: string, verwachteRevisie: number): Promise<Werkgebied> {
   const qs = new URLSearchParams({ verwachte_revisie: String(verwachteRevisie) });
-  return json<Werkgebied>(await fetch(`${wg(id, "bronnen", selectieId)}?${qs}`, { method: "DELETE" }));
+  return json<Werkgebied>(await bff(`${wg(id, "bronnen", selectieId)}?${qs}`, { method: "DELETE" }));
 }
 
 // --- Deelvragen (optioneel; open keuze 4) -------------------------------------------------------------
@@ -1649,13 +1663,13 @@ export async function slaDeelvragenOp(
   },
   verwachteRevisie: number,
 ): Promise<Werkgebied> {
-  return json<Werkgebied>(await fetch(wg(id, "deelvragen", "samen"),
+  return json<Werkgebied>(await bff(wg(id, "deelvragen", "samen"),
     jsonInit("POST", { ...wijzigingen, verwachte_revisie: verwachteRevisie })));
 }
 
 /** Eén deelvraag, ook als ze vervangen is: met haar opvolgers en de voorstellen die haar vervangen. */
 export async function haalDeelvraag(id: string, deelvraagId: string): Promise<DeelvraagDetail> {
-  return json<DeelvraagDetail>(await fetch(wg(id, "deelvragen", deelvraagId), { cache: "no-store" }));
+  return json<DeelvraagDetail>(await bff(wg(id, "deelvragen", deelvraagId), { cache: "no-store" }));
 }
 
 export async function wijzigDeelvraag(
@@ -1671,19 +1685,19 @@ export async function wijzigDeelvraag(
   },
   verwachteRevisie: number,
 ): Promise<Werkgebied> {
-  return json<Werkgebied>(await fetch(wg(id, "deelvragen", deelvraagId),
+  return json<Werkgebied>(await bff(wg(id, "deelvragen", deelvraagId),
     jsonInit("PATCH", { ...wijziging, verwachte_revisie: verwachteRevisie })));
 }
 
 /** G17: de onderwerpen die er al zijn bij de deelvragen, als keuze. */
 export async function haalDeelvraagOnderwerpen(id: string): Promise<DeelvraagOnderwerpen> {
-  return json<DeelvraagOnderwerpen>(await fetch(wg(id, "deelvragen", "onderwerpen"), { cache: "no-store" }));
+  return json<DeelvraagOnderwerpen>(await bff(wg(id, "deelvragen", "onderwerpen"), { cache: "no-store" }));
 }
 
 /** De peildatum en de toestand van de regelingen in de bronnen; faalt stil (`null`). */
 export async function haalToestanden(id: string): Promise<Toestanden | null> {
   try {
-    const t = await json<Toestanden>(await fetch(wg(id, "toestanden"), { cache: "no-store" }));
+    const t = await json<Toestanden>(await bff(wg(id, "toestanden"), { cache: "no-store" }));
     // Een antwoord van een andere vorm (een oudere api) is geen peildatum: dan niets tonen.
     return t && typeof t.peildatum === "string" && Array.isArray(t.regelingen) ? t : null;
   } catch {
@@ -1694,7 +1708,7 @@ export async function haalToestanden(id: string): Promise<Toestanden | null> {
 /** Eén versie van een artefact, met n van m en de buren. Een 404 (de versie of het object is verwijderd) gooit, zodat de
  *  kiezer het kan zeggen; een antwoord van een andere vorm is geen versie. */
 export async function haalArtefactVersie(id: string): Promise<ArtefactVersie> {
-  const v = await json<ArtefactVersie>(await fetch(`/api/artefact-versies/${pathSegment(id)}`, { cache: "no-store" }));
+  const v = await json<ArtefactVersie>(await bff(`/api/artefact-versies/${pathSegment(id)}`, { cache: "no-store" }));
   if (!v || typeof v.id !== "string" || typeof v.nr !== "number" || typeof v.totaal !== "number" || !v.inhoud)
     throw new Error("Deze versie kon niet worden gelezen.");
   return v;
@@ -1704,21 +1718,21 @@ export async function haalArtefactVersie(id: string): Promise<ArtefactVersie> {
  *  gaan. */
 export async function haalArtefactVersies(sleutel: string): Promise<{ id: string; nr: number; gemaakt: string }[]> {
   const r = await json<{ versies?: { id: string; nr: number; gemaakt: string }[] }>(
-    await fetch(`/api/artefact-versies?${new URLSearchParams({ sleutel })}`, { cache: "no-store" }));
+    await bff(`/api/artefact-versies?${new URLSearchParams({ sleutel })}`, { cache: "no-store" }));
   return Array.isArray(r?.versies) ? r.versies : [];
 }
 
 /** Het thema dat Lex voorstelt, zonder model; faalt stil (`null`). */
 export async function haalThemaVoorstel(id: string): Promise<ThemaVoorstel | null> {
   try {
-    return await json<ThemaVoorstel>(await fetch(wg(id, "thema-voorstel"), { cache: "no-store" }));
+    return await json<ThemaVoorstel>(await bff(wg(id, "thema-voorstel"), { cache: "no-store" }));
   } catch {
     return null;
   }
 }
 
 export async function haalWerkgebiedAudit(id: string, limit = 100): Promise<WerkgebiedAuditRegel[]> {
-  const res = await fetch(`${wg(id, "audit")}?limit=${limit}`, { cache: "no-store" });
+  const res = await bff(`${wg(id, "audit")}?limit=${limit}`, { cache: "no-store" });
   return (await json<{ audit: WerkgebiedAuditRegel[] }>(res)).audit;
 }
 
@@ -1745,7 +1759,7 @@ export async function neemOpInWerkgebied(
 
 export async function zoekBegrippen(params: URLSearchParams): Promise<BegrippenOverzicht> {
   const qs = params.toString();
-  const uit = await json<BegrippenOverzicht>(await fetch(`/api/begrippen${qs ? `?${qs}` : ""}`, { cache: "no-store" }));
+  const uit = await json<BegrippenOverzicht>(await bff(`/api/begrippen${qs ? `?${qs}` : ""}`, { cache: "no-store" }));
   if (!Array.isArray(uit?.resultaten)) throw new Error("Onverwacht antwoord van de begrippen.");
   return uit;
 }
@@ -1760,22 +1774,22 @@ export async function maakBegrip(
   id: string,
   invoer: { inhoud: Partial<BegripInhoud> & { naam: string }; element_ids?: string[]; rol?: KoppelRol },
 ): Promise<Begrip> {
-  return json<Begrip>(await fetch(wg(id, "begrippen"), jsonInit("POST", invoer)));
+  return json<Begrip>(await bff(wg(id, "begrippen"), jsonInit("POST", invoer)));
 }
 
 export async function haalBegrip(id: string, begripId: string): Promise<Begrip> {
-  return json<Begrip>(await fetch(wg(id, "begrippen", begripId), { cache: "no-store" }));
+  return json<Begrip>(await bff(wg(id, "begrippen", begripId), { cache: "no-store" }));
 }
 
 /** De api vervangt de hele inhoud; een veld weglaten maakt het leeg. */
 export async function wijzigBegrip(id: string, begripId: string, verwachteRevisie: number, inhoud: BegripInhoud): Promise<Begrip> {
-  return json<Begrip>(await fetch(wg(id, "begrippen", begripId),
+  return json<Begrip>(await bff(wg(id, "begrippen", begripId),
     jsonInit("PATCH", { verwachte_revisie: verwachteRevisie, inhoud })));
 }
 
 export async function verwijderBegrip(id: string, begripId: string, verwachteRevisie: number): Promise<void> {
   const qs = new URLSearchParams({ verwachte_revisie: String(verwachteRevisie) });
-  await json<unknown>(await fetch(`${wg(id, "begrippen", begripId)}?${qs}`, { method: "DELETE" }));
+  await json<unknown>(await bff(`${wg(id, "begrippen", begripId)}?${qs}`, { method: "DELETE" }));
 }
 
 export async function koppelElementen(
@@ -1783,7 +1797,7 @@ export async function koppelElementen(
   begripId: string,
   invoer: { verwachte_revisie: number; element_ids: string[]; rol?: KoppelRol; motivatie?: string },
 ): Promise<KoppelStand> {
-  return json<KoppelStand>(await fetch(wg(id, "begrippen", begripId, "koppelingen"), jsonInit("POST", invoer)));
+  return json<KoppelStand>(await bff(wg(id, "begrippen", begripId, "koppelingen"), jsonInit("POST", invoer)));
 }
 
 export async function wijzigKoppeling(
@@ -1792,24 +1806,24 @@ export async function wijzigKoppeling(
   koppelingId: string,
   wijziging: { verwachte_revisie: number; rol?: KoppelRol; motivatie?: string; beoordeling?: KoppelBeoordeling },
 ): Promise<KoppelStand> {
-  return json<KoppelStand>(await fetch(wg(id, "begrippen", begripId, "koppelingen", koppelingId), jsonInit("PATCH", wijziging)));
+  return json<KoppelStand>(await bff(wg(id, "begrippen", begripId, "koppelingen", koppelingId), jsonInit("PATCH", wijziging)));
 }
 
 /** Dezelfde beoordeling op meer passages, in één revisie: alles of niets. */
 export async function beoordeelKoppelingen(id: string, begripId: string,
   invoer: { verwachte_revisie: number; koppeling_ids: string[]; beoordeling: KoppelBeoordeling }): Promise<KoppelStand> {
-  return json<KoppelStand>(await fetch(wg(id, "begrippen", begripId, "koppelingen", "beoordelen"), jsonInit("POST", invoer)));
+  return json<KoppelStand>(await bff(wg(id, "begrippen", begripId, "koppelingen", "beoordelen"), jsonInit("POST", invoer)));
 }
 
 /** Meer veranderde passages bevestigen, in één revisie: alles of niets. */
 export async function bevestigKoppelingen(id: string, begripId: string,
   invoer: { verwachte_revisie: number; koppeling_ids: string[]; motivatie?: string }): Promise<KoppelStand> {
-  return json<KoppelStand>(await fetch(wg(id, "begrippen", begripId, "koppelingen", "bevestigen"), jsonInit("POST", invoer)));
+  return json<KoppelStand>(await bff(wg(id, "begrippen", begripId, "koppelingen", "bevestigen"), jsonInit("POST", invoer)));
 }
 
 export async function ontkoppel(id: string, begripId: string, koppelingId: string, verwachteRevisie: number): Promise<KoppelStand> {
   const qs = new URLSearchParams({ verwachte_revisie: String(verwachteRevisie) });
-  return json<KoppelStand>(await fetch(`${wg(id, "begrippen", begripId, "koppelingen", koppelingId)}?${qs}`, { method: "DELETE" }));
+  return json<KoppelStand>(await bff(`${wg(id, "begrippen", begripId, "koppelingen", koppelingId)}?${qs}`, { method: "DELETE" }));
 }
 
 // --- Onderhoud van begrippen (fase F1) ---------------------------------------------------------
@@ -1818,100 +1832,100 @@ export async function ontkoppel(id: string, begripId: string, koppelingId: strin
  *  toen, nu, de opvolgers en wat kan. Vraagt de bronboom, dus net zo traag als de inventaris. */
 export async function haalHerbeoordelingen(id: string, begripId?: string): Promise<Herbeoordelingen | null> {
   const qs = begripId ? `?${new URLSearchParams({ begrip_id: begripId })}` : "";
-  const h = await json<unknown>(await fetch(`${wg(id, "herbeoordelingen")}${qs}`, { cache: "no-store" }));
+  const h = await json<unknown>(await bff(`${wg(id, "herbeoordelingen")}${qs}`, { cache: "no-store" }));
   return isHerbeoordelingen(h) ? h : null;
 }
 
 /** De passage vervangen door haar opvolger; de oude koppeling blijft als historie. */
 export async function herkoppel(id: string, begripId: string, koppelingId: string,
   body: { verwachte_revisie: number; element_id: string; motivatie?: string }): Promise<KoppelStand> {
-  return json<KoppelStand>(await fetch(wg(id, "begrippen", begripId, "koppelingen", koppelingId, "herkoppelen"),
+  return json<KoppelStand>(await bff(wg(id, "begrippen", begripId, "koppelingen", koppelingId, "herkoppelen"),
     jsonInit("POST", body)));
 }
 
 /** De passage veranderde, maar het begrip klopt nog: een nieuwe bewijsstand naast de oude. */
 export async function bevestigKoppeling(id: string, begripId: string, koppelingId: string,
   body: { verwachte_revisie: number; motivatie?: string }): Promise<KoppelStand> {
-  return json<KoppelStand>(await fetch(wg(id, "begrippen", begripId, "koppelingen", koppelingId, "bevestigen"),
+  return json<KoppelStand>(await bff(wg(id, "begrippen", begripId, "koppelingen", koppelingId, "bevestigen"),
     jsonInit("POST", body)));
 }
 
 export async function haalDekking(id: string): Promise<Dekking | null> {
-  const d = await json<unknown>(await fetch(wg(id, "dekking"), { cache: "no-store" }));
+  const d = await json<unknown>(await bff(wg(id, "dekking"), { cache: "no-store" }));
   return isDekking(d) ? d : null;
 }
 
 export async function zetBuitenBehandeling(id: string, body: { element_ids: string[]; reden: string }): Promise<{ element_ids: string[] }> {
-  return json(await fetch(wg(id, "dekking", "buiten-behandeling"), jsonInit("POST", body)));
+  return json(await bff(wg(id, "dekking", "buiten-behandeling"), jsonInit("POST", body)));
 }
 
 export async function zetTerugInBehandeling(id: string, elementId: string): Promise<{ element_id: string }> {
-  return json(await fetch(wg(id, "dekking", "buiten-behandeling", elementId), { method: "DELETE" }));
+  return json(await bff(wg(id, "dekking", "buiten-behandeling", elementId), { method: "DELETE" }));
 }
 
 // --- Begripsrelaties en opvolging (fase F2) ---------------------------------------------------
 
 export async function haalRelaties(id: string, begripId?: string): Promise<RelatiesAntwoord | null> {
   const qs = begripId ? `?${new URLSearchParams({ begrip_id: begripId })}` : "";
-  const r = await json<unknown>(await fetch(`${wg(id, "relaties")}${qs}`, { cache: "no-store" }));
+  const r = await json<unknown>(await bff(`${wg(id, "relaties")}${qs}`, { cache: "no-store" }));
   return isRelatiesAntwoord(r) ? r : null;
 }
 
 /** Een relatie vastleggen: als akkoord op een voorstel van Lex, of zelf. */
 export async function legRelatieVast(id: string, body: { voorstel_id: string } |
   { van_begrip: string; naar_begrip: string; type: Exclude<RelatieType, "opvolging">; toelichting?: string }): Promise<RelatiesAntwoord> {
-  return json<RelatiesAntwoord>(await fetch(wg(id, "relaties"), jsonInit("POST", body)));
+  return json<RelatiesAntwoord>(await bff(wg(id, "relaties"), jsonInit("POST", body)));
 }
 
 export async function wijsRelatieAf(id: string, voorstelId: string, reden: string): Promise<RelatiesAntwoord> {
-  return json<RelatiesAntwoord>(await fetch(wg(id, "relaties", "voorstellen", voorstelId, "afwijzen"),
+  return json<RelatiesAntwoord>(await bff(wg(id, "relaties", "voorstellen", voorstelId, "afwijzen"),
     jsonInit("POST", { reden })));
 }
 
 /** Een vastgelegde relatie afwijzen met een reden: ze blijft in de historie staan, in plaats van te verdwijnen. */
 export async function wijsVastgelegdeRelatieAf(id: string, relatieId: string, reden: string): Promise<RelatiesAntwoord> {
-  return json<RelatiesAntwoord>(await fetch(wg(id, "relaties", relatieId, "afwijzen"), jsonInit("POST", { reden })));
+  return json<RelatiesAntwoord>(await bff(wg(id, "relaties", relatieId, "afwijzen"), jsonInit("POST", { reden })));
 }
 
 export async function bevestigRelatie(id: string, relatieId: string): Promise<RelatiesAntwoord> {
-  return json<RelatiesAntwoord>(await fetch(wg(id, "relaties", relatieId, "bevestigen"), { method: "POST" }));
+  return json<RelatiesAntwoord>(await bff(wg(id, "relaties", relatieId, "bevestigen"), { method: "POST" }));
 }
 
 export async function verwijderRelatie(id: string, relatieId: string): Promise<RelatiesAntwoord> {
-  return json<RelatiesAntwoord>(await fetch(wg(id, "relaties", relatieId), { method: "DELETE" }));
+  return json<RelatiesAntwoord>(await bff(wg(id, "relaties", relatieId), { method: "DELETE" }));
 }
 
 /** Het begrip krijgt een opvolger met inhoud en passages; het zelf wordt vervangen. Geeft de opvolger. */
 export async function geefNieuweBetekenis(id: string, begripId: string, body: { verwachte_revisie: number; reden: string; geldig_vanaf?: string }): Promise<Begrip> {
-  return json<Begrip>(await fetch(wg(id, "begrippen", begripId, "nieuwe-betekenis"), jsonInit("POST", body)));
+  return json<Begrip>(await bff(wg(id, "begrippen", begripId, "nieuwe-betekenis"), jsonInit("POST", body)));
 }
 
 /** `begripId` blijft; `ander_begrip_id` wordt vervangen. */
 export async function combineerBegrippen(id: string, begripId: string,
   body: { verwachte_revisie: number; ander_begrip_id: string; ander_revisie: number; reden: string;
     naam_als_alternatieve_term?: boolean }): Promise<Begrip> {
-  return json<Begrip>(await fetch(wg(id, "begrippen", begripId, "combineren"), jsonInit("POST", body)));
+  return json<Begrip>(await bff(wg(id, "begrippen", begripId, "combineren"), jsonInit("POST", body)));
 }
 
 export async function accordeerBegrip(id: string, begripId: string, verwachteRevisie: number, reden: string): Promise<Begrip> {
-  return json<Begrip>(await fetch(wg(id, "begrippen", begripId, "accorderen"),
+  return json<Begrip>(await bff(wg(id, "begrippen", begripId, "accorderen"),
     jsonInit("POST", { verwachte_revisie: verwachteRevisie, reden })));
 }
 
 export async function heropenBegrip(id: string, begripId: string, verwachteRevisie: number): Promise<Begrip> {
-  return json<Begrip>(await fetch(wg(id, "begrippen", begripId, "heropenen"),
+  return json<Begrip>(await bff(wg(id, "begrippen", begripId, "heropenen"),
     jsonInit("POST", { verwachte_revisie: verwachteRevisie })));
 }
 
 /** Valideren (G6, K1/K2): een stempel op een geaccordeerd begrip; de api zet wie valideert, de toelichting is optioneel. */
 export async function valideerBegrip(id: string, begripId: string, verwachteRevisie: number,
   toelichting: string): Promise<Begrip> {
-  return json<Begrip>(await fetch(wg(id, "begrippen", begripId, "valideren"),
+  return json<Begrip>(await bff(wg(id, "begrippen", begripId, "valideren"),
     jsonInit("POST", { verwachte_revisie: verwachteRevisie, toelichting })));
 }
 
 export async function haalBegripRevisies(id: string, begripId: string): Promise<BegripRevisie[]> {
-  const res = await fetch(wg(id, "begrippen", begripId, "revisies"), { cache: "no-store" });
+  const res = await bff(wg(id, "begrippen", begripId, "revisies"), { cache: "no-store" });
   return (await json<{ revisies: BegripRevisie[] }>(res)).revisies;
 }
 
@@ -1921,20 +1935,20 @@ export async function haalBegripRevisies(id: string, begripId: string): Promise<
  *  beoordeelde (de api: `inhoud=beoordeeld`, WA TRM H1); de keuze voor de voorstellen van Lex is weg (9 dec 2026: één PDF). */
 export async function exporteerWerkgebied(id: string, formaat: ExportFormaat = "pdf"): Promise<void> {
   const qs = new URLSearchParams({ formaat, inhoud: "beoordeeld" });
-  const res = await fetch(`${wg(id, "export")}?${qs}`, { cache: "no-store" });
+  const res = await bff(`${wg(id, "export")}?${qs}`, { cache: "no-store" });
   if (!res.ok) throw await parseError(res);
   await downloadAntwoord(res, `werkgebied.${formaat}`);
 }
 
 /** De begrippen voor de samenhangsgraaf (fase F3); `null` als het antwoord niet de verwachte vorm heeft. */
 export async function haalBegripSamenhang(id: string): Promise<BegripSamenhang | null> {
-  const s = await json<unknown>(await fetch(wg(id, "begrippen", "samenhang"), { cache: "no-store" }));
+  const s = await json<unknown>(await bff(wg(id, "begrippen", "samenhang"), { cache: "no-store" }));
   return isBegripSamenhang(s) ? s : null;
 }
 
 /** NL-SBB-conformiteit per begrip (fase F3, diagnostisch); `null` als het antwoord niet klopt. */
 export async function haalConformiteit(id: string): Promise<Conformiteit | null> {
-  const c = await json<unknown>(await fetch(wg(id, "begrippen", "conformiteit"), { cache: "no-store" }));
+  const c = await json<unknown>(await bff(wg(id, "begrippen", "conformiteit"), { cache: "no-store" }));
   return isConformiteit(c) ? c : null;
 }
 
@@ -1945,93 +1959,93 @@ const generiek = (...delen: string[]) => `/api/begrippen/${delen.map(pathSegment
 export interface GeneriekAntwoord { begrip: Begrip; relaties: BegripRelatie[] }
 
 export async function haalGeneriekBegrip(begripId: string): Promise<GeneriekAntwoord> {
-  return json<GeneriekAntwoord>(await fetch(generiek(begripId), { cache: "no-store" }));
+  return json<GeneriekAntwoord>(await bff(generiek(begripId), { cache: "no-store" }));
 }
 
 export async function wijzigGeneriek(begripId: string, verwachteRevisie: number, inhoud: BegripInhoud): Promise<Begrip> {
-  return json<Begrip>(await fetch(generiek(begripId), jsonInit("PATCH", { verwachte_revisie: verwachteRevisie, inhoud })));
+  return json<Begrip>(await bff(generiek(begripId), jsonInit("PATCH", { verwachte_revisie: verwachteRevisie, inhoud })));
 }
 
 export async function accordeerGeneriek(begripId: string, verwachteRevisie: number, reden: string): Promise<Begrip> {
-  return json<Begrip>(await fetch(generiek(begripId, "accorderen"), jsonInit("POST", { verwachte_revisie: verwachteRevisie, reden })));
+  return json<Begrip>(await bff(generiek(begripId, "accorderen"), jsonInit("POST", { verwachte_revisie: verwachteRevisie, reden })));
 }
 
 export async function heropenGeneriek(begripId: string, verwachteRevisie: number): Promise<Begrip> {
-  return json<Begrip>(await fetch(generiek(begripId, "heropenen"), jsonInit("POST", { verwachte_revisie: verwachteRevisie })));
+  return json<Begrip>(await bff(generiek(begripId, "heropenen"), jsonInit("POST", { verwachte_revisie: verwachteRevisie })));
 }
 
 export async function valideerGeneriek(begripId: string, verwachteRevisie: number, toelichting: string): Promise<Begrip> {
-  return json<Begrip>(await fetch(generiek(begripId, "valideren"), jsonInit("POST", { verwachte_revisie: verwachteRevisie, toelichting })));
+  return json<Begrip>(await bff(generiek(begripId, "valideren"), jsonInit("POST", { verwachte_revisie: verwachteRevisie, toelichting })));
 }
 
 export async function verwijderGeneriek(begripId: string, verwachteRevisie: number): Promise<void> {
   const qs = new URLSearchParams({ verwachte_revisie: String(verwachteRevisie) });
-  await json<unknown>(await fetch(`${generiek(begripId)}?${qs}`, { method: "DELETE" }));
+  await json<unknown>(await bff(`${generiek(begripId)}?${qs}`, { method: "DELETE" }));
 }
 
 export async function haalGeneriekRevisies(begripId: string): Promise<BegripRevisie[]> {
-  const res = await fetch(generiek(begripId, "revisies"), { cache: "no-store" });
+  const res = await bff(generiek(begripId, "revisies"), { cache: "no-store" });
   return (await json<{ revisies: BegripRevisie[] }>(res)).revisies;
 }
 
 export async function haalGeneriekConformiteit(): Promise<Conformiteit | null> {
-  const c = await json<unknown>(await fetch(generiek("conformiteit"), { cache: "no-store" }));
+  const c = await json<unknown>(await bff(generiek("conformiteit"), { cache: "no-store" }));
   return isConformiteit(c) ? c : null;
 }
 
 /** Een nieuwe betekenis van een generiek begrip ontstaat in een werkgebied dat het gebruikt (`werkgebied_id`): daar komen
  *  de passages van de opvolger vandaan, want een begrip rust altijd op een annotatie (api 422 `werkgebied_nodig`). */
 export async function geefGeneriekNieuweBetekenis(begripId: string, body: { verwachte_revisie: number; reden: string; werkgebied_id: string; geldig_vanaf?: string }): Promise<Begrip> {
-  return json<Begrip>(await fetch(generiek(begripId, "nieuwe-betekenis"), jsonInit("POST", body)));
+  return json<Begrip>(await bff(generiek(begripId, "nieuwe-betekenis"), jsonInit("POST", body)));
 }
 
 export async function maakGeneriek(id: string, begripId: string, verwachteRevisie: number): Promise<Begrip> {
-  return json<Begrip>(await fetch(wg(id, "begrippen", begripId, "generiek-maken"),
+  return json<Begrip>(await bff(wg(id, "begrippen", begripId, "generiek-maken"),
     jsonInit("POST", { verwachte_revisie: verwachteRevisie })));
 }
 
 export async function gebruikGeneriek(id: string, begripId: string): Promise<Begrip> {
-  return json<Begrip>(await fetch(wg(id, "begrippen", "gebruik"), jsonInit("POST", { begrip_id: begripId })));
+  return json<Begrip>(await bff(wg(id, "begrippen", "gebruik"), jsonInit("POST", { begrip_id: begripId })));
 }
 
 export async function stopGebruik(id: string, begripId: string): Promise<void> {
-  await json<unknown>(await fetch(wg(id, "begrippen", "gebruik", begripId), { method: "DELETE" }));
+  await json<unknown>(await bff(wg(id, "begrippen", "gebruik", begripId), { method: "DELETE" }));
 }
 
 export async function bevestigGebruik(id: string, begripId: string): Promise<Begrip> {
-  return json<Begrip>(await fetch(wg(id, "begrippen", "gebruik", begripId, "bevestigen"), jsonInit("POST", {})));
+  return json<Begrip>(await bff(wg(id, "begrippen", "gebruik", begripId, "bevestigen"), jsonInit("POST", {})));
 }
 
 export async function neemOpvolgerOver(id: string, begripId: string): Promise<Begrip> {
-  return json<Begrip>(await fetch(wg(id, "begrippen", "gebruik", begripId, "opvolger"), jsonInit("POST", {})));
+  return json<Begrip>(await bff(wg(id, "begrippen", "gebruik", begripId, "opvolger"), jsonInit("POST", {})));
 }
 
 export async function combineerMetGeneriek(id: string, begripId: string,
   body: { verwachte_revisie: number; generiek_id: string; reden: string }): Promise<Begrip> {
-  return json<Begrip>(await fetch(wg(id, "begrippen", begripId, "combineren-generiek"), jsonInit("POST", body)));
+  return json<Begrip>(await bff(wg(id, "begrippen", begripId, "combineren-generiek"), jsonInit("POST", body)));
 }
 
 // --- Voorstellen van Lex (spoor D, levering 3a) -----------------------------------------------
 
 export async function haalLaatsteBegrippenRun(id: string): Promise<BegrippenRun | null> {
-  return (await json<{ run: BegrippenRun | null }>(await fetch(wg(id, "begrippen-runs", "laatste"), { cache: "no-store" }))).run;
+  return (await json<{ run: BegrippenRun | null }>(await bff(wg(id, "begrippen-runs", "laatste"), { cache: "no-store" }))).run;
 }
 
 /** Hoeveel groepen van Lex nog op een besluit wachten (*Te doen*), zonder de groepen zelf: voor het overzicht. */
 export async function haalGroepenTelling(id: string): Promise<GroepenTelling> {
-  return json<GroepenTelling>(await fetch(wg(id, "groepen", "telling"), { cache: "no-store" }));
+  return json<GroepenTelling>(await bff(wg(id, "groepen", "telling"), { cache: "no-store" }));
 }
 
 export interface GroepenTelling { open: number; geparkeerd: number }
 
 export async function haalGroepen(id: string): Promise<GroepenAntwoord> {
-  return json<GroepenAntwoord>(await fetch(wg(id, "groepen"), { cache: "no-store" }));
+  return json<GroepenAntwoord>(await bff(wg(id, "groepen"), { cache: "no-store" }));
 }
 
 /** Akkoord op een voorstel (fase D): het begrip met beoordeelde koppelingen, geaccordeerd als de poort
  *  het toelaat – anders een concept, en `poort` noemt wat er openstaat. */
 export async function akkoordGroep(id: string, invoer: AkkoordInvoer): Promise<AkkoordAntwoord> {
-  return json<AkkoordAntwoord>(await fetch(wg(id, "groepen", "akkoord"), jsonInit("POST", invoer)));
+  return json<AkkoordAntwoord>(await bff(wg(id, "groepen", "akkoord"), jsonInit("POST", invoer)));
 }
 
 /** Passages van een groep aan een bestaand begrip. `akkoord` vanuit de review: de koppelingen zijn dan
@@ -2039,7 +2053,7 @@ export async function akkoordGroep(id: string, invoer: AkkoordInvoer): Promise<A
 export async function koppelGroep(
   id: string, groepId: string, begripId: string, elementIds?: string[], akkoord = false,
 ): Promise<Begrip> {
-  return json<Begrip>(await fetch(wg(id, "groepen", groepId, "koppelen"),
+  return json<Begrip>(await bff(wg(id, "groepen", groepId, "koppelen"),
     jsonInit("POST", { begrip_id: begripId, ...(elementIds ? { element_ids: elementIds } : {}), ...(akkoord ? { akkoord } : {}) })));
 }
 
@@ -2053,11 +2067,11 @@ export async function besluitGroep(
   passages: "laten" | "buiten_behandeling" = "laten",
 ): Promise<GroepenAntwoord> {
   const body = besluit === "afwijzen" ? { reden, passages } : { reden };
-  return json<GroepenAntwoord>(await fetch(wg(id, "groepen", groepId, besluit), jsonInit("POST", body)));
+  return json<GroepenAntwoord>(await bff(wg(id, "groepen", groepId, besluit), jsonInit("POST", body)));
 }
 
 export async function beantwoordVraag(id: string, runId: string, kandidaatId: string, antwoord: "samen" | "apart"): Promise<BegrippenRun> {
-  return json<BegrippenRun>(await fetch(wg(id, "begrippen-runs", runId, "vragen", kandidaatId), jsonInit("POST", { antwoord })));
+  return json<BegrippenRun>(await bff(wg(id, "begrippen-runs", runId, "vragen", kandidaatId), jsonInit("POST", { antwoord })));
 }
 
 // --- Lex naast de kaart (spoor D, fase E) ---------------------------------------------------------
@@ -2069,7 +2083,7 @@ function voorstellenPad(id: string, begripId: string, ...rest: string[]): string
 }
 
 export async function haalKaartVoorstellen(id: string, begripId: string): Promise<KaartVoorstellenAntwoord> {
-  return json<KaartVoorstellenAntwoord>(await fetch(voorstellenPad(id, begripId), { cache: "no-store" }));
+  return json<KaartVoorstellenAntwoord>(await bff(voorstellenPad(id, begripId), { cache: "no-store" }));
 }
 
 /** Een voorstel in het begrip. Met `aanpassing` is het van de analist; een veranderde definitie geeft
@@ -2078,31 +2092,31 @@ export async function neemKaartVoorstelOver(
   id: string, begripId: string, voorstelId: string, revisie: number,
   extra: { aanpassing?: string; oordeel?: VoorbeeldOordeel; nu_gezien?: string } = {},
 ): Promise<Begrip> {
-  return json<Begrip>(await fetch(voorstellenPad(id, begripId, voorstelId, "overnemen"),
+  return json<Begrip>(await bff(voorstellenPad(id, begripId, voorstelId, "overnemen"),
     jsonInit("POST", { verwachte_revisie: revisie, ...extra })));
 }
 
 export async function wijsKaartVoorstelAf(id: string, begripId: string, voorstelId: string, reden = ""): Promise<KaartVoorstellenAntwoord> {
-  return json<KaartVoorstellenAntwoord>(await fetch(voorstellenPad(id, begripId, voorstelId, "afwijzen"),
+  return json<KaartVoorstellenAntwoord>(await bff(voorstellenPad(id, begripId, voorstelId, "afwijzen"),
     jsonInit("POST", { reden })));
 }
 
 // --- Bronnen vinden met Lex (spoor D, fase A) ---------------------------------------------------
 
 export async function haalLaatsteBronnenRun(id: string): Promise<BronnenRun | null> {
-  return (await json<{ run: BronnenRun | null }>(await fetch(wg(id, "bronnen-runs", "laatste"), { cache: "no-store" }))).run;
+  return (await json<{ run: BronnenRun | null }>(await bff(wg(id, "bronnen-runs", "laatste"), { cache: "no-store" }))).run;
 }
 
 /** Wat Lex in dit werkgebied nog moet annoteren, en de stand per bronselectie en per bepaling. Vraagt de
  *  bronboom uit de graaf, dus traag en soms onvolledig (`volledig`). */
 export async function haalWerkvoorraad(id: string): Promise<import("./werkgebiedPaden").Werkvoorraad> {
-  return json(await fetch(`/api/werkgebieden/${pathSegment(id)}/annotatie-werkvoorraad`, { cache: "no-store" }));
+  return json(await bff(`/api/werkgebieden/${pathSegment(id)}/annotatie-werkvoorraad`, { cache: "no-store" }));
 }
 
 // De bronselectie per deelvraag (spoor J): het overzicht dat paneel en pagina delen, en een besluit over één
 // kandidaat bij één deelvraag. De stappen (openen, afronden) zet Lex in het gesprek; de pagina beslist alleen.
 export async function haalBronselectie(id: string): Promise<BronselectieOverzicht> {
-  const o = parseBronselectie(await json<unknown>(await fetch(wg(id, "bronselectie"), { cache: "no-store" })));
+  const o = parseBronselectie(await json<unknown>(await bff(wg(id, "bronselectie"), { cache: "no-store" })));
   if (!o) throw { status: 502, message: "De bronselectie kwam in een onverwachte vorm terug." };
   return o;
 }
@@ -2115,14 +2129,14 @@ export type BronselectieBesluit =
 
 export async function besluitBronselectie(id: string, deelvraagId: string, kandidaatId: string,
   besluit: BronselectieBesluit): Promise<BronselectieOverzicht> {
-  const o = parseBronselectie(await json<unknown>(await fetch(wg(id, "bronselectie", deelvraagId, "kandidaten", kandidaatId),
+  const o = parseBronselectie(await json<unknown>(await bff(wg(id, "bronselectie", deelvraagId, "kandidaten", kandidaatId),
     jsonInit("POST", besluit))));
   if (!o) throw { status: 502, message: "De bronselectie kwam in een onverwachte vorm terug." };
   return o;
 }
 
 export async function haalKandidaten(id: string): Promise<KandidatenAntwoord> {
-  return json<KandidatenAntwoord>(await fetch(wg(id, "kandidaten"), { cache: "no-store" }));
+  return json<KandidatenAntwoord>(await bff(wg(id, "kandidaten"), { cache: "no-store" }));
 }
 
 
@@ -2132,27 +2146,27 @@ export async function haalKandidaten(id: string): Promise<KandidatenAntwoord> {
 // (*Koppelen aan regel*) en accordeert.
 
 export async function lijstRegels(id: string): Promise<Regel[]> {
-  const { regels } = await json<{ regels?: Regel[] }>(await fetch(wg(id, "regels"), { cache: "no-store" }));
+  const { regels } = await json<{ regels?: Regel[] }>(await bff(wg(id, "regels"), { cache: "no-store" }));
   if (!Array.isArray(regels)) throw new Error("De afleidingsregels hebben een onbekende vorm.");
   return regels;
 }
 
 export async function haalRegelKeten(id: string): Promise<RegelKeten> {
-  return json<RegelKeten>(await fetch(wg(id, "regels", "hierarchie"), { cache: "no-store" }));
+  return json<RegelKeten>(await bff(wg(id, "regels", "hierarchie"), { cache: "no-store" }));
 }
 
 export async function haalRegel(id: string, regelId: string): Promise<Regel> {
-  return json<Regel>(await fetch(wg(id, "regels", regelId), { cache: "no-store" }));
+  return json<Regel>(await bff(wg(id, "regels", regelId), { cache: "no-store" }));
 }
 
 export async function haalRegelRevisies(id: string, regelId: string): Promise<RegelRevisie[]> {
-  const res = await fetch(wg(id, "regels", regelId, "revisies"), { cache: "no-store" });
+  const res = await bff(wg(id, "regels", regelId, "revisies"), { cache: "no-store" });
   return (await json<{ revisies: RegelRevisie[] }>(res)).revisies;
 }
 
 export async function beoordeelRegelDrager(id: string, regelId: string, dragerId: string, verwachteRevisie: number,
   beoordeling: DragerBeoordeling): Promise<Regel> {
-  return json<Regel>(await fetch(wg(id, "regels", regelId, "dragers", dragerId),
+  return json<Regel>(await bff(wg(id, "regels", regelId, "dragers", dragerId),
     jsonInit("PATCH", { verwachte_revisie: verwachteRevisie, beoordeling })));
 }
 
@@ -2164,26 +2178,26 @@ export async function voegRegelDragersToe(id: string, regelId: string, verwachte
 }
 
 export async function accordeerRegel(id: string, regelId: string, verwachteRevisie: number, reden = ""): Promise<Regel> {
-  return json<Regel>(await fetch(wg(id, "regels", regelId, "accorderen"),
+  return json<Regel>(await bff(wg(id, "regels", regelId, "accorderen"),
     jsonInit("POST", { verwachte_revisie: verwachteRevisie, reden })));
 }
 
 export async function heropenRegel(id: string, regelId: string, verwachteRevisie: number): Promise<Regel> {
-  return json<Regel>(await fetch(wg(id, "regels", regelId, "heropenen"),
+  return json<Regel>(await bff(wg(id, "regels", regelId, "heropenen"),
     jsonInit("POST", { verwachte_revisie: verwachteRevisie })));
 }
 
 /** Een drager op de stand van nu: de markering veranderde, en de drager droeg het bewijs van toen. */
 export async function verversRegelDrager(id: string, regelId: string, dragerId: string, verwachteRevisie: number,
   beoordeling: "open" | "akkoord" = "open"): Promise<Regel> {
-  return json<Regel>(await fetch(wg(id, "regels", regelId, "dragers", dragerId, "verversen"),
+  return json<Regel>(await bff(wg(id, "regels", regelId, "dragers", dragerId, "verversen"),
     jsonInit("POST", { verwachte_revisie: verwachteRevisie, beoordeling })));
 }
 
 /** Afwijzen; met `opvolgerId` is de regel vervangen door die regel (status `vervangen`, e2e-run 20 nov 2026). */
 export async function wijsRegelAf(id: string, regelId: string, verwachteRevisie: number, reden: string,
   opvolgerId = ""): Promise<Regel> {
-  return json<Regel>(await fetch(wg(id, "regels", regelId, "afwijzen"),
+  return json<Regel>(await bff(wg(id, "regels", regelId, "afwijzen"),
     jsonInit("POST", { verwachte_revisie: verwachteRevisie, reden, ...(opvolgerId ? { opvolger_id: opvolgerId } : {}) })));
 }
 
@@ -2191,19 +2205,19 @@ export async function wijsRegelAf(id: string, regelId: string, verwachteRevisie:
  *  geen oordeel. */
 export async function beoordeelVoorbeeld(id: string, regelId: string, nr: number, verwachteRevisie: number,
   oordeel: RegelOordeel): Promise<Regel> {
-  return json<Regel>(await fetch(wg(id, "regels", regelId, "voorbeelden", String(nr), "oordeel"),
+  return json<Regel>(await bff(wg(id, "regels", regelId, "voorbeelden", String(nr), "oordeel"),
     jsonInit("POST", { verwachte_revisie: verwachteRevisie, oordeel })));
 }
 
 export async function verwijderRegel(id: string, regelId: string, verwachteRevisie: number): Promise<void> {
   const qs = new URLSearchParams({ verwachte_revisie: String(verwachteRevisie) });
-  await json<unknown>(await fetch(`${wg(id, "regels", regelId)}?${qs}`, { method: "DELETE" }));
+  await json<unknown>(await bff(`${wg(id, "regels", regelId)}?${qs}`, { method: "DELETE" }));
 }
 
 /** De afleidingsregels over werkgebieden heen (de zijbalk, `GET /v1/regels`). */
 export async function zoekRegels(params: URLSearchParams): Promise<RegelsOverzicht> {
   const qs = params.toString();
-  const uit = await json<RegelsOverzicht>(await fetch(`/api/regels${qs ? `?${qs}` : ""}`, { cache: "no-store" }));
+  const uit = await json<RegelsOverzicht>(await bff(`/api/regels${qs ? `?${qs}` : ""}`, { cache: "no-store" }));
   if (!Array.isArray(uit?.resultaten)) throw new Error("Onverwacht antwoord van de afleidingsregels.");
   return uit;
 }
@@ -2213,33 +2227,33 @@ export async function zoekRegels(params: URLSearchParams): Promise<RegelsOverzic
 // bewerkt en besluit, met de revisie in beeld (412 bij een tussentijdse wijziging).
 
 export async function lijstScenarios(id: string): Promise<Scenario[]> {
-  const { scenarios } = await json<{ scenarios?: Scenario[] }>(await fetch(wg(id, "scenarios"), { cache: "no-store" }));
+  const { scenarios } = await json<{ scenarios?: Scenario[] }>(await bff(wg(id, "scenarios"), { cache: "no-store" }));
   if (!Array.isArray(scenarios)) throw new Error("De juridische scenario's hebben een onbekende vorm.");
   return scenarios;
 }
 
 export async function haalScenario(id: string, scenarioId: string): Promise<Scenario> {
-  return json<Scenario>(await fetch(wg(id, "scenarios", scenarioId), { cache: "no-store" }));
+  return json<Scenario>(await bff(wg(id, "scenarios", scenarioId), { cache: "no-store" }));
 }
 
 export async function haalScenarioRevisies(id: string, scenarioId: string): Promise<ScenarioRevisie[]> {
-  return (await json<{ revisies: ScenarioRevisie[] }>(await fetch(wg(id, "scenarios", scenarioId, "revisies"),
+  return (await json<{ revisies: ScenarioRevisie[] }>(await bff(wg(id, "scenarios", scenarioId, "revisies"),
     { cache: "no-store" }))).revisies;
 }
 
 /** De inhoud vervangen; wat de api bij het lezen afleidt, gaat er eerst af (`teBewaren`). */
 export async function wijzigScenario(id: string, scenarioId: string, verwachteRevisie: number, inhoud: ScenarioInhoud): Promise<Scenario> {
-  return json<Scenario>(await fetch(wg(id, "scenarios", scenarioId),
+  return json<Scenario>(await bff(wg(id, "scenarios", scenarioId),
     jsonInit("PATCH", { verwachte_revisie: verwachteRevisie, inhoud: teBewaren(inhoud) })));
 }
 
 export async function accordeerScenario(id: string, scenarioId: string, verwachteRevisie: number, reden = ""): Promise<Scenario> {
-  return json<Scenario>(await fetch(wg(id, "scenarios", scenarioId, "accorderen"),
+  return json<Scenario>(await bff(wg(id, "scenarios", scenarioId, "accorderen"),
     jsonInit("POST", { verwachte_revisie: verwachteRevisie, reden })));
 }
 
 export async function heropenScenario(id: string, scenarioId: string, verwachteRevisie: number): Promise<Scenario> {
-  return json<Scenario>(await fetch(wg(id, "scenarios", scenarioId, "heropenen"),
+  return json<Scenario>(await bff(wg(id, "scenarios", scenarioId, "heropenen"),
     jsonInit("POST", { verwachte_revisie: verwachteRevisie })));
 }
 
@@ -2247,7 +2261,7 @@ export async function heropenScenario(id: string, scenarioId: string, verwachteR
  *  (`null`): zonder controle toont de werkplek geen signalen, nooit "alles in orde". */
 export async function haalScenarioControle(id: string): Promise<ScenarioControle | null> {
   try {
-    const c = await json<ScenarioControle>(await fetch(wg(id, "scenarios", "controle"), { cache: "no-store" }));
+    const c = await json<ScenarioControle>(await bff(wg(id, "scenarios", "controle"), { cache: "no-store" }));
     return c && Array.isArray(c.deelvragen_zonder_stap) && Array.isArray(c.stappen_zonder_deelvraag) ? c : null;
   } catch {
     return null;
@@ -2257,53 +2271,53 @@ export async function haalScenarioControle(id: string): Promise<ScenarioControle
 /** De deelvragen van één stap (G10d): de lijst vervangt. Geen revisie van het scenario; alleen actieve deelvragen. */
 export async function koppelStapDeelvragen(id: string, scenarioId: string, stapId: string, deelvragen: string[]):
   Promise<{ stap_id: string; nr: string; scenario_id: string; deelvragen: { id: string; vraag: string }[] }> {
-  return json(await fetch(wg(id, "scenarios", scenarioId, "stappen", stapId, "deelvragen"), jsonInit("POST", { deelvragen })));
+  return json(await bff(wg(id, "scenarios", scenarioId, "stappen", stapId, "deelvragen"), jsonInit("POST", { deelvragen })));
 }
 
 // --- Aanvullen (3c) en naspelen (4a), G10e --------------------------------------------------------------------------
 
 /** *Hoort er niet in*: een signaal besluiten, met een reden. Geen revisie van het scenario, wel de audit. */
 export async function besluitScenarioSignaal(id: string, scenarioId: string, sleutel: string, reden: string): Promise<ScenarioSignalen> {
-  return json<ScenarioSignalen>(await fetch(wg(id, "scenarios", scenarioId, "signalen", "besluiten"), jsonInit("POST", { sleutel, reden })));
+  return json<ScenarioSignalen>(await bff(wg(id, "scenarios", scenarioId, "signalen", "besluiten"), jsonInit("POST", { sleutel, reden })));
 }
 
 /** Een besluit over een signaal terugnemen: het signaal staat weer open. */
 export async function neemSignaalbesluitTerug(id: string, scenarioId: string, sleutel: string): Promise<ScenarioSignalen> {
   const qs = new URLSearchParams({ sleutel });
-  return json<ScenarioSignalen>(await fetch(`${wg(id, "scenarios", scenarioId, "signalen", "besluiten")}?${qs}`, { method: "DELETE" }));
+  return json<ScenarioSignalen>(await bff(`${wg(id, "scenarios", scenarioId, "signalen", "besluiten")}?${qs}`, { method: "DELETE" }));
 }
 
 /** De modus *naspelen*: per stap de begrippen en regels, met hun status. */
 export async function haalNaspeelContext(id: string, scenarioId: string): Promise<NaspeelContext> {
-  return json<NaspeelContext>(await fetch(wg(id, "scenarios", scenarioId, "naspelen"), { cache: "no-store" }));
+  return json<NaspeelContext>(await bff(wg(id, "scenarios", scenarioId, "naspelen"), { cache: "no-store" }));
 }
 
 /** Het stapvoorstel uit de relaties (G10e, fase 5b): per stap toen, voorstel en wat *Overnemen* oplevert, met de gaten. */
 export async function haalScenarioVoorstel(id: string, scenarioId: string): Promise<ScenarioVoorstel> {
-  const uit = await json<ScenarioVoorstel>(await fetch(wg(id, "scenarios", scenarioId, "voorstel"), { cache: "no-store" }));
+  const uit = await json<ScenarioVoorstel>(await bff(wg(id, "scenarios", scenarioId, "voorstel"), { cache: "no-store" }));
   if (!Array.isArray(uit.stappen)) throw new Error("Het voorstel heeft een onbekende vorm.");
   return uit;
 }
 
 export async function haalNaspeling(id: string, scenarioId: string, naspelingId: string): Promise<Naspeling> {
-  return json<Naspeling>(await fetch(wg(id, "scenarios", scenarioId, "naspelingen", naspelingId), { cache: "no-store" }));
+  return json<Naspeling>(await bff(wg(id, "scenarios", scenarioId, "naspelingen", naspelingId), { cache: "no-store" }));
 }
 
 /** Naspelen beginnen op de revisie van nu; loopt er al een op dezelfde inhoud, dan die. */
 export async function beginNaspeling(id: string, scenarioId: string): Promise<Naspeling> {
-  return json<Naspeling>(await fetch(wg(id, "scenarios", scenarioId, "naspelingen"), jsonInit("POST", {})));
+  return json<Naspeling>(await bff(wg(id, "scenarios", scenarioId, "naspelingen"), jsonInit("POST", {})));
 }
 
 /** Het oordeel over één stap. `onduidelijk` vraagt een reden; `klopt_niet` maakt een open punt aan de stap. */
 export async function oordeelOverStap(id: string, scenarioId: string, naspelingId: string, stapId: string, oordeel: Oordeel,
   reden = ""): Promise<Naspeling> {
-  return json<Naspeling>(await fetch(wg(id, "scenarios", scenarioId, "naspelingen", naspelingId, "oordelen"),
+  return json<Naspeling>(await bff(wg(id, "scenarios", scenarioId, "naspelingen", naspelingId, "oordelen"),
     jsonInit("POST", { stap_id: stapId, oordeel, reden })));
 }
 
 export async function verwijderScenario(id: string, scenarioId: string, verwachteRevisie: number): Promise<void> {
   const qs = new URLSearchParams({ verwachte_revisie: String(verwachteRevisie) });
-  await json<unknown>(await fetch(`${wg(id, "scenarios", scenarioId)}?${qs}`, { method: "DELETE" }));
+  await json<unknown>(await bff(`${wg(id, "scenarios", scenarioId)}?${qs}`, { method: "DELETE" }));
 }
 
 // --- Open punten (L-X-1, lessenbundel 4) -----------------------------------------------------------
@@ -2316,7 +2330,7 @@ export async function lijstOpenPunten(id: string, aan?: { soort: "regel" | "begr
   const q = new URLSearchParams(aan ? { aan: aan.soort, aan_id: aan.id } : {});
   if (opties.labels) q.set("labels", "true");
   const qs = q.size ? `?${q}` : "";
-  const uit = await json<{ open_punten?: OpenPunt[] }>(await fetch(`${wg(id, "open-punten")}${qs}`, { cache: "no-store" }));
+  const uit = await json<{ open_punten?: OpenPunt[] }>(await bff(`${wg(id, "open-punten")}${qs}`, { cache: "no-store" }));
   if (!Array.isArray(uit.open_punten)) throw new Error("De open punten hebben een onbekende vorm.");
   return uit.open_punten;
 }
@@ -2325,43 +2339,43 @@ export async function lijstOpenPunten(id: string, aan?: { soort: "regel" | "begr
  *  bij ontbrekend beleid ook of het beleid er is (`uitkomst`). */
 export async function besluitOpenPunt(id: string, puntId: string, verwachteRevisie: number, besluit: BesluitInvoer): Promise<OpenPunt> {
   const { uitkomst, ...rest } = besluit;
-  return json<OpenPunt>(await fetch(wg(id, "open-punten", puntId, "besluit"),
+  return json<OpenPunt>(await bff(wg(id, "open-punten", puntId, "besluit"),
     jsonInit("POST", { verwachte_revisie: verwachteRevisie, ...rest, ...(uitkomst ? { uitkomst } : {}) })));
 }
 
 /** De inhoud van een open punt wijzigen (de jurist): hier om een toets af te vinken met haar uitkomst (G12, *Neem de vondst
  *  over als uitkomst*). De onderbouwing houdt de api vast; een PATCH kan haar niet wissen. */
 export async function wijzigOpenPunt(id: string, puntId: string, verwachteRevisie: number, inhoud: unknown): Promise<OpenPunt> {
-  return json<OpenPunt>(await fetch(wg(id, "open-punten", puntId), jsonInit("PATCH", { verwachte_revisie: verwachteRevisie, inhoud })));
+  return json<OpenPunt>(await bff(wg(id, "open-punten", puntId), jsonInit("PATCH", { verwachte_revisie: verwachteRevisie, inhoud })));
 }
 
 
 /** Het traceerbaarheidsoverzicht (G4): elk resultaat van het werkgebied tot zijn bron, per soort of per scenario. */
 export async function herleiding(id: string, ingang: HerleidingIngang = "soort"): Promise<Herleiding> {
-  return parseHerleiding(await json<unknown>(await fetch(`${wg(id, "herleiding")}?${new URLSearchParams({ ingang })}`,
+  return parseHerleiding(await json<unknown>(await bff(`${wg(id, "herleiding")}?${new URLSearchParams({ ingang })}`,
     { cache: "no-store" })));
 }
 
 /** De werkgebiedtoets (G5): per aspect van de kwaliteitsrubriek een oordeel met de items. Alleen lezen. */
 export async function werkgebiedToets(id: string): Promise<WerkgebiedToets> {
-  return parseWerkgebiedToets(await json<unknown>(await fetch(wg(id, "toets"), { cache: "no-store" })));
+  return parseWerkgebiedToets(await json<unknown>(await bff(wg(id, "toets"), { cache: "no-store" })));
 }
 
 
 /** Een open punt vastleggen (de jurist, op de regelkaart). */
 export async function maakOpenPunt(id: string, inhoud: unknown): Promise<OpenPunt> {
-  return json<OpenPunt>(await fetch(wg(id, "open-punten"), jsonInit("POST", { inhoud })));
+  return json<OpenPunt>(await bff(wg(id, "open-punten"), jsonInit("POST", { inhoud })));
 }
 
 /** Een open punt echt verwijderen (de jurist), ook als het nog open staat. Een reden is optioneel en komt in de audit. */
 export async function verwijderOpenPunt(id: string, puntId: string, verwachteRevisie: number, reden = ""): Promise<void> {
   const q = new URLSearchParams({ verwachte_revisie: String(verwachteRevisie), ...(reden.trim() ? { reden: reden.trim() } : {}) });
-  await json<unknown>(await fetch(`${wg(id, "open-punten", puntId)}?${q}`, { method: "DELETE" }));
+  await json<unknown>(await bff(`${wg(id, "open-punten", puntId)}?${q}`, { method: "DELETE" }));
 }
 
 /** Waar een open punt aan hangt, en verder niets: na een vervanging naar de opvolger. */
 export async function omhangOpenPunt(id: string, puntId: string, verwachteRevisie: number, hangtAan: Aanhaking[]): Promise<OpenPunt> {
-  return json<OpenPunt>(await fetch(wg(id, "open-punten", puntId, "omhangen"),
+  return json<OpenPunt>(await bff(wg(id, "open-punten", puntId, "omhangen"),
     jsonInit("POST", { verwachte_revisie: verwachteRevisie, hangt_aan: hangtAan.map(({ soort, id: i, geval }) =>
       (soort === "geval" ? { soort, id: i, geval } : { soort, id: i })) })));
 }
@@ -2373,7 +2387,7 @@ export async function omhangOpenPunt(id: string, puntId: string, verwachteRevisi
 /** Staan eigen documenten aan, en met welke limieten. Nooit een fout: wat niet te lezen is, is "uit". */
 export async function haalDocumentStand(): Promise<DocumentStand> {
   try {
-    const res = await fetch("/api/documenten/stand", { cache: "no-store" });
+    const res = await bff("/api/documenten/stand", { cache: "no-store" });
     return res.ok ? parseDocumentStand(await res.json()) : DOCUMENTEN_UIT;
   } catch {
     return DOCUMENTEN_UIT;
@@ -2384,25 +2398,25 @@ export async function haalDocumentStand(): Promise<DocumentStand> {
  *  grafstenen. */
 export async function lijstWerkgebiedDocumenten(werkgebiedId: string, metVerwijderd = false): Promise<EigenDocument[]> {
   const qs = new URLSearchParams({ werkgebied_id: werkgebiedId, ...(metVerwijderd ? { met_verwijderd: "true" } : {}) });
-  return parseDocumenten(await json<unknown>(await fetch(`/api/documenten?${qs}`, { cache: "no-store" })));
+  return parseDocumenten(await json<unknown>(await bff(`/api/documenten?${qs}`, { cache: "no-store" })));
 }
 
 /** Een eigen document in een werkgebied delen: daarna leest iedere gebruiker van Lex het (5e, F5). */
 export async function deelDocument(id: string, werkgebiedId: string): Promise<EigenDocument> {
-  return eenDocument(await json<unknown>(await fetch(`/api/documenten/${pathSegment(id)}/werkgebied`, {
+  return eenDocument(await json<unknown>(await bff(`/api/documenten/${pathSegment(id)}/werkgebied`, {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ werkgebied_id: werkgebiedId }),
   })));
 }
 
 /** Een gedeeld document weer privé; de gesprekken van anderen verliezen het. */
 export async function maakDocumentPrive(id: string): Promise<EigenDocument> {
-  return eenDocument(await json<unknown>(await fetch(`/api/documenten/${pathSegment(id)}/werkgebied`, { method: "DELETE" })));
+  return eenDocument(await json<unknown>(await bff(`/api/documenten/${pathSegment(id)}/werkgebied`, { method: "DELETE" })));
 }
 
 /** *Mijn documenten*, of met `gesprekId` de bijlagen van één gesprek. */
 export async function lijstDocumenten(gesprekId?: string): Promise<EigenDocument[]> {
   const qs = gesprekId ? `?${new URLSearchParams({ gesprek_id: gesprekId })}` : "";
-  return parseDocumenten(await json<unknown>(await fetch(`/api/documenten${qs}`, { cache: "no-store" })));
+  return parseDocumenten(await json<unknown>(await bff(`/api/documenten${qs}`, { cache: "no-store" })));
 }
 
 function eenDocument(x: unknown): EigenDocument {
@@ -2416,20 +2430,20 @@ function eenDocument(x: unknown): EigenDocument {
 export async function uploadDocument(bestand: File, werkgebiedId?: string): Promise<EigenDocument> {
   const qs = new URLSearchParams({ bestandsnaam: bestand.name || "document.pdf",
     ...(werkgebiedId ? { werkgebied_id: werkgebiedId } : {}) });
-  return eenDocument(await json<unknown>(await fetch(`/api/documenten?${qs}`, {
+  return eenDocument(await json<unknown>(await bff(`/api/documenten?${qs}`, {
     method: "POST", headers: { "Content-Type": uploadType(bestand) }, body: bestand,
   })));
 }
 
 export async function haalDocument(id: string): Promise<EigenDocument> {
-  return eenDocument(await json<unknown>(await fetch(`/api/documenten/${pathSegment(id)}`, { cache: "no-store" })));
+  return eenDocument(await json<unknown>(await bff(`/api/documenten/${pathSegment(id)}`, { cache: "no-store" })));
 }
 
 /** De canonieke tekst van pagina `van` tot en met `tot` (hoogstens 50); 409 zolang het document niet klaar is. Een
  *  afbreekteken uit een PDF wordt een streepje (`leesbaar`), met dezelfde offsets. */
 export async function haalDocumentPaginas(id: string, van: number, tot = van): Promise<DocumentPagina[]> {
   const qs = new URLSearchParams({ van: String(van), tot: String(tot) });
-  const uit = await json<{ paginas?: unknown }>(await fetch(`/api/documenten/${pathSegment(id)}/paginas?${qs}`, { cache: "no-store" }));
+  const uit = await json<{ paginas?: unknown }>(await bff(`/api/documenten/${pathSegment(id)}/paginas?${qs}`, { cache: "no-store" }));
   if (!Array.isArray(uit.paginas)) throw new Error("Onverwacht antwoord over de pagina's.");
   return uit.paginas.flatMap((p) => (p && typeof p.nummer === "number" && typeof p.tekst === "string"
     ? [{ nummer: p.nummer, tekst: leesbaar(p.tekst), afbeeldingen: Array.isArray(p.beelden) ? p.beelden.length : null,
@@ -2447,25 +2461,25 @@ export interface DocumentPagina {
 }
 
 export async function koppelDocument(id: string, gesprekId: string): Promise<EigenDocument> {
-  return eenDocument(await json<unknown>(await fetch(`/api/documenten/${pathSegment(id)}/gesprekken/${pathSegment(gesprekId)}`,
+  return eenDocument(await json<unknown>(await bff(`/api/documenten/${pathSegment(id)}/gesprekken/${pathSegment(gesprekId)}`,
     { method: "PUT" })));
 }
 
 export async function ontkoppelDocument(id: string, gesprekId: string): Promise<EigenDocument> {
-  return eenDocument(await json<unknown>(await fetch(`/api/documenten/${pathSegment(id)}/gesprekken/${pathSegment(gesprekId)}`,
+  return eenDocument(await json<unknown>(await bff(`/api/documenten/${pathSegment(id)}/gesprekken/${pathSegment(gesprekId)}`,
     { method: "DELETE" })));
 }
 
 /** Echt verwijderen (D8): de inhoud gaat weg, een grafsteen blijft. Niet ongedaan te maken. */
 export async function verwijderDocument(id: string): Promise<EigenDocument> {
-  return eenDocument(await json<unknown>(await fetch(`/api/documenten/${pathSegment(id)}`, { method: "DELETE" })));
+  return eenDocument(await json<unknown>(await bff(`/api/documenten/${pathSegment(id)}`, { method: "DELETE" })));
 }
 
 // Beheer (K9: alleen metadata). Verwijderen en instellen vraagt een beheerder met 2FA (de BFF en de api toetsen het).
 
 export async function lijstBeheerDocumenten(eigenaar?: string): Promise<DocumentBeheer> {
   const qs = eigenaar ? `?${new URLSearchParams({ eigenaar })}` : "";
-  return parseDocumentBeheer(await json<unknown>(await fetch(`/api/admin/documenten${qs}`, { cache: "no-store" })));
+  return parseDocumentBeheer(await json<unknown>(await bff(`/api/admin/documenten${qs}`, { cache: "no-store" })));
 }
 
 export async function haalDocumentAudit(filter: { eigenaar?: string; actie?: string } = {}): Promise<DocumentAuditRegel[]> {
@@ -2473,31 +2487,31 @@ export async function haalDocumentAudit(filter: { eigenaar?: string; actie?: str
   if (filter.eigenaar) p.set("eigenaar", filter.eigenaar);
   if (filter.actie) p.set("actie", filter.actie);
   const qs = p.size ? `?${p}` : "";
-  return parseDocumentAudit(await json<unknown>(await fetch(`/api/admin/documenten/audit${qs}`, { cache: "no-store" })));
+  return parseDocumentAudit(await json<unknown>(await bff(`/api/admin/documenten/audit${qs}`, { cache: "no-store" })));
 }
 
 /** Eén document verwijderen als beheerder; de reden is optioneel (een lege gaat niet mee). */
 export async function beheerVerwijderDocument(id: string, reden = ""): Promise<void> {
   const q = reden.trim() ? `?${new URLSearchParams({ reden: reden.trim() })}` : "";
-  await json<unknown>(await fetch(`/api/admin/documenten/${pathSegment(id)}${q}`, { method: "DELETE" }));
+  await json<unknown>(await bff(`/api/admin/documenten/${pathSegment(id)}${q}`, { method: "DELETE" }));
 }
 
 /** Alles van één gebruiker (bij vertrek); geeft de ids die weggingen. */
 export async function beheerVerwijderDocumentenVan(eigenaar: string, reden = ""): Promise<string[]> {
   const q = new URLSearchParams({ eigenaar, ...(reden.trim() ? { reden: reden.trim() } : {}) });
-  const uit = await json<{ verwijderd?: unknown }>(await fetch(`/api/admin/documenten?${q}`,
+  const uit = await json<{ verwijderd?: unknown }>(await bff(`/api/admin/documenten?${q}`,
     { method: "DELETE" }));
   return Array.isArray(uit.verwijderd) ? uit.verwijderd.filter((x): x is string => typeof x === "string") : [];
 }
 
 export async function haalDocumentInstellingen(): Promise<DocumentInstellingen> {
-  const uit = parseDocumentInstellingen(await json<unknown>(await fetch("/api/admin/documenten/instellingen", { cache: "no-store" })));
+  const uit = parseDocumentInstellingen(await json<unknown>(await bff("/api/admin/documenten/instellingen", { cache: "no-store" })));
   if (!uit) throw new Error("Onverwacht antwoord over de instellingen.");
   return uit;
 }
 
 export async function zetDocumentInstellingen(wijziging: Partial<DocumentBeleid>): Promise<DocumentBeleid> {
-  const uit = await json<{ beleid?: unknown }>(await fetch("/api/admin/documenten/instellingen", jsonInit("PUT", wijziging)));
+  const uit = await json<{ beleid?: unknown }>(await bff("/api/admin/documenten/instellingen", jsonInit("PUT", wijziging)));
   const beleid = parseDocumentInstellingen({ beleid: uit.beleid })?.beleid;
   if (!beleid) throw new Error("Onverwacht antwoord over de instellingen.");
   return beleid;
@@ -2509,12 +2523,12 @@ export async function zetDocumentInstellingen(wijziging: Partial<DocumentBeleid>
 
 /** De geldende stukken van de kennisbank, voor iedereen. */
 export async function lijstKennisbank(): Promise<EigenDocument[]> {
-  return parseDocumenten(await json<unknown>(await fetch("/api/kennisbank", { cache: "no-store" })));
+  return parseDocumenten(await json<unknown>(await bff("/api/kennisbank", { cache: "no-store" })));
 }
 
 /** Alle stukken van de kennisbank, ook ingetrokken versies (beheer). */
 export async function lijstBeheerKennisbank(): Promise<EigenDocument[]> {
-  return parseDocumenten(await json<unknown>(await fetch("/api/admin/kennisbank", { cache: "no-store" })));
+  return parseDocumenten(await json<unknown>(await bff("/api/admin/kennisbank", { cache: "no-store" })));
 }
 
 /** Wat een upload naar de kennisbank meedraagt (spoor E D8): versie, datum en soort zijn verplicht. */
@@ -2538,7 +2552,7 @@ export async function uploadKennisstuk(bestand: File, gegevens: KennisUpload): P
     ...(gegevens.geldigVanaf ? { geldig_vanaf: gegevens.geldigVanaf } : {}),
     ...(gegevens.geldigTot ? { geldig_tot: gegevens.geldigTot } : {}), ...(gegevens.vervangt ? { vervangt: gegevens.vervangt } : {}),
     ...(gegevens.eigenaar ? { eigenaar: gegevens.eigenaar } : {}) });
-  return eenDocument(await json<unknown>(await fetch(`/api/admin/kennisbank?${qs}`, {
+  return eenDocument(await json<unknown>(await bff(`/api/admin/kennisbank?${qs}`, {
     method: "POST", headers: { "Content-Type": uploadType(bestand) }, body: bestand,
   })));
 }
@@ -2558,17 +2572,17 @@ export interface KennisWijziging {
 }
 
 export async function wijzigKennisstuk(id: string, wijziging: KennisWijziging): Promise<EigenDocument> {
-  return eenDocument(await json<unknown>(await fetch(`/api/admin/kennisbank/${pathSegment(id)}`, jsonInit("PATCH", wijziging))));
+  return eenDocument(await json<unknown>(await bff(`/api/admin/kennisbank/${pathSegment(id)}`, jsonInit("PATCH", wijziging))));
 }
 
 /** Opnieuw bekeken (P7): het stuk blijft, de volgende herbeoordeling is over een jaar. */
 export async function herbeoordeelKennisstuk(id: string): Promise<EigenDocument> {
-  return eenDocument(await json<unknown>(await fetch(`/api/admin/kennisbank/${pathSegment(id)}/herbeoordeeld`, { method: "POST" })));
+  return eenDocument(await json<unknown>(await bff(`/api/admin/kennisbank/${pathSegment(id)}/herbeoordeeld`, { method: "POST" })));
 }
 
 /** Een geldend stuk intrekken (E-D8): de inhoud blijft, Lex zoekt er niet meer in. */
 export async function trekKennisstukIn(id: string, reden: string): Promise<EigenDocument> {
-  return eenDocument(await json<unknown>(await fetch(`/api/admin/kennisbank/${pathSegment(id)}/intrekken`,
+  return eenDocument(await json<unknown>(await bff(`/api/admin/kennisbank/${pathSegment(id)}/intrekken`,
     jsonInit("POST", { reden }))));
 }
 
@@ -2577,38 +2591,38 @@ export async function trekKennisstukIn(id: string, reden: string): Promise<Eigen
 /** Mijn voorstellen; met een gesprek en run die van één toets (het paneel van de contenttoets). */
 export async function lijstMijnKennisvoorstellen(toets?: { gesprekId: string; runId: string }): Promise<Kennisvoorstel[]> {
   const qs = toets ? `?${new URLSearchParams({ gesprek_id: toets.gesprekId, run_id: toets.runId })}` : "";
-  return parseKennisvoorstellen(await json<unknown>(await fetch(`/api/kennisvoorstellen${qs}`, { cache: "no-store" })));
+  return parseKennisvoorstellen(await json<unknown>(await bff(`/api/kennisvoorstellen${qs}`, { cache: "no-store" })));
 }
 
 /** Behouden op beleid: het voorstel van de bron en het toetsbesluit in één keer (de api zet beide). */
 export async function dienKennisvoorstelIn(invoer: KennisIndienen): Promise<Kennisvoorstel> {
-  const [v] = parseKennisvoorstellen([await json<unknown>(await fetch("/api/kennisvoorstellen", jsonInit("POST", invoer)))]);
+  const [v] = parseKennisvoorstellen([await json<unknown>(await bff("/api/kennisvoorstellen", jsonInit("POST", invoer)))]);
   return v;
 }
 
 /** Aanvullen waar de beheerder om vroeg; daarna is het voorstel weer ingediend. */
 export async function vulKennisvoorstelAan(id: string, aanvulling: KennisAanvulling): Promise<Kennisvoorstel> {
-  const [v] = parseKennisvoorstellen([await json<unknown>(await fetch(`/api/kennisvoorstellen/${pathSegment(id)}`,
+  const [v] = parseKennisvoorstellen([await json<unknown>(await bff(`/api/kennisvoorstellen/${pathSegment(id)}`,
     jsonInit("PATCH", aanvulling)))]);
   return v;
 }
 
 /** Een eigen voorstel terugtrekken; het toetsbesluit "behouden" wordt gewist. */
 export async function trekKennisvoorstelTerug(id: string): Promise<Kennisvoorstel> {
-  const [v] = parseKennisvoorstellen([await json<unknown>(await fetch(`/api/kennisvoorstellen/${pathSegment(id)}/terugtrekken`,
+  const [v] = parseKennisvoorstellen([await json<unknown>(await bff(`/api/kennisvoorstellen/${pathSegment(id)}/terugtrekken`,
     { method: "POST" }))]);
   return v;
 }
 
 /** Alle voorstellen voor de beheerder, de open eerst. */
 export async function lijstBeheerKennisvoorstellen(): Promise<Kennisvoorstel[]> {
-  return parseKennisvoorstellen(await json<unknown>(await fetch("/api/admin/kennisvoorstellen", { cache: "no-store" })));
+  return parseKennisvoorstellen(await json<unknown>(await bff("/api/admin/kennisvoorstellen", { cache: "no-store" })));
 }
 
 /** Na de vrijgave: de tekst van het document van een voorstel, per pagina (beheer, met 2FA en in de audit). */
 export async function haalVoorstelPaginas(id: string, van: number, tot = van): Promise<DocumentPagina[]> {
   const qs = new URLSearchParams({ van: String(van), tot: String(tot) });
-  const uit = await json<{ paginas?: unknown }>(await fetch(`/api/admin/kennisvoorstellen/${pathSegment(id)}/paginas?${qs}`,
+  const uit = await json<{ paginas?: unknown }>(await bff(`/api/admin/kennisvoorstellen/${pathSegment(id)}/paginas?${qs}`,
     { cache: "no-store" }));
   if (!Array.isArray(uit.paginas)) throw new Error("Onverwacht antwoord over de pagina's.");
   return uit.paginas.flatMap((p) => (p && typeof p.nummer === "number" && typeof p.tekst === "string"
@@ -2617,7 +2631,7 @@ export async function haalVoorstelPaginas(id: string, van: number, tot = van): P
 
 /** Het besluit van de beheerder (vier ogen: de api weigert wie het indiende). */
 export async function beslisKennisvoorstel(id: string, besluit: BeheerBesluit): Promise<Kennisvoorstel> {
-  const [v] = parseKennisvoorstellen([await json<unknown>(await fetch(`/api/admin/kennisvoorstellen/${pathSegment(id)}/besluit`,
+  const [v] = parseKennisvoorstellen([await json<unknown>(await bff(`/api/admin/kennisvoorstellen/${pathSegment(id)}/besluit`,
     jsonInit("POST", besluit)))]);
   return v;
 }

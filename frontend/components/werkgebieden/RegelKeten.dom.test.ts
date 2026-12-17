@@ -50,7 +50,8 @@ describe("op de pagina: kaartjes", () => {
     expect(within(document.querySelector('[data-regel-kaart="r4"]') as HTMLElement).getByText(/vervangen door rx/)).toBeTruthy();
     expect(document.querySelector('[data-keten-signaal="zelfde_uitvoer"]')).toBeTruthy();
     expect(within(document.querySelector("[data-basisgegevens]") as HTMLElement).getByText("b9")).toBeTruthy();
-    expect(screen.getByText("Afgewezen en vervangen")).toBeTruthy();
+    expect(screen.getByText(/^Afgewezen en vervangen \(\d+\)$/)).toBeTruthy();
+    expect(screen.queryByText("Regels in de volgorde van de keten")).toBeNull();
   });
 
   it("verwijdert een regel en laadt opnieuw; een fout staat erboven", async () => {

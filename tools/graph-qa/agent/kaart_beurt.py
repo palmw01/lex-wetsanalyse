@@ -235,10 +235,32 @@ class Oplossing:
     zin: str = ""
 
 
+def _als_woorden(tekst: str) -> str:
+    return " ".join(re.findall(r"\w+", _normaal(tekst)))
+
+
+def in_de_vraag(rijen: list[dict[str, Any]], vraag: str) -> dict[str, Any] | None:
+    """Het ene begrip waarvan de volle naam of een alternatieve term letterlijk (op woordgrenzen) in de getypte vraag
+    staat; bij meer de langste naam, en alleen als die ene winnaar is. Zo wint "aantal termijnen" uit "werk het
+    begrip aantal termijnen uit", ook als de term die het model doorgaf alleen "aantal" was (acceptatie 17 dec 2026).
+    Anders None: dan kiest de analist."""
+    q = f" {_als_woorden(vraag)} "
+    treffers: list[tuple[int, dict[str, Any]]] = []
+    for r in rijen:
+        namen = [_als_woorden(n) for n in [r.get("naam", ""), *(r.get("alternatieve_termen") or [])]]
+        lengtes = [len(n) for n in namen if n and f" {n} " in q]
+        if lengtes:
+            treffers.append((max(lengtes), r))
+    beste = max((n for n, _ in treffers), default=0)
+    winnaars = [r for n, r in treffers if n == beste]
+    return winnaars[0] if len(winnaars) == 1 else None
+
+
 async def los_op(ctx: Context, term: str, eerst: str, zonder: frozenset[str] = frozenset()) -> Oplossing:
     """Het begrip bij deze term, het werkgebied `eerst` voorop. `zonder`: begrippen die het niet kunnen zijn (het
     begrip waarmee vergeleken wordt). De zoekvraag van de api eist alle woorden; een term met woorden eromheen
-    ("… uit de regeling") vindt dan niets, en dan zoekt het langste woord."""
+    ("… uit de regeling") vindt dan niets, en dan zoekt het langste woord. Meer kandidaten en de getypte vraag
+    (`ctx.extra["vraag"]`) noemt er precies één bij naam: dat begrip (`in_de_vraag`), geen keuzekaart."""
     rijen = (await ctx.api.zoek_begrippen(term, eerst)).get("resultaten") or []
     if not rijen and len(_woorden(term)) > 1:
         rijen = (await ctx.api.zoek_begrippen(max(_woorden(term), key=len), eerst)).get("resultaten") or []
@@ -250,6 +272,8 @@ async def los_op(ctx: Context, term: str, eerst: str, zonder: frozenset[str] = f
     if len(gevonden) == 1:
         return Oplossing(begrip=gevonden[0])
     if gevonden:
+        if (genoemd := in_de_vraag(gevonden, str(ctx.extra.get("vraag") or ""))) is not None:
+            return Oplossing(begrip=genoemd)
         return Oplossing(opties=gevonden[:MAX_OPTIES])
     return Oplossing(zin=f"Ik vond geen vastgelegd begrip “{term}”. Begrippen staan per werkgebied op de tab "
                          "Begrippen; open het gesprek vanuit het begrip of noem het precies.")

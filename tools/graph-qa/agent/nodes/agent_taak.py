@@ -39,7 +39,8 @@ async def _voer_uit(b: Bouw, state: State, agent: str, invoer: Any, stuur) -> Ui
         ctx = Context(api=api, settings=b.settings, user_id=state.get("user_id", ""), run_id=state.get("run_id", ""),
                       gesprek_id=state.get("gesprek_id", ""), graph=b.graph, llm=b.llm,
                       melding=lambda bericht: _stap(stuur, "Lex", bericht),
-                      gestopt=lambda: bool(b.stop_check and b.stop_check()))
+                      gestopt=lambda: bool(b.stop_check and b.stop_check()),
+                      extra={"vraag": state.get("question", "")})
         try:
             return await register.voer_uit(agent, invoer, ctx)
         except Exception:  # noqa: BLE001 – een storing is een zin in het gesprek, de oorzaak staat in het log

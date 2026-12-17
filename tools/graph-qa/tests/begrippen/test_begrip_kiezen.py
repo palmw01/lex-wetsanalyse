@@ -108,3 +108,35 @@ def test_het_antwoord_noemt_altijd_beide_begrippen():
 def test_de_termen_komen_uit_de_woorden_van_de_analist(vraag, herschreven, verwacht):
     p = register.parameters("begrippen", "betekenisverschil", vraag=vraag, herschreven=herschreven)
     assert p["termen"] == verwacht
+
+
+AANTAL = rij("t", "aantal termijnen")
+BEPALEN = rij("b2", "bepalen aantal termijnen")
+RESTEREND = rij("r", "aantal resterende maanden van het jaar")
+
+
+def keuze_met_vraag(api, vraag, **kw):
+    invoer = Invoer(taak=kw.pop("taak", Taak.UITWERKEN), werkgebied_id=WG, **kw)
+    return asyncio.run(_begrippen(agent_ctx(api, extra={"vraag": vraag}), invoer))
+
+
+def test_de_naam_in_de_vraag_wint_van_een_te_korte_term():
+    """Acceptatie 17 dec 2026: het model gaf alleen "aantal" door; de vraag noemt het begrip letterlijk."""
+    k = keuze_met_vraag(Api(AANTAL, BEPALEN, RESTEREND), "Werk het begrip aantal termijnen volledig uit",
+                        termen=["aantal"])
+    assert k.kaart is None and k.begrip["id"] == "t"
+
+
+def test_de_langste_naam_in_de_vraag_wint():
+    k = keuze_met_vraag(Api(AANTAL, BEPALEN, RESTEREND), "werk bepalen aantal termijnen uit", termen=["aantal"])
+    assert k.begrip["id"] == "b2"
+
+
+def test_noemt_de_vraag_geen_naam_dan_blijft_het_een_keuzekaart():
+    k = keuze_met_vraag(Api(AANTAL, BEPALEN, RESTEREND), "werk het begrip aantal uit", termen=["aantal"])
+    assert k.begrip is None and k.kaart["stap"] == "begrip_kiezen"
+
+
+def test_een_deel_van_een_woord_telt_niet():
+    k = keuze_met_vraag(Api(AANTAL, BEPALEN), "werk het aantal termijnenbedrag uit", termen=["aantal"])
+    assert k.begrip is None and k.kaart is not None

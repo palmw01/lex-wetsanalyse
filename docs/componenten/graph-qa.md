@@ -1038,7 +1038,8 @@ bruikbaar is.
   ook een denkproces (`werkgebied_annotatie`). De regel "zoekt in …" van een specialist noemt alleen de connectors van zijn
   profiel die aanstaan, en zonder zo'n connector staat hij er niet (`bronstand.eigen`). Een leestool waarvan "gelezen"
   niet zegt wat hij opleverde, krijgt zijn uitkomst uit zijn resultaat (`spoorbronnen.EIGEN_UITKOMST`: de dekking, de
-  weergave en de bronnode van de annotatieroute), en een review-telling sluit op het aantal markeringen
+  weergave en de bronnode van de annotatieroute, de tellingen van de omgevingstool; een soort die uit stond of mislukte,
+  staat daar apart als "niet doorzocht" of "mislukt", nooit als "niets dat eraan hangt", review dec 2026, GT12), en een review-telling sluit op het aantal markeringen
   (`bron_annotatie.telling_tekst`, met afgewezen); acceptatie 24 nov 2026, `tests/denkproces/test_denkproces_annotatie_hergebruik.py`.
   **Geen lege plekken**: `narratie._stap` toetst elke regel
   (`lege_plekken`: "(art. )", "None", "{veld}", een dubbele spatie, een regel die op een scheiding eindigt). In de

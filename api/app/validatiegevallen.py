@@ -1,11 +1,15 @@
-"""Validatiegevallen (G16, stap 1): de beoordeelde voorbeelden van de afleidingsregels en de begrippen van een werkgebied,
-als lijst om een uitvoeringssysteem of een eigen toets mee te voeden.
+"""Validatiegevallen (G16, stap 1): de beoordeelde voorbeeldreeksen van de afleidingsregels van een werkgebied, als lijst
+om een uitvoeringssysteem of een eigen toets mee te voeden.
 
 `GET /v1/werkgebieden/{id}/validatiegevallen?formaat=json|csv`. Alleen lezen, uit Postgres, zonder graaf. Een geval is
 een voorbeeld waarover de jurist oordeelde: bij een regel `juist`, `onjuist` of `kan_niet` (een invoer die zich niet
-voordoet), bij een begrip `wel` of `niet` (een twijfelgeval, `onzeker`, is geen geval). Elk geval draagt de status van
-zijn regel of begrip; `goedgekeurd` betekent dat die geaccordeerd is. Een voorbeeld op `open` staat er niet in: daar is
-nog geen oordeel over. Bij een regel staat erbij wat Lex uitrekent (`berekend`, G16 stap 2): een voorspelling naast het
+voordoet). Elk geval draagt de status van zijn regel; `goedgekeurd` betekent dat die geaccordeerd is.
+
+Alleen regels (besluit gebruiker 17 dec 2026, na de Handleiding §3.6.2 en §3.9c en de Leidraad): validatiegevallen zijn de
+voorbeeldreeksen van activiteit 4. De concrete voorbeelden bij een begrip toetsen de definitie (activiteit 3) en horen bij
+het begrip, in de begrippenlijst; ze zijn hier geen geval.
+
+Een voorbeeld op `open` staat er niet in: daar is nog geen oordeel over. Bij een regel staat erbij wat Lex uitrekent (`berekend`, G16 stap 2): een voorspelling naast het
 oordeel, niet bewaard. Lex leest dit niet (geen regel in `agent_toegang.TOEGESTAAN`).
 """
 from __future__ import annotations
@@ -17,7 +21,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends
 
-from . import begrip_store, bestandsnaam, db, regel_store, werkgebied_store
+from . import bestandsnaam, db, regel_store, werkgebied_store
 from .annotatie_export import cel
 from .auth import require_client
 from .routers.auth import actieve_userid
@@ -25,9 +29,8 @@ from .routers.auth import actieve_userid
 router = APIRouter(prefix="/werkgebieden/{werkgebied_id}", tags=["validatiegevallen"],
                    dependencies=[Depends(require_client)])
 
-SCHEMA = "validatiegevallen-v1"
+SCHEMA = "validatiegevallen-v2"
 REGEL_OORDELEN = ("juist", "onjuist", "kan_niet")
-BEGRIP_OORDELEN = ("wel", "niet")
 KOLOMMEN = ("soort", "id", "naam", "status", "goedgekeurd", "nr", "geval", "invoer", "waarden", "uitkomst", "oordeel",
             "beoordeeld_door", "reden", "berekend")
 
@@ -57,27 +60,9 @@ def regelgevallen(regels: list[dict]) -> list[dict]:
     return uit
 
 
-def begripgevallen(begrippen: list[dict]) -> list[dict]:
-    uit = []
-    for b in begrippen:
-        if b["status"] == "vervangen":
-            continue
-        i = b["inhoud"]
-        for nr, v in enumerate(i.get("voorbeelden") or [], start=1):
-            if v.get("oordeel") not in BEGRIP_OORDELEN:
-                continue
-            uit.append({"soort": "begrip", "id": b["id"], "naam": i.get("naam", ""), "status": b["status"],
-                        "goedgekeurd": _goedgekeurd(b["status"]), "nr": nr, "geval": "", "invoer": v.get("tekst", ""),
-                        "waarden": [], "uitkomst": "valt eronder" if v["oordeel"] == "wel" else "valt er niet onder",
-                        "oordeel": v["oordeel"], "beoordeeld_door": "", "reden": v.get("toelichting", ""),
-                        "berekend": None, "berekend_wijkt_af": None})
-    return uit
-
-
 async def verzamel(werkgebied_id: str) -> dict:
     wg = await werkgebied_store.haal(werkgebied_id)
-    gevallen = [*regelgevallen(await regel_store.lijst(werkgebied_id)),
-                *begripgevallen(await begrip_store.lijst(werkgebied_id))]
+    gevallen = regelgevallen(await regel_store.lijst(werkgebied_id))
     return {"schema": SCHEMA, "werkgebied_id": werkgebied_id, "werkgebied": wg["naam"], "op": db.utcnow().isoformat(),
             "telling": {"totaal": len(gevallen), "goedgekeurd": sum(g["goedgekeurd"] for g in gevallen)},
             "gevallen": gevallen}
@@ -110,7 +95,7 @@ def csv_export(data: dict) -> bytes:
 @router.get("/validatiegevallen")
 async def get_validatiegevallen(werkgebied_id: str, formaat: Literal["json", "csv"] = "json",
                                 download: bool = False, actor: str = Depends(actieve_userid)):
-    """De beoordeelde voorbeelden van regels en begrippen. Met `download=true` (of `formaat=csv`) als bestand."""
+    """De beoordeelde voorbeeldreeksen van de afleidingsregels. Met `download=true` (of `formaat=csv`) als bestand."""
     data = await verzamel(werkgebied_id)
     if formaat == "json" and not download:
         return data

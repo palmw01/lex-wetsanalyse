@@ -138,7 +138,9 @@ Tot 12 dec 2026 stonden deze secties in `tools/graph-qa/CLAUDE.md`; ze zijn lett
   `omgeving` zet de soort `beleidsregels` bovenaan, elke rij met `lezen`. Schrijft het antwoord dat een bron apart, later
   of zelf op te zoeken is terwijl de beurt haar leesaanroep al had en haar niet las, dan is dat een bewering `uitgesteld:`
   voor de correctieronde (`agent/uitstel.py`, in `verify_node`; niet na een rapport of bij een overzicht); één regel, geen
-  promptregel. `tests/centrale_agent/test_ankerstap.py`, `tests/grounding/test_uitstel.py`.
+  promptregel. De zin moet de bron noemen (regeling of nummer); een zin over "beleid" in het algemeen raakt alleen een
+  bron uit het beleid (`Klaar.beleid`: het anker-beleid en de rijen beleidsregels van `omgeving`), en een bron zonder
+  regeling of nummer telt alleen als gelezen op haar id (review dec 2026, GK5/GK6). `tests/centrale_agent/test_ankerstap.py`, `tests/grounding/test_uitstel.py`.
 - **Eén subagent (ADR-016 §A3, `agent/subagent.py`).** De overdracht `subagent` (een profiel uit `profielen.KIESBAAR` en
   de opdracht in vaste velden, `SubagentOpdracht`, strict) start een kindgesprek en wacht erop, in dezelfde beurt:
   - een delegatie van soort `subagent` bij de api (`/v1/delegaties`, ook in een los gesprek; 409 = er loopt al werk van

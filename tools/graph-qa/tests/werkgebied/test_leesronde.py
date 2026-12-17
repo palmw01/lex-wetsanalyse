@@ -571,3 +571,38 @@ def test_nee_rond_af_bij_een_leesronde_hervat_niets_en_zegt_dat_de_ronde_af_is(m
     uit = asyncio.run(vervolg._verwerk(b, state, lambda _e: None))
     assert uit == {"tekst": lr.AFGEROND}
     assert "aanbod" not in api.gewijzigd[0]["uitkomst"]["kinderen"][0]
+
+
+# -- review dec 2026 ----------------------------------------------------------------------------------------------------
+
+def test_in_vorm_leest_een_heel_id():
+    """GT9: `kst-35496-3` is niet het begin van `kst-35496-30`, zoals in `toewijzing`."""
+    assert lr.in_vorm(f"{KST}0 lezing A: een ander stuk.", KST, ["A", "B"]) is False
+    assert lr.in_vorm(f"{KST}0 lezing A: een ander stuk.\n{KST} lezing B: dit stuk.", KST, ["A", "B"]) is True
+
+
+def test_een_lange_passage_blijft_letterlijk_en_kapt_op_een_hele_alinea():
+    """GT10: `_kort` voegde witruimte samen en kapte midden in een zin; nu hele alinea's en een zichtbare afkapping."""
+    alinea = "Een zin  met dubbele spatie.\nEn een tweede regel. " * 20
+    passages = [{"nr": n, "tekst": alinea} for n in range(1, 10)]
+    passage = lr.passage_met_sprongen(passages, lr.MAX_PASSAGE)
+    assert len(passage) <= lr.MAX_PASSAGE and passage.endswith(lr.AFGEKAPT)
+    assert passage.removesuffix(lr.AFGEKAPT).startswith(alinea.strip() + " " + alinea.strip())
+    assert "  met dubbele spatie.\n" in passage
+    # Past alles, dan geen afkapping.
+    assert not lr.passage_met_sprongen(passages[:2], lr.MAX_PASSAGE).endswith(lr.AFGEKAPT)
+
+
+def test_een_eerste_alinea_die_alleen_al_te_lang_is_kapt_op_een_zinsgrens():
+    alinea = "Dit is een zin over uitstel. " * 200
+    passage = lr.passage_met_sprongen([{"nr": 1, "tekst": alinea}], 1000)
+    assert len(passage) <= 1000 and passage.endswith("uitstel." + lr.AFGEKAPT)
+    assert alinea.startswith(passage.removesuffix(lr.AFGEKAPT))
+
+
+def test_de_onderbouwing_draagt_een_lange_passage_letterlijk():
+    lang = "De memorie zegt  hierover veel.\n" * 100
+    blok = {"soort": "extern", "id": KST, "label": KST, "passages": [{"nr": n, "tekst": lang} for n in (1, 2)]}
+    bronnen, _ = lr.vondsten(_kind([blok], f"{KST} geen lezing: het punt.", [_leestool(KST)]), ["A"])
+    passage = bronnen[0]["bron"]["passage"]
+    assert len(passage) <= lr.MAX_PASSAGE and passage == lang.strip() + lr.AFGEKAPT

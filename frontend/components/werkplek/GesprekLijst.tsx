@@ -254,7 +254,7 @@ function Rij({ gesprek, actief, acties, toonPlek = false, status, delegatie }: {
   const [menu, setMenu] = useState(false);
   const label = gesprek.titel || "Nieuw gesprek";
   // Eén manier van bewerken (4 nov 2026): ter plekke, met Annuleren · Opslaan; Enter slaat op, Escape annuleert.
-  const bw = useBewerken({ begin: gesprek.titel, opslaan: (t: string) => { if (t.trim()) acties.onHernoem(gesprek.id, t.trim()); } });
+  const bw = useBewerken({ begin: gesprek.titel, opslaan: (t: string) => { acties.onHernoem(gesprek.id, t.trim()); }, kan: (t) => !!t.trim() });
 
   if (bw.open) {
     return (
@@ -268,7 +268,7 @@ function Rij({ gesprek, actief, acties, toonPlek = false, status, delegatie }: {
           className="w-full rounded-field border border-lint bg-paper px-2 py-1.5 text-sm text-ink focus:outline-none"
         />
         <BewerkVoet onAnnuleer={bw.annuleer} onOpslaan={() => void bw.slaOp()} bezig={bw.bezig}
-          gewijzigd={bw.gewijzigd && !!bw.concept.trim()} />      </li>
+          gewijzigd={bw.magOpslaan} />      </li>
     );
   }
 

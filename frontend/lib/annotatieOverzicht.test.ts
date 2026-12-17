@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   werkgebiedTelling,
   groepeerPerRegeling, inWeergave, isTeBeoordelen, kleurstrip, legeWeergave, sorteerTeBeoordelen,
-  sorteerTeDoen, uitlegWeergave, weergaveUitParam, WEERGAVEN, zoek,
+  sorteerTeDoen, uitlegWeergave, weergaveUitParam, werkgebiedUitParam, WEERGAVEN, zoek,
 } from "./annotatieOverzicht";
 import { JAS_KLASSEN } from "./jas";
 import type { DocumentSamenvatting } from "./types";
@@ -221,5 +221,15 @@ describe("werkgebiedTelling", () => {
   });
   it("zonder context geen uitsplitsing", () => {
     expect(werkgebiedTelling({ eenheden: [e("analyseren")], totaal: 1 })).toBe("1 bepaling · 1 annotatie");
+  });
+});
+
+describe("werkgebiedUitParam (FL4)", () => {
+  it("alleen een geldig id, anders undefined", () => {
+    expect(werkgebiedUitParam("wg-1")).toBe("wg-1");
+    expect(werkgebiedUitParam("../x")).toBeUndefined();
+    expect(werkgebiedUitParam("a".repeat(65))).toBeUndefined();
+    expect(werkgebiedUitParam(["a"])).toBeUndefined();
+    expect(werkgebiedUitParam(undefined)).toBeUndefined();
   });
 });

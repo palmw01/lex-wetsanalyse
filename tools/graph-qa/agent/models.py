@@ -607,6 +607,9 @@ class AnnotatieVoorstel(BaseModel):
     # delegatiebevoegdheid/delegatie-invulling). Alleen gezet waar het deterministisch vaststaat
     # (`jas_pipeline/subtype.py`); leeg = onbepaald, nooit geraden.
     jas_subtype: str = ""
+    # Wat een Afleidingsregel afleidt (de uitvoer, "aantal gelijke termijnen"); alleen uit het bewijs van de
+    # functiedetector (`jas_pipeline/afleiding.py`), leeg = nog niet benoemd.
+    afleidt: str = ""
     # Herkomstspoor uit de hybride keten (ADR-001); kan leeg zijn. Zie
     # `jas_pipeline/keten.py` voor de inhoud en `tests/test_provenance_element.py` voor de vragen
     # (opdracht §40) die het moet kunnen beantwoorden.

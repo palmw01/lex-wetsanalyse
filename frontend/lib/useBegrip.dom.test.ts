@@ -59,6 +59,20 @@ describe("useBegrip", () => {
     expect(gewijzigd).toHaveBeenCalledTimes(1);
   });
 
+  it("is bezig zolang een mutatie loopt, ook na een fout (FC6)", async () => {
+    const { result } = renderHook(() => useBegrip({ context: inWerkgebied, begripId: "b1" }));
+    await waitFor(() => expect(result.current.begrip).not.toBeNull());
+    expect(result.current.bezig).toBe(false);
+    let klaar!: () => void;
+    let loopt!: Promise<boolean>;
+    act(() => { loopt = result.current.muteer(() => new Promise((r) => { klaar = () => r(begrip(4)); })); });
+    expect(result.current.bezig).toBe(true);
+    await act(async () => { klaar(); await loopt; });
+    expect(result.current.bezig).toBe(false);
+    await act(async () => { await result.current.muteer(async () => { throw { status: 500, detail: "kapot" }; }); });
+    expect(result.current.bezig).toBe(false);
+  });
+
   it("412: de nieuwste stand komt in beeld met een waarschuwing, en de handeling wordt niet herhaald", async () => {
     const { result } = renderHook(() => useBegrip({ context: inWerkgebied, begripId: "b1" }));
     await waitFor(() => expect(result.current.begrip).not.toBeNull());

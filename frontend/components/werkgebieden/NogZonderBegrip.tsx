@@ -107,7 +107,7 @@ export function NogZonderBegrip({ id, begrippen, onGewijzigd }: {
           onder <i>Geen begrip</i>.</Leeg>
       )}
       {/* De sleutel volgt de keuze: kies je andere termen, dan begint de voorgestelde naam opnieuw. */}
-      {gekozen.size > 1 && <SamenEenBegrip key={[...gekozen].sort().join("\u0000")} id={id} {...samenGekozen(termen, gekozen)}
+      {gekozen.size > 1 && <SamenEenBegrip key={[...gekozen].sort((a, b) => a.localeCompare(b)).join("\u0000")} id={id} {...samenGekozen(termen, gekozen)}
         aantalTermen={gekozen.size} onWis={() => setGekozen(new Set())} />}
       {blokken.map(({ blok, rijen }) => {
         return (

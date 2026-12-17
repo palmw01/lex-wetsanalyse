@@ -306,6 +306,66 @@ def test_een_revisie_stuurt_de_stappen_in_de_vorm_van_het_contract_terug():
     assert "id" not in nieuw
 
 
+
+# --- Een revisie behoudt het werk van de jurist (review dec 2026, GK3) --------------------------------------------------
+
+def _revisie(stappen, happy=HAPPY_GELEZEN, rechtssubject=None):
+    s2 = {"id": "sc2", "sid": "S02", "happy": False, "inhoud": {"praktijkvoorbeeld_id": "pv2"}}
+    i = wi.aanvul_intake(WG, ["scenario"], "Stel het juridisch scenario opnieuw op", [happy, s2])
+    i, _ = wi.verwerk(i, {"intake_id": i["id"], "stap": "scenario",
+                          "scenario": {"stappen": stappen, "rechtssubject": rechtssubject or {}}})
+    return wi.wijzigverzoek(i)
+
+
+def test_een_anders_geformuleerde_gebeurtenis_houdt_de_stap_met_alles_erop():
+    verzoek = _revisie([_stap("De aanslag wordt opgelegd"), _stap("Verzoek om uitstel")])
+    oud, nieuw = verzoek["scenario"]["inhoud"]["stappen"]
+    # Het id blijft, en daarmee de koppeling met d1 (die hangt bij de api aan het id van de stap).
+    assert oud["id"] == "st1" and oud["gebeurtenis"] == "De aanslag wordt opgelegd"
+    assert oud["rechtsfeit"]["markering_id"] == "m1" and oud["rechtsgevolgen"] and oud["bronnen"]
+    assert "id" not in nieuw
+    assert "Vervalt" not in verzoek["wijzigingen"][0]["nu"]
+
+
+def test_een_een_op_een_herschreven_stap_volgt_de_positie():
+    verzoek = _revisie([_stap("Opleggen van de belastingschuld")])
+    [st] = verzoek["scenario"]["inhoud"]["stappen"]
+    assert st["id"] == "st1" and st["rechtsfeit"]["markering_id"] == "m1"
+
+
+def test_wat_verloren_gaat_staat_per_stap_in_de_samenvatting():
+    tweede = {**STAP_GELEZEN, "id": "st2", "gebeurtenis": "Verzoek om uitstel", "deelvragen": [], "bronnen": []}
+    happy = {**HAPPY_GELEZEN, "inhoud": {**HAPPY_GELEZEN["inhoud"], "stappen": [STAP_GELEZEN, tweede]}}
+    verzoek = _revisie([_stap("Verzoek om uitstel van betaling")], happy=happy)
+    [st] = verzoek["scenario"]["inhoud"]["stappen"]
+    assert st["id"] == "st2"
+    nu = verzoek["wijzigingen"][0]["nu"]
+    assert ("Vervalt: stap 1 “Aanslag”, met rechtsfeit, 1 toestand, 1 rechtsgevolg, 1 bron en de koppeling met "
+            "1 deelvraag.") in nu
+
+
+def test_het_rechtssubject_en_het_moment_van_de_jurist_blijven_staan():
+    happy = {**HAPPY_GELEZEN, "inhoud": {**HAPPY_GELEZEN["inhoud"], "rechtssubject": {"rol": "de belastingschuldige",
+                                                                                     "naam": "Jansen"},
+                                         "stappen": [{**STAP_GELEZEN, "moment": "15 maart"}]}}
+    inhoud = _revisie([_stap("Aanslag")], happy=happy,
+                      rechtssubject={"rol": "De belastingschuldige", "naam": "Piet (voorbeeld)"})["scenario"]["inhoud"]
+    assert inhoud["rechtssubject"] == {"rol": "de belastingschuldige", "naam": "Jansen"}
+    assert inhoud["stappen"][0]["moment"] == "15 maart"
+    # Een andere rol is iets nieuws: die neemt Lex over.
+    inhoud = _revisie([_stap("Aanslag")], happy=happy,
+                      rechtssubject={"rol": "de inspecteur", "naam": "Piet (voorbeeld)"})["scenario"]["inhoud"]
+    assert inhoud["rechtssubject"] == {"rol": "de inspecteur", "naam": "Piet (voorbeeld)"}
+
+
+def test_koppel_stappen_gaat_eerst_op_gelijkenis_dan_op_positie():
+    oud = [{"gebeurtenis": "Aanslag"}, {"gebeurtenis": "Verzoek om uitstel"}, {"gebeurtenis": "Beschikking"}]
+    nieuw = [{"gebeurtenis": "verzoek om uitstel van betaling"}, {"gebeurtenis": "aanslag."}]
+    assert so.koppel_stappen(nieuw, oud) == {1: (0, "gelijk"), 0: (1, "lijkt")}
+    # Ongelijk aantal over: geen gok op positie.
+    assert so.koppel_stappen([{"gebeurtenis": "Iets heel anders"}, {"gebeurtenis": "En nog iets"}], oud) == {}
+
+
 # --- De driver -------------------------------------------------------------------------------------------------------
 
 class ScenarioApi:

@@ -679,7 +679,12 @@ bruikbaar is.
   koppelingen; idempotent op het intake-id, en mislukt het scenario dan zegt de samenvatting dat (`SCENARIO_MISLUKT`), het
   werkgebied staat er. **Aanvullen** (`aanvul_intake`, `scenario_doel`): zonder happy scenario stelt Lex het op; een tweede
   praktijkvoorbeeld wordt een variant (de jurist zegt wat er anders is); een bestaand scenario krijgt een nieuwe revisie met
-  toen → nu (`inhoud(basis=)` houdt id's, toestanden en gevolgen van een stap met dezelfde gebeurtenis). In een werkgebied
+  toen → nu. `inhoud(basis=)` houdt id, rechtsfeit, toestanden, gevolgen en bronnen van een stap die de code als dezelfde
+  herkent (`koppel_stappen`: gelijk na normaliseren, dan de sterkste gelijkenis boven `GELIJKENIS`, dan bij evenveel
+  overgebleven stappen op volgorde), en daarmee de koppeling met deelvragen, die bij de api aan het id van de stap hangt.
+  Een leeg moment en het rechtssubject (zolang de opzet geen andere rol noemt) blijven die van de jurist; wat op een
+  stap zonder plek in de nieuwe opzet stond, staat per stap als *Vervalt: …* in de samenvatting (`vervallen`; review
+  dec 2026, GK3; eerder telde alleen exact dezelfde gebeurtenis en ging de rest stil verloren). In een werkgebied
   gaat "stel het juridisch scenario op" in code naar die stap (`is_scenariovraag`, route `juridisch_scenario`); daarbuiten
   blijft de vraag bij de centrale agent. Meetset `eval/scenario_opzet.jsonl` met `eval/scenario_opzet_eval.py`;
   `tests/werkgebied/test_scenario_opzet.py`.

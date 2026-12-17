@@ -46,7 +46,7 @@ from bronmodel.extern import doc_delen, eenheid_label, externe_verwijzingen
 from bronmodel.extern import doc_id as doc_vindplaats
 from bronmodel.rang import geldigheid
 from fastapi import HTTPException
-from sqlalchemy import Text, bindparam, cast, delete, func, insert, select, text, update
+from sqlalchemy import Text, bindparam, cast, delete, func, insert, null, select, text, update
 from sqlalchemy.exc import IntegrityError
 
 from . import db
@@ -148,6 +148,8 @@ WEIGERREDENEN = {
     "scan_te_groot": "Dit bestand is te groot voor de virusscan. Upload een kleiner bestand.",
     "scan_onbereikbaar": "De virusscan was niet bereikbaar, dus het document is niet verwerkt. Probeer het later opnieuw.",
     "scan_mislukt": "De virusscan gaf geen uitslag, dus het document is niet verwerkt. Probeer het later opnieuw.",
+    "vervangt_niet_geldend": "De versie die dit stuk zou vervangen, geldt intussen niet meer. Upload het opnieuw als "
+                             "nieuwe versie van het stuk dat nu geldt.",
 }
 #: De weigerreden bij elke uitslag van de virusscan behalve `schoon` en `overgeslagen` (fail-closed).
 SCANREDEN = {
@@ -398,67 +400,34 @@ def _limietfout(regels: dict[str, int], aantal: int, bytes_: int, grootte: int,
     return None
 
 
+#: Een weigering vóór er een document is: (HTTP-status, code, melding, details voor de audit).
+Weigering = tuple[int, str, str, dict[str, Any]]
+
+
 async def ontvang(eigenaar: str, bestandsnaam: str, mimetype: str, inhoud: bytes,
-                  titel: str | None = None, *, kennis: Kennisstuk | None = None) -> tuple[dict[str, Any], bool]:
+                  titel: str | None = None, *, kennis: Kennisstuk | None = None,
+                  werkgebied_id: str | None = None) -> tuple[dict[str, Any], bool]:
     """Bewaar een upload met status `ontvangen`. Geeft `(document, nieuw)`: bij een dubbel het bestaande document
     met `nieuw` False, en dan verwerkt niemand het opnieuw.
 
     Met `kennis` is het een stuk voor de kennisbank (5f): eigenaar `KENNISBANK`, scope `platform`, de limiet van de
-    kennisbank (ingetrokken versies tellen mee: hun inhoud blijft), en de beheerder in de audit."""
+    kennisbank (ingetrokken versies tellen mee: hun inhoud blijft), en de beheerder in de audit. Met `werkgebied_id`
+    wordt het in dezelfde transactie gedeeld (5e): lukt delen niet, dan blijft er ook geen document achter (AD6)."""
     actor, rol = (kennis.door, "beheerder") if kennis is not None else (eigenaar, "gebruiker")
     if kennis is not None:
         eigenaar = KENNISBANK
-    reden = soort_fout(bestandsnaam, mimetype, inhoud)
-    if reden:
-        raise await weiger_vooraf(eigenaar, bestandsnaam, 415, "type", reden, actor=actor, rol=rol, mimetype=mimetype,
-                                  grootte=len(inhoud))
-    sha = hashlib.sha256(inhoud).hexdigest()
-    weigering: tuple[int, str, str] | None = None
-    telt = ACTIEF + ((INGETROKKEN,) if kennis is not None else ())
     try:
         async with db.get_engine().begin() as conn:
-            await _slot_eigenaar(conn, eigenaar)
-            regels = await _beleid_in(conn)
-            d = db.documenten.c
-            bestaand = (await conn.execute(select(db.documenten).where(
-                d.eigenaar == eigenaar, d.sha256 == sha, d.status.in_(telt)))).mappings().first()
-            if bestaand and bestaand["status"] == INGETROKKEN:
-                raise _fout(409, "Dit bestand staat al in de kennisbank als ingetrokken versie.", code="ingetrokken",
-                            document_id=bestaand["id"])
-            if bestaand:
-                await _gebruikt(conn, [bestaand["id"]], regels["bewaardagen"])
-                rij = (await conn.execute(select(db.documenten).where(d.id == bestaand["id"]))).mappings().one()
-                return {**_document(rij), "bestond": True}, False
-            aantal, bytes_ = (await conn.execute(select(func.count(), func.coalesce(func.sum(d.grootte), 0)).where(
-                d.eigenaar == eigenaar, d.status.in_(telt)))).one()
-            weigering = _limietfout(regels, aantal, bytes_, len(inhoud), kennis)
+            document, nieuw, weigering = await bewaar(conn, eigenaar, bestandsnaam, mimetype, inhoud, titel, kennis)
             if weigering is None:
-                nu = db.utcnow()
-                doc_id = str(uuid.uuid4())
-                extra = ({"scope": PLATFORM, "versie": kennis.versie, "datum": kennis.datum,
-                          "geldig_tot": kennis.geldig_tot, "geldig_vanaf": kennis.geldig_vanaf, "soort": kennis.soort,
-                          "vervangt": kennis.vervangt,
-                          "geupload_door": kennis.door, "kennisvoorstel_id": kennis.voorstel,
-                          "kennis_eigenaar": kennis.eigenaar, "herbeoordelen_op": herbeoordelen_op(kennis.geldig_tot, nu)}
-                         if kennis is not None else {"scope": PRIVE})
-                await conn.execute(insert(db.documenten).values(
-                    id=doc_id, eigenaar=eigenaar,
-                    titel=_titel(bestandsnaam, titel), bestandsnaam=bestandsnaam[:255],
-                    mimetype=(soort_van(bestandsnaam) or ("", mimetype))[1],
-                    grootte=len(inhoud), sha256=sha, paginas=0, tokens_geschat=0, status="ontvangen",
-                    eenheid=PAGINA if (soort_van(bestandsnaam) or ("pdf",))[0] == "pdf" else BLOK,
-                    weigerreden="", extractor_versie="", virusscan="", geupload_op=nu, bijgewerkt_op=nu,
-                    laatst_gebruikt_op=nu, verloopt_op=nu + timedelta(days=regels["bewaardagen"]), **extra))
-                await conn.execute(insert(db.document_bestanden).values(document_id=doc_id, inhoud=inhoud))
-                await _audit(conn, "geupload", actor, rol, document_id=doc_id, eigenaar=eigenaar,
-                             grootte=len(inhoud), sha256=sha, mimetype=mimetype,
-                             **({"vervangt": kennis.vervangt} if kennis is not None and kennis.vervangt else {}),
-                             **({"voorstel": kennis.voorstel} if kennis is not None and kennis.voorstel else {}))
-                rij = (await conn.execute(select(db.documenten).where(d.id == doc_id))).mappings().one()
-                return _document(rij), True
+                if werkgebied_id is not None:
+                    document = {**await _deel_in(conn, document["id"], eigenaar, werkgebied_id),
+                                **({"bestond": True} if not nieuw else {})}
+                return document, nieuw
     except IntegrityError:
         # Twee gelijke uploads tegelijk: de unieke index liet er één door; geef die. Is die intussen geweigerd of
         # verwijderd (of kwam de fout van iets anders), dan een melding in plaats van een kale 500.
+        sha = hashlib.sha256(inhoud).hexdigest()
         async with db.get_engine().connect() as conn:
             bestaand = (await conn.execute(select(db.documenten).where(
                 db.documenten.c.eigenaar == eigenaar, db.documenten.c.sha256 == sha,
@@ -466,9 +435,84 @@ async def ontvang(eigenaar: str, bestandsnaam: str, mimetype: str, inhoud: bytes
         if bestaand is None:
             raise _fout(409, "Dit document werd tegelijk al geüpload en is intussen niet meer beschikbaar. "
                              "Probeer het opnieuw.", code="gelijktijdig") from None
+        if werkgebied_id is not None:
+            return {**await deel(bestaand["id"], eigenaar, werkgebied_id), "bestond": True}, False
         return {**_document(bestaand), "bestond": True}, False
-    status, code, melding = weigering
-    raise await weiger_vooraf(eigenaar, bestandsnaam, status, code, melding, actor=actor, rol=rol, grootte=len(inhoud))
+    status, code, melding, details = weigering
+    raise await weiger_vooraf(eigenaar, bestandsnaam, status, code, melding, actor=actor, rol=rol, **details)
+
+
+async def bewaar(conn, eigenaar: str, bestandsnaam: str, mimetype: str, inhoud: bytes, titel: str | None,
+                 kennis: Kennisstuk | None) -> tuple[dict[str, Any], bool, Weigering | None]:
+    """Het werk van `ontvang` in een transactie van de aanroeper, zodat die er meer in kan doen (delen, een voorstel
+    afsluiten, AD6) en alles samen terugdraait. Geeft `(document, nieuw, None)`, of `({}, False, weigering)`: de
+    aanroeper schrijft de weigering na het terugdraaien in de audit (`weiger_vooraf`). `eigenaar` is bij `kennis` al
+    `KENNISBANK`."""
+    reden = soort_fout(bestandsnaam, mimetype, inhoud)
+    if reden:
+        return {}, False, (415, "type", reden, {"mimetype": mimetype, "grootte": len(inhoud)})
+    actor, rol = (kennis.door, "beheerder") if kennis is not None else (eigenaar, "gebruiker")
+    sha = hashlib.sha256(inhoud).hexdigest()
+    telt = ACTIEF + ((INGETROKKEN,) if kennis is not None else ())
+    await _slot_eigenaar(conn, eigenaar)
+    regels = await _beleid_in(conn)
+    d = db.documenten.c
+    bestaand = (await conn.execute(select(db.documenten).where(
+        d.eigenaar == eigenaar, d.sha256 == sha, d.status.in_(telt)))).mappings().first()
+    if bestaand and bestaand["status"] == INGETROKKEN:
+        raise _fout(409, "Dit bestand staat al in de kennisbank als ingetrokken versie.", code="ingetrokken",
+                    document_id=bestaand["id"])
+    if bestaand:
+        await _gebruikt(conn, [bestaand["id"]], regels["bewaardagen"])
+        rij = (await conn.execute(select(db.documenten).where(d.id == bestaand["id"]))).mappings().one()
+        return {**_document(rij), "bestond": True}, False, None
+    if kennis is not None and kennis.vervangt:
+        await toets_vervangt(conn, kennis.vervangt, slot=True)
+    aantal, bytes_ = (await conn.execute(select(func.count(), func.coalesce(func.sum(d.grootte), 0)).where(
+        d.eigenaar == eigenaar, d.status.in_(telt)))).one()
+    weigering = _limietfout(regels, aantal, bytes_, len(inhoud), kennis)
+    if weigering is not None:
+        return {}, False, (*weigering, {"grootte": len(inhoud)})
+    nu = db.utcnow()
+    doc_id = str(uuid.uuid4())
+    extra = ({"scope": PLATFORM, "versie": kennis.versie, "datum": kennis.datum,
+              "geldig_tot": kennis.geldig_tot, "geldig_vanaf": kennis.geldig_vanaf, "soort": kennis.soort,
+              "vervangt": kennis.vervangt,
+              "geupload_door": kennis.door, "kennisvoorstel_id": kennis.voorstel,
+              "kennis_eigenaar": kennis.eigenaar, "herbeoordelen_op": herbeoordelen_op(kennis.geldig_tot, nu)}
+             if kennis is not None else {"scope": PRIVE})
+    await conn.execute(insert(db.documenten).values(
+        id=doc_id, eigenaar=eigenaar,
+        titel=_titel(bestandsnaam, titel), bestandsnaam=bestandsnaam[:255],
+        mimetype=(soort_van(bestandsnaam) or ("", mimetype))[1],
+        grootte=len(inhoud), sha256=sha, paginas=0, tokens_geschat=0, status="ontvangen",
+        eenheid=PAGINA if (soort_van(bestandsnaam) or ("pdf",))[0] == "pdf" else BLOK,
+        weigerreden="", extractor_versie="", virusscan="", geupload_op=nu, bijgewerkt_op=nu,
+        laatst_gebruikt_op=nu, verloopt_op=nu + timedelta(days=regels["bewaardagen"]), **extra))
+    await conn.execute(insert(db.document_bestanden).values(document_id=doc_id, inhoud=inhoud))
+    await _audit(conn, "geupload", actor, rol, document_id=doc_id, eigenaar=eigenaar,
+                 grootte=len(inhoud), sha256=sha, mimetype=mimetype,
+                 **({"vervangt": kennis.vervangt} if kennis is not None and kennis.vervangt else {}),
+                 **({"voorstel": kennis.voorstel} if kennis is not None and kennis.voorstel else {}))
+    rij = (await conn.execute(select(db.documenten).where(d.id == doc_id))).mappings().one()
+    return _document(rij), True, None
+
+
+async def toets_vervangt(conn, vervangt: str, *, slot: bool = False) -> None:
+    """De versie die een nieuw stuk vervangt (spoor E D8): een geldend stuk uit de kennisbank (404, 409 `niet_geldend`),
+    waarvan nog geen andere nieuwe versie onderweg of klaar is (409 `al_vervangen`, AD7: anders golden er twee). Met
+    `slot` onder het rij-slot van de vorige; de uploads naar de kennisbank lopen al na elkaar (`_slot_eigenaar`)."""
+    d = db.documenten.c
+    q = select(db.documenten).where(d.id == vervangt, d.scope == PLATFORM)
+    vorige = (await conn.execute(q.with_for_update() if slot else q)).mappings().first()
+    if vorige is None:
+        raise _fout(404, "Onbekend stuk in de kennisbank.")
+    if vorige["status"] != "klaar":
+        raise _fout(409, "Alleen een geldende versie kun je vervangen.", code="niet_geldend", status=vorige["status"])
+    andere = (await conn.execute(select(d.id).where(d.scope == PLATFORM, d.vervangt == vervangt,
+                                                    d.status.in_(ACTIEF)))).scalar()
+    if andere is not None:
+        raise _fout(409, "Van dit stuk is al een nieuwe versie geüpload.", code="al_vervangen", document_id=andere)
 
 
 # --- de verwerking ------------------------------------------------------------------------------------------------
@@ -673,19 +717,29 @@ async def _wis_inhoud(conn, document_id: str) -> None:
         await conn.execute(delete(tabel).where(tabel.c.document_id == document_id))
 
 
+async def _vorige_geldt(conn, vorige_id: str) -> bool:
+    vorige = (await conn.execute(select(db.documenten.c.status).where(
+        db.documenten.c.id == vorige_id, db.documenten.c.scope == PLATFORM).with_for_update())).scalar()
+    return vorige == "klaar"
+
+
 async def weiger(document_id: str, reden: str) -> None:
     """Een document dat de verwerking niet haalt: status `geweigerd` met de reden in woorden, en zonder inhoud."""
-    melding = WEIGERREDENEN.get(reden, reden)
     async with db.get_engine().begin() as conn:
-        rij = (await conn.execute(select(db.documenten.c.eigenaar, db.documenten.c.status).where(
-            db.documenten.c.id == document_id).with_for_update())).first()
-        if rij is None or rij.status not in ACTIEF:
-            return
-        await _wis_inhoud(conn, document_id)
-        await conn.execute(update(db.documenten).where(db.documenten.c.id == document_id).values(
-            status="geweigerd", weigerreden=melding, bijgewerkt_op=db.utcnow()))
-        await _audit(conn, "geweigerd", "systeem", "systeem", document_id=document_id, eigenaar=rij.eigenaar,
-                     reden=reden if reden in WEIGERREDENEN else "inhoud")
+        await _weiger_in(conn, document_id, reden)
+
+
+async def _weiger_in(conn, document_id: str, reden: str) -> None:
+    melding = WEIGERREDENEN.get(reden, reden)
+    rij = (await conn.execute(select(db.documenten.c.eigenaar, db.documenten.c.status).where(
+        db.documenten.c.id == document_id).with_for_update())).first()
+    if rij is None or rij.status not in ACTIEF:
+        return
+    await _wis_inhoud(conn, document_id)
+    await conn.execute(update(db.documenten).where(db.documenten.c.id == document_id).values(
+        status="geweigerd", weigerreden=melding, bijgewerkt_op=db.utcnow()))
+    await _audit(conn, "geweigerd", "systeem", "systeem", document_id=document_id, eigenaar=rij.eigenaar,
+                 reden=reden if reden in WEIGERREDENEN else "inhoud")
     logger.info("document_geweigerd", extra={"categorie": "documenten", "document_id": document_id,
                                              "reden": reden if reden in WEIGERREDENEN else "inhoud"})
 
@@ -835,6 +889,11 @@ async def _leg_vast(document_id: str, paginas: list[str], titel: str | None = No
                                          db.documenten.c.scope, db.documenten.c.vervangt, db.documenten.c.geupload_door)
                                   .where(db.documenten.c.id == document_id).with_for_update())).first()
         if rij is None or rij.status != "verwerken":
+            return False
+        if rij.scope == PLATFORM and rij.vervangt and not await _vorige_geldt(conn, rij.vervangt):
+            # De vorige versie geldt intussen niet meer (ingetrokken, of een andere nieuwe versie was eerder klaar):
+            # dan zou deze ernaast gelden (AD7). Weigeren in dezelfde transactie.
+            await _weiger_in(conn, document_id, "vervangt_niet_geldend")
             return False
         nieuwe_titel = {"titel": titel} if titel and rij.titel == _titel(rij.bestandsnaam, None) else {}
         await conn.execute(insert(db.document_paginas), pagina_rijen)
@@ -1046,11 +1105,16 @@ async def paginas(document_id: str, eigenaar: str, van: int, tot: int | None) ->
 
 async def bestand(document_id: str, eigenaar: str) -> tuple[bytes, str, str]:
     async with db.get_engine().connect() as conn:
-        rij = await _leesbaar(conn, document_id, eigenaar)
-        if rij["status"] in ("geweigerd", "verwijderd"):
-            raise _fout(409, "Van dit document is geen bestand meer.", status=rij["status"])
-        inhoud = (await conn.execute(select(db.document_bestanden.c.inhoud).where(
-            db.document_bestanden.c.document_id == document_id))).scalar()
+        return await bestand_in(conn, document_id, eigenaar)
+
+
+async def bestand_in(conn, document_id: str, eigenaar: str) -> tuple[bytes, str, str]:
+    """Het origineel, met naam en type, in een transactie van de aanroeper."""
+    rij = await _leesbaar(conn, document_id, eigenaar)
+    if rij["status"] in ("geweigerd", "verwijderd"):
+        raise _fout(409, "Van dit document is geen bestand meer.", status=rij["status"])
+    inhoud = (await conn.execute(select(db.document_bestanden.c.inhoud).where(
+        db.document_bestanden.c.document_id == document_id))).scalar()
     if inhoud is None:
         raise _fout(409, "Van dit document is geen bestand meer.", status=rij["status"])
     return bytes(inhoud), rij["bestandsnaam"], rij["mimetype"] if rij["mimetype"] in FORMATEN else MIMETYPE
@@ -1422,23 +1486,27 @@ async def ontkoppel(document_id: str, gesprek_id: str, gebruiker: str) -> dict[s
 async def deel(document_id: str, eigenaar: str, werkgebied_id: str) -> dict[str, Any]:
     """Deel een eigen document in een werkgebied: daarna leest iedere gebruiker het (F5), en Lex leest het in elk gesprek
     in dat werkgebied. Idempotent; gedeeld in een ander werkgebied is 409 (een document hoort bij één werkgebied)."""
+    async with db.get_engine().begin() as conn:
+        return await _deel_in(conn, document_id, eigenaar, werkgebied_id)
+
+
+async def _deel_in(conn, document_id: str, eigenaar: str, werkgebied_id: str) -> dict[str, Any]:
     from . import werkgebied_store
 
-    async with db.get_engine().begin() as conn:
-        rij = await _eigen(conn, document_id, eigenaar, slot=True)
-        if rij["status"] not in ACTIEF:
-            raise _fout(409, "Dit document is niet te delen.", status=rij["status"])
-        await werkgebied_store.werkgebied_rij(conn, werkgebied_id)
-        if rij["scope"] == GEDEELD and rij["werkgebied_id"] != werkgebied_id:
-            raise _fout(409, "Dit document is al in een ander werkgebied gedeeld. Maak het eerst weer privé.",
-                        code="al_gedeeld", werkgebied_id=rij["werkgebied_id"])
-        if rij["scope"] != GEDEELD:
-            await conn.execute(update(db.documenten).where(db.documenten.c.id == document_id).values(
-                scope=GEDEELD, werkgebied_id=werkgebied_id, bijgewerkt_op=db.utcnow()))
-            await _audit(conn, "gedeeld", eigenaar, "gebruiker", document_id=document_id, eigenaar=eigenaar,
-                         werkgebied_id=werkgebied_id)
-        rij = await _leesbaar(conn, document_id, eigenaar)
-        return _document(rij, gesprekken=(await _gesprekken_van(conn, [document_id], eigenaar))[document_id])
+    rij = await _eigen(conn, document_id, eigenaar, slot=True)
+    if rij["status"] not in ACTIEF:
+        raise _fout(409, "Dit document is niet te delen.", status=rij["status"])
+    await werkgebied_store.werkgebied_rij(conn, werkgebied_id)
+    if rij["scope"] == GEDEELD and rij["werkgebied_id"] != werkgebied_id:
+        raise _fout(409, "Dit document is al in een ander werkgebied gedeeld. Maak het eerst weer privé.",
+                    code="al_gedeeld", werkgebied_id=rij["werkgebied_id"])
+    if rij["scope"] != GEDEELD:
+        await conn.execute(update(db.documenten).where(db.documenten.c.id == document_id).values(
+            scope=GEDEELD, werkgebied_id=werkgebied_id, bijgewerkt_op=db.utcnow()))
+        await _audit(conn, "gedeeld", eigenaar, "gebruiker", document_id=document_id, eigenaar=eigenaar,
+                     werkgebied_id=werkgebied_id)
+    rij = await _leesbaar(conn, document_id, eigenaar)
+    return _document(rij, gesprekken=(await _gesprekken_van(conn, [document_id], eigenaar))[document_id])
 
 
 async def _naar_prive(conn, rij, actor: str, rol: str, reden: str = "") -> int:
@@ -1655,11 +1723,23 @@ async def opschoning_klaar(opdracht_id: int, telling: dict[str, int]) -> dict[st
             "klaar_op": _tijd(rij["klaar_op"]), "telling": rij["telling"]}
 
 
+async def _wis_voorstelpassages(conn, rij) -> None:
+    """De passages uit dit document in de open kennisvoorstellen van de eigenaar (AD5): tekst uit een verwijderd
+    document blijft nergens staan (D8). Het voorstel zelf blijft; de beheerder ziet dat het document weg is."""
+    from bronmodel.contenttoets import OPEN_STATUSSEN
+
+    k, h = db.kennisvoorstellen.c, db.kennisvoorstel_herkomst.c
+    open_ = select(k.id).where(k.sleutel == f"sha:{rij['sha256']}", k.status.in_(OPEN_STATUSSEN))
+    await conn.execute(update(db.kennisvoorstel_herkomst).where(h.voorstel_id.in_(open_), h.door == rij["eigenaar"])
+                       .values(passage=null()))
+
+
 async def _verwijder_in(conn, rij, actie: str, actor: str, rol: str, reden: str) -> None:
     """De inhoud weg, de grafsteen blijft (D8.1), en de gesprekken worden opgeschoond (D8.2): de berichten hier, de
     checkpoints en events door graph-qa (`document_opschoning`)."""
     telling = await _schoon_gesprekken(conn, rij["id"], db.utcnow())
     await _wis_inhoud(conn, rij["id"])
+    await _wis_voorstelpassages(conn, rij)
     nu = db.utcnow()
     await conn.execute(update(db.documenten).where(db.documenten.c.id == rij["id"]).values(
         status="verwijderd", verwijderd_op=nu, verwijderd_door=actor, bijgewerkt_op=nu))

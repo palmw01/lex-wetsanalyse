@@ -112,10 +112,9 @@ async def upload(request: Request, background: BackgroundTasks,
     if werkgebied_id is not None:
         await store.bestaat_werkgebied(werkgebied_id)
     inhoud = await lees_body(request, userid, bestandsnaam)
-    document, nieuw = await store.ontvang(userid, bestandsnaam, _mimetype(request), inhoud, titel)
-    if werkgebied_id is not None:
-        document = {**await store.deel(document["id"], userid, werkgebied_id),
-                    **({"bestond": True} if not nieuw else {})}
+    # Delen in dezelfde transactie als bewaren (AD6): lukt delen niet, dan blijft er geen privédocument achter.
+    document, nieuw = await store.ontvang(userid, bestandsnaam, _mimetype(request), inhoud, titel,
+                                          werkgebied_id=werkgebied_id)
     if not nieuw:
         return JSONResponse(document, status_code=200)
     background.add_task(store.verwerk, document["id"], get_settings().documenten_extractie_timeout_s)

@@ -232,3 +232,17 @@ async def test_de_beheerder_ziet_het_werkgebied_als_metadata(client):
                if d["id"] == doc["id"])
     assert (rij["scope"], rij["werkgebied_id"]) == ("werkgebied", wg)
     assert "tekst" not in rij and "paginas" in rij
+
+
+async def test_uploaden_in_een_werkgebied_dat_niet_lukt_laat_geen_document_achter(client, monkeypatch):
+    """AD6: bewaren en delen in één transactie. Verdwijnt het werkgebied tussen de toets en het delen, dan bleef er een
+    privédocument achter terwijl de upload een fout gaf."""
+    from app import documenten_store as store
+
+    async def bestaat(_wg):
+        return None
+
+    monkeypatch.setattr(store, "bestaat_werkgebied", bestaat)
+    r = await upload(client, werkgebied_id="weg-tussendoor")
+    assert r.status_code == 404, r.text
+    assert (await client.get("/v1/documenten", headers=B)).json() == []

@@ -279,3 +279,25 @@ async def test_een_nieuwe_betekenis_per_datum_sluit_het_oude_begrip_af(client):
     r = await client.post(_url(wg, nieuw, "nieuwe-betekenis"), json={
         "verwachte_revisie": nieuw["revisie"], "reden": "x", "geldig_vanaf": "2026-06-01"})
     assert r.status_code == 422 and r.json()["detail"]["fout"] == "geldig_vanaf"
+
+
+async def test_een_veranderde_relatie_maakt_een_geaccordeerd_begrip_te_doen_in_lijst_en_kaart(client):
+    """Eén status (review 17 dec 2026): kop, chips, kaartje en begrippagina lezen de stand van de api, dus die telt een
+    relatie waarvan de andere kant veranderde."""
+    ids = await _annoteer()
+    await _beslis(ids["lid1"], "approve", snapshot())
+    wg = await _werkgebied(client)
+    b = await _geaccordeerd(client, wg, [ids["lid1"]], naam="navorderingsaanslag")
+    a = await _begrip(client, wg, [ids["awr"]], naam="belastingaanslag")
+    await client.post(_rel(wg), json={"van_begrip": a["id"], "naar_begrip": b["id"], "type": "inclusie"})
+    lijst = lambda: client.get(f"/v1/werkgebieden/{wg['id']}/begrippen")  # noqa: E731
+    stand = {x["id"]: x["stand"] for x in (await lijst()).json()["begrippen"]}
+    assert stand[b["id"]]["status"] == "geaccordeerd"
+    await client.patch(_url(wg, a), json={"verwachte_revisie": a["revisie"], "inhoud": {"naam": "belastingaanslag", **DEFINITIE}})
+    stand = {x["id"]: x["stand"] for x in (await lijst()).json()["begrippen"]}
+    assert stand[b["id"]] == {"status": "te_doen", "reden": "Herbeoordelen: 1 relatie vraagt aandacht."}
+    kaart = (await client.get(_url(wg, b))).json()
+    assert kaart["stand"] == stand[b["id"]]
+    [x] = (await client.get(_rel(wg))).json()["relaties"]
+    await client.post(_rel(wg, x["id"], "bevestigen"))
+    assert {x["id"]: x["stand"] for x in (await lijst()).json()["begrippen"]}[b["id"]]["status"] == "geaccordeerd"

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { BegripOverzichtKaart } from "@/components/begrippen/BegripOverzichtKaart";
 import { Button } from "@/components/ui/Button";
+import { LaadStand } from "@/components/ui/LaadStand";
 import { Leeg } from "@/components/ui/Leeg";
 import { Melding } from "@/components/ui/Melding";
 import { OverzichtBalk } from "@/components/ui/OverzichtBalk";
@@ -22,6 +23,7 @@ import {
 import { teDoenVooraan } from "@/lib/status";
 import type { BegrippenLijst, Herbeoordelingen } from "@/lib/types";
 import { metSpoor } from "@/lib/uiSpoor";
+import { isRevisieConflict } from "@/lib/werkgebied";
 
 /** Hoe lang het kader wacht op de voorstellen en de herbeoordeling voordat de begrippen er toch staan: een haperende bron
  *  mag de lijst niet verbergen. Alleen wat daarna nog binnenkomt, komt erbij. */
@@ -44,7 +46,10 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
   const [herbeoordelingKlaar, setHerbeoordelingKlaar] = useState(false);
   const [voorstellenKlaar, setVoorstellenKlaar] = useState(false);
   const [geduldOp, setGeduldOp] = useState(false);
+  /** Het laden van de lijst faalde: een `LaadStand`, die opnieuw laden aanbiedt. */
   const [fout, setFout] = useState<string | null>(null);
+  /** Een verwijdering faalde: een melding boven de lijst, die verder gewoon staat. */
+  const [verwijderFout, setVerwijderFout] = useState<string | null>(null);
   const [zoek, setZoek] = useState("");
   const [filter, setFilter] = useState<KaderFilter>("alle");
   const [gebruiken, setGebruiken] = useState(false);
@@ -57,6 +62,7 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
     }
     try {
       setLijst(await lijstBegrippen(id));
+      setFout(null);
     } catch (e) {
       setFout(foutTekst(e, "De begrippen konden niet worden geladen."));
     }
@@ -78,7 +84,7 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
   if (opMarkeringen) {
     return (
       <div className="space-y-5" data-begrippen-kader data-kader-deel="markeringen">
-        {fout && <Melding type="fout">{fout}</Melding>}
+        {fout && <LaadStand wat="Het begrippenkader" fout={fout} onOpnieuw={() => void laad()} />}
         {/* Geen begrip zonder annotatie (19 nov 2026): een nieuw begrip ontstaat alleen uit markeringen. */}
         <p className="text-sm text-ink-soft" data-nieuw-begrip-uitleg>
           Een begrip rust altijd op gemarkeerde passages. Hier staan de akkoord bevonden markeringen die nog geen begrip
@@ -90,6 +96,8 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
   }
 
   const gereed = geduldOp || ((lijst !== null || fout !== null) && herbeoordelingKlaar && voorstellenKlaar);
+  // Tellers pas als de lijst er is: na het geduld zonder lijst zei de chip anders "Alle 0" naast een skelet.
+  const tellersGereed = gereed && lijst !== null;
   const tellers = kaderTellers(kaarten.filter((k) => !k.begrip.regelbegrip), termen.length + twijfels.length);
   const getoond = filterKader(kaarten, filter, zoek);
   const gewoon = getoond.filter((k) => !k.begrip.regelbegrip);
@@ -101,16 +109,24 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
   // Te doen vooraan: de voorstellen van Lex, dan de begrippen om te herbeoordelen, dan de rest.
   const volgorde = teDoenVooraan(gewoon, (k) => k.stand);
 
-  /** Echt wissen, zoals in het overzicht: het kaartje gaat meteen weg en komt bij een fout terug. */
+  /** Echt wissen, zoals in het overzicht: het kaartje gaat meteen weg en komt bij een fout terug – alleen dát kaartje,
+   *  zodat een tweede verwijdering die wel lukte niet terugkomt. Na een 412 laadt de lijst opnieuw: anders botst elke
+   *  volgende poging met dezelfde oude revisie. */
   async function verwijder(k: KaderBegrip) {
-    const voor = lijst;
-    setLijst((l) => l && { ...l, begrippen: l.begrippen.filter((b) => b.id !== k.begrip.id) });
-    setFout(null);
+    const weg = k.begrip;
+    setLijst((l) => l && { ...l, begrippen: l.begrippen.filter((b) => b.id !== weg.id) });
+    setVerwijderFout(null);
     try {
-      await metSpoor("begrip_verwijderen", () => verwijderBegrip(id, k.begrip.id, k.begrip.revisie));
+      await metSpoor("begrip_verwijderen", () => verwijderBegrip(id, weg.id, weg.revisie));
     } catch (e) {
-      setLijst(voor);
-      setFout(foutTekst(e, "Het begrip is niet verwijderd."));
+      if (isRevisieConflict(e)) {
+        setVerwijderFout("Iemand anders wijzigde dit begrip net. De nieuwste stand staat nu in beeld; verwijder het opnieuw als dat nog nodig is.");
+        await laad();
+        return;
+      }
+      setLijst((l) => l && (l.begrippen.some((b) => b.id === weg.id) ? l : {
+        ...l, begrippen: [...l.begrippen, weg].sort((a, b) => begrippen.indexOf(a) - begrippen.indexOf(b)) }));
+      setVerwijderFout(foutTekst(e, "Het begrip is niet verwijderd."));
     }
   }
 
@@ -123,9 +139,10 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
 
   return (
     <div className="space-y-5" data-begrippen-kader aria-busy={!gereed}>
-      {fout && <Melding type="fout">{fout}</Melding>}
+      {fout && <LaadStand wat="Het begrippenkader" fout={fout} onOpnieuw={() => void laad()} />}
+      {verwijderFout && <Melding type="fout" compact>{verwijderFout}</Melding>}
       <OverzichtBalk<KaderFilter>
-        filters={KADER_KEUZES.map((f) => ({ ...f, aantal: gereed ? tellers[f.waarde] : undefined }))}
+        filters={KADER_KEUZES.map((f) => ({ ...f, aantal: tellersGereed ? tellers[f.waarde] : undefined }))}
         gekozen={filter}
         onKies={setFilter}
         filterLabel="Status"

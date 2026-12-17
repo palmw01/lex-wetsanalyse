@@ -162,6 +162,34 @@ def _meervoud(n: int, een: str, meer: str) -> str:
     return een if n == 1 else meer.format(n=n)
 
 
+async def _herbeoordelen_buiten_passages(conn, werkgebied_id: str, begrip_id: str | None = None) -> dict[str, list[str]]:
+    """Wat een geaccordeerd begrip naast zijn passages laat herbeoordelen, uit Postgres alleen: een vastgelegde relatie
+    waarvan de andere kant veranderde (F2), en een gebruikt generiek begrip dat veranderde (ADR-006). Zo telt de status
+    van de api wat de herbeoordeling noemt, en zeggen kop, chips, kaartje en begrippagina hetzelfde (review 17 dec
+    2026). De bronsignalen uit de graaf blijven bij de herbeoordeling: die zijn te duur voor de lijst."""
+    from . import begrip_relatie_store as relaties  # de relaties importeren deze module
+    uit: dict[str, list[str]] = {}
+    door = relaties.doorwerking(await relaties._rijen(conn, werkgebied_id), await relaties._begrippen(conn, werkgebied_id))
+    for bid, ds in door.items():
+        if begrip_id is None or bid == begrip_id:
+            uit.setdefault(bid, []).append(_meervoud(len(ds), "Herbeoordelen: 1 relatie vraagt aandacht.",
+                                                     "Herbeoordelen: {n} relaties vragen aandacht."))
+    for g in await generiek_veranderd(conn, werkgebied_id, begrip_id):
+        uit.setdefault(g["begrip_id"], []).append(
+            f"Herbeoordelen: vervangen door {g['opvolger']['naam']}." if g["opvolger"]
+            else "Herbeoordelen: het generieke begrip veranderde.")
+    return uit
+
+
+def _met_herbeoordelen(begrip: dict, redenen: list[str]) -> dict:
+    """Voegt de redenen toe aan de aandachtspunten van een geaccordeerd begrip en rekent de stand opnieuw."""
+    if not redenen or begrip["status"] != "geaccordeerd":
+        return begrip
+    begrip["aandachtspunten"] = [*begrip["aandachtspunten"], *redenen]
+    begrip["stand"] = weergavestatus.begrip_kaart(begrip)
+    return begrip
+
+
 
 
 def poort(inhoud: dict, koppelingen: list[dict]) -> dict:
@@ -555,6 +583,7 @@ async def haal(werkgebied_id: str | None, begrip_id: str) -> dict:
             uit["aandachtspunten"] = [*uit["aandachtspunten"],
                                       *eenduidigheid(row.inhoud, ks, _namen(rows).get(begrip_id, {}),
                                                      await _met_kenmerk(conn, {k["element_id"] for k in ks}))]
+            _met_herbeoordelen(uit, (await _herbeoordelen_buiten_passages(conn, werkgebied_id, begrip_id)).get(begrip_id, []))
         await _met_kenmerken(conn, uit, werkgebied_id)
         return uit
 
@@ -611,6 +640,7 @@ async def lijst(werkgebied_id: str) -> list[dict]:
         regelbegrippen = {(x.inhoud or {}).get("regelbegrip_id") for x in (await conn.execute(
             select(r.c.inhoud).where(r.c.werkgebied_id == werkgebied_id))).all()}
         met_kenmerk = await _met_kenmerk(conn, {k["element_id"] for k in alle})
+        herbeoordelen = await _herbeoordelen_buiten_passages(conn, werkgebied_id)
     uit = []
     namen = _namen(rows)
     per_begrip: dict[str, list[dict]] = {}
@@ -622,6 +652,7 @@ async def lijst(werkgebied_id: str) -> list[dict]:
         if row.status != "vervangen":
             volledig["aandachtspunten"] = [*volledig["aandachtspunten"],
                                            *eenduidigheid(row.inhoud, ks, namen.get(row.id, {}), met_kenmerk)]
+            _met_herbeoordelen(volledig, herbeoordelen.get(row.id, []))
         uit.append({**{k: v for k, v in volledig.items() if k != "koppelingen"},
                     "aantal_koppelingen": len(ks), "regelbegrip": row.id in regelbegrippen,
                     "element_ids": sorted({k["element_id"] for k in ks})})

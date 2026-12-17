@@ -193,20 +193,22 @@ function RelatieRij({ relatie: r, vervangen, onBevestig, onAfwijzen, onWeg }: {
   const kanAfwijzen = !vervangen && r.type !== "opvolging";
   return (
     <LijstRij titel={<Zin r={r} />}
-      status={!vervangen && <BeslisKnop soort="verwijderen" label={`Verwijder: ${naam}`} onBevestig={async () => { await onWeg(); }} />}
       meta={<>
         {TYPE_LABEL[r.type]} · {HERKOMST_LABEL[r.herkomst]}{r.door ? ` · ${r.door}` : ""}{r.toelichting ? ` – ${r.toelichting}` : ""}
         {r.veranderd && (
           <span className="block text-aandacht-geel-tekst">Een van beide begrippen veranderde sinds het vastleggen; klopt de relatie nog?</span>
         )}
       </>}
-      acties={!afwijzen && (r.veranderd || kanAfwijzen) && !vervangen && <KnopHelften className="w-full">
+      // Alle knoppen van de relatie in één rij gelijke helften, ook *Verwijderen* (melding gebruiker 17 dec 2026: rechtsboven
+      // stond hij niet in lijn met *Afwijzen* eronder).
+      acties={!afwijzen && !vervangen && <KnopHelften className="w-full">
         {r.veranderd && (
           <Button size="sm" variant="akkoord" aria-label={`Klopt nog: ${naam}`} onClick={() => void onBevestig()}>Klopt nog</Button>
         )}
         {kanAfwijzen && (
           <Button size="sm" variant="afwijzen" aria-label={`Wijs af: ${naam}`} onClick={() => setAfwijzen(true)}>Afwijzen</Button>
         )}
+        <BeslisKnop soort="verwijderen" label={`Verwijder: ${naam}`} onBevestig={async () => { await onWeg(); }} />
       </KnopHelften>}>
       {afwijzen && (
         <form className="mt-2 space-y-2" onSubmit={async (e) => {

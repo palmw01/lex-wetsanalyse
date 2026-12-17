@@ -141,7 +141,6 @@ import {
   type ScenarioRevisie, type ScenarioSignalen, type ScenarioVoorstel,
 } from "./scenario";
 import type { Aanhaking, BesluitInvoer, OpenPunt } from "./openPunten";
-import type { Validatiegevallen } from "./validatiegevallen";
 import { parseHerleiding, type Herleiding, type Ingang as HerleidingIngang } from "./herleiding";
 import { parseWerkgebiedToets, type WerkgebiedToets } from "./toets";
 import { parseBevestiging } from "./werkgebiedAnnoteren";
@@ -2331,14 +2330,6 @@ export async function besluitOpenPunt(id: string, puntId: string, verwachteRevis
  *  over als uitkomst*). De onderbouwing houdt de api vast; een PATCH kan haar niet wissen. */
 export async function wijzigOpenPunt(id: string, puntId: string, verwachteRevisie: number, inhoud: unknown): Promise<OpenPunt> {
   return json<OpenPunt>(await fetch(wg(id, "open-punten", puntId), jsonInit("PATCH", { verwachte_revisie: verwachteRevisie, inhoud })));
-}
-
-
-/** De beoordeelde voorbeelden van regels en begrippen (G16, stap 1): het overzicht, of als JSON- of CSV-bestand. */
-export async function haalValidatiegevallen(id: string): Promise<Validatiegevallen> {
-  const uit = await json<Validatiegevallen>(await fetch(wg(id, "validatiegevallen"), { cache: "no-store" }));
-  if (!Array.isArray(uit?.gevallen)) throw new Error("De validatiegevallen hebben een onbekende vorm.");
-  return uit;
 }
 
 

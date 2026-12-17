@@ -334,7 +334,7 @@ export const STAPPEN = [
       {
         code: "", titel: "Scenario's en validatiegevallen",
         kort: "De uitgewerkte juridische scenario's en de goedgekeurde gevallen uit de validatie, als verzameling.",
-        lex: "ja", lexUitleg: "De scenario's staan in het rapport, en de beoordeelde voorbeelden gaan als validatiegevallen mee in een export (JSON of CSV).",
+        lex: "ja", lexUitleg: "De scenario's en de voorbeeldreeksen van de afleidingsregels, met het oordeel, staan in het rapport van het werkgebied.",
       },
     ],
   },

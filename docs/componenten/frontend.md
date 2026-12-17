@@ -1538,14 +1538,14 @@ regels op als concept (de regels-agent, R5: *Stel regels op*, actie `regels_opst
 - **De vorm van het beleid** (G2): bij ontbrekend uitvoeringsbeleid met *signaleren* kies je de vorm (`data-besluit-vorm`:
   een beleidsregel of een intern document; `VORM_LABEL`). De lijsten per geadresseerde staan niet meer in de werkplek
   (9 dec 2026: de enige export is het rapport van het werkgebied, als PDF of JSON); de api-route `open-punten/export` blijft.
-- **Validatiegevallen** (G16, stap 1; `Validatiegevallen` onder de keten, rekenkern `lib/validatiegevallen.ts` met een
-  drifttest op `api/app/validatiegevallen.py`): de beoordeelde voorbeelden van regels en begrippen per object, met het
-  oordeel en of het object geaccordeerd is. Alleen lezen, zonder export.
+- **Validatiegevallen** (G16) staan niet als blok in de werkplek (besluit gebruiker 17 dec 2026): de beoordeelde
+  voorbeeldreeksen staan bij de regel zelf, de voorbeelden van een begrip bij het begrip; de verzameling voor een bouwteam
+  is de api-route (alleen regels, zie `docs/componenten/api.md` §*Validatiegevallen*) en het rapport van het werkgebied.
 - **Een elementpagina in een werkgebied**: `elementPad(id, werkgebiedId)` zet `?werkgebied=` op de link (passages van een
   begrip, dragers van een regel, de grondslag van een open punt); alleen dan staan de open punten van die markering op de
   pagina.
 - Browserregressie: `scripts/test-regels.mjs` (ook de pagina *Open punten*: filter, geen zijwaartse scroll, geen
-  exportmenu). Het lezen van de regels, open punten en validatiegevallen van een werkgebied staat in `SCHIL`
+  exportmenu). Het lezen van de regels en open punten van een werkgebied staat in `SCHIL`
   (`nepApi.mjs`): de artefactkaarten en de begripskaart vragen het op elke werkgebiedpagina; `SCHIL_LEEG` geeft daar de
   lege vorm van die lijsten.
 

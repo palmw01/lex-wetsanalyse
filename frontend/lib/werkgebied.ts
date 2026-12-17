@@ -242,7 +242,8 @@ const WERKGEBIED_ROUTES = new Map<string, RouteRegel>([
   // Open punten (lessenbundel 4): lezen, een punt vastleggen, het besluit van de jurist en omhangen (na een vervanging) en de onderbouwing van een lezing (G12, alleen toevoegen);
   // `open-punten/export` is de lijst voor het beleid of de wetgever (G2).
   ["open-punten", (pad) => pad.length <= 3 || (pad.length === 4 && isEen(pad[3], "besluit", "revisies", "omhangen", "onderbouwing"))],
-  // De beoordeelde voorbeelden als validatiegevallen (G16): alleen lezen.
+  // De validatiegevallen (G16): de beoordeelde voorbeeldreeksen van de afleidingsregels, alleen lezen. Geen scherm in de
+  // werkplek (besluit gebruiker 17 dec 2026): de voorbeelden staan bij de regel zelf; de verzameling is voor een bouwteam.
   ["validatiegevallen", (pad) => pad.length === 2],
   // Het traceerbaarheidsoverzicht (G4): elk resultaat tot zijn bron, als JSON of csv. Alleen lezen.
   ["herleiding", (pad) => pad.length === 2],

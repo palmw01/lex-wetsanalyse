@@ -824,3 +824,12 @@ async def test_zoeken_verifieert_klasse_tekst_en_laagstatus_in_postgres(monkeypa
     assert await gevonden(tekst="partij", tekstveld="toelichting") == {"Rechtssubject"}
     assert await gevonden(laagstatus=["geaccordeerd"]) == set()
     assert await gevonden(laagstatus=[eerste["lagen"][0]["status"]]) == {"Rechtssubject", "Rechtsobject"}
+
+
+async def test_stand_van_een_laag_telt_haar_open_markeringen():
+    """De stand van een laag in de weergave rekent over haar eigen markeringen (op laag-id, niet op bron-IRI): een
+    open markering zegt *Beoordelen*, niet *Accorderen*."""
+    snap = snapshot(ONE)
+    await store.batch(request(snap, [element(snap)]), snap, "agent")
+    view = await store.weergave(snap)
+    assert view["lagen"][0]["stand"]["reden"] == "Beoordelen: 1 markering staat nog open."

@@ -790,7 +790,7 @@ async def weergave(snapshot: dict) -> dict:
         layers = await _lagen(conn)
         rows = (await conn.execute(select(db.annotatie_v2_elementen))).mappings().all()
         elements, refs, vervangen = _bij_bereik([row["inhoud"] for row in rows], nodes, scope)
-        lagen = [{**publiek_laag(l), "stand": laag_stand(l["status"], [e for e in elements if e["laag_id"] == i])}
+        lagen = [{**publiek_laag(l), "stand": laag_stand(l["status"], [e for e in elements if e["laag_id"] == l["id"]])}
                  for i, l in layers.items() if i in scope]
         from .annotatie_v2_relaties import bij_weergave
         relaties, impliciet = await bij_weergave(conn, {e["id"] for e in elements}, {l["id"] for l in lagen},

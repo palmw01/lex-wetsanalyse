@@ -739,13 +739,17 @@ async def graaf_elementen(nodes: dict) -> list[dict]:
     meting zijn het grootste deel van een element, en parsen gebeurt op de event loop: op 0,5 vCPU kostte dat bij de hele
     graaf seconden per verzoek. Van het spoor gaat alleen mee wat een markeringsknoop draagt (`graaf_element`)."""
     async with leestransactie() as conn:
-        if conn.dialect.name == "postgresql":
-            inhoud = literal_column(_GRAAF_INHOUD, type_=JSONB)
-            rows = (await conn.execute(select(inhoud).select_from(db.annotatie_v2_elementen))).scalars().all()
-        else:
-            rows = [graaf_element(v) for v in
-                    (await conn.execute(select(db.annotatie_v2_elementen.c.inhoud))).scalars().all()]
+        rows = await _graaf_rijen(conn)
     return [_met_veroudering(dict(v), nodes) for v in rows if v["eigenaar_iri"] in nodes and not is_vervangen(v)]
+
+
+async def _graaf_rijen(conn) -> list[dict]:
+    """Alle elementen in de vorm van `graaf_element`: zonder `ZWAAR`, van het spoor alleen beslissing en twijfel. Op
+    Postgres rekent de query het al zo klein."""
+    if conn.dialect.name == "postgresql":
+        inhoud = literal_column(_GRAAF_INHOUD, type_=JSONB)
+        return list((await conn.execute(select(inhoud).select_from(db.annotatie_v2_elementen))).scalars().all())
+    return [graaf_element(v) for v in (await conn.execute(select(db.annotatie_v2_elementen.c.inhoud))).scalars().all()]
 
 
 async def actuele_elementen(nodes: dict, *, compact: bool = False, inclusief_vervangen: bool = False) -> list[dict]:
@@ -813,14 +817,14 @@ async def markeringen_bij(bereiken: list[tuple[dict, set[str]]]) -> list[dict]:
     """Per bereik (`nodes`, `scope`) de actuele elementen met hun relaties en impliciete partijen, zoals `weergave` ze
     geeft, voor de samenhang van meerdere doelen (`samenhang.samenhangen`). De tabellen worden één keer gelezen, en
     zonder dekking, prullenbak en verwijderd: die leest de samenhang niet. Per doel een hele `weergave` las elke keer
-    alle elementen en, in `dekking`, alle bronstanden: ruim twee seconden per doel op acceptatie (dec 2026)."""
+    alle elementen en, in `dekking`, alle bronstanden: ruim twee seconden per doel op acceptatie (dec 2026). De elementen
+    komen zonder `ZWAAR`, met van het spoor alleen wat een markeringsknoop draagt (`graaf_element`, review dec 2026)."""
     from .annotatie_v2_relaties import bij_weergave_uit, lees_verband
     async with leestransactie() as conn:
         layers = await _lagen(conn)
-        rows = (await conn.execute(select(db.annotatie_v2_elementen))).mappings().all()
+        inhoud = await _graaf_rijen(conn)
         verband = await lees_verband(conn)
-    inhoud = [row["inhoud"] for row in rows]
-    alle = {r["id"]: dict(r["inhoud"]) for r in rows}
+    alle = {r["id"]: dict(r) for r in inhoud}
     uit = []
     for nodes, scope in bereiken:
         elements, _, _ = _bij_bereik(inhoud, nodes, scope)

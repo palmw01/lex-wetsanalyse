@@ -51,8 +51,8 @@ export const SCHIL = [
   /^GET \/api\/documenten\/stand$/,
   // Welke build de server levert (`lib/nieuweBuild.ts`): alleen gevraagd als er code niet laadde of een worker faalde.
   /^GET \/api\/build$/,
-  // De open punten van een werkgebied (de artefactkaart, G1) en de validatiegevallen bij de afleidingsregels (G16).
-  /^GET \/api\/werkgebieden\/[^/]+\/open-punten$/, /^GET \/api\/werkgebieden\/[^/]+\/validatiegevallen$/,
+  // De open punten van een werkgebied (de artefactkaart, G1).
+  /^GET \/api\/werkgebieden\/[^/]+\/open-punten$/,
   // De controle van 1e (G10d) in de werkgebiedsamenvatting en bij de deelvragen, en de scenario's waarvan de deelvragen
   // hun stappen noemen. Een leeg antwoord: geen controle (dus geen signaal) en geen scenario's.
   /^GET \/api\/werkgebieden\/[^/]+\/scenarios\/controle$/, /^GET \/api\/werkgebieden\/[^/]+\/scenarios$/,
@@ -72,8 +72,6 @@ const SCHIL_LEEG = [
   [/^GET \/api\/werkgebieden\/[^/]+\/dekking$/, { werkgebied_id: "", totaal: 0, nieuw_sinds_run: 0, laatste_run: null,
     volledig: true, geland: 0, totalen: { te_verwerken: 0, voorstel: 0, gekoppeld: 0, bij_drager: 0, buiten_behandeling: 0 },
     elementen: [] }],
-  [/^GET \/api\/werkgebieden\/[^/]+\/validatiegevallen$/,
-    { schema: "validatiegevallen-v1", werkgebied_id: "", werkgebied: "", op: "", telling: { totaal: 0, goedgekeurd: 0 }, gevallen: [] }],
 ];
 
 /** Beantwoord een pad dat de nep-api niet kent met 501 en onthoud het, tenzij het onder `stil` valt (een lijst van

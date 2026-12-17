@@ -886,7 +886,8 @@ Acceptatie: *een gewijzigde dragende passage verschijnt bij de geraakte begrippe
   behandeling), maat 2 `begrip_af` per element (een dragende koppeling aan een geaccordeerd begrip) en bovenaan
   `begrippen: {totaal, af}`. De rol `waarde` (V1) landt een waarde of duur bij haar begrip zonder het te dragen: ze telt
   niet voor de klasse, de poort of `begrip_af`, en `kan_waarde` (skill `ook_waarde`) zegt per element en klasse of dat
-  mag; plus `nieuw_sinds_run` (niet in manifest
+  mag; `beoordeeld` (lifecycle in `BEOORDEELD`: akkoord, aangepast of gepubliceerd; alleen daarop maakt de werkplek een
+  begrip, vraag gebruiker 17 dec 2026); plus `nieuw_sinds_run` (niet in manifest
   of `overgeslagen` van die run). Per element `verwacht` (`jas_begripverwachting`, gegenereerd uit de skill:
   `begrip`, `omschrijving` of `definitie`) en `zonder_samenhang` (geen relatie, ook geen voorstel, en zelf geen centrale
   klasse: een vraag, geen stand, M02 §3.4.2c); `per_klasse` met de totalen per klasse in JAS-volgorde. `POST …/dekking/buiten-behandeling {element_ids, reden}` (reden optioneel, idempotent, tabel

@@ -155,6 +155,6 @@ describe("nog zonder begrip", () => {
     api.haalDekking.mockResolvedValue({ werkgebied_id: "wg", totaal: 0, nieuw_sinds_run: 0, laatste_run: null, volledig: true,
       totalen: { te_verwerken: 0, voorstel: 0, gekoppeld: 0, bij_drager: 0, buiten_behandeling: 0 }, elementen: [] });
     await blok();
-    expect(screen.getByText(/Elke markering landt/)).toBeTruthy();
+    expect(screen.getByText(/Elke akkoord bevonden markering landt/)).toBeTruthy();
   });
 });

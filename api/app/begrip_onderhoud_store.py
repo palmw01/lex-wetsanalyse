@@ -501,6 +501,8 @@ async def dekking(werkgebied: dict, resolve: Resolver) -> dict:
         elementen.append({"element_id": e["id"], "tekst": e.get("tekst", ""), "klasse": klasse,
                           "rol": e["rol"], "stand": stand, "verwacht": verwacht, "begrip_af": begrip_af,
                           "kan_waarde": kan_waarde(klasse),
+                          # Akkoord of aangepast door een jurist: alleen daarop maak je in de werkplek een begrip.
+                          "beoordeeld": e.get("lifecycle") in BEOORDEELD,
                           "zonder_samenhang": diagram.is_los(klasse, e["id"], verbonden),
                           "begrippen": [{"begrip_id": i, "naam": n, "rol": r} for i, n, r in begrippen],
                           "buiten_behandeling": besluiten.get(e["id"]),

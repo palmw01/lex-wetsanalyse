@@ -59,13 +59,15 @@ function meestVoorkomend(klassen: string[]): string {
 
 const OPEN = (g: Betekenisgroep) => g.besluit === "open" || g.besluit === "geparkeerd";
 
-/** De termen zonder begrip: elk element dat nog te verwerken is en in geen open voorstel van Lex zit, één keer. */
+/** De termen zonder begrip: elk akkoord bevonden element dat nog te verwerken is en in geen open voorstel van Lex zit,
+ *  één keer. Een markering die nog niet beoordeeld is, telt niet: een begrip rust op wat een jurist goedkeurde (vraag
+ *  gebruiker 17 dec 2026). */
 export function termenZonderBegrip(dekking: Dekking | null, groepen: GroepenAntwoord | null): TermRij[] {
   if (!dekking) return [];
   const inVoorstel = new Set((groepen?.groepen ?? []).filter(OPEN).flatMap((g) => g.leden.map((l) => l.element_id)));
   const perTerm = new Map<string, DekkingElement[]>();
   for (const e of dekking.elementen) {
-    if (e.stand !== "te_verwerken" || inVoorstel.has(e.element_id)) continue;
+    if (e.stand !== "te_verwerken" || e.beoordeeld === false || inVoorstel.has(e.element_id)) continue;
     const k = `${blokVan(e.klasse)}\u0000${normTerm(e.tekst)}`;
     perTerm.set(k, [...(perTerm.get(k) ?? []), e]);
   }

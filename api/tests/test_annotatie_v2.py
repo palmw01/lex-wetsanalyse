@@ -853,3 +853,9 @@ async def test_zoeken_verifieert_klasse_tekst_en_laagstatus_in_postgres(monkeypa
     assert await gevonden(tekst="partij", tekstveld="toelichting") == {"Rechtssubject"}
     assert await gevonden(laagstatus=["geaccordeerd"]) == set()
     assert await gevonden(laagstatus=[eerste["lagen"][0]["status"]]) == {"Rechtssubject", "Rechtsobject"}
+
+
+def test_afleidt_kent_een_klasse():
+    """Het contract laadt los (zonder `jas_klassen`), dus het draagt de naam zelf; die blijft gelijk."""
+    from app import annotatie_v2_contracts, jas_klassen
+    assert annotatie_v2_contracts.AFLEIDINGSREGEL == jas_klassen.AFLEIDINGSREGEL

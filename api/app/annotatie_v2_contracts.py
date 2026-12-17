@@ -4,7 +4,6 @@ from enum import Enum
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from .jas_klassen import afleidt_past
 
 
 class Lifecycle(str, Enum):
@@ -57,6 +56,10 @@ class Anker(BaseModel):
     bron_hash: str
 
 
+#: De klasse die zegt wat zij afleidt (`Element.afleidt`); dezelfde naam als `jas_klassen.AFLEIDINGSREGEL`.
+AFLEIDINGSREGEL = "Afleidingsregel"
+
+
 class Element(BaseModel):
     # Extra velden (aandacht, review_uitleg, geproduceerd_door, …) reizen mee; eigenaar en lifecycle zet de
     # server zelf.
@@ -80,7 +83,9 @@ class Element(BaseModel):
     def _afleidt_bij_de_klasse(self):
         # Een voorstel dat een uitvoer meegeeft bij een andere klasse, verliest haar stil: de klasse beslist. Een
         # jurist die het expliciet probeert, krijgt bij de beslissing een 422 (`_herzien_afleidt`).
-        self.afleidt = self.afleidt.strip() if afleidt_past(self.klasse, self.afleidt) else ""
+        # Het contract laadt ook los (graph-qa `tests/runs/test_contract_drift.py`), dus geen import van `jas_klassen`;
+        # `test_afleidt_kent_een_klasse` houdt deze naam gelijk aan `jas_klassen.AFLEIDINGSREGEL`.
+        self.afleidt = self.afleidt.strip() if self.klasse == AFLEIDINGSREGEL else ""
         return self
 
 

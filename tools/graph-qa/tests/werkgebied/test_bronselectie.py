@@ -124,6 +124,8 @@ class NepApi:
     async def maak_open_punt(self, werkgebied_id, punt):
         """Een onderzoekspunt als open punt (lessenbundel 4): het overzicht toont het bij de deelvraag waar het aan hangt."""
         assert werkgebied_id == WID and punt["inhoud"]["soort"] == "onderzoekspunt"
+        # Het agent-token legt alleen een punt met herkomst lex vast (de api geeft anders 403).
+        assert punt["herkomst"] == "lex"
         [a] = punt["inhoud"]["hangt_aan"]
         did = a["id"] if a["soort"] == "deelvraag" else "analysevraag"
         self.aanroepen.append(("open_punt", did))

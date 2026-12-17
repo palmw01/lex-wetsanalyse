@@ -9,28 +9,28 @@ import { Button } from "@/components/ui/Button";
 import { ButtonRow } from "@/components/ui/ButtonRow";
 import { BewerkVoet } from "@/components/ui/Bewerkbaar";
 import { Input, Select } from "@/components/ui/Field";
+import { LaadRegel } from "@/components/ui/LaadStand";
+import { Leeg } from "@/components/ui/Leeg";
 import { KlasseLabel } from "@/components/ui/Lijst";
 import { Groep, GroepRij } from "@/components/ui/Pagina";
 import {
   foutTekst, haalBegrip, haalDekking, haalGroepen, koppelElementen, maakBegrip, zetBuitenBehandeling, zetTerugInBehandeling,
 } from "@/lib/api";
 import {
-  geenBegrip, koppelbaar, landingTeller, perBlok, samenGekozen, termenZonderBegrip, type TermRij,
+  geenBegrip, koppelbaar, perBlok, samenGekozen, termenZonderBegrip, type TermRij,
 } from "@/lib/begrippentabel";
 import type { BegripSamenvatting, Dekking, GroepenAntwoord } from "@/lib/types";
 import { isRevisieConflict } from "@/lib/werkgebied";
 import { begripPad } from "@/lib/werkgebiedPaden";
 
 /** *Nog zonder begrip* (plan begrippen-uit-markeringen, S2): wat tussen *Te doen* (de voorstellen van Lex) en de
- *  begrippen in valt – de markeringen die nergens landen, per term en per blok in de volgorde van de methode. Bovenaan
- *  hoeveel er landt en hoeveel begrippen af zijn. Per term drie handelingen, één tegelijk: een begrip maken, koppelen aan
+ *  begrippen in valt – de markeringen die nergens landen, per term en per blok in de volgorde van de methode. Per term drie handelingen, één tegelijk: een begrip maken, koppelen aan
  *  een begrip (ook als waarde), of geen begrip met een reden. Vink je meer termen aan, dan maak je er met *Eén begrip
  *  maken* één begrip van; wat geen begrip kreeg, staat onder *Geen begrip* met *Terughalen* (plan
  *  annotaties-en-begrippen-scheiden A4). Dit is de enige plek waar een begrip uit markeringen ontstaat. Wat Lex moet
  *  doen, vraag je in het gesprek.
  *
- *  Zolang de dekking laadt, staat de kop er met een laadregel, zodat de plek niet later verschijnt; faalt ze, dan staat
- *  er niets: de lijst erboven is er gewoon. */
+ *  Zolang de dekking laadt, staat er een laadregel, zodat de plek niet later verschijnt; faalt ze, dan staat er niets. */
 export function NogZonderBegrip({ id, begrippen, onGewijzigd }: {
   id: string;
   begrippen: readonly BegripSamenvatting[];
@@ -57,15 +57,13 @@ export function NogZonderBegrip({ id, begrippen, onGewijzigd }: {
   const termen = useMemo(() => termenZonderBegrip(dekking, groepen), [dekking, groepen]);
   const blokken = useMemo(() => perBlok(termen), [termen]);
   const geen = useMemo(() => geenBegrip(dekking), [dekking]);
-  const teller = landingTeller(dekking);
   const doelen = useMemo(() => koppelbaar(begrippen), [begrippen]);
   if (!geladen) return (
     <section className="space-y-4" aria-label="Nog zonder begrip" aria-busy data-nog-zonder-begrip="laadt">
-      <Groep kop="Nog zonder begrip" label="Termen zonder begrip"
-        sub={<span role="status">De markeringen zonder begrip worden geteld…</span>} />
+      <LaadRegel>De markeringen zonder begrip worden geteld…</LaadRegel>
     </section>
   );
-  if (!teller) return null;
+  if (!dekking) return null;
   const aantalTermen = blokken.reduce((n, b) => n + b.rijen.length, 0);
 
   const klaar = async () => {
@@ -77,13 +75,8 @@ export function NogZonderBegrip({ id, begrippen, onGewijzigd }: {
 
   return (
     <section className="space-y-4" aria-label="Nog zonder begrip" data-nog-zonder-begrip>
-      <Groep kop="Nog zonder begrip" telling={aantalTermen ? aantal(aantalTermen, "term", "termen") : undefined}
-        label="Termen zonder begrip"
-        sub={<span data-landing>
-          {teller.geland} van {aantal(teller.totaal, "markering landt", "markeringen landen")} bij een begrip ·{" "}
-          {teller.begrippenAf} van {aantal(teller.begrippen, "begrip", "begrippen")} af
-        </span>}
-        leeg={aantalTermen ? undefined : "Elke markering landt bij een begrip, in een voorstel of bij haar drager."} />
+      {/* Geen kop met tellingen erboven: de blokken eronder zijn de termen zonder begrip (vraag gebruiker 17 dec 2026). */}
+      {aantalTermen === 0 && <Leeg>Elke markering landt bij een begrip, in een voorstel of bij haar drager.</Leeg>}
       {gekozen.size > 1 && <SamenEenBegrip id={id} {...samenGekozen(termen, gekozen)} aantalTermen={gekozen.size}
         onWis={() => setGekozen(new Set())} />}
       {blokken.map(({ blok, rijen }) => {

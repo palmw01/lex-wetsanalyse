@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BLOKKEN, blokVan, geenBegrip, koppelbaar, landingTeller, perBlok, samenGekozen, termenZonderBegrip } from "./begrippentabel";
+import { BLOKKEN, blokVan, geenBegrip, koppelbaar, perBlok, samenGekozen, termenZonderBegrip } from "./begrippentabel";
 import { JAS_KLASSEN } from "./jas";
 import type { BegripSamenvatting, Dekking, DekkingElement, GroepenAntwoord } from "./types";
 
@@ -62,13 +62,7 @@ describe("termenZonderBegrip", () => {
   });
 });
 
-describe("de teller en de doelen", () => {
-  it("de landing komt van de api, anders uit de totalen", () => {
-    expect(landingTeller(dekking([el("a", "x", "Rechtssubject")], { geland: 0, begrippen: { totaal: 2, af: 1 } })))
-      .toEqual({ geland: 0, totaal: 1, begrippenAf: 1, begrippen: 2 });
-    expect(landingTeller(dekking([el("a", "x", "Voorwaarde", { stand: "bij_drager" })]))?.geland).toBe(1);
-    expect(landingTeller(null)).toBeNull();
-  });
+describe("de doelen", () => {
   it("koppelen kan aan een begrip dat niet vervangen is en geen regel benoemt, op naam", () => {
     expect(koppelbaar([begrip("2", "termijn", "concept"), begrip("1", "aanslag", "geaccordeerd"), begrip("3", "oud", "vervangen"),
       begrip("4", "bepalen x", "concept", { regelbegrip: true })]).map((b) => b.id)).toEqual(["1", "2"]);

@@ -75,23 +75,23 @@ blijft of een scherm dat hangt; P3: klein, latent of een regel uit een `CLAUDE.m
 
 | # | Prio | Plek | Wat | Stand |
 |---|---|---|---|---|
-| FL1 | P2 | `lib/api.ts` `gedeeldeGet` | Een herlaadactie na een wijziging sluit aan bij een oudere lopende GET: verouderde begrippenlijst | opgelost in frontend-PR (volgt) |
-| FL2 | P3 | `app/api/admin/kennisvoorstellen/[id]/bestand` | `Cache-Control: private, no-store` valt weg; time-out 30 s | opgelost in frontend-PR (volgt) |
-| FL3 | P3 | `app/api/kennisbank` | De query gaat niet door | opgelost in frontend-PR (volgt) |
-| FL4 | P3 | `app/annotaties/element/[id]` | Het werkgebied-id wordt niet getoetst | opgelost in frontend-PR (volgt) |
-| FC1 | P1 | `antwoord/BehoudenOpBeleid` | *Annuleren* tijdens uploaden of verwerken: het voorstel wordt toch ingediend | opgelost in frontend-PR (volgt) |
-| FC2 | P2 | `antwoord/ContenttoetsPaneel` | Een geslaagde indiening wordt als mislukt gemeld als herladen faalt | opgelost in frontend-PR (volgt) |
-| FC3 | P2 | `admin/KennisVoorstellen` `DocumentLezen` | Een oud antwoord toont de tekst van een andere pagina | opgelost in frontend-PR (volgt) |
-| FC4 | P2 | `werkgebieden/ScenarioInhoud`, `ui/Bewerkbaar` | Ctrl+Enter zonder wijziging laat het formulier vastlopen; de sneltoets omzeilt verplichte velden | opgelost in frontend-PR (volgt) |
-| FC5 | P2 | `antwoord/ContenttoetsPaneel` | Keuzeknoppen zonder bezig-stand: de laatste respons wint, niet de laatste klik | opgelost in frontend-PR (volgt) |
-| FC6 | P2 | `StartActiviteiten`, `BegripKenmerken` | *Overnemen*/*Afwijzen* zonder bezig-stand: een dubbelklik geeft een onterechte 412 | opgelost in frontend-PR (volgt) |
-| FC7 | P3 | `werkgebieden/DocumentenTab` | Uploaden zonder bezig-stand | opgelost in frontend-PR (volgt) |
-| FC8 | P3 | `admin/KennisVoorstellen`, `KennisbankBeheerPanel` | `danger` in plaats van `afwijzen`; een "verplicht" veld is niet verplicht | opgelost in frontend-PR (volgt) |
-| FC9 | P3 | `antwoord/ContenttoetsPaneel` | Eigen chip, rauwe knoppen en tekstvelden naast de generieke componenten | opgelost in frontend-PR (volgt) |
-| FC10 | P3 | `antwoord/Antwoord`, `ScenarioInhoud`, `ScenarioVoorstel` | Meervoud zonder `aantal()`; de vormtest mist het | opgelost in frontend-PR (volgt) |
-| FC11 | P3 | `werkplek/ScenarioKaartInvoer` | Bij het maximum voegt *Nog een stap* een onzichtbare rij toe | opgelost in frontend-PR (volgt) |
-| FC12 | P3 | `werkgebieden/ScenarioNaspelen` | Terugval op positie kan de context van een andere stap tonen | opgelost in frontend-PR (volgt) |
-| FC13 | P3 | `ui/Scheiding` | `pointercancel` bewaart een verdeling | opgelost in frontend-PR (volgt) |
+| FL1 | P2 | `lib/api.ts` `gedeeldeGet` | Een herlaadactie na een wijziging sluit aan bij een oudere lopende GET: verouderde begrippenlijst | opgelost in #2351 |
+| FL2 | P3 | `app/api/admin/kennisvoorstellen/[id]/bestand` | `Cache-Control: private, no-store` valt weg; time-out 30 s | opgelost in #2351 |
+| FL3 | P3 | `app/api/kennisbank` | De query gaat niet door | opgelost in #2351 |
+| FL4 | P3 | `app/annotaties/element/[id]` | Het werkgebied-id wordt niet getoetst | opgelost in #2351 |
+| FC1 | P1 | `antwoord/BehoudenOpBeleid` | *Annuleren* tijdens uploaden of verwerken: het voorstel wordt toch ingediend | opgelost in #2351 |
+| FC2 | P2 | `antwoord/ContenttoetsPaneel` | Een geslaagde indiening wordt als mislukt gemeld als herladen faalt | opgelost in #2351 |
+| FC3 | P2 | `admin/KennisVoorstellen` `DocumentLezen` | Een oud antwoord toont de tekst van een andere pagina | opgelost in #2351 |
+| FC4 | P2 | `werkgebieden/ScenarioInhoud`, `ui/Bewerkbaar` | Ctrl+Enter zonder wijziging laat het formulier vastlopen; de sneltoets omzeilt verplichte velden | opgelost in #2351 |
+| FC5 | P2 | `antwoord/ContenttoetsPaneel` | Keuzeknoppen zonder bezig-stand: de laatste respons wint, niet de laatste klik | opgelost in #2351 |
+| FC6 | P2 | `StartActiviteiten`, `BegripKenmerken` | *Overnemen*/*Afwijzen* zonder bezig-stand: een dubbelklik geeft een onterechte 412 | opgelost in #2351 |
+| FC7 | P3 | `werkgebieden/DocumentenTab` | Uploaden zonder bezig-stand | opgelost in #2351 |
+| FC8 | P3 | `admin/KennisVoorstellen`, `KennisbankBeheerPanel` | `danger` in plaats van `afwijzen`; een "verplicht" veld is niet verplicht | opgelost in #2351 |
+| FC9 | P3 | `antwoord/ContenttoetsPaneel` | Eigen chip, rauwe knoppen en tekstvelden naast de generieke componenten | opgelost in #2351 |
+| FC10 | P3 | `antwoord/Antwoord`, `ScenarioInhoud`, `ScenarioVoorstel` | Meervoud zonder `aantal()`; de vormtest mist het | opgelost in #2351 |
+| FC11 | P3 | `werkplek/ScenarioKaartInvoer` | Bij het maximum voegt *Nog een stap* een onzichtbare rij toe | opgelost in #2351 |
+| FC12 | P3 | `werkgebieden/ScenarioNaspelen` | Terugval op positie kan de context van een andere stap tonen | opgelost in #2351 |
+| FC13 | P3 | `ui/Scheiding` | `pointercancel` bewaart een verdeling | opgelost in #2351 |
 
 ## Infra, CI en scripts
 

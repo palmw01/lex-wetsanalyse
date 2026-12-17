@@ -599,3 +599,43 @@ async def test_het_agent_token_maakt_alleen_een_scenario_met_herkomst_lex(client
         assert agent_toegang.mag(agent_toegang.AGENT_CLIENT, methode, pad)
     assert not agent_toegang.mag(agent_toegang.AGENT_CLIENT, "POST", "/werkgebieden/{a}/scenarios/{b}/accorderen")
     assert not agent_toegang.mag(agent_toegang.AGENT_CLIENT, "DELETE", "/werkgebieden/{a}/scenarios/{b}")
+
+
+async def _zet_lifecycle(tabel, i: str, waarde: str) -> None:
+    async with db.get_engine().begin() as conn:
+        rij = (await conn.execute(select(tabel.c.inhoud).where(tabel.c.id == i))).scalar_one()
+        await conn.execute(update(tabel).where(tabel.c.id == i).values(inhoud={**rij, "lifecycle": waarde}))
+
+
+async def test_een_verworpen_of_vervangen_bron_en_een_begrip_buiten_het_werkgebied_tellen_niet(client):
+    """Een vervangen of verworpen markering of relatie is geen bestaande bron (`NIET_ACTUEEL`): bij lezen `bestaat:
+    false`, in de controle geen bron, en bij schrijven een 422. Een begrip van een ander werkgebied bestaat hier niet."""
+    ids = await _annoteer()
+    wg = (await _bron(client, await _wg_met_voorbeelden(client), bron_iri=ART))["werkgebied"]
+    async with db.get_engine().begin() as conn:
+        await conn.execute(insert(db.annotatie_v2_relaties).values(
+            id=RELATIE, laag_id="laag", inhoud={"id": RELATIE, "type": "creeert", "lifecycle": "human_approved"}))
+    stap = {"gebeurtenis": "verlenen van uitstel", "soort": "handeling", "rechtsfeit": {"markering_id": ids["ar"]},
+            "rechtsgevolgen": [{"effect": "ontstaat", "rechtsbetrekking": {"tekst": "uitstel"},
+                                "grondslag": {"relatie_id": RELATIE}}]}
+    r = await client.post(_url(wg), json={"inhoud": _happy(wg, stappen=[stap])})
+    assert r.status_code == 201, r.text
+    s = r.json()
+    assert (await _controle(client, wg))["onderbouwing"]["rechtsfeiten_zonder_bron"] == []
+
+    await _zet_lifecycle(db.annotatie_v2_elementen, ids["ar"], "rejected")
+    await _zet_lifecycle(db.annotatie_v2_relaties, RELATIE, "vervangen")
+    st = (await client.get(_url(wg, s["id"]))).json()["inhoud"]["stappen"][0]
+    assert st["rechtsfeit"]["markering_bestaat"] is False
+    assert st["rechtsgevolgen"][0]["grondslag"]["bestaat"] is False
+    assert [x["nr"] for x in (await _controle(client, wg))["onderbouwing"]["rechtsfeiten_zonder_bron"]] == ["S01.1"]
+    r = await client.patch(_url(wg, s["id"]), json={"verwachte_revisie": 1, "inhoud": _happy(wg, stappen=[stap])})
+    assert r.status_code == 422, r.text
+    assert sorted((x["soort"], x["id"]) for x in r.json()["detail"]["verwijzingen"]) == [
+        ("markering", ids["ar"]), ("relatie", RELATIE)]
+
+    ander = (await _bron(client, await _nieuw(client, "Ander werkgebied"), bron_iri=ART))["werkgebied"]
+    vreemd = await _begrip(client, ander, "uitstel van betaling", ids["var"])
+    zonder = {"gebeurtenis": "verlenen van uitstel", "soort": "handeling", "rechtsfeit": {"begrip_id": vreemd["id"]}}
+    r = await client.patch(_url(wg, s["id"]), json={"verwachte_revisie": 1, "inhoud": _happy(wg, stappen=[zonder])})
+    assert r.status_code == 422 and r.json()["detail"]["verwijzingen"] == [{"soort": "begrip", "id": vreemd["id"]}]

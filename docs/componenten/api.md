@@ -1471,7 +1471,10 @@ open punt.
   grondslag een relatie `R…` van het type creëert, wijzigt of beëindigt: 422 `grondslag_type` bij een ander type),
   bronnen (een bronselectie of markering) en `buiten_werkgebied {reden}` (het object is de markering, de reden optioneel). Een rechtsgevolg is dus geen eigen element.
 - **Verwijzingen bestaan** bij schrijven (422 `onbekend` met de lijst), en dragen bij lezen `bestaat`
-  (`markering_bestaat`, `begrip_bestaat` bij het rechtsfeit): een markering kan later verdwijnen. Een verwijzing naar een markering
+  (`markering_bestaat`, `begrip_bestaat` bij het rechtsfeit): een markering kan later verdwijnen. Een vervangen of verworpen
+  markering of relatie bestaat hier niet (`NIET_ACTUEEL`, `scenario_voorstel.actueel`/`geldt`): `bestaat: false`, geen
+  bron in de controle en 422 bij schrijven; een begrip bestaat alleen als het in beeld is bij het werkgebied
+  (`begrip_store.in_werkgebied`, review dec 2026, AW3). Een verwijzing naar een markering
   draagt ook `voorstel` (de lifecycle is nog `voorgesteld`): de stand blijft `geanalyseerd`, maar werkplek, Markdown en
   rapport noemen het voorbehoud *markering nog een voorstel* (fase 5c, bevinding 5). De client stuurt het niet terug.
 - **Eén schrijfpad** (`_gewijzigd_in`): werkgebiedslot, scenarioslot, `verwachte_revisie` → 412, revisie +1, kopie en

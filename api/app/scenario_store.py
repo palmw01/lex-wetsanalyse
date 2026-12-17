@@ -7,8 +7,10 @@ Het patroon is dat van een open punt (`open_punt_store`) en een afleidingsregel:
   `scenario-*`). Een wijziging van de inhoud maakt een geaccordeerd scenario weer een concept.
 - **Wat een scenario noemt, bestaat.** Bij schrijven toetst de store elke verwijzing: het praktijkvoorbeeld en de
   bronselecties van dit werkgebied, een ander scenario als `variant_van`, een begrip, een markering en een relatie uit de
-  catalogus van het type dat bij het rechtsgevolg hoort (creëert, wijzigt, beëindigt). Een onbekende is een 422. Bij
-  lezen draagt elke verwijzing `bestaat`: een markering kan later verdwijnen, en het scenario blijft dan staan.
+  catalogus van het type dat bij het rechtsgevolg hoort (creëert, wijzigt, beëindigt). Een onbekende is een 422, en een
+  vervangen of verworpen markering of relatie telt als onbekend (`NIET_ACTUEEL`), net als een begrip buiten het
+  werkgebied. Bij lezen draagt elke verwijzing `bestaat`: een markering kan later verdwijnen of verworpen worden, en het
+  scenario blijft dan staan.
 - **De identiteit** volgt de skill: het scenario heet S01, S02 (`nr`, nooit opnieuw uitgegeven), een stap S01.3 (de
   plaats in de tijd). Elke stap houdt een eigen `id`, zodat een koppeling met een deelvraag (fase 2c) een andere
   volgorde overleeft.
@@ -26,6 +28,7 @@ from sqlalchemy import delete, func, insert, select, update
 from . import db, jas_relaties, scenario_controle, scenario_naspelen, weergavestatus
 from .annotatie_v2_contracts import Lifecycle
 from .scenario_contracts import RELATIETYPE, Besluit, Effect, ScenarioAanmaak, ScenarioWijziging, Volgorde
+from .scenario_voorstel import actueel, geldt
 from .werkgebied_store import _audit as werkgebied_audit, toets_revisie, werkgebied_rij
 
 #: Zoveel scenario's gaan mee in het werkgebied (de context van Lex); de rest staat in de lijst.
@@ -93,25 +96,34 @@ async def _bronselecties(conn, werkgebied_id: str, wg_row, ids: set[str]) -> lis
 
 
 async def _begrippen(conn, werkgebied_id: str, wg_row, ids: set[str]) -> list[tuple[str, str, str]]:
+    """De begrippen in beeld bij dit werkgebied (de eigen en de gebruikte generieke): een begrip van een ander werkgebied
+    bestaat voor dit scenario niet."""
+    from .begrip_store import in_werkgebied  # begrip_store leest de scenario's
     g = db.begrippen
-    return [(row.id, (row.inhoud or {}).get("naam", ""), "")
-            for row in (await conn.execute(select(g.c.id, g.c.inhoud).where(g.c.id.in_(ids)))).all()]
+    return [(row.id, (row.inhoud or {}).get("naam", ""), "") for row in (await conn.execute(
+        select(g.c.id, g.c.inhoud).where(g.c.id.in_(ids), in_werkgebied(werkgebied_id)))).all()]
 
 
 async def _markeringen(conn, werkgebied_id: str, wg_row, ids: set[str]) -> list[tuple[str, str, str, bool]]:
+    """De markeringen die er nog zijn en actueel zijn (`scenario_voorstel.actueel`): een vervangen of verworpen markering
+    telt niet als bron (`NIET_ACTUEEL`, api/CLAUDE.md §*Annotaties*)."""
     e = db.annotatie_v2_elementen
     uit = []
     for row in (await conn.execute(select(e.c.id, e.c.inhoud).where(e.c.id.in_(ids)))).all():
         inhoud = row.inhoud or {}
-        uit.append((row.id, inhoud.get("tekst", ""), inhoud.get("klasse", ""),
-                    inhoud.get("lifecycle") == Lifecycle.voorgesteld.value))
+        if actueel(inhoud):
+            uit.append((row.id, inhoud.get("tekst", ""), inhoud.get("klasse", ""),
+                        inhoud.get("lifecycle") == Lifecycle.voorgesteld.value))
     return uit
 
 
 async def _relaties(conn, werkgebied_id: str, wg_row, ids: set[str]) -> list[tuple[str, str, str]]:
+    """De relaties die meetellen (`scenario_voorstel.geldt`): een afgewezen of vervangen relatie is geen grondslag."""
     r = db.annotatie_v2_relaties
     uit = []
     for row in (await conn.execute(select(r.c.id, r.c.inhoud).where(r.c.id.in_(ids)))).all():
+        if not geldt(row.inhoud or {}):
+            continue
         type_ = (row.inhoud or {}).get("type", "")
         uit.append((row.id, (jas_relaties.RELATIETYPEN.get(type_) or {}).get("leesvorm", type_), type_))
     return uit
@@ -141,7 +153,8 @@ async def _toets_verwijzingen(conn, werkgebied_id: str, wg_row, inhoud: dict, ei
     onbekend = [{"soort": s, "id": i} for s, i in dict.fromkeys(_verwijzingen(inhoud)) if (s, i) not in er]
     if onbekend:
         raise HTTPException(422, {"fout": "onbekend", "verwijzingen": onbekend,
-                                  "melding": "Het scenario noemt iets dat niet in dit werkgebied bestaat: "
+                                  "melding": "Het scenario noemt iets dat niet in dit werkgebied bestaat, of niet "
+                                             "actueel is (verworpen of vervangen): "
                                              + ", ".join(f"{x['soort']} {x['id']}" for x in onbekend) + "."})
     if eigen_id and inhoud.get("variant_van") == eigen_id:
         raise HTTPException(422, {"fout": "variant_van", "melding": "Een scenario is geen variant van zichzelf."})

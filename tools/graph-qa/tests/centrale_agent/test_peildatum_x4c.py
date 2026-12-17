@@ -45,8 +45,53 @@ def test_de_vraag_gaat_voor_het_werkgebied():
     assert pd.van_beurt({"question": "Wat zegt artikel 9?", "werkgebied_peildatum": "2025-06-01"}) == \
         ("2025-06-01", "werkgebied")
     assert pd.van_beurt({"question": "Wat zegt artikel 9?"}) == ("", "")
-    # Een vervolgvraag die een overdracht zelfstandig formuleerde, telt.
-    assert pd.van_beurt({"question": "en toen?", "zelfstandige_vraag": "Wat gold op 1 mei 2019?"})[0] == "2019-05-01"
+    # Een vervolgvraag die een overdracht zelfstandig formuleerde, telt als de gebruiker de datum eerder typte.
+    eerder = [{"role": "user", "content": "Wat zei artikel 9 op 1 mei 2019?"}, {"role": "assistant", "content": "…"}]
+    assert pd.van_beurt({"question": "en toen?", "zelfstandige_vraag": "Wat gold op 1 mei 2019?",
+                         "messages": eerder})[0] == "2019-05-01"
+
+
+def test_een_datum_die_alleen_het_model_schreef_is_geen_peildatum():
+    """Review dec 2026, GT5: de zelfstandige vraag is door een model herschreven; een datum die alleen daar staat, telt
+    niet, ook niet tegen het werkgebied in."""
+    assert pd.van_beurt({"question": "en toen?", "zelfstandige_vraag": "Wat gold op 1 mei 2019?"}) == ("", "")
+    assert pd.van_beurt({"question": "en toen?", "zelfstandige_vraag": "Wat gold op 1 mei 2019?",
+                         "werkgebied_peildatum": "2025-06-01"}) == ("2025-06-01", "werkgebied")
+    # Een datum die de gebruiker typte als blok in een bericht, telt wel.
+    blok = [{"role": "user", "content": [{"type": "text", "text": "Peildatum 2019-05-01 graag."}]}]
+    assert pd.van_beurt({"question": "en toen?", "zelfstandige_vraag": "Wat gold op 1 mei 2019?",
+                         "messages": blok})[0] == "2019-05-01"
+
+
+@pytest.mark.parametrize("vraag", [
+    "In die zaak oordeelde de Hoge Raad op 12 mei 2021 dat artikel 25 ruim moet worden uitgelegd. Wat zegt het?",
+    "Op 12 mei 2021 oordeelde de Hoge Raad over artikel 25. Wat betekent dat?",
+    "Het bezwaar dat op 3 maart 2021 is ingediend, valt dat onder artikel 9?",
+])
+def test_de_datum_van_een_gebeurtenis_is_geen_peildatum(vraag):
+    """Review dec 2026, GT4: "op <datum>" bij een uitspraak of besluit is de datum daarvan, geen peildatum."""
+    assert pd.uit_vraag(vraag) == ""
+
+
+def test_een_tijdswoord_gaat_voor_de_gebeurtenis():
+    assert pd.uit_vraag("Welke tekst gold op 12 mei 2021, toen de Hoge Raad oordeelde?") == "2021-05-12"
+    assert pd.uit_vraag("Hoe luidde artikel 25 op 1 januari 2015?") == "2015-01-01"
+
+
+def test_een_ander_moment_in_de_vraag_houdt_de_peildatum_van_het_werkgebied_weg():
+    """Review dec 2026, GT3: "in 2015" met een werkgebied op 2026-01-01; de tool kreeg 2026-01-01."""
+    state = {"question": "Hoe luidde artikel 25 van de Invorderingswet 1990 in 2015?",
+             "werkgebied_peildatum": "2026-01-01"}
+    assert pd.van_beurt(state) == ("", "")
+    # De peildatum die het model meegaf, blijft staan.
+    assert pd.met_peildatum("get_wettekst", {"bwb_id": IW, "peildatum": "2015-01-01"}, state)["peildatum"] == "2015-01-01"
+    # Hetzelfde jaar als het werkgebied, of een jaartal in de naam van een wet, houdt hem.
+    assert pd.van_beurt({**state, "question": "Hoe luidt artikel 25 in 2026?"}) == ("2026-01-01", "werkgebied")
+    assert pd.van_beurt({**state, "question": "Wat zegt artikel 25 van de Invorderingswet 1990?"}) == \
+        ("2026-01-01", "werkgebied")
+    # De datum van een uitspraak is geen ander moment.
+    assert pd.van_beurt({**state, "question": "Wat oordeelde de Hoge Raad in 2015 over artikel 25?"}) == \
+        ("2026-01-01", "werkgebied")
 
 
 # --- een tool die tijd kent --------------------------------------------------------------------------------------------

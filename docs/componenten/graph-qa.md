@@ -110,10 +110,15 @@ Tot 12 dec 2026 stonden deze secties in `tools/graph-qa/CLAUDE.md`; ze zijn lett
   de contextopbouw (`contextdelen.AGENTTOOLS`, met een label in `frontend/lib/contextdelen.ts`).
 - **Rang en peildatum (ADR-020, F4 en X4c).** Elke vindplaats in een sjabloon draagt alleen de beweringsoort van haar
   rang (`sjablonen/rangtoets.py`, code `rang_draagt_niet`, ná `document_in_bron`; een uitspraak of standpunt in de
-  onderbouwing, afgeleid werk in een blok). De peildatum van de beurt (`agent/peildatum.py`: die de vraag noemt, anders
-  die van het werkgebied) zet `execute_tool` op elke tool met een argument `peildatum`, en een graaftool labelt tekst die
+  onderbouwing, afgeleid werk in een blok). De peildatum van de beurt (`agent/peildatum.py`: die de getypte vraag noemt,
+  anders die van het werkgebied) zet `execute_tool` op elke tool met een argument `peildatum`, en een graaftool labelt tekst die
   toen niet gold (`label`, byte-gelijk zonder afwijking); `finalize_node` zet er een leemte onder (`met_leemte`). De
-  documentpoort krijgt dezelfde peildatum (de kennisbank, F6). `BRONSOORTEN` en de omhulsels komen uit
+  documentpoort krijgt dezelfde peildatum (de kennisbank, F6). Review dec 2026 (GT3–GT5): "op/per <datum>" bij een
+  gebeurtenis in dezelfde zin ("oordeelde de Hoge Raad op 12 mei 2021") is geen peildatum, tenzij er een tijdswoord
+  vóór staat ("gold op", "luidde op", "peildatum"); een datum uit de door een model herschreven `zelfstandige_vraag`
+  telt alleen als de gebruiker hem zelf typte (in deze vraag of eerder); en noemt de vraag een ander moment dan het
+  werkgebied ("in 2015"), dan vult het werkgebied niet aan en blijft de peildatum van het model staan
+  (`noemt_ander_moment`). `BRONSOORTEN` en de omhulsels komen uit
   `bronmodel.rang.rangtekst`/`rangzin` (F5): een wijziging daar is een wijziging van de prompt.
 - **De ankerstap (plan kennis-retrieval X2a, `agent/anker.py`; besluit KR5).** Na de routes in code en vóór de eerste
   modelronde van de centrale agent herkent `supervisie._ankers` wat de vraag letterlijk noemt: bepalingen en regelingen

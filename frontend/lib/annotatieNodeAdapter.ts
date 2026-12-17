@@ -338,6 +338,20 @@ export function relatieAfgehandeld(r: Pick<NodeRelatie, "lifecycle">): boolean {
   return ["human_approved", "edited", "published", "reused", "rejected"].includes(r.lifecycle);
 }
 
+/** Welke knoppen een relatie krijgt (één rij gelijke helften, besluit gebruiker 17 dec 2026): beslissen (*Akkoord* ·
+ *  *Afwijzen*), *Klopt nog* · *Afwijzen* na een veranderd eindpunt, *Heropenen* als hij afgehandeld is, en anders – een
+ *  afgewezen relatie die sindsdien veranderde – alleen *Wissen* van je eigen relatie. *Wissen* komt er telkens bij als
+ *  het je eigen relatie is. */
+export type RelatieKnoppen = "beslissen" | "klopt_nog" | "heropenen" | "alleen_wissen" | "geen";
+
+export function relatieKnoppen(r: Pick<NodeRelatie, "lifecycle" | "veranderd">, kanWissen: boolean): RelatieKnoppen {
+  const afgehandeld = relatieAfgehandeld(r);
+  if (r.lifecycle !== "rejected" && !afgehandeld) return "beslissen";
+  if (r.lifecycle !== "rejected" && r.veranderd) return "klopt_nog";
+  if (!r.veranderd) return "heropenen";
+  return kanWissen ? "alleen_wissen" : "geen";
+}
+
 /** Herkomst en oordeel in mensentaal, zoals bij een element ("voorstel van Lex", "door jou gemarkeerd"). */
 export function relatieStatus(r: Pick<NodeRelatie, "lifecycle" | "herkomst" | "aangemaakt_door">, gebruiker?: string): string {
   if (r.lifecycle === "rejected") return "afgewezen";

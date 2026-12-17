@@ -1255,7 +1255,8 @@ dezelfde bouwstenen (`begrip_store.bewijzen`, `actualiteit`, `in_werkgebied`, `w
   `regel_store.naar_concept_door_open_punt` aan, in dezelfde transactie, met revisie en audit
   `regel-heropend-door-open-punt`. **Een punt van Lex (herkomst `lex`) doet dat bij aanmaken niet**: de AI stelt voor,
   de mens beoordeelt (review dec 2026, AW4). Het agent-token maakt alleen een punt met herkomst `lex` (anders 403
-  `herkomst`, zoals bij scenario's en regels); ook het onderzoekspunt dat Lex bij de bronselectie vastlegt, heet zo.
+  `herkomst`, zoals bij scenario's en regels); ook het onderzoekspunt dat Lex bij de bronselectie vastlegt, heet zo, al geeft de analist de tekst (besluit gebruiker
+  17 dec 2026: wat Lex vastlegt heet `lex`; wie de beurt deed staat in de audit).
 - **Een oordeel slaat op een versie van de regel** (`heropen_oordelen`): verandert een geval (voorwaarden, uitkomst,
   voorrang) of de regel zelf (soort, regelbegrip, uitvoer, onderwerp, invoer), dan gaan de oordelen over de voorbeelden
   van dat geval terug op `open` (revisiedetail `voorbeelden_heropend`). Per geval telt alleen een voorbeeld op `juist`

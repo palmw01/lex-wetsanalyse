@@ -10,7 +10,7 @@
  *  - gekoppeld in twee richtingen: een markering in de tekst kiezen licht het kaartje uit en scrollt het in beeld, en
  *    een kaartje kiezen scrollt de markering in beeld;
  *  - de verdeling is te verslepen (de muis en de pijltjes, `Scheiding`) en blijft na herladen;
- *  - *Over deze bepaling* staat onder de lijst, niet in het tekstvenster (dat is alleen de tekst);
+ *  - *Over deze bepaling* staat onder de wettekst, in een eigen venster met een eigen scroll;
  *  - geen horizontale scroll.
  * Met `SCHERMAFBEELDINGEN=<map>` bewaart hij de stand breed en smal (voor de PR).
  */
@@ -128,10 +128,10 @@ async function verdeling(waar) {
   return scheiding;
 }
 async function graafOnderTekst(waar) {
-  assert.equal(await page.locator('[data-tekst-kolom] [data-blok="bepaling"]').count(), 0, `${waar}: niet in het tekstvenster`);
-  const blok = page.locator('[data-lijst-kolom] [data-blok="bepaling"]').first();
+  assert.equal(await page.locator('[data-tekst-scroll] [data-blok="bepaling"]').count(), 0, `${waar}: niet in het tekstvenster`);
+  const blok = page.locator('[data-tekst-kolom] [data-onder-tekst] [data-blok="bepaling"]').first();
   await blok.locator('[data-bepaling-feiten="gereed"]').waitFor();
-  assert.ok((await blok.innerText()).includes("Invordering in eerste aanleg"), `${waar}: de plek uit de graaf onder de lijst`);
+  assert.ok((await blok.innerText()).includes("Invordering in eerste aanleg"), `${waar}: de plek uit de graaf onder de wettekst`);
 }
 async function geenScroll(waar) {
   assert.ok(!await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), `${waar}: geen horizontale scroll`);
@@ -179,7 +179,7 @@ try {
 
   assert.deepEqual(errors, []);
   controleerOnbekend();
-  console.log("Browser OK: tekst en lijst naast elkaar op de pagina (1280 px) en in het vergrote paneel, onder elkaar op 700 px en naast het gesprek; tekst ↔ kaartje gekoppeld in twee richtingen; de verdeling te verslepen en bewaard; Over deze bepaling onder de lijst, niet in het tekstvenster; geen horizontale scroll.");
+  console.log("Browser OK: tekst en lijst naast elkaar op de pagina (1280 px) en in het vergrote paneel, onder elkaar op 700 px en naast het gesprek; tekst ↔ kaartje gekoppeld in twee richtingen; de verdeling te verslepen en bewaard; Over deze bepaling onder de wettekst in een eigen venster; geen horizontale scroll.");
 } finally {
   await browser.close();
 }

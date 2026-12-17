@@ -236,6 +236,29 @@ a {
   overflow-y: auto;
   padding-bottom: 0.75rem;
 }
+/* Tekst met een eigen venster eronder (`TekstEnLijst onderTekst`, *Over deze bepaling*): twee vensters in de kolom, elk
+   met een eigen scroll; de tekst krijgt de ruimte, de informatie hoogstens 40%. */
+.tekst-en-lijst > [data-tekst-kolom][data-gedeeld] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.tekst-en-lijst [data-tekst-scroll] {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 0.75rem;
+}
+.tekst-en-lijst [data-onder-tekst] {
+  flex: 0 1 auto;
+  max-height: 40%;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 1px solid rgb(var(--line));
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
 .tekst-en-lijst > [data-lijst-kolom] {
   flex: 1 1 0%;
   min-height: 0;

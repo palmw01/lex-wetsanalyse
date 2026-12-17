@@ -15,10 +15,13 @@ import { AANDEEL_MAX, AANDEEL_MIN, AANDEEL_STANDAARD, OPSLAG_AANDEEL, aandeelNaT
  *
  *  De koppeling tussen tekst en lijst (een markering kiezen licht het kaartje uit, en andersom) blijft werken: elk
  *  scrollt in zijn eigen kolom naar wat gekozen is (`WettekstBlok`, `ReviewQueue`). */
-export function TekstEnLijst({ tekst, lijst, standaard = AANDEEL_STANDAARD, opslag = OPSLAG_AANDEEL,
+export function TekstEnLijst({ tekst, onderTekst, lijst, standaard = AANDEEL_STANDAARD, opslag = OPSLAG_AANDEEL,
   label = "Verdeling tussen tekst en lijst", smal = "verdeeld" }: {
   /** Links (breed) of bovenin (smal). */
   tekst: ReactNode;
+  /** Onder de tekst, in dezelfde kolom maar met een eigen scroll (de annotatie: *Over deze bepaling*; melding gebruiker
+   *  17 dec 2026): de tekst en de informatie zijn twee vensters, niet één scroll. */
+  onderTekst?: ReactNode;
   /** Rechts (breed) of eronder (smal). */
   lijst: ReactNode;
   /** Het deel voor links, standaard (procent, binnen `AANDEEL_MIN`–`AANDEEL_MAX`). Het diagram van 2c krijgt meer dan een
@@ -51,7 +54,12 @@ export function TekstEnLijst({ tekst, lijst, standaard = AANDEEL_STANDAARD, opsl
   return (
     <div className="tekst-en-lijst-schil">
       <div ref={ref} className="tekst-en-lijst" data-tekst-en-lijst data-smal={smal} style={{ "--tekst-aandeel": `${aandeel}%` } as React.CSSProperties}>
-        <div data-tekst-kolom>{tekst}</div>
+        {onderTekst ? (
+          <div data-tekst-kolom data-gedeeld>
+            <div data-tekst-scroll>{tekst}</div>
+            <div data-onder-tekst>{onderTekst}</div>
+          </div>
+        ) : <div data-tekst-kolom>{tekst}</div>}
         {/* Alleen naast elkaar te zien (de CSS); onder elkaar is er niets te verdelen. */}
         <Scheiding label={label} waarde={aandeel} min={AANDEEL_MIN} max={AANDEEL_MAX}
           data-tekst-scheiding onSleep={(x) => setAandeel(uitPositie(x))} onLos={(x) => zet(uitPositie(x))}

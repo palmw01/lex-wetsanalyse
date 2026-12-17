@@ -174,8 +174,8 @@ const bronselectieRoute: RouteRegel = (pad) => {
 };
 
 // Afleidingsregels (ADR-018, R2): de lijst, de keten (`hierarchie`), één regel, zijn revisies en besluiten, zijn
-// dragers en zijn poort, en het oordeel over een voorbeeld (e2e-run 20 nov 2026). Een regel maken doen Lex en de
-// import; de api toetst de grondslag.
+// dragers (ook toevoegen: *Koppelen aan regel*) en zijn poort, en het oordeel over een voorbeeld (e2e-run 20 nov 2026).
+// Een regel maken doen Lex en de import; de api toetst de grondslag.
 const regelRoute: RouteRegel = (pad) => {
   const [, , , b, c, d] = pad;
   if (pad.length <= 3) return true;

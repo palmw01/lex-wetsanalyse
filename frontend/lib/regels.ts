@@ -279,3 +279,16 @@ export function buren(keten: RegelKeten, regelId: string): { volgtOp: string[]; 
 }
 
 
+
+/** Een regelbegrip heet "bepalen <uitvoer>" (handleiding 3b; skill `afleidingsregels.md`), niet "bepalen van de …"
+ *  (gat `regelbegrip_bepalen_van`): de vorm die de regels-agent herkent (`regels_kern.regelbegrip_kern`). */
+export function isRegelbegripNaam(naam: string): boolean {
+  return /^bepalen\s+\S/i.test(naam.trim()) && !/^bepalen\s+van\s/i.test(naam.trim());
+}
+
+/** De voorgestelde naam van het regelbegrip bij een term: "bepalen gelijke termijnen". Een lange term is een zin uit de
+ *  wet en geen uitvoer; dan alleen "bepalen ", en de jurist vult de uitvoer in. */
+export function regelbegripVoorstel(term: string): string {
+  const t = term.trim().replace(/^(de|het|een)\s+/i, "");
+  return t && t.length <= 40 && !/\s(is|zijn|wordt|worden|vervalt|bedraagt|geldt)\s/i.test(` ${t} `) ? `bepalen ${t}` : "bepalen ";
+}

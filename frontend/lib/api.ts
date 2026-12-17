@@ -2128,7 +2128,8 @@ export async function haalKandidaten(id: string): Promise<KandidatenAntwoord> {
 
 
 // --- Afleidingsregels (activiteit 3b, ADR-018) -----------------------------------------------------
-// Een regel maakt Lex of de import (R5/R6); de werkplek leest, beoordeelt de dragers en accordeert.
+// Een regel maakt Lex of de import (R5/R6); de werkplek leest, beoordeelt de dragers, voegt markeringen als drager toe
+// (*Koppelen aan regel*) en accordeert.
 
 export async function lijstRegels(id: string): Promise<Regel[]> {
   const { regels } = await json<{ regels?: Regel[] }>(await fetch(wg(id, "regels"), { cache: "no-store" }));
@@ -2153,6 +2154,13 @@ export async function beoordeelRegelDrager(id: string, regelId: string, dragerId
   beoordeling: DragerBeoordeling): Promise<Regel> {
   return json<Regel>(await fetch(wg(id, "regels", regelId, "dragers", dragerId),
     jsonInit("PATCH", { verwachte_revisie: verwachteRevisie, beoordeling })));
+}
+
+/** Markeringen als drager aan een regel toevoegen (*Koppelen aan regel* op Afleidingsregels › Markeringen): een tweede
+ *  formulering met dezelfde uitvoer is een geval van dezelfde regel (*Eén regel per uitvoer*). */
+export async function voegRegelDragersToe(id: string, regelId: string, verwachteRevisie: number,
+  dragers: { element_id: string; rol: "grondslag" }[]): Promise<Regel> {
+  return json<Regel>(await fetch(wg(id, "regels", regelId, "dragers"), jsonInit("POST", { verwachte_revisie: verwachteRevisie, dragers })));
 }
 
 export async function accordeerRegel(id: string, regelId: string, verwachteRevisie: number, reden = ""): Promise<Regel> {

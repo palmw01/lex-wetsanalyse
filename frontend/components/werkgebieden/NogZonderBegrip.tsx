@@ -8,22 +8,22 @@ import Link from "next/link";
 
 import { Button, LinkButton } from "@/components/ui/Button";
 import { ButtonRow } from "@/components/ui/ButtonRow";
-import { BewerkVoet } from "@/components/ui/Bewerkbaar";
-import { Input, Select } from "@/components/ui/Field";
+import { Select } from "@/components/ui/Field";
 import { FilterChip, KeuzeRij } from "@/components/ui/FilterChip";
 import { LaadRegel, LaadStand } from "@/components/ui/LaadStand";
 import { Leeg } from "@/components/ui/Leeg";
 import { KlasseLabel } from "@/components/ui/Lijst";
 import { MELDING_ACTIE, Melding } from "@/components/ui/Melding";
 import { Groep, GroepRij, RIJ_KADER } from "@/components/ui/Pagina";
-import { MarkeringKeuze, MarkeringTermen, TermRegel } from "@/components/werkgebieden/MarkeringTermen";
+import {
+  KeuzeStap, MarkeringKeuze, MarkeringTermen, SamenMaken, TekstStap, TermHandelingen, TermRegel,
+} from "@/components/werkgebieden/MarkeringTermen";
 import {
   foutTekst, haalBegrip, haalDekking, haalGroepen, koppelElementen, maakBegrip, zetBuitenBehandeling, zetTerugInBehandeling,
 } from "@/lib/api";
 import {
   geenBegrip, koppelbaar, perBlok, samenGekozen, termenVoorBegrip, termenZonderBegrip, type TermRij,
 } from "@/lib/begrippentabel";
-import { bewerkToets } from "@/lib/bewerken";
 import { KOPPELROL_LABEL } from "@/lib/begrippen";
 import type { Begrip, BegripSamenvatting, Dekking, GroepenAntwoord, KoppelRol } from "@/lib/types";
 
@@ -143,8 +143,6 @@ export function NogZonderBegrip({ id, begrippen, onGewijzigd, voor }: {
   );
 }
 
-type Stap = "maken" | "koppelen" | "geen";
-
 function TermRijItem({ id, rij: r, doelen, open, onWissel, onKlaar, gekozen, onKies }: {
   id: string;
   rij: TermRij;
@@ -155,136 +153,64 @@ function TermRijItem({ id, rij: r, doelen, open, onWissel, onKlaar, gekozen, onK
   gekozen: boolean;
   onKies: () => void;
 }) {
+  const router = useRouter();
   return (
     <TermRegel rij={r} uitklap={{ open, onWissel, label: `${r.naam}: markeringen en handelingen` }}
       vink={{ aan: gekozen, onZet: onKies, label: `Kies de term “${r.naam}” voor één begrip` }}
-      onder={open ? <TermHandelingen id={id} rij={r} doelen={doelen} onKlaar={onKlaar} /> : undefined} />
+      onder={open ? <TermHandelingen rij={r} handelingen={[
+        // Een nieuw begrip opent meteen: de uitwerking (definitie, voorbeelden, *Bespreek met Lex*) gebeurt op het
+        // begrip zelf (vraag gebruiker 17 dec 2026).
+        { naam: "maken", knop: "Begrip maken", primair: true, stap: ({ ids, sluit }) => (
+          <TekstStap label="Naam van het begrip" begin={r.naam} opslaanTekst="Begrip maken" onAnnuleer={sluit}
+            onUitvoeren={async (naam) => {
+              const b = await maakBegrip(id, { inhoud: { naam }, element_ids: ids, rol: "duiding" });
+              router.push(begripPad(id, b.id));
+            }} />
+        ) },
+        { naam: "koppelen", knop: "Koppelen aan begrip", kan: doelen.length > 0, stap: ({ ids, sluit }) => (
+          <KoppelBegrip id={id} rij={r} ids={ids} doelen={doelen} onKlaar={onKlaar} onAnnuleer={sluit} />
+        ) },
+        { naam: "geen", knop: "Geen begrip", stap: ({ ids, sluit }) => (
+          <TekstStap label="Reden voor geen begrip" placeholder="Waarom deze markering geen begrip nodig heeft (optioneel)"
+            max={2000} verplicht={false} opslaanTekst="Geen begrip" onAnnuleer={sluit}
+            onUitvoeren={async (reden) => {
+              await zetBuitenBehandeling(id, { element_ids: ids, reden });
+              await onKlaar(`“${r.naam}” staat onder Geen begrip.`);
+            }} />
+        ) },
+      ]} /> : undefined} />
   );
 }
 
-/** De markeringen van een term (bij meer: aan te vinken, zo splits je een homoniem) en één handeling tegelijk. */
-function TermHandelingen({ id, rij: r, doelen, onKlaar }: {
+/** *Koppelen aan begrip*: een bestaand begrip kiezen, en bij een klasse die een waarde kan zijn, als waarde. */
+function KoppelBegrip({ id, rij: r, ids, doelen, onKlaar, onAnnuleer }: {
   id: string;
   rij: TermRij;
+  ids: string[];
   doelen: readonly BegripSamenvatting[];
   onKlaar: (melding: string) => Promise<void>;
+  onAnnuleer: () => void;
 }) {
-  const [stap, setStap] = useState<Stap | null>(null);
-  const [gekozen, setGekozen] = useState<Set<string>>(() => new Set(r.elementen.map((e) => e.element_id)));
-  const [naam, setNaam] = useState(r.naam);
-  const [doel, setDoel] = useState("");
   const [alsWaarde, setAlsWaarde] = useState(r.kanWaarde && r.blok === "variabelen");
-  const [reden, setReden] = useState("");
-  const [bezig, setBezig] = useState(false);
-  const [fout, setFout] = useState<string | null>(null);
-  const ids = r.elementen.filter((e) => gekozen.has(e.element_id)).map((e) => e.element_id);
-  const router = useRouter();
-
-  async function doe(actie: () => Promise<unknown>, melding: string) {
-    setBezig(true);
-    setFout(null);
-    try {
-      await actie();
-      await onKlaar(melding);
-    } catch (e) {
-      setFout(foutTekst(e, "Dat is niet gelukt."));
-      setBezig(false);
-    }
-  }
-
-  /** Een nieuw begrip opent meteen: de uitwerking (definitie, voorbeelden, *Bespreek met Lex*) gebeurt op het begrip
-   *  zelf (vraag gebruiker 17 dec 2026). */
-  async function maak() {
-    setBezig(true);
-    setFout(null);
-    try {
-      const b = await maakBegrip(id, { inhoud: { naam: naam.trim() }, element_ids: ids, rol: "duiding" });
-      router.push(begripPad(id, b.id));
-    } catch (e) {
-      setFout(foutTekst(e, "Dat is niet gelukt."));
-      setBezig(false);
-    }
-  }
-
-  async function koppel() {
-    return koppelAan(id, doel, ids, alsWaarde ? "waarde" : "duiding");
-  }
-
-  const sluit = () => { setStap(null); setFout(null); };
-  const zetGeen = () => void doe(() => zetBuitenBehandeling(id, { element_ids: ids, reden: reden.trim() }),
-    `“${r.naam}” staat onder Geen begrip.`);
-  /** Escape annuleert, Enter voert uit: dezelfde toetsen als elk bewerkveld (`lib/bewerken.ts`). */
-  const toetsen = (uitvoeren: () => void, kan: boolean) => (e: React.KeyboardEvent) => {
-    const wat = bewerkToets({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey,
-      isComposing: e.nativeEvent.isComposing }, true);
-    if (!wat || bezig) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (wat === "annuleren") sluit();
-    else if (kan) uitvoeren();
-  };
-  const doelNaam = doelen.find((b) => b.id === doel)?.inhoud.naam ?? "";
-
   return (
-    <div className="space-y-3 border-t border-line px-4 py-3" data-term-handelingen>
-      <MarkeringKeuze rij={r} gekozen={gekozen} onZet={(e) => setGekozen((g) => {
-        const n = new Set(g);
-        if (n.has(e)) n.delete(e); else n.add(e);
-        return n;
-      })} />
-
-      {stap === null && (
-        <ButtonRow align="start">
-          <Button size="sm" disabled={!ids.length} onClick={() => setStap("maken")}>Begrip maken</Button>
-          <Button size="sm" variant="secondary" disabled={!ids.length || !doelen.length} onClick={() => setStap("koppelen")}>
-            Koppelen aan begrip
-          </Button>
-          <Button size="sm" variant="secondary" disabled={!ids.length} onClick={() => setStap("geen")}>Geen begrip</Button>
-        </ButtonRow>
+    <KeuzeStap label="Begrip" leeg="Kies een begrip…" opties={doelen.map((b) => ({ id: b.id, naam: b.inhoud.naam }))}
+      opslaanTekst="Koppelen" onAnnuleer={onAnnuleer}
+      extra={r.kanWaarde && (
+        <label className="flex items-center gap-2 text-sm text-ink">
+          <input type="checkbox" checked={alsWaarde} onChange={(e) => setAlsWaarde(e.target.checked)} />
+          Als waarde van dit begrip
+        </label>
       )}
-
-      {stap === "maken" && (
-        <div>
-          <Input value={naam} onChange={(e) => setNaam(e.target.value)} aria-label="Naam van het begrip" maxLength={200} autoFocus
-            onKeyDown={toetsen(() => void maak(), !!naam.trim())} />
-          <BewerkVoet onAnnuleer={sluit} bezig={bezig} gewijzigd={!!naam.trim()} opslaanTekst="Begrip maken" fout={fout}
-            onOpslaan={() => void maak()} />
-        </div>
-      )}
-
-      {stap === "koppelen" && (
-        <div className="space-y-2">
-          <Select value={doel} onChange={(e) => setDoel(e.target.value)} aria-label="Begrip" autoFocus
-            onKeyDown={(e) => { if (e.key === "Escape") toetsen(() => undefined, false)(e); }}>
-            <option value="">Kies een begrip…</option>
-            {doelen.map((b) => <option key={b.id} value={b.id}>{b.inhoud.naam}</option>)}
-          </Select>
-          {r.kanWaarde && (
-            <label className="flex items-center gap-2 text-sm text-ink">
-              <input type="checkbox" checked={alsWaarde} onChange={(e) => setAlsWaarde(e.target.checked)} />
-              Als waarde van dit begrip
-            </label>
-          )}
-          <BewerkVoet onAnnuleer={sluit} bezig={bezig} gewijzigd={!!doel} opslaanTekst="Koppelen" fout={fout}
-            onOpslaan={() => void doe(koppel, `Gekoppeld aan “${doelNaam}”.`)} />
-        </div>
-      )}
-
-      {stap === "geen" && (
-        <div>
-          <Input value={reden} onChange={(e) => setReden(e.target.value)} placeholder="Waarom deze markering geen begrip nodig heeft (optioneel)"
-            aria-label="Reden voor geen begrip" maxLength={2000} autoFocus onKeyDown={toetsen(zetGeen, true)} />
-          <BewerkVoet onAnnuleer={sluit} bezig={bezig} gewijzigd opslaanTekst="Geen begrip" fout={fout}
-            onOpslaan={zetGeen} />
-        </div>
-      )}
-    </div>
+      onUitvoeren={async (doel, naam) => {
+        await koppelAan(id, doel, ids, alsWaarde ? "waarde" : "duiding");
+        await onKlaar(`Gekoppeld aan “${naam}”.`);
+      }} />
   );
 }
 
 /** Meer termen gekozen: één begrip op al hun markeringen, als duiding (een begrip rust op een aanduidende passage). Het
  *  nieuwe begrip opent meteen. */
-function SamenEenBegrip({ id, naam: voorstel, elementIds, aantalTermen, onWis }: {
+function SamenEenBegrip({ id, naam, elementIds, aantalTermen, onWis }: {
   id: string;
   naam: string;
   elementIds: string[];
@@ -292,49 +218,15 @@ function SamenEenBegrip({ id, naam: voorstel, elementIds, aantalTermen, onWis }:
   onWis: () => void;
 }) {
   const router = useRouter();
-  const [maken, setMaken] = useState(false);
-  const [naam, setNaam] = useState(voorstel);
-  const [bezig, setBezig] = useState(false);
-  const [fout, setFout] = useState<string | null>(null);
-
-  async function maak() {
-    setBezig(true);
-    setFout(null);
-    try {
-      const b = await maakBegrip(id, { inhoud: { naam: naam.trim() }, element_ids: elementIds, rol: "duiding" });
-      router.push(begripPad(id, b.id));
-    } catch (e) {
-      setFout(foutTekst(e, "Dat is niet gelukt."));
-      setBezig(false);
-    }
-  }
-
   return (
-    <div className="space-y-2 rounded-kaart border border-line bg-paper px-4 py-3 shadow-zacht" data-samen-een-begrip>
-      <p className="text-sm text-ink">
-        {aantal(aantalTermen, "term", "termen")} gekozen, {aantal(elementIds.length, "markering", "markeringen")}.
-      </p>
-      {maken ? (
-        <div>
-          <Input value={naam} onChange={(e) => setNaam(e.target.value)} aria-label="Naam van het begrip" maxLength={200} autoFocus
-            onKeyDown={(e) => {
-              const wat = bewerkToets({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey,
-                isComposing: e.nativeEvent.isComposing }, true);
-              if (!wat || bezig) return;
-              e.preventDefault();
-              e.stopPropagation();
-              if (wat === "annuleren") { setMaken(false); setFout(null); } else if (naam.trim()) void maak();
-            }} />
-          <BewerkVoet onAnnuleer={() => { setMaken(false); setFout(null); }} bezig={bezig} gewijzigd={!!naam.trim()}
-            opslaanTekst="Begrip maken" fout={fout} onOpslaan={() => void maak()} />
-        </div>
-      ) : (
-        <ButtonRow align="start">
-          <Button size="sm" onClick={() => setMaken(true)}>Eén begrip maken</Button>
-          <Button size="sm" variant="secondary" onClick={onWis}>Keuze wissen</Button>
-        </ButtonRow>
-      )}
-    </div>
+    <SamenMaken data-samen-een-begrip aantalTermen={aantalTermen} aantalMarkeringen={elementIds.length} knop="Eén begrip maken"
+      onWis={onWis} stap={(sluit) => (
+        <TekstStap label="Naam van het begrip" begin={naam} opslaanTekst="Begrip maken" onAnnuleer={sluit}
+          onUitvoeren={async (n) => {
+            const b = await maakBegrip(id, { inhoud: { naam: n }, element_ids: elementIds, rol: "duiding" });
+            router.push(begripPad(id, b.id));
+          }} />
+      )} />
   );
 }
 

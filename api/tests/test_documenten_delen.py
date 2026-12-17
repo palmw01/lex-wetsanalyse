@@ -159,9 +159,9 @@ async def test_de_bijlagen_van_een_gesprek_in_een_werkgebied(client):
     assert [d["id"] for d in alleen] == [eigen["id"]]
     met = (await client.get("/v1/documenten", params={"gesprek_id": "g-c", "met_werkgebied": "true"}, headers=C)).json()
     assert [d["id"] for d in met] == [eigen["id"], gedeeld["id"]]
-    # Het gesprek van een ander geeft geen werkgebied mee.
-    vreemd = (await client.get("/v1/documenten", params={"gesprek_id": "g-c", "met_werkgebied": "true"}, headers=B)).json()
-    assert [d["id"] for d in vreemd] == []
+    # Het gesprek van een ander bestaat voor hem niet (AD11).
+    vreemd = await client.get("/v1/documenten", params={"gesprek_id": "g-c", "met_werkgebied": "true"}, headers=B)
+    assert vreemd.status_code == 404
     assert (await client.get("/v1/documenten", params={"gesprek_id": "g-c", "werkgebied_id": wg},
                              headers=C)).status_code == 422
 

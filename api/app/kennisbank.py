@@ -189,7 +189,7 @@ async def upload(request: Request, background: BackgroundTasks,
         raise store._fout(422, "`geldig_tot` ligt voor `geldig_vanaf`.")
     if vervangt is not None:
         await _toets_vorige(vervangt)
-    inhoud = await lees_body(request, store.KENNISBANK, bestandsnaam)
+    inhoud = await lees_body(request, store.KENNISBANK, bestandsnaam, actor=door, rol="beheerder")
     kennis = store.Kennisstuk(door=door, versie=versie.strip(), datum=_iso(datum), geldig_tot=_iso(geldig_tot),
                               soort=soort, vervangt=vervangt or "", eigenaar=(eigenaar or "").strip(),
                               geldig_vanaf=_iso(geldig_vanaf))

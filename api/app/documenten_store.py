@@ -34,6 +34,7 @@ import subprocess
 import sys
 import uuid
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
@@ -157,6 +158,19 @@ SCANREDEN = {
 }
 
 _SCRIPT = Path(extractie.__file__).resolve()
+
+#: Hoeveel extractie- en renderprocessen één api-proces tegelijk draait (review dec 2026, AD2). Elk proces mag
+#: `documenten_extractie.GEHEUGEN_BYTES` (512 MiB) gebruiken, en een uvicorn-worker heeft 1 GiB (`apiMaat` in de bicep:
+#: het geheugen groeit mee met het aantal workers). Eén tegelijk houdt de api zelf heel; de rest wacht in de rij.
+MAX_PROCESSEN = 1
+#: Een eigen, kleine executor voor de processen: de standaard-executor van asyncio (`to_thread`) blijft vrij voor het
+#: korte rekenwerk van de andere routes, en de grootte van deze pool is de grens op gelijktijdige processen.
+_processen = ThreadPoolExecutor(max_workers=MAX_PROCESSEN, thread_name_prefix="documentproces")
+
+
+async def _in_proces(functie, *args):
+    """Draai `functie` (die een eigen proces start en erop wacht) in de procespool, nooit in de standaard-executor."""
+    return await asyncio.get_running_loop().run_in_executor(_processen, functie, *args)
 
 
 def _fout(http: int, melding: str, /, **extra: Any) -> HTTPException:
@@ -285,12 +299,13 @@ def soort_fout(bestandsnaam: str, mimetype: str, inhoud: bytes) -> str | None:
     return None
 
 
-async def weiger_vooraf(eigenaar: str, bestandsnaam: str, status: int, code: str, melding: str,
-                        **details: Any) -> HTTPException:
+async def weiger_vooraf(eigenaar: str, bestandsnaam: str, status: int, code: str, melding: str, *,
+                        actor: str | None = None, rol: str = "gebruiker", **details: Any) -> HTTPException:
     """Een upload die al bij de deur stopt: er komt geen document, wel een auditregel (eigen transactie, want de
-    weigering zelf is een HTTP-fout)."""
+    weigering zelf is een HTTP-fout). `actor` en `rol` zijn wie het deed: zonder de eigenaar zelf, bij de kennisbank
+    de beheerder (de eigenaar is daar `KENNISBANK`, AD13)."""
     async with db.get_engine().begin() as conn:
-        await _audit(conn, "geweigerd", eigenaar, "gebruiker", eigenaar=eigenaar, reden=code,
+        await _audit(conn, "geweigerd", actor or eigenaar, rol, eigenaar=eigenaar, reden=code,
                      bestandsnaam=bestandsnaam, **details)
     logger.info("document_geweigerd", extra={"categorie": "documenten", "reden": code})
     return _fout(status, melding, code=code)
@@ -395,7 +410,8 @@ async def ontvang(eigenaar: str, bestandsnaam: str, mimetype: str, inhoud: bytes
         eigenaar = KENNISBANK
     reden = soort_fout(bestandsnaam, mimetype, inhoud)
     if reden:
-        raise await weiger_vooraf(eigenaar, bestandsnaam, 415, "type", reden, mimetype=mimetype, grootte=len(inhoud))
+        raise await weiger_vooraf(eigenaar, bestandsnaam, 415, "type", reden, actor=actor, rol=rol, mimetype=mimetype,
+                                  grootte=len(inhoud))
     sha = hashlib.sha256(inhoud).hexdigest()
     weigering: tuple[int, str, str] | None = None
     telt = ACTIEF + ((INGETROKKEN,) if kennis is not None else ())
@@ -452,7 +468,7 @@ async def ontvang(eigenaar: str, bestandsnaam: str, mimetype: str, inhoud: bytes
                              "Probeer het opnieuw.", code="gelijktijdig") from None
         return {**_document(bestaand), "bestond": True}, False
     status, code, melding = weigering
-    raise await weiger_vooraf(eigenaar, bestandsnaam, status, code, melding, grootte=len(inhoud))
+    raise await weiger_vooraf(eigenaar, bestandsnaam, status, code, melding, actor=actor, rol=rol, grootte=len(inhoud))
 
 
 # --- de verwerking ------------------------------------------------------------------------------------------------
@@ -516,7 +532,7 @@ async def paginabeeld(document_id: str, eigenaar: str, nummer: int, timeout_s: f
             db.document_bestanden.c.document_id == document_id))).scalar()
     if inhoud is None:
         raise _fout(409, "Dit document is niet te lezen.")
-    png = await asyncio.to_thread(_render_in_proces, bytes(inhoud), nummer, timeout_s)
+    png = await _in_proces(_render_in_proces, bytes(inhoud), nummer, timeout_s)
     if png is None:
         raise _fout(422, "Deze pagina kon niet als beeld worden gemaakt.")
     _beeldcache[sleutel] = png
@@ -720,26 +736,39 @@ async def herindexeer(limiet: int = HERINDEX_PER_RONDE) -> int:
     """Indexeer de documenten met een oudere index opnieuw (`INDEX_VERSIE`): de kop per chunk uit de soort van de blokken
     en de fulltext, zonder nieuwe extractie. Idempotent en veilig op elke replica (`skip_locked`). Geeft het aantal."""
     d = db.documenten.c
+    mislukt = 0
     async with db.get_engine().begin() as conn:
+        # Een document waarbij het al mislukte (`-INDEX_VERSIE`) komt pas bij een volgende indexversie terug: anders liep
+        # de lus in `lus` er elke keer op vast (AD4).
         ids = list((await conn.execute(select(d.id).where(
-            d.status.in_(("klaar", INGETROKKEN)), d.index_versie < INDEX_VERSIE)
+            d.status.in_(("klaar", INGETROKKEN)), d.index_versie < INDEX_VERSIE, d.index_versie != -INDEX_VERSIE)
             .order_by(d.id).limit(limiet).with_for_update(skip_locked=True))).scalars())
         for document_id in ids:
-            p = db.document_paginas.c
-            rijen = (await conn.execute(select(p.nummer, p.tekst, p.soort).where(p.document_id == document_id)
-                                        .order_by(p.nummer))).all()
-            soorten = [r.soort for r in rijen]
-            per_pagina = koppen([r.tekst for r in rijen], soorten if any(soorten) else None)
-            c = db.document_chunks.c
-            for r, kop in zip(rijen, per_pagina, strict=True):
-                await conn.execute(update(db.document_chunks).where(
-                    c.document_id == document_id, c.pagina == r.nummer).values(kop=kop))
-            await _vul_fulltext(conn, document_id)
-            await conn.execute(update(db.documenten).where(d.id == document_id).values(index_versie=INDEX_VERSIE))
+            try:
+                async with conn.begin_nested():
+                    await _herindexeer_een(conn, document_id)
+            except Exception:  # noqa: BLE001 – één document houdt de rest niet tegen
+                logger.exception("document_herindexeren_mislukt", extra={"categorie": "documenten",
+                                                                         "document_id": document_id})
+                mislukt += 1
+                await conn.execute(update(db.documenten).where(d.id == document_id).values(index_versie=-INDEX_VERSIE))
     if ids:
-        logger.info("documenten_herindexeerd", extra={"categorie": "documenten", "aantal": len(ids),
-                                                      "index_versie": INDEX_VERSIE})
+        logger.info("documenten_herindexeerd", extra={"categorie": "documenten", "aantal": len(ids) - mislukt,
+                                                      "mislukt": mislukt, "index_versie": INDEX_VERSIE})
     return len(ids)
+
+
+async def _herindexeer_een(conn, document_id: str) -> None:
+    d, p, c = db.documenten.c, db.document_paginas.c, db.document_chunks.c
+    rijen = (await conn.execute(select(p.nummer, p.tekst, p.soort).where(p.document_id == document_id)
+                                .order_by(p.nummer))).all()
+    soorten = [r.soort for r in rijen]
+    per_pagina = koppen([r.tekst for r in rijen], soorten if any(soorten) else None)
+    for r, kop in zip(rijen, per_pagina, strict=True):
+        await conn.execute(update(db.document_chunks).where(
+            c.document_id == document_id, c.pagina == r.nummer).values(kop=kop))
+    await _vul_fulltext(conn, document_id)
+    await conn.execute(update(db.documenten).where(d.id == document_id).values(index_versie=INDEX_VERSIE))
 
 
 def beeld_dekking(beelden: list[dict[str, Any]]) -> float:
@@ -777,15 +806,30 @@ def beeldstand(paginas: list[str], maskers: list[list[list[int]]], beelden: list
             "alleen_beeld": [i for i, (t, m, b) in enumerate(zip(paginas, maskers, beelden, strict=True), 1) if alleen_beeld(t, m, b)]}
 
 
+def _vastlegging(document_id: str, paginas: list[str], beelden: list[Any] | None,
+                 soorten: list[str] | None) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, list[int]] | None]:
+    """Wat `_leg_vast` schrijft, puur berekend: de rijen van de pagina's, de chunks en de beeldstand."""
+    maskers = masker(paginas) if soorten is None else [[] for _ in paginas]
+    per_pagina = beelden if isinstance(beelden, list) and len(beelden) == len(paginas) else [None] * len(paginas)
+    per_soort = soorten if soorten is not None else [None] * len(paginas)
+    pagina_rijen = [{"document_id": document_id, "nummer": i, "tekst": tekst, "teksthash": tekst_hash(tekst),
+                     "masker": maskers[i - 1], "beelden": per_pagina[i - 1], "soort": per_soort[i - 1]}
+                    for i, tekst in enumerate(paginas, 1)]
+    per_kop = koppen(paginas, soorten)
+    rijen = [{"document_id": document_id, "pagina": i, "start": s, "eind": e, "kop": per_kop[i - 1]}
+             for i, tekst in enumerate(paginas, 1) for s, e in chunks(tekst, maskers[i - 1])]
+    stand = beeldstand(paginas, maskers, beelden) if soorten is None else None
+    return pagina_rijen, rijen, stand
+
+
 async def _leg_vast(document_id: str, paginas: list[str], titel: str | None = None,
                     beelden: list[Any] | None = None, soorten: list[str] | None = None) -> bool:
     """De pagina's, de zoekeenheden en de stand `klaar`. Een titel uit de metadata vervangt alleen een titel die uit
     de bestandsnaam kwam; een titel die de gebruiker bij de upload gaf, blijft. `beelden` is per pagina de lijst
     afbeeldingen uit de extractie (of None: onbekend). Met `soorten` zijn het blokken (4c): zonder masker en zonder
     afbeeldingen, elk met zijn soort."""
-    maskers = masker(paginas) if soorten is None else [[] for _ in paginas]
-    per_pagina = beelden if isinstance(beelden, list) and len(beelden) == len(paginas) else [None] * len(paginas)
-    per_soort = soorten if soorten is not None else [None] * len(paginas)
+    # Het rekenwerk (masker, hashes, chunks, beeldstand) over misschien miljoenen tekens buiten de event loop (AD3).
+    pagina_rijen, rijen, stand = await asyncio.to_thread(_vastlegging, document_id, paginas, beelden, soorten)
     async with db.get_engine().begin() as conn:
         rij = (await conn.execute(select(db.documenten.c.status, db.documenten.c.titel, db.documenten.c.bestandsnaam,
                                          db.documenten.c.scope, db.documenten.c.vervangt, db.documenten.c.geupload_door)
@@ -793,13 +837,7 @@ async def _leg_vast(document_id: str, paginas: list[str], titel: str | None = No
         if rij is None or rij.status != "verwerken":
             return False
         nieuwe_titel = {"titel": titel} if titel and rij.titel == _titel(rij.bestandsnaam, None) else {}
-        await conn.execute(insert(db.document_paginas), [
-            {"document_id": document_id, "nummer": i, "tekst": tekst, "teksthash": tekst_hash(tekst),
-             "masker": maskers[i - 1], "beelden": per_pagina[i - 1], "soort": per_soort[i - 1]}
-            for i, tekst in enumerate(paginas, 1)])
-        per_kop = koppen(paginas, soorten)
-        rijen = [{"document_id": document_id, "pagina": i, "start": s, "eind": e, "kop": per_kop[i - 1]}
-                 for i, tekst in enumerate(paginas, 1) for s, e in chunks(tekst, maskers[i - 1])]
+        await conn.execute(insert(db.document_paginas), pagina_rijen)
         if rijen:
             await conn.execute(insert(db.document_chunks), rijen)
         tekens = sum(len(p) for p in paginas)
@@ -807,7 +845,7 @@ async def _leg_vast(document_id: str, paginas: list[str], titel: str | None = No
         eigenaar = (await conn.execute(update(db.documenten).where(db.documenten.c.id == document_id).values(
             status="klaar", paginas=len(paginas), tokens_geschat=-(-tekens // TEKENS_PER_TOKEN),
             extractor_versie=versie, bijgewerkt_op=db.utcnow(), index_versie=INDEX_VERSIE,
-            beelden=beeldstand(paginas, maskers, beelden) if soorten is None else None,
+            beelden=stand,
             **nieuwe_titel).returning(db.documenten.c.eigenaar))).scalar_one()
         # Na de titel: die gaat mee in de index (5g), en een titel uit de metadata kan net vervangen zijn.
         await _vul_fulltext(conn, document_id)
@@ -846,7 +884,7 @@ async def verwerk(document_id: str, timeout_s: float = 120.0) -> None:
             return
         soort = (soort_van(bestandsnaam or "") or ("pdf",))[0]
         if soort != "pdf":
-            resultaat = await asyncio.to_thread(_extraheer_in_proces, bytes(inhoud), timeout_s, None, soort)
+            resultaat = await _in_proces(_extraheer_in_proces, bytes(inhoud), timeout_s, None, soort)
             reden = beoordeel_blokken(resultaat, regels["max_paginas"])
             if reden:
                 await weiger(document_id, reden)
@@ -858,7 +896,7 @@ async def verwerk(document_id: str, timeout_s: float = 120.0) -> None:
                                                         "blokken": len(blokken)})
                 await _herken_verwijzingen(document_id)
             return
-        resultaat = await asyncio.to_thread(_extraheer_in_proces, bytes(inhoud), timeout_s, regels["max_paginas"])
+        resultaat = await _in_proces(_extraheer_in_proces, bytes(inhoud), timeout_s, regels["max_paginas"])
         reden = beoordeel(resultaat, regels["max_paginas"])
         if reden:
             await weiger(document_id, reden)
@@ -940,7 +978,8 @@ async def lijst(gebruiker: str, *, gesprek_id: str | None = None, werkgebied_id:
                met_werkgebied: bool = False, met_verwijderd: bool = False) -> list[dict[str, Any]]:
     """Drie vormen. Zonder filter de eigen documenten (*Mijn documenten*). Met `werkgebied_id` de documenten die in dat
     werkgebied gedeeld zijn (iedere gebruiker, F5). Met `gesprek_id` de documenten die aan dat gesprek hangen, en met
-    `met_werkgebied` ook de documenten die gedeeld zijn in het werkgebied van het gesprek (alleen een eigen gesprek):
+    `met_werkgebied` ook de documenten die gedeeld zijn in het werkgebied van het gesprek (alleen een eigen gesprek, anders
+    404):
     dat zijn de bijlagen van een beurt van Lex (plan fase 5, 5e). Gekoppeld komt eerst, dan het werkgebied."""
     d = db.documenten.c
     leesbaar = _leesbaar_voor(gebruiker)
@@ -948,13 +987,13 @@ async def lijst(gebruiker: str, *, gesprek_id: str | None = None, werkgebied_id:
         if werkgebied_id is not None:
             q = select(db.documenten).where(d.werkgebied_id == werkgebied_id, d.scope == GEDEELD)
         elif gesprek_id is not None:
+            # Alleen een eigen gesprek (AD11), zoals koppelen: het gesprek van een ander is een 404.
+            gesprek = await _eigen_gesprek(conn, gesprek_id, gebruiker)
             gekoppeld = d.id.in_(select(db.document_gebruik.c.document_id).where(
                 db.document_gebruik.c.gesprek_id == gesprek_id))
             q = select(db.documenten, gekoppeld.label("gekoppeld")).where(leesbaar, gekoppeld)
             if met_werkgebied:
-                gesprek = (await conn.execute(select(db.gesprekken.c.werkgebied_id).where(
-                    db.gesprekken.c.id == gesprek_id, db.gesprekken.c.user_id == gebruiker))).first()
-                if gesprek is not None and gesprek.werkgebied_id:
+                if gesprek.werkgebied_id:
                     q = select(db.documenten, gekoppeld.label("gekoppeld")).where(leesbaar, gekoppeld | (
                         (d.scope == GEDEELD) & (d.werkgebied_id == gesprek.werkgebied_id)))
         else:
@@ -1433,10 +1472,37 @@ async def maak_prive(document_id: str, eigenaar: str) -> dict[str, Any]:
         return _document(rij, gesprekken=(await _gesprekken_van(conn, [document_id], eigenaar))[document_id])
 
 
+#: De auditactie die de gesprekken van een gewist werkgebied vastlegt bij elk document dat er ooit gedeeld was (AD1).
+WERKGEBIED_WEG = "werkgebied-weg"
+
+
+async def _onthoud_gesprekken(conn, werkgebied_id: str) -> None:
+    """Vóór het wissen van een werkgebied: bij elk document dat er ooit gedeeld was (ook als het intussen weer privé is)
+    de gesprekken van het werkgebied in de audit (AD1). `werkgebied_store.wis` maakt daarna `gesprekken.werkgebied_id`
+    leeg, en zonder deze regel vond `_schoon_gesprekken` bij een later verwijderen de gesprekken van anderen niet meer,
+    terwijl Lex het document daar las."""
+    gesprekken = sorted((await conn.execute(select(db.gesprekken.c.id).where(
+        db.gesprekken.c.werkgebied_id == werkgebied_id))).scalars())
+    if not gesprekken:
+        return
+    a, d = db.document_audit.c, db.documenten.c
+    # Een smalle voorselectie in SQL; de exacte toets op het werkgebied in Python (`details` is JSON).
+    ooit = {r.document_id for r in (await conn.execute(select(a.document_id, a.details).where(
+        a.actie == "gedeeld", cast(a.details, Text).like(f"%{werkgebied_id}%")))).all()
+        if isinstance(r.details, dict) and r.details.get("werkgebied_id") == werkgebied_id}
+    if not ooit:
+        return
+    for rij in (await conn.execute(select(d.id, d.eigenaar).where(d.id.in_(sorted(ooit)), d.status != "verwijderd")
+                                   .order_by(d.id))).all():
+        await _audit(conn, WERKGEBIED_WEG, "systeem", "systeem", document_id=rij.id, eigenaar=rij.eigenaar,
+                     werkgebied_id=werkgebied_id, gesprekken=gesprekken)
+
+
 async def los_van_werkgebied(conn, werkgebied_id: str) -> None:
     """Het werkgebied wordt gewist (`werkgebied_store.wis`): elk document dat er gedeeld was, wordt weer privé. Het
     document is van wie het uploadde, dus het gaat niet mee. Een grafsteen verliest alleen het werkgebied."""
     d = db.documenten.c
+    await _onthoud_gesprekken(conn, werkgebied_id)
     rijen = (await conn.execute(select(db.documenten).where(d.werkgebied_id == werkgebied_id)
                                 .with_for_update())).mappings().all()
     for rij in rijen:
@@ -1510,19 +1576,33 @@ def _grafsteen(bron: Any, document_id: str, verwijderd_op: str) -> Any:
             "verwijderd_op": verwijderd_op}
 
 
+def _geschoond(rijen, document_id: str, verwijderd_op: str) -> list[tuple[int, dict[str, Any]]]:
+    """De berichten die het document raakten, met hun opgeschoonde inhoud (`schoon_bericht`)."""
+    uit = []
+    for rij in rijen:
+        nieuw = schoon_bericht(rij.inhoud or {}, document_id, verwijderd_op)
+        if nieuw != rij.inhoud:
+            uit.append((rij.id, nieuw))
+    return uit
+
+
 async def _schoon_gesprekken(conn, document_id: str, nu) -> dict[str, int]:
     """De berichten in elk gesprek waaraan het document ooit hing, en een opdracht per gesprek voor graph-qa (D8.2).
     Ook een gesprek waarvan het later losgemaakt is: de audit kent elk `gekoppeld`. En bij een document dat in een
-    werkgebied gedeeld was (5e) elk gesprek in dat werkgebied, van iedereen: Lex las het daar zonder koppeling."""
+    werkgebied gedeeld was (5e) elk gesprek in dat werkgebied, van iedereen: Lex las het daar zonder koppeling. Is het
+    werkgebied intussen gewist, dan staan die gesprekken in de audit (`WERKGEBIED_WEG`, AD1)."""
     a, g = db.document_audit.c, db.document_gebruik.c
     gesprekken = {r[0] for r in (await conn.execute(select(g.gesprek_id).where(g.document_id == document_id))).all()}
     werkgebieden: set[str] = set()
     for actie, details in (await conn.execute(select(a.actie, a.details).where(
-            a.document_id == document_id, a.actie.in_(("gekoppeld", "gedeeld"))))).all():
+            a.document_id == document_id, a.actie.in_(("gekoppeld", "gedeeld", WERKGEBIED_WEG))))).all():
         if not isinstance(details, dict):
             continue
         if actie == "gekoppeld" and details.get("gesprek_id"):
             gesprekken.add(str(details["gesprek_id"]))
+        if actie == WERKGEBIED_WEG:
+            # De gesprekken van een gewist werkgebied (AD1): hun `werkgebied_id` is leeg, de audit kent ze nog.
+            gesprekken.update(str(g) for g in details.get("gesprekken") or [])
         if actie == "gedeeld" and details.get("werkgebied_id"):
             werkgebieden.add(str(details["werkgebied_id"]))
     if werkgebieden:
@@ -1538,11 +1618,11 @@ async def _schoon_gesprekken(conn, document_id: str, nu) -> dict[str, int]:
             cast(b.inhoud, Text).like(f"%doc:{document_id}%")))).scalars())
     berichten = 0
     if gesprekken:
-        for rij in (await conn.execute(select(b.id, b.inhoud).where(b.gesprek_id.in_(sorted(gesprekken))))).all():
-            nieuw = schoon_bericht(rij.inhoud or {}, document_id, db.aware(nu).isoformat())
-            if nieuw != rij.inhoud:
-                await conn.execute(update(db.gesprek_berichten).where(b.id == rij.id).values(inhoud=nieuw))
-                berichten += 1
+        rijen = (await conn.execute(select(b.id, b.inhoud).where(b.gesprek_id.in_(sorted(gesprekken))))).all()
+        # Elk bericht van elk geraakt gesprek doorlopen is rekenwerk: buiten de event loop (AD3).
+        for bericht_id, nieuw in await asyncio.to_thread(_geschoond, rijen, document_id, db.aware(nu).isoformat()):
+            await conn.execute(update(db.gesprek_berichten).where(b.id == bericht_id).values(inhoud=nieuw))
+            berichten += 1
         await conn.execute(insert(db.document_opschoning), [
             {"document_id": document_id, "gesprek_id": gid, "aangemaakt_op": nu} for gid in sorted(gesprekken)])
     return {"gesprekken": len(gesprekken), "berichten": berichten}
@@ -1632,22 +1712,46 @@ async def ruim_op(*, vastgelopen_na_s: float | None = None) -> dict[str, list[st
         vastgelopen_na_s = vastgelopen_grens(get_settings().documenten_extractie_timeout_s)
     nu = db.utcnow()
     d = db.documenten.c
-    async with db.get_engine().begin() as conn:
-        verlopen = (await conn.execute(select(db.documenten).where(
-            d.status != "verwijderd", d.scope != PLATFORM, d.verloopt_op < nu)
-            .with_for_update(skip_locked=True))).mappings().all()
-        for rij in verlopen:
-            await _verwijder_in(conn, rij, "verlopen", "systeem", "systeem", "bewaartermijn")
     async with db.get_engine().connect() as conn:
+        kandidaten = list((await conn.execute(select(d.id).where(
+            d.status != "verwijderd", d.scope != PLATFORM, d.verloopt_op < nu).order_by(d.id))).scalars())
         hangend = list((await conn.execute(select(d.id).where(
             d.status.in_(("ontvangen", "controle", "verwerken")),
-            d.bijgewerkt_op < nu - timedelta(seconds=vastgelopen_na_s)))).scalars())
+            d.bijgewerkt_op < nu - timedelta(seconds=vastgelopen_na_s)).order_by(d.id))).scalars())
+    # Elk document in een eigen transactie (AD4): één dat faalt, staat in het log en houdt de rest niet tegen; de
+    # volgende ronde probeert het opnieuw.
+    verlopen: list[str] = []
+    for doc_id in kandidaten:
+        try:
+            if await _verloop(doc_id, nu):
+                verlopen.append(doc_id)
+        except Exception:  # noqa: BLE001
+            logger.exception("document_verlopen_mislukt", extra={"categorie": "documenten", "document_id": doc_id})
+    vastgelopen: list[str] = []
     for doc_id in hangend:
-        await weiger(doc_id, "onderbroken")
-    if verlopen or hangend:
+        try:
+            await weiger(doc_id, "onderbroken")
+            vastgelopen.append(doc_id)
+        except Exception:  # noqa: BLE001
+            logger.exception("document_vastgelopen_mislukt", extra={"categorie": "documenten", "document_id": doc_id})
+    if verlopen or vastgelopen:
         logger.info("documenten_opgeruimd", extra={"categorie": "documenten", "verlopen": len(verlopen),
-                                                   "vastgelopen": len(hangend)})
-    return {"verlopen": [r["id"] for r in verlopen], "vastgelopen": hangend}
+                                                   "vastgelopen": len(vastgelopen)})
+    return {"verlopen": verlopen, "vastgelopen": vastgelopen}
+
+
+async def _verloop(document_id: str, nu) -> bool:
+    """Eén verlopen document verwijderen, onder zijn rij-slot; False als een andere replica het al heeft, of als het
+    intussen gebruikt of verwijderd is."""
+    d = db.documenten.c
+    async with db.get_engine().begin() as conn:
+        rij = (await conn.execute(select(db.documenten).where(
+            d.id == document_id, d.status != "verwijderd", d.scope != PLATFORM, d.verloopt_op < nu)
+            .with_for_update(skip_locked=True))).mappings().first()
+        if rij is None:
+            return False
+        await _verwijder_in(conn, rij, "verlopen", "systeem", "systeem", "bewaartermijn")
+    return True
 
 
 async def lus(interval_s: float) -> None:
@@ -1655,15 +1759,23 @@ async def lus(interval_s: float) -> None:
     de documenten met een oudere index opnieuw (`herindexeer`), tot er geen meer is, en herkent de wetsverwijzingen van de
     documenten waarbij dat nog niet lukte (`document_verwijzingen.herken_open`)."""
     while True:
-        try:
-            await ruim_op()
-            while await herindexeer():
-                pass
-            while await verwijzingen.herken_open():
-                pass
-        except Exception:  # noqa: BLE001 – de volgende ronde probeert het opnieuw
-            logger.exception("documenten_opruimen_mislukt", extra={"categorie": "documenten"})
+        await ronde()
         await asyncio.sleep(interval_s)
+
+
+async def ronde() -> None:
+    """Eén ronde van de bewaartaak. Elke deeltaak heeft een eigen `try` (AD4): een fout in het opruimen houdt het
+    herindexeren en het herkennen niet tegen."""
+    async def herhaal(taak) -> None:
+        while await taak():
+            pass
+
+    for naam, taak in (("opruimen", ruim_op), ("herindexeren", lambda: herhaal(herindexeer)),
+                       ("herkennen", lambda: herhaal(verwijzingen.herken_open))):
+        try:
+            await taak()
+        except Exception:  # noqa: BLE001 – de volgende ronde probeert het opnieuw
+            logger.exception("documenten_bewaartaak_mislukt", extra={"categorie": "documenten", "taak": naam})
 
 
 # --- het werkgebiedrapport (ADR-009, plan fase 5, besluit F3) ----------------------------------------------------
@@ -1704,6 +1816,21 @@ def citaten_in(tekst: str, paginas: dict[tuple[str, int], str], eenheden: dict[s
     return uit
 
 
+def _citaten_per_document(teksten: list[str], paginas: dict[tuple[str, int], str],
+                          klaar: dict[str, str]) -> dict[str, list[dict[str, Any]]]:
+    """Per document de citaten uit de antwoorden (`citaten_in`), elk één keer, hoogstens `MAX_CITATEN_PER_DOCUMENT`."""
+    citaten: dict[str, list[dict[str, Any]]] = {i: [] for i in klaar}
+    gezien: set[tuple[str, int, str]] = set()
+    for tekst in teksten:
+        for document, nummer, citaat in citaten_in(tekst, paginas, klaar):
+            if (document, nummer, citaat) in gezien or len(citaten[document]) >= MAX_CITATEN_PER_DOCUMENT:
+                continue
+            gezien.add((document, nummer, citaat))
+            citaten[document].append({"vindplaats": doc_vindplaats(document, nummer, klaar[document]),
+                                      "plek": eenheid_label(klaar[document], nummer), "nummer": nummer, "tekst": citaat})
+    return citaten
+
+
 async def rapport_documenten(werkgebied_id: str) -> list[dict[str, Any]]:
     """De bijlage *Eigen documenten* van het werkgebiedrapport (besluit F3, 3 dec 2026): elk document dat in dit
     werkgebied gedeeld is (ook een grafsteen), met bestandsnaam, `sha256`, uploaddatum en wie het deelde, en de citaten
@@ -1724,15 +1851,8 @@ async def rapport_documenten(werkgebied_id: str) -> list[dict[str, Any]]:
             in_werkgebied = select(db.gesprekken.c.id).where(db.gesprekken.c.werkgebied_id == werkgebied_id)
             teksten = [str((r.inhoud or {}).get("tekst") or "") for r in (await conn.execute(select(b.inhoud).where(
                 b.gesprek_id.in_(in_werkgebied), b.rol == "assistant").order_by(b.id))).all()]
-    citaten: dict[str, list[dict[str, Any]]] = {i: [] for i in klaar}
-    gezien: set[tuple[str, int, str]] = set()
-    for tekst in teksten:
-        for document, nummer, citaat in citaten_in(tekst, paginas, klaar):
-            if (document, nummer, citaat) in gezien or len(citaten[document]) >= MAX_CITATEN_PER_DOCUMENT:
-                continue
-            gezien.add((document, nummer, citaat))
-            citaten[document].append({"vindplaats": doc_vindplaats(document, nummer, klaar[document]),
-                                      "plek": eenheid_label(klaar[document], nummer), "nummer": nummer, "tekst": citaat})
+    # Elk antwoord in het werkgebied langs elke pagina: rekenwerk, buiten de event loop (AD3).
+    citaten = await asyncio.to_thread(_citaten_per_document, teksten, paginas, klaar)
     return [{"id": r["id"], "titel": r["titel"], "bestandsnaam": r["bestandsnaam"], "sha256": r["sha256"],
              "geupload_op": _tijd(r["geupload_op"]), "gedeeld_door": r["eigenaar"],
              "verwijderd_op": _tijd(r["verwijderd_op"]) if r["status"] == "verwijderd" else None,

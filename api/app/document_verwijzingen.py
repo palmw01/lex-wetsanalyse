@@ -32,6 +32,7 @@ kloppen als iemand ging kijken.
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import re
@@ -106,7 +107,8 @@ async def graafstand(client: httpx.AsyncClient) -> Graafstand:
     """De regelingen in de graaf, per proces `GELDIG_S` bewaard."""
     if (stand := _cache.get("stand")) and time.monotonic() - _cache["op"] < GELDIG_S:
         return stand
-    stand = graafstand_uit(await sparql_select(client, _regelingen_query()))
+    # Duizenden regelingen met hun namen: het opbouwen is rekenwerk, buiten de event loop (AD3).
+    stand = await asyncio.to_thread(graafstand_uit, await sparql_select(client, _regelingen_query()))
     if not stand.regelingen:
         raise ConnectionError("De graaf heeft geen regelingen")
     _cache.update(stand=stand, op=time.monotonic())
@@ -178,7 +180,7 @@ async def leg_vast(document_id: str, client: httpx.AsyncClient | None = None) ->
     try:
         async with (httpx.AsyncClient(timeout=30) if client is None else _zelfde(client)) as c:
             stand = await graafstand(c)
-            gevonden = herken_paginas(titel, paginas, stand.namen)
+            gevonden = await asyncio.to_thread(herken_paginas, titel, paginas, stand.namen)
             knopen = await knoopstanden(c, te_vragen(v for _, v, _ in gevonden))
     except (ConnectionError, httpx.HTTPError, KeyError, ValueError):
         logger.warning("document_verwijzingen_graaf_weg", extra={"categorie": "documenten", "document_id": document_id})
@@ -230,16 +232,36 @@ async def herken_open(limiet: int = PER_RONDE) -> int:
     except (ConnectionError, httpx.HTTPError, KeyError, ValueError):
         return 0
     d = db.documenten.c
+    mislukt = mislukt_merk(versie)
     async with db.get_engine().connect() as conn:
         ids = list((await conn.execute(select(d.id).where(
             d.status.in_(("klaar", "ingetrokken")),
-            (d.verwijzingen_versie < VERSIE) | (d.verwijzingen_graaf != versie)).order_by(d.id).limit(limiet))).scalars())
-    gelukt = 0
+            (d.verwijzingen_versie < VERSIE) | (d.verwijzingen_graaf != versie),
+            d.verwijzingen_graaf != mislukt).order_by(d.id).limit(limiet))).scalars())
+    verwerkt = 0
     for document_id in ids:
-        if await leg_vast(document_id) is None:
-            break
-        gelukt += 1
-    return gelukt
+        try:
+            if await leg_vast(document_id) is None:
+                break
+        except Exception:  # noqa: BLE001 – één document houdt de rest niet tegen (AD4)
+            logger.exception("document_verwijzingen_mislukt", extra={"categorie": "documenten",
+                                                                     "document_id": document_id})
+            await _markeer_mislukt(document_id, mislukt)
+        verwerkt += 1
+    return verwerkt
+
+
+def mislukt_merk(versie: str) -> str:
+    """De graafstand van een document waarbij het herkennen tegen deze stand een fout gaf (AD4): het komt pas terug na
+    een andere stand van de graaf, zodat de bewaartaak er niet elke ronde op vastloopt. `verwijzingen_versie` blijft
+    staan, dus het telt niet als getoetst."""
+    return ("!" + versie)[:32]
+
+
+async def _markeer_mislukt(document_id: str, merk: str) -> None:
+    async with db.get_engine().begin() as conn:
+        await conn.execute(update(db.documenten).where(db.documenten.c.id == document_id).values(
+            verwijzingen_graaf=merk))
 
 
 async def van_document(document_id: str) -> list[dict[str, Any]]:

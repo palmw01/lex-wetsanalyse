@@ -58,19 +58,22 @@ def _mimetype(request: Request) -> str:
     return request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
 
 
-async def lees_body(request: Request, eigenaar: str, bestandsnaam: str) -> bytes:
-    """Het bestand uit de body, hoogstens de grens uit het beleid plus één byte; daarboven 413 (met een auditregel)."""
+async def lees_body(request: Request, eigenaar: str, bestandsnaam: str, *, actor: str | None = None,
+                    rol: str = "gebruiker") -> bytes:
+    """Het bestand uit de body, hoogstens de grens uit het beleid plus één byte; daarboven 413 (met een auditregel, met
+    `actor` en `rol` als wie het deed: bij de kennisbank de beheerder)."""
     regels = await store.beleid()
     grens = regels["max_mb"] * 1024 * 1024
     te_groot = f"Het bestand is groter dan {regels['max_mb']} MB."
     lengte = request.headers.get("content-length", "")
     if lengte.isdigit() and int(lengte) > grens:
-        raise await store.weiger_vooraf(eigenaar, bestandsnaam, 413, "grootte", te_groot, grootte=int(lengte))
+        raise await store.weiger_vooraf(eigenaar, bestandsnaam, 413, "grootte", te_groot, actor=actor, rol=rol,
+                                        grootte=int(lengte))
     inhoud = bytearray()
     async for stuk in request.stream():
         inhoud += stuk
         if len(inhoud) > grens:
-            raise await store.weiger_vooraf(eigenaar, bestandsnaam, 413, "grootte", te_groot)
+            raise await store.weiger_vooraf(eigenaar, bestandsnaam, 413, "grootte", te_groot, actor=actor, rol=rol)
     return bytes(inhoud)
 
 

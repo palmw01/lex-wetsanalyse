@@ -14,7 +14,7 @@ import { FilterChip, KeuzeRij } from "@/components/ui/FilterChip";
 import { LaadRegel, LaadStand } from "@/components/ui/LaadStand";
 import { Leeg } from "@/components/ui/Leeg";
 import { KlasseLabel } from "@/components/ui/Lijst";
-import { Melding } from "@/components/ui/Melding";
+import { MELDING_ACTIE, Melding } from "@/components/ui/Melding";
 import { Groep, GroepRij, RIJ_KADER } from "@/components/ui/Pagina";
 import { MarkeringKeuze, MarkeringTermen, TermRegel } from "@/components/werkgebieden/MarkeringTermen";
 import {
@@ -29,7 +29,7 @@ import type { Begrip, BegripSamenvatting, Dekking, GroepenAntwoord, KoppelRol } 
 
 const KOPPELROLLEN = Object.keys(KOPPELROL_LABEL) as KoppelRol[];
 import { isRevisieConflict } from "@/lib/werkgebied";
-import { begripPad } from "@/lib/werkgebiedPaden";
+import { artefactPad, begripPad } from "@/lib/werkgebiedPaden";
 
 /** *Nog zonder begrip* (plan begrippen-uit-markeringen, S2): wat tussen *Te doen* (de voorstellen van Lex) en de
  *  begrippen in valt – de markeringen die nergens landen, per term en per blok in de volgorde van de methode. Per term drie handelingen, één tegelijk: een begrip maken, koppelen aan
@@ -76,7 +76,11 @@ export function NogZonderBegrip({ id, begrippen, onGewijzigd, voor }: {
   }, [laad]);
 
   const termen = useMemo(() => termenZonderBegrip(dekking, groepen), [dekking, groepen]);
-  const blokken = useMemo(() => perBlok(termen), [termen]);
+  // Een afleidingsregel krijgt zijn begrip ("bepalen …") samen met de regel (handleiding 3b): die markeringen staan op de
+  // tab Markeringen van de afleidingsregels, niet hier (vraag gebruiker 17 dec 2026).
+  const alleBlokken = useMemo(() => perBlok(termen), [termen]);
+  const blokken = alleBlokken.filter((b) => b.blok.id !== "regels");
+  const regelTermen = alleBlokken.find((b) => b.blok.id === "regels")?.rijen.length ?? 0;
   const geen = useMemo(() => geenBegrip(dekking), [dekking]);
   const doelen = useMemo(() => koppelbaar(begrippen), [begrippen]);
   if (!geladen) return (
@@ -127,6 +131,13 @@ export function NogZonderBegrip({ id, begrippen, onGewijzigd, voor }: {
             return n;
           })} />
       )} />
+      {regelTermen > 0 && (
+        <Melding type="uitleg" compact data-naar-regelmarkeringen="">
+          {aantal(regelTermen, "afleidingsregel staat", "afleidingsregels staan")} nog zonder regel. Een afleidingsregel krijgt
+          zijn begrip samen met de regel: <Link href={artefactPad(id, "regels", { deel: "markeringen" })} className={MELDING_ACTIE}>
+            Afleidingsregels › Markeringen</Link>.
+        </Melding>
+      )}
       {geen.length > 0 && <GeenBegrip id={id} elementen={geen} onKlaar={klaar} />}
     </section>
   );

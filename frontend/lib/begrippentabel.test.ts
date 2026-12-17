@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BLOKKEN, blokVan, geenBegrip, koppelbaar, perBlok, samenGekozen, termenVoorBegrip, termenZonderBegrip } from "./begrippentabel";
+import { BLOKKEN, blokVan, geenBegrip, koppelbaar, perBlok, samenGekozen, termenVoorBegrip, termenZonderBegrip, termenZonderRegel } from "./begrippentabel";
 import { JAS_KLASSEN } from "./jas";
 import type { BegripSamenvatting, Dekking, DekkingElement, GroepenAntwoord } from "./types";
 
@@ -120,5 +120,19 @@ describe("termenVoorBegrip", () => {
   it("geen geen-begrip, geen onbeoordeelde markering, en zonder dekking niets", () => {
     expect(ids(termenVoorBegrip(dekking(elementen), null, "O", true))).toEqual(["b", "t"]);
     expect(termenVoorBegrip(null, null, "T", true)).toEqual([]);
+  });
+});
+
+describe("termenZonderRegel", () => {
+  it("alleen afleidingsregels en delegaties, akkoord, niet onder Geen begrip en zonder geldende regel", () => {
+    const elementen = [
+      el("a", "regel a", "Afleidingsregel"), el("b", "regel b", "Afleidingsregel"),
+      el("c", "regel c", "Afleidingsregel", { beoordeeld: false }), el("d", "regel d", "Afleidingsregel", { stand: "buiten_behandeling" }),
+      el("e", "gedelegeerd", "Delegatiebevoegdheid en delegatie-invulling"), el("f", "termijn", "Tijdsaanduiding"),
+    ];
+    const regels = [{ status: "concept", dragers: [{ element_id: "a" }] }, { status: "vervangen", dragers: [{ element_id: "b" }] }];
+    expect(termenZonderRegel(dekking(elementen), regels).flatMap((r) => r.elementen.map((e) => e.element_id)).sort())
+      .toEqual(["b", "e"]);
+    expect(termenZonderRegel(null, regels)).toEqual([]);
   });
 });

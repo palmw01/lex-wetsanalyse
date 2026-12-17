@@ -309,8 +309,8 @@ try {
   await lijst.getByLabel("Afleidingsregels doorzoeken").fill("");
   await lijst.getByRole("button", { name: "Alle (3)" }).click();
   await lijst.locator("[data-regel-kaart]").nth(2).waitFor();
-  await lijst.locator('[data-keten-signaal="zelfde_uitvoer"]').waitFor();
-  await lijst.locator("[data-basisgegevens]").getByText("bedrag van de aanslag").waitFor();
+  // Signalen en basisgegevens staan op de tab Samenhang (17 dec 2026), niet bij de kaartjes.
+  assert.equal(await lijst.locator("[data-keten-signaal], [data-basisgegevens]").count(), 0);
 
   // De regelkaart van R4.
   await lijst.locator("[data-regel-kaart=r4]").getByText("nr. 3 in de keten", { exact: false }).waitFor();
@@ -417,6 +417,15 @@ try {
   assert.equal(await page.getByRole("button", { name: "Exporteren" }).count(), 0, "geen exportmenu (9 dec 2026)");
   if (process.env.REGELS_SCREENSHOT) await page.screenshot({ path: `${process.env.REGELS_SCREENSHOT}/open-punten-390.png`, fullPage: true });
 
+  // De tabs Regels · Markeringen · Samenhang (17 dec 2026): de keten van onder naar boven met signaal en basisgegevens.
+  await page.goto(`${base}/werkgebieden/wg1/artefacten/regels`);
+  await page.getByRole("link", { name: "Samenhang" }).click();
+  await page.waitForURL("**/artefacten/regels?deel=samenhang");
+  const keten = page.locator("[data-regel-keten-lijst]");
+  await keten.locator('[data-keten-signaal="zelfde_uitvoer"]').waitFor();
+  await keten.locator("[data-basisgegevens]").getByText("bedrag van de aanslag").waitFor();
+  assert.deepEqual(await keten.locator("[data-regel-rij]").evaluateAll((els) => els.map((e) => e.getAttribute("data-regel-rij"))),
+    ["r2", "r3", "r4"]);
   // Verwijderen staat in het menu ⋯ van de regelpagina, net als bij een scenario (9 dec 2026), en gaat terug naar de keten.
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${base}/werkgebieden/wg1/regels/r4`);

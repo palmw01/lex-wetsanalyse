@@ -1496,6 +1496,17 @@ regels op als concept (de regels-agent, R5: *Stel regels op*, actie `regels_opst
   Beleidsregel · Afgewezen · Vervangen*, en zoeken in naam, uitvoer en regeltekst; `regelPast`). Een concept is te doen;
   de gele regel zegt wat accorderen nog vraagt (`regelTeDoen`: eerst de open punten, dan de reden van de poort, anders
   "Beoordelen en accorderen", bij een regel van Lex "Voorstel van Lex: …").
+- **Drie tabs op Afleidingsregels** (vraag gebruiker 17 dec 2026, naar het begrippenkader; handleiding 3b leidend):
+  *Regels* (`?deel` leeg: de kaartjes met de balk, zonder signalen en basisgegevens), *Markeringen* (`?deel=markeringen`,
+  `RegelMarkeringen`) en *Samenhang* (`?deel=samenhang`: de keten als rijen van onder naar boven, met de signalen en de
+  basisgegevens; handleiding §c, een afgeleid begrip is invoer van de volgende regel). `RegelKeten` krijgt `deel`;
+  zonder `deel` (naast het gesprek) staat alles bij elkaar. *Markeringen* toont de akkoord bevonden afleidingsregel- en
+  delegatiemarkeringen waarop geen geldende regel rust (`termenZonderRegel`: niet afgewezen of vervangen, niet onder *Geen
+  begrip*), per term met `MarkeringTermen`, uitgeklapt met een link naar elke markering. De handleiding: een formulering
+  die als afleidingsregel is geclassificeerd, krijgt eerst een begrip "bepalen <uitvoer>" en dan de regel met de
+  begrippen als invoer en uitvoer. Dat begrip ontstaat dus met de regel; Begrippen › Markeringen toont het blok *Regels*
+  daarom niet meer, maar verwijst met één regel naar deze tab (`data-naar-regelmarkeringen`). De regels opstellen doet Lex
+  (*Bespreek met Lex*), de jurist accordeert.
 - **Open punten op de regel** (R3, ADR-018 besluit 7.13; `components/werkgebieden/OpenPunten.tsx`, rekenkern
   `lib/openPunten.ts` met een drifttest op `open_punt_contracts.py`): per punt de soort, het geval, de vraag, de lezingen
   met hun grondslag (opklapbaar, de vorm van `DefinitieOnderbouwing`), wat nog getoetst moet worden en de keuze. Een

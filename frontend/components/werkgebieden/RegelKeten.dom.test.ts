@@ -96,3 +96,21 @@ describe("naast het gesprek: rijen", () => {
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: "r2" }));
   });
 });
+
+describe("de tabs Regels en Samenhang (17 dec 2026)", () => {
+  it("Regels: de kaartjes zonder signalen en basisgegevens", async () => {
+    render(h(RegelKeten, { werkgebiedId: "wg1", deel: "lijst" }));
+    await waitFor(() => expect(kaarten()).toEqual(["r1", "r2", "r3", "r4"]));
+    expect(document.querySelector("[data-keten-signaal]")).toBeNull();
+    expect(document.querySelector("[data-basisgegevens]")).toBeNull();
+  });
+
+  it("Samenhang: de keten als rijen, met signalen en basisgegevens", async () => {
+    render(h(RegelKeten, { werkgebiedId: "wg1", deel: "samenhang" }));
+    await waitFor(() => expect([...document.querySelectorAll("[data-regel-rij]")].map((r) => r.getAttribute("data-regel-rij")))
+      .toEqual(["r1", "r2", "r3", "r4"]));
+    expect(kaarten()).toEqual([]);
+    expect(document.querySelector('[data-keten-signaal="zelfde_uitvoer"]')).toBeTruthy();
+    expect(document.querySelector("[data-basisgegevens]")).toBeTruthy();
+  });
+});

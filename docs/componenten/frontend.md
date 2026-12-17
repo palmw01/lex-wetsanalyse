@@ -1497,7 +1497,8 @@ regels op als concept (de regels-agent, R5: *Stel regels op*, actie `regels_opst
   de gele regel zegt wat accorderen nog vraagt (`regelTeDoen`: eerst de open punten, dan de reden van de poort, anders
   "Beoordelen en accorderen", bij een regel van Lex "Voorstel van Lex: …").
 - **Drie tabs op Afleidingsregels** (vraag gebruiker 17 dec 2026, naar het begrippenkader; handleiding 3b leidend):
-  *Regels* (`?deel` leeg: de kaartjes met de balk, zonder signalen en basisgegevens), *Markeringen* (`?deel=markeringen`,
+  *Regels* (`?deel` leeg: opgebouwd als de tab Begrippen, dus altijd de balk met filters en zoeken en dan meteen de
+  kaartjes, zonder kop of toelichting erboven; afgewezen en vervangen regels in een uitklap; geen signalen en basisgegevens), *Markeringen* (`?deel=markeringen`,
   `RegelMarkeringen`) en *Samenhang* (`?deel=samenhang`: de keten als rijen van onder naar boven, met de signalen en de
   basisgegevens; handleiding §c, een afgeleid begrip is invoer van de volgende regel). `RegelKeten` krijgt `deel`;
   zonder `deel` (naast het gesprek) staat alles bij elkaar. *Markeringen* toont de akkoord bevonden afleidingsregel- en

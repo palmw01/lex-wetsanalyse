@@ -77,7 +77,8 @@ USER 10001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:3000/health').status==200 else 1)"
 
-# Conservatieve default van één worker. De request-afhandeling is stateless (de opslag is de
-# gedeelde PostgreSQL), dus `--workers >1` en meerdere replica's zijn veilig – verhoog dit gerust
-# voor horizontaal schalen.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "3000", "--workers", "1"]
+# Het aantal workers komt uit WEB_CONCURRENCY (uvicorn leest die als `--workers`); de default is één.
+# De request-afhandeling is stateless (de opslag is de gedeelde PostgreSQL), dus meer workers en
+# meerdere replica's zijn veilig. Op Azure zet de bicep hem mee met de CPU (`apiCpu`).
+ENV WEB_CONCURRENCY=1
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "3000"]

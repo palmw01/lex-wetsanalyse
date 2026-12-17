@@ -119,7 +119,10 @@ Wat je daarvoor inlevert, en waar je op moet letten:
   `AZURE_LOCATION` (default `northeurope`), `BACKUP_RETENTION_DAYS` (default `7`) en
   `MIN_REPLICAS_APPS` (default `0`, voor api en graph-qa) en `MIN_REPLICAS_API` (leeg = volgt
   `MIN_REPLICAS_APPS`; alleen de api, die elk scherm van de webapp bedient – acceptatie zet 1, zodat
-  na een stille periode niet elk scherm op een koude start wacht).
+  na een stille periode niet elk scherm op een koude start wacht). `API_CPU` (`0.5`, `1.0` of `2.0`; leeg = `0.5`):
+  de CPU van de api per replica, met het geheugen (2 GiB per CPU) en de uvicorn-workers (`WEB_CONCURRENCY`, twee per
+  CPU) mee. Acceptatie zet `1.0` (17 dec 2026): een scherm vraagt een tiental calls tegelijk, en één worker op een
+  halve CPU zette ze achter elkaar. Productie blijft op de default tot de gebruiker anders besluit.
 - **secrets** – `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`,
   `AZURE_CLIENT_SECRET`, `AZURE_AI_KEY`, `LLM_API_BASE` (het endpoint van Azure AI Foundry, per environment) en
   `GRAPHDB_LICENSE_B64` (de licentie als `base64 -w0 graphdb.license`). `LLM_API_BASE` is een secret en geen var:

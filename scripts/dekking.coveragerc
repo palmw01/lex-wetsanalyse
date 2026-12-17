@@ -1,5 +1,8 @@
 # De dekking van de scripts in de projectroot, gemeten in de kruistests (scripts/kruistests.sh met KRUIS_DEKKING) en naar
 # SonarQube gebracht door scripts/sonar_dekking.py. Relatieve paden, zodat de dekking in een andere job te lezen is.
 [run]
-source = scripts
+# deploy/azure: gen-deploy.py, dat de poorttests ook draaien (tests/poort/test_api_cpu.py, test_gen_deploy_namen.py).
+source =
+    scripts
+    deploy/azure
 relative_files = true

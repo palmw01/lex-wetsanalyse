@@ -113,6 +113,19 @@ describe("de modus naspelen", () => {
     expect(naWijziging).toHaveBeenCalled();
   });
 
+  it("koppelt de context alleen op id: een stap zonder eigen context krijgt niet die van een ander (FC12)", async () => {
+    // De context kent alleen st2, op de eerste plek: vroeger viel st1 terug op positie 0 en toonde de context van st2.
+    api.haalNaspeelContext.mockResolvedValue({ ...context, stappen: [
+      { stap_id: "st2", nr: "S01.2", begrippen: [{ id: "b9", naam: "verzoek", status: "concept", revisie: 1 }], regels: [] },
+    ] });
+    const { container } = render(h(NaspeelModus, { scenario: scenario(), kan: true, toonStap, naWijziging: vi.fn() }));
+    await waitFor(() => expect(container.querySelector("[data-naspelen]")).toBeTruthy());
+    const eerste = container.querySelector('[data-naspeel-stap="S01.1"]')!;
+    expect(eerste.textContent).toContain("Geen context bij deze stap.");
+    expect(eerste.querySelector('[data-naspeel-element="b9"]')).toBeNull();
+    expect(container.querySelector('[data-naspeel-stap="S01.2"] [data-naspeel-element="b9"]')).toBeTruthy();
+  });
+
   it("vraagt bij onduidelijk een reden, en legt een oordeel vast", async () => {
     api.haalNaspeelContext.mockResolvedValue(context);
     api.haalNaspeling.mockResolvedValue(naspeling());

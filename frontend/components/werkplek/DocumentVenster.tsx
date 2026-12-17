@@ -18,7 +18,7 @@ import { StatusLabel } from "@/components/ui/Lijst";
 import { Melding } from "@/components/ui/Melding";
 import { NieuweBuildMelding } from "@/components/ui/NieuweBuildMelding";
 import { koppelPdfWorker, standNaFout } from "@/lib/pdfWorker";
-import { icoonKnopKlasse } from "@/components/ui/Button";
+import { ICOON_KNOP } from "@/components/ui/Button";
 import { ChevronOmlaag, Downloaden } from "@/components/ui/Icoon";
 import { foutTekst, haalDocument, haalDocumentPaginas, type DocumentPagina } from "@/lib/api";
 import { datumKort } from "@/lib/datum";
@@ -165,12 +165,12 @@ function BlokkenVenster({ doc, doel }: { doc: EigenDocument; doel: DocumentDoel 
     <div data-document-venster={doc.id} data-eenheid="blok" className="space-y-4">
       <VensterKop doc={doc} />
       <div className="flex items-center gap-2 text-sm text-ink" data-blok-kiezer>
-        <button type="button" className={icoonKnopKlasse("xs")} disabled={van <= 1}
+        <button type="button" className={ICOON_KNOP} disabled={van <= 1}
           onClick={() => setVan(Math.max(1, van - BLOKKEN_PER_STUK))} aria-label="Vorige blokken">
           <ChevronOmlaag className="rotate-90" />
         </button>
         <span aria-live="polite">Blok {van}–{tot} van {totaal}</span>
-        <button type="button" className={icoonKnopKlasse("xs")} disabled={tot >= totaal}
+        <button type="button" className={ICOON_KNOP} disabled={tot >= totaal}
           onClick={() => setVan(tot + 1)} aria-label="Volgende blokken">
           <ChevronOmlaag className="-rotate-90" />
         </button>
@@ -204,11 +204,11 @@ function BlokkenVenster({ doc, doel }: { doc: EigenDocument; doel: DocumentDoel 
 export function PaginaKiezer({ nu, totaal, onKies }: { nu: number; totaal: number; onKies: (n: number) => void }) {
   return (
     <div className="flex items-center gap-2" data-pagina-kiezer>
-      <button type="button" className={icoonKnopKlasse("xs")} disabled={nu <= 1} onClick={() => onKies(nu - 1)} aria-label="Vorige pagina">
+      <button type="button" className={ICOON_KNOP} disabled={nu <= 1} onClick={() => onKies(nu - 1)} aria-label="Vorige pagina">
         <ChevronOmlaag className="rotate-90" />
       </button>
       <span className="text-sm text-ink" data-pagina={nu} aria-live="polite">Pagina {nu} van {totaal}</span>
-      <button type="button" className={icoonKnopKlasse("xs")} disabled={nu >= totaal} onClick={() => onKies(nu + 1)} aria-label="Volgende pagina">
+      <button type="button" className={ICOON_KNOP} disabled={nu >= totaal} onClick={() => onKies(nu + 1)} aria-label="Volgende pagina">
         <ChevronOmlaag className="-rotate-90" />
       </button>
     </div>

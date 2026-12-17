@@ -53,7 +53,7 @@ function Een({ d, onOpenGesprek }: { d: DelegatieVoortgang; onOpenGesprek?: (id:
                   e.preventDefault();
                   onOpenGesprek(t.gesprek_id!);
                 }}
-                className={`${knopKlasse("secondary", "xs")} w-full sm:w-auto`}>
+                className={`${knopKlasse("secondary", "sm")} w-full sm:w-auto`}>
                 Open het deelgesprek
               </a>
             ) : undefined}

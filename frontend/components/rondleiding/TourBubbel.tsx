@@ -280,7 +280,7 @@ export function TourBubbel({
         <div className="border-t border-line bg-surface/60 px-5 py-3">
           <Meter percentage={(nummer / totaal) * 100} label={`Voortgang rondleiding: stap ${nummer} van ${totaal}`} dun />
           <div className="mt-3 flex items-center gap-2">
-            <button type="button" onClick={onSluit} className={`${knopKlasse("ghost", "sm")} -ml-2`}>
+            <button type="button" onClick={onSluit} className={`${knopKlasse("secondary", "sm")} -ml-2`}>
               Overslaan
             </button>
             <span className="ml-auto" />

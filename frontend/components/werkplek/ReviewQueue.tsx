@@ -5,9 +5,9 @@ import { Leeg } from "@/components/ui/Leeg";
 import { VraagLexKnop } from "@/components/werkplek/VraagLexKnop";
 import type { Onderwerp } from "@/lib/vraagLex";
 import { BewerkVoet, useBewerken } from "@/components/ui/Bewerkbaar";
-import { IcoonBevestig } from "@/components/ui/IcoonBevestig";
+import { BeslisKnop } from "@/components/ui/BeslisKnop";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { LIFECYCLE_LABEL, groeneVoorstellen, isBeslist, slotVan, type ReviewFilter } from "@/lib/annotatie";
 import { BevestigKnop } from "@/components/ui/BevestigKnop";
@@ -19,9 +19,10 @@ import { useVerklaringen, WaaromUitklap } from "@/components/annotaties/WaaromUi
 import type { AnnotatieElement, BeslissingInvoer, ReviewReason, Wijziging } from "@/lib/types";
 import { elementPad } from "@/lib/werkgebiedPaden";
 import { KlasseLabel, PassageCitaat, StatusLabel } from "@/components/ui/Lijst";
-import { RIJ_GEDIMD, RIJ_KADER } from "@/components/ui/Pagina";
+import { GROEP_LIJST, GroepRij, KnopHelften, RIJ_GEDIMD } from "@/components/ui/Pagina";
+import { kortCitaat } from "@/lib/begripVoorstellen";
 import { FilterChip, KeuzeRij } from "@/components/ui/FilterChip";
-import { knopKlasse } from "@/components/ui/Button";
+import { Button, SCHERP, knopKlasse } from "@/components/ui/Button";
 import { focusBijOpenen } from "@/lib/focusBijOpenen";
 
 const REDENEN: { waarde: ReviewReason; label: string }[] = [
@@ -33,20 +34,16 @@ const REDENEN: { waarde: ReviewReason; label: string }[] = [
   { waarde: "anders", label: "anders" },
 ];
 
-// Het aandacht-niveau is de dragende visuele as: het kleurt de linker-accentrand, een zachte tint en
-// een badge op de kaart. Alle kleuren via de aandacht-design-tokens, geen rauwe Tailwind-kleuren
-// buiten de huisstijl.
+// Het aandacht-niveau staat als label op de kaart (`StatusLabel`). Tot 17 dec 2026 kleurde het ook de linkerrand en
+// tintte het de kaart; een markering is nu een rij zoals op het tabblad Markeringen (besluit gebruiker 17 dec 2026).
 //
 // Dit was een rondje van 8px zonder tekst, met de betekenis alleen in een `title`/`aria-label`. Wie
 // de kleurcode niet kent zag dus een stip en verder niets. Nu is het een **badge met tekst**, in dezelfde vorm als de documentstatus
 // ("In behandeling", `ArtefactInhoud`): één badgevorm in de hele app.
-//
-// De achtergrond staat op volle sterkte terwijl de kaart eronder dezelfde tint op 40% draagt – dat
-// verschil plus de rand maakt de badge zichtbaar binnen zijn eigen kleurfamilie.
-const AANDACHT: Record<string, { toon: "groen" | "geel" | "rood"; label: string; rand: string; tint: string }> = {
-  groen: { toon: "groen", label: "Nagekeken door Lex", rand: "border-l-aandacht-groen-rand", tint: "bg-aandacht-groen-bg/40" },
-  geel: { toon: "geel", label: "Keuze voor jou", rand: "border-l-aandacht-geel-rand", tint: "bg-aandacht-geel-bg/40" },
-  rood: { toon: "rood", label: "Waarschijnlijk fout", rand: "border-l-aandacht-rood-rand", tint: "bg-aandacht-rood-bg/40" },
+const AANDACHT: Record<string, { toon: "groen" | "geel" | "rood"; label: string }> = {
+  groen: { toon: "groen", label: "Nagekeken door Lex" },
+  geel: { toon: "geel", label: "Keuze voor jou" },
+  rood: { toon: "rood", label: "Waarschijnlijk fout" },
 };
 
 // Geen badge betekent: een gewoon voorstel van Lex. De annotatieketen (ADR-001) zet alleen
@@ -60,12 +57,8 @@ const AANDACHT: Record<string, { toon: "groen" | "geel" | "rood"; label: string;
 // tweede keuze een outline. Dit was volvlak groen en volvlak hemelblauw: statuskleuren, die naast de
 // gedempte tinten van een reviewkaart schreeuwen. Zo draagt de kaart alleen nog kleur waar die
 // betekenis heeft – het aandacht-rondje, de JAS-badges en de rand.
-const KNOP_TWEEDE = "border border-lint bg-paper text-lint hover:bg-surface";
 // Klikdoelen halen minimaal 24x24 CSS-px (WCAG 2.2 AA, 2.5.8) en groeien op aanraakschermen naar
 // 44px – het AAA-niveau (2.5.5) dat NL Design System voor overheidsdiensten aanhoudt.
-const KNOP_BASIS =
-  "focus-ring inline-flex min-h-[24px] items-center rounded-knop-xs px-2.5 py-1.5 text-xs font-medium " +
-  "transition coarse:min-h-[44px] disabled:opacity-50";
 const CHIP =
   "focus-ring inline-flex min-h-[24px] items-center rounded-knop-xs border border-line px-2.5 py-0.5 " +
   "text-2xs text-ink transition hover:border-lint hover:bg-surface coarse:min-h-[44px] disabled:opacity-50";
@@ -211,7 +204,6 @@ function DecisionCard({
   const palet = open === "klasse";
   const verwerpOpen = open === "verwerp";
   const [bezig, setBezig] = useState(false);
-  const kaartRef = useRef<HTMLDivElement>(null);
 
   const beslist = isBeslist(el);
   // Sloten met een verschillend bereik: een eindoordeel op dít element bevriest de inhoud maar laat
@@ -232,10 +224,13 @@ function DecisionCard({
   // Klik je een markering in de tekst aan, dan hoort de bijbehorende kaart in beeld te komen – de
   // tegenhanger van het in beeld scrollen van de markering in `DocumentPaneel`.
   useEffect(() => {
-    if (!actief || !kaartRef.current) return;
+    if (!actief) return;
+    // De kop van de rij: open is een rij soms hoger dan de kolom, en de kop is wat je moet zien.
+    const rij = document.querySelector(`[data-review-kaart="${CSS.escape(el.id)}"] > div`);
+    if (!rij) return;
     const rustig = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    kaartRef.current.scrollIntoView({ block: "nearest", behavior: rustig ? "auto" : "smooth" });
-  }, [actief]);
+    rij.scrollIntoView({ block: "nearest", behavior: rustig ? "auto" : "smooth" });
+  }, [actief, el.id]);
 
   // Selectie kwijt? Dan ook het opmerkingveld dicht. Tijdens het renderen bijstellen (het
   // gedocumenteerde React-patroon voor "state afstemmen op een gewijzigde prop") in plaats van in een
@@ -284,206 +279,172 @@ function DecisionCard({
 
   const k: KaartStand = { slot, palet, verwerpOpen, bezig, setBezig, beslist, eigen, elVergrendeld, docVergrendeld: !!docVergrendeld,
     aandacht, gedegradeerd, toonLid: !!toonLid };
+  const lang = el.tekst.length > CITAAT_KORT;
 
+  // Een rij zoals op het tabblad Markeringen (vraag gebruiker 17 dec 2026): dicht het citaat, de herkomst en de labels;
+  // open de details en de beslissing. `GroepRij` met `uitklap`, in het kader `GROEP_LIJST` van `ReviewQueue`.
   return (
-    <div
-      ref={kaartRef}
+    <GroepRij
       data-tour={tourAnker ? "review-kaart" : undefined}
       data-review-kaart={el.id}
-      // Kiezen met de muis is gemak: alles op de kaart is ook met een echte knop te bereiken.
-      role="presentation"
-      onClick={onKies}
-      // Hetzelfde kader als een rij bij een begrip of regel (`RIJ_KADER`); de linkerrand draagt de aandacht (🟢🟡🔴).
-      className={`${RIJ_KADER} border-l-4 transition ${
-        beslist ? `${RIJ_GEDIMD} border-l-line` : aandacht ? `${aandacht.rand} ${aandacht.tint}` : "border-l-line"
-      } ${actief ? "border-lint ring-1 ring-lint" : ""}`}
-    >
-      <KaartKop el={el} k={k} openRij={openRij} verstuur={verstuur} onAkkoord={onAkkoord} />
-      {/* Het subtype hoort bij de klasse (`JAS_SUBTYPEN`): bij een Tijdsaanduiding zegt het of zij een parameter of een
-          variabele verbijzondert, en daarmee welke relaties zij mag aangaan (H2:107; de relatiecatalogus). In het palet
-          te kiezen, met dezelfde chips als de filters; een tweede klik op het gekozen subtype maakt het weer onbepaald. */}
-      {el.jas_subtype && !(k.palet && !k.slot) && (
-        <p className="mt-1 text-3xs text-muted">Subtype: <span className="text-ink">{el.jas_subtype}</span></p>
-      )}
-      {k.palet && !k.slot && (JAS_SUBTYPEN[el.klasse] ?? []).length > 0 && (
-        <div className="mt-2" role="presentation" onClick={(e) => e.stopPropagation()}>
-          <KeuzeRij label="Subtype">
-            <span className="self-center text-3xs text-muted">Subtype</span>
-            {JAS_SUBTYPEN[el.klasse].map((st) => (
-              <FilterChip key={st} gekozen={el.jas_subtype === st} disabled={k.bezig}
-                onKies={() => void wijzig({ jas_subtype: el.jas_subtype === st ? "" : st })}>
-                {st}
-              </FilterChip>
-            ))}
-          </KeuzeRij>
+      className={`transition ${beslist ? RIJ_GEDIMD : ""} ${actief ? "ring-1 ring-inset ring-lint" : ""}`}
+      uitklap={{ open: actief, onWissel: onKies, label: `“${kortCitaat(el.tekst, 60)}”: ${el.klasse || "nog geen klasse"}` }}
+      titel={<span data-kaart-citaat>“{kortCitaat(el.tekst, CITAAT_KORT)}”</span>}
+      sub={[herkomstRegel(el), tijdstip(el), toonLid && el.lid ? `lid ${el.lid}` : ""].filter(Boolean).join(" · ")}
+      status={<RijLabels el={el} k={k} zwevend={!!zwevend} />}
+      onder={uitgeklapt ? (
+        <div className="space-y-2 px-4 pb-3 pt-1">
+          <KaartKlasse el={el} k={k} openRij={openRij} wijzig={wijzig} />
+          {lang && <PassageCitaat tekst={el.tekst} />}
+          {/* Een markering die niet in de tekst te vinden is, mag niet stilzwijgend uit de weergave verdwijnen. */}
+          {zwevend && (
+            <p className="flex items-center gap-1 text-xs text-aandacht-geel-tekst">
+              <Waarschuwing /> Niet terug te vinden in de tekst – pas het fragment aan of verwerp de markering.
+            </p>
+          )}
+          <KaartDetails el={el} slot={k.slot} bezig={k.bezig} wijzig={wijzig} verstuur={verstuur} extra={extra} vraag={vraag}
+            verklaringen={verklaringen} />
+          {k.verwerpOpen && !k.slot && <VerwerpRij k={k} onVerwijder={onVerwijder} onOpen={onOpen} verstuur={verstuur} />}
+          <KaartBeslissing el={el} k={k} openRij={openRij} verstuur={verstuur} onAkkoord={onAkkoord} />
+          <KaartMeta el={el} uitgeklapt={uitgeklapt} notitieDicht={notitieDicht} notitie={notitie} setNotitie={setNotitie} verstuur={verstuur} />
         </div>
-      )}
-      {k.palet && !k.slot && (
-        <div className="mt-2 flex flex-wrap gap-1" role="presentation" onClick={(e) => e.stopPropagation()}>
-          {JAS_KLASSEN.filter((klasse) => klasse !== el.klasse).map((klasse) => (
-            <button
-              key={klasse}
-              type="button"
-              disabled={k.bezig}
-              onClick={() => void wijzig({ klasse })}
-              className={`focus-ring inline-flex min-h-[28px] items-center rounded-knop-xs border px-2 py-0.5 text-xs transition coarse:min-h-[44px] disabled:opacity-50 ${jasStyle(klasse)}`}
-            >
-              {klasse}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {k.verwerpOpen && !k.slot && <VerwerpRij k={k} onVerwijder={onVerwijder} onOpen={onOpen} verstuur={verstuur} />}
-
-      <PassageCitaat data-kaart-citaat tekst={el.tekst} className="mt-2" />
-
-      {/* Een markering die niet in de tekst te vinden is, mag niet stilzwijgend uit de weergave
-          verdwijnen. Dan lijkt hij weg terwijl hij er nog is – zeg het gewoon. */}
-      {zwevend && (
-        <p className="mt-1.5 flex items-center gap-1 text-xs text-aandacht-geel-tekst">
-          <Waarschuwing /> Niet terug te vinden in de tekst – pas het fragment aan of
-          verwerp de markering.
-        </p>
-      )}
-
-      {uitgeklapt && <KaartDetails el={el} slot={k.slot} bezig={k.bezig} wijzig={wijzig} verstuur={verstuur} extra={extra} vraag={vraag}
-        verklaringen={verklaringen} />}
-
-      <KaartMeta el={el} uitgeklapt={uitgeklapt} notitieDicht={notitieDicht} notitie={notitie} setNotitie={setNotitie} verstuur={verstuur} />
-    </div>
+      ) : undefined}
+    />
   );
 }
 
-/** Wat de onderdelen van een reviewkaart delen: de sloten, welke rij openstaat en of er een handeling loopt. */
+/** Tot zoveel tekens staat het citaat als titel van de rij; een langer citaat staat open voluit. */
+const CITAAT_KORT = 90;
+
+/** Wat de onderdelen van een reviewrij delen: de sloten, welke rij openstaat en of er een handeling loopt. */
 interface KaartStand {
   slot: boolean; palet: boolean; verwerpOpen: boolean; bezig: boolean; setBezig: (b: boolean) => void; beslist: boolean;
   eigen: boolean; elVergrendeld: boolean; docVergrendeld: boolean; aandacht: (typeof AANDACHT)[keyof typeof AANDACHT] | null;
   gedegradeerd: boolean; toonLid: boolean;
 }
 
-/** De kop van een reviewkaart: aandacht en lid, de klasse (een knop, op slot een label) en de acties. */
-function KaartKop({ el, k, openRij, verstuur, onAkkoord }: {
+/** De labels van een dichte rij: de klasse, de aandacht en het oordeel. */
+function RijLabels({ el, k, zwevend }: { el: AnnotatieElement; k: KaartStand; zwevend: boolean }) {
+  return (<>
+    {el.klasse ? <KlasseLabel klasse={el.klasse} klein /> : <StatusLabel toon="geel">Geen klasse</StatusLabel>}
+    {k.aandacht && <StatusLabel toon={k.aandacht.toon} uitleg={el.review_uitleg || undefined}>{k.aandacht.label}</StatusLabel>}
+    {/* Twijfel is geen bezwaar: een neutraal merkje, geen kleur uit de aandacht-as. */}
+    {!el.aandacht && el.alternatieven.length > 0 && (
+      <span role="img" title="Twijfel tussen klassen – zie de alternatieven" aria-label="twijfel" className="text-xs text-muted"><Ruit /></span>
+    )}
+    {/* Zonder zinsontleding zag de keten minder; dat weegt mee in hoe je het voorstel leest. */}
+    {k.gedegradeerd && <StatusLabel uitleg="Beoordeeld zonder zinsontleding: alleen de woordpatronen spraken mee">gedegradeerd</StatusLabel>}
+    {zwevend && <StatusLabel toon="geel">niet in de tekst</StatusLabel>}
+    {k.beslist && (
+      <StatusLabel toon={el.lifecycle === "rejected" ? "rood" : "groen"}>{LIFECYCLE_LABEL[el.lifecycle] ?? el.lifecycle}</StatusLabel>
+    )}
+  </>);
+}
+
+/** De klasse in een open rij: een knop die het palet opent (op slot een `KlasseLabel`), met het subtype en het palet. */
+function KaartKlasse({ el, k, openRij, wijzig }: {
+  el: AnnotatieElement; k: KaartStand; openRij: (rij: OpenRij) => void; wijzig: (w: Wijziging) => Promise<void>;
+}) {
+  return (<>
+    <div className="flex flex-wrap items-center gap-2">
+      {/* De klasse ís de knop: klikken opent het palet, klikken op een klasse is de wijziging. Op slot is het geen knop
+          maar een label – géén `disabled` knop, want die leest als "tijdelijk kapot". */}
+      {k.slot ? (
+        <KlasseLabel klasse={el.klasse}>{el.klasse}</KlasseLabel>
+      ) : (
+        <button
+          type="button"
+          disabled={k.bezig}
+          onClick={() => openRij(k.palet ? "geen" : "klasse")}
+          title={el.klasse ? "Andere klasse kiezen" : "Nog geen klasse gekozen – kies er een"}
+          // Klikbaar, dus de vorm van een knop (een rechthoek), niet van een label (een pil): `app/knoppen.test.ts`.
+          className={`focus-ring inline-flex min-h-[32px] max-w-full items-center whitespace-normal rounded-knop px-2.5 py-1 text-left text-xs font-semibold leading-tight transition hover:ring-1 hover:ring-lint coarse:min-h-[44px] disabled:opacity-50 ${jasStyle(el.klasse)}`}
+        >
+          {el.klasse || "Kies een klasse"} <ChevronOmlaag className="ml-0.5 shrink-0 opacity-70" />
+        </button>
+      )}
+      {/* Het subtype hoort bij de klasse (`JAS_SUBTYPEN`): bij een Tijdsaanduiding zegt het of zij een parameter of een
+          variabele verbijzondert, en daarmee welke relaties zij mag aangaan (H2:107; de relatiecatalogus). */}
+      {el.jas_subtype && !(k.palet && !k.slot) && (
+        <span className="text-3xs text-muted">Subtype: <span className="text-ink">{el.jas_subtype}</span></span>
+      )}
+    </div>
+    {k.palet && !k.slot && (JAS_SUBTYPEN[el.klasse] ?? []).length > 0 && (
+      <KeuzeRij label="Subtype">
+        <span className="self-center text-3xs text-muted">Subtype</span>
+        {JAS_SUBTYPEN[el.klasse].map((st) => (
+          <FilterChip key={st} gekozen={el.jas_subtype === st} disabled={k.bezig}
+            onKies={() => void wijzig({ jas_subtype: el.jas_subtype === st ? "" : st })}>
+            {st}
+          </FilterChip>
+        ))}
+      </KeuzeRij>
+    )}
+    {k.palet && !k.slot && (
+      <div className="flex flex-wrap gap-1">
+        {JAS_KLASSEN.filter((klasse) => klasse !== el.klasse).map((klasse) => (
+          <button
+            key={klasse}
+            type="button"
+            disabled={k.bezig}
+            onClick={() => void wijzig({ klasse })}
+            className={`focus-ring inline-flex min-h-[32px] items-center rounded-knop border px-2.5 py-1 text-xs transition coarse:min-h-[44px] disabled:opacity-50 ${jasStyle(klasse)}`}
+          >
+            {klasse}
+          </button>
+        ))}
+      </div>
+    )}
+  </>);
+}
+
+/** De beslissing van een open rij, zoals op elke kaart (besluit gebruiker 17 dec 2026): *Akkoord* (blauw, een tweede
+ *  klik beslist) en een witte *Verwerpen* of *Wissen* die rood kleurt, als twee gelijke helften; beslist: *Heropenen*. */
+function KaartBeslissing({ el, k, openRij, verstuur, onAkkoord }: {
   el: AnnotatieElement; k: KaartStand; openRij: (rij: OpenRij) => void; verstuur: (req: BeslissingInvoer) => Promise<void>;
   onAkkoord: () => Promise<void>;
 }) {
-  const { slot, palet, verwerpOpen, bezig, setBezig, beslist, eigen, elVergrendeld, docVergrendeld, aandacht, gedegradeerd, toonLid } = k;
-  return (<>
-      {/* De kop in twee lagen, en op `sm:` weer op één regel.
-          Op één regel vecht alles om dezelfde ruimte: een lange klassenaam ("Parameter en
-          parameterwaarde") duwt het lidnummer naar een eigen regel en perst Akkoord en het kruisje
-          tegen de kaartrand. Daarom staan links de korte, voorspelbare dingen (aandacht, lid) mét de acties, en krijgt de
-          klassebadge daaronder de volle breedte. Op een breed scherm past het weer naast elkaar —
-          hetzelfde patroon als `ui/ButtonRow`: mobiel gestapeld, `sm:` naast elkaar. */}
-      <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap sm:items-start sm:gap-2">
-        {/* `min-w-0`: zonder dit rekt een brede klassenaam deze kant alsnog op. */}
-        {/* `sm:min-h-[24px]`: even hoog als het klasselabel en de knoppen, zodat "lid 1" op dezelfde lijn staat. */}
-        <span className="order-1 flex min-w-0 flex-wrap items-center gap-1.5 sm:min-h-[24px]">
-          {aandacht && (
-            <StatusLabel toon={aandacht.toon} uitleg={el.review_uitleg || undefined}>{aandacht.label}</StatusLabel>
-          )}
-          {/* Zonder zinsontleding zag de keten minder; dat weegt mee in hoe je het voorstel leest. */}
-          {gedegradeerd && (
-            <StatusLabel uitleg="Beoordeeld zonder zinsontleding: alleen de woordpatronen spraken mee">gedegradeerd</StatusLabel>
-          )}
-          {/* Twijfel is geen bezwaar: de annoteerder zag twee plausibele klassen. Maak je zoiets
-              automatisch geel, dan valt een écht aandachtspunt niet meer op tussen de
-              disambiguaties. Neutraal merkje dus, geen kleur uit de aandacht-as. */}
-          {!el.aandacht && el.alternatieven.length > 0 && (
-            <span role="img" title="Twijfel tussen klassen – zie de alternatieven" aria-label="twijfel"
-                  className="text-xs text-muted"><Ruit /></span>
-          )}
-          {/* Het lid alleen als het document méér dan één lid beslaat; anders staat het al in de kop
-              van het artefact ("artikel 9 lid 1") en herhaalt elke kaart dezelfde mededeling. */}
-          {toonLid && el.lid && <span className="text-3xs text-muted">lid {el.lid}</span>}
-        </span>
-
-        {/* De klasse ís de knop: klikken opent het palet, klikken op een klasse is de wijziging.
-            Op slot is het geen knop meer maar een badge – géén `disabled` knop, want die leest als
-            "tijdelijk kapot" terwijl er niets kapot is; er is alleen eerst iets anders nodig. */}
-        {/* `w-full` op mobiel dwingt de wrap: de klasse krijgt zo een eigen regel ónder de meta en de
-            acties. Op `sm:` valt dat weg en schuift hij ertussen. */}
-        <span className="order-3 flex w-full min-w-0 sm:order-2 sm:w-auto sm:flex-1">
-          {/* Op slot de klasse als `KlasseLabel`, het label van de passages bij een begrip en een regel. */}
-          {slot ? (
-            <KlasseLabel klasse={el.klasse}>{el.klasse}</KlasseLabel>
-          ) : (
-            <button
-              type="button"
-              disabled={bezig}
-              onClick={(e) => {
-                e.stopPropagation();
-                openRij(palet ? "geen" : "klasse");
-              }}
-              title={el.klasse ? "Andere klasse kiezen" : "Nog geen klasse gekozen – kies er een"}
-              // Klikbaar, dus de vorm van een knop (een rechthoek), niet van een label (een pil): de vormgevingsregel van
-              // 5 nov 2026, `app/knoppen.test.ts`. Op slot is het geen knop meer en wel de pil (`KlasseLabel`).
-              className={`focus-ring inline-flex min-h-[24px] max-w-full items-center whitespace-normal rounded px-2 py-0.5 text-left text-xs font-semibold leading-tight transition hover:ring-1 hover:ring-lint coarse:min-h-[44px] disabled:opacity-50 ${jasStyle(el.klasse)}`}
-            >
-              {el.klasse || "Kies een klasse"} <ChevronOmlaag className="ml-0.5 shrink-0 opacity-70" />
-            </button>
-          )}
-        </span>
-
-        {/* `ml-auto` duwt de acties op mobiel naar rechts op dezelfde regel als de aandacht-badge;
-            op `sm:` doet de flex-verdeling dat al. */}
-        <span
-          className="order-2 ml-auto flex shrink-0 items-center gap-1 sm:order-3 sm:ml-0"
-          role="presentation" onClick={(e) => e.stopPropagation()}
+  const { slot, verwerpOpen, bezig, setBezig, beslist, eigen, elVergrendeld, docVergrendeld } = k;
+  // De weg terug: zonder deze knop is een akkoord een doodlopende weg.
+  if (elVergrendeld && !docVergrendeld) {
+    return (
+      <Button size="sm" variant="secondary" disabled={bezig} className="w-full sm:w-auto"
+        onClick={() => void verstuur({ type: "heropen" })} title="Terugzetten in de review, zodat je hem weer kunt wijzigen">
+        Heropenen
+      </Button>
+    );
+  }
+  if (slot) return null;
+  return (
+    <KnopHelften>
+      {/* Akkoord op een voorstel zonder klasse kan niet: er is nog niets om mee in te stemmen. */}
+      <BeslisKnop soort="akkoord" label="Akkoord"
+        disabled={bezig || !el.klasse}
+        titel={el.klasse ? "Akkoord" : "Kies eerst een klasse"}
+        onBevestig={async () => {
+          setBezig(true);
+          try {
+            await onAkkoord();
+          } catch {
+            /* de melding staat boven de lijst */
+          } finally {
+            setBezig(false);
+          }
+        }} />
+      {(!beslist || eigen) && (
+        <button
+          type="button"
+          disabled={bezig}
+          onClick={() => openRij(verwerpOpen ? "geen" : "verwerp")}
+          aria-label={eigen ? "Markering wissen" : "Voorstel verwerpen"}
+          aria-expanded={verwerpOpen}
+          className={`focus-ring ${knopKlasse("afwijzen", "sm")} ${verwerpOpen ? SCHERP.afwijzen : ""}`}
         >
-          {/* Het oordeel als `StatusLabel`, zoals bij een passage van een begrip of een drager van een regel. */}
-          {beslist && (
-            <StatusLabel toon={el.lifecycle === "rejected" ? "rood" : "groen"}>{LIFECYCLE_LABEL[el.lifecycle] ?? el.lifecycle}</StatusLabel>
-          )}
-          {/* Het icoon-idioom (spoor I4): het vinkje wordt bij de eerste klik groen *Akkoord?*, de tweede beslist.
-              Akkoord op een voorstel zonder klasse kan niet: er is nog niets om mee in te stemmen. */}
-          {!slot && (
-            <IcoonBevestig soort="akkoord" label="Akkoord"
-              disabled={bezig || !el.klasse}
-              titel={el.klasse ? "Akkoord" : "Kies eerst een klasse"}
-              onBevestig={async () => {
-                setBezig(true);
-                try {
-                  await onAkkoord();
-                } catch {
-                  /* de melding staat boven de lijst */
-                } finally {
-                  setBezig(false);
-                }
-              }} />
-          )}
-          {/* De weg terug. Zonder deze knop is een akkoord een doodlopende weg: de bediening ligt
-              stil en er is niets dat hem weer aanzet. Tweede keuze qua vorm – heropenen is een
-              correctie, geen hoofdactie. */}
-          {elVergrendeld && !docVergrendeld && (
-            <button
-              type="button"
-              disabled={bezig}
-              onClick={() => void verstuur({ type: "heropen" })}
-              title="Terugzetten in de review, zodat je hem weer kunt wijzigen"
-              className={`${KNOP_BASIS} ${KNOP_TWEEDE}`}
-            >
-              Heropenen
-            </button>
-          )}
-          {!slot && (!beslist || eigen) && (
-            <button
-              type="button"
-              disabled={bezig}
-              onClick={() => openRij(verwerpOpen ? "geen" : "verwerp")}
-              aria-label={eigen ? "Markering wissen" : "Voorstel verwerpen"}
-              title={eigen ? "Wissen" : "Verwerpen"}
-              className="focus-ring inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded-knop-xs p-1.5 text-muted transition hover:bg-surface hover:text-fout coarse:min-h-[44px] coarse:min-w-[44px]"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
-            </button>
-          )}
-        </span>
-      </div>
-
-  </>);
+          {eigen ? "Wissen" : "Verwerpen"}
+        </button>
+      )}
+    </KnopHelften>
+  );
 }
 
 /** Wissen (eigen markering) of verwerpen (agent-voorstel): hetzelfde gebaar, twee uitkomsten. Wissen is onomkeerbaar –
@@ -495,7 +456,7 @@ function VerwerpRij({ k, onVerwijder, onOpen, verstuur }: {
 }) {
   const { bezig, setBezig, eigen } = k;
   return (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5" role="presentation" onClick={(e) => e.stopPropagation()}>
+        <div className="flex flex-wrap items-center gap-1.5">
           {eigen ? (
             <button
               type="button"
@@ -544,7 +505,7 @@ function KaartDetails({ el, slot, bezig, wijzig, verstuur, extra, vraag, verklar
 }) {
   return (<>
       {(
-        <div className="mt-1.5 text-xs text-muted" role="presentation" onClick={(e) => e.stopPropagation()}>
+        <div className="mt-1.5 text-xs text-muted">
           {slot ? (
             el.toelichting && <p className="px-1 py-0.5">{el.toelichting}</p>
           ) : (
@@ -570,7 +531,7 @@ function KaartDetails({ el, slot, bezig, wijzig, verstuur, extra, vraag, verklar
       )}
 
       {!slot && el.alternatieven.length > 0 && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1 text-xs text-muted" role="presentation" onClick={(e) => e.stopPropagation()}>
+        <div className="mt-1.5 flex flex-wrap items-center gap-1 text-xs text-muted">
           <span>Twijfel – klik om te wisselen:</span>
           {el.alternatieven.map((a) => (
             <button
@@ -587,7 +548,7 @@ function KaartDetails({ el, slot, bezig, wijzig, verstuur, extra, vraag, verklar
       )}
 
       {!slot && (el.grensopties?.length ?? 0) > 0 && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1 text-xs text-muted" role="presentation" onClick={(e) => e.stopPropagation()}>
+        <div className="mt-1.5 flex flex-wrap items-center gap-1 text-xs text-muted">
           <span>Andere grens:</span>
           {el.grensopties!.map((o) => (
             <button key={o.index} type="button" disabled={bezig} title={`Voorgesteld door de keten (${o.soort})`}
@@ -599,12 +560,12 @@ function KaartDetails({ el, slot, bezig, wijzig, verstuur, extra, vraag, verklar
         </div>
       )}
 
-      {extra && <div role="presentation" onClick={(e) => e.stopPropagation()}>{extra}</div>}
+      {extra && <div>{extra}</div>}
 
       {/* Vragen doe je in het centrale gespreksvenster, niet in een tweede chatje hier: de ene knop (`VraagLexKnop`) zet de
           markering daar als onderwerp, met de suggesties erbij; het antwoord komt in de thread – inclusief bronnen en
           grounding. Buiten de werkplek heeft een markering geen weg, en dan geen knop. */}
-      {vraag && <div className="mt-2" role="presentation" onClick={(e) => e.stopPropagation()}><VraagLexKnop onderwerp={vraag} /></div>}
+      {vraag && <div className="mt-2"><VraagLexKnop onderwerp={vraag} /></div>}
 
   </>);
 }
@@ -617,7 +578,7 @@ function KaartMeta({ el, uitgeklapt, notitieDicht, notitie, setNotitie, verstuur
   return (<>
       {/* De metaregel zoals onder een rij bij een begrip of regel (`LijstRij`): klein, gedempt, zonder lijn erboven. */}
       <div data-kaart-meta className="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted">
-        <span className="min-w-0 flex-1" role="presentation" onClick={(e) => e.stopPropagation()}>
+        <span className="min-w-0 flex-1">
           {!uitgeklapt || notitieDicht ? null : notitie ? (
             <InlineVeld
               waarde=""
@@ -754,7 +715,7 @@ export function ReviewQueue({
         {onAkkoordGroen && groen > 0 && (
           <BevestigKnop bevestigTekst={`${groen} akkoord?`} onBevestig={onAkkoordGroen}
             titel="Bevestigt de voorstellen zonder twijfel; geel en rood bekijk je één voor één."
-            className={`mt-2 ${knopKlasse("secondary", "xs")}`}
+            className={`mt-2 ${knopKlasse("secondary", "sm")}`}
             bevestigClassName="border-aandacht-groen-rand text-aandacht-groen-tekst">
             Akkoord met de groene ({groen})
           </BevestigKnop>
@@ -768,7 +729,7 @@ export function ReviewQueue({
         </Leeg>
       )}
 
-      {getoond.map((el) => (
+      {getoond.length > 0 && <ul aria-label="Markeringen om te beoordelen" className={GROEP_LIJST}>{getoond.map((el) => (
         <DecisionCard
           key={el.id}
           tourAnker={el.id === ankerId}
@@ -786,7 +747,7 @@ export function ReviewQueue({
           docVergrendeld={docVergrendeld}
           toonLid={toonLid}
         />
-      ))}
+      ))}</ul>}
     </div>
   );
 }

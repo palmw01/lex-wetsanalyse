@@ -45,7 +45,7 @@ export function ScenarioPagina({ scenarioId }: { scenarioId: string }) {
         meta={s && <><ScenarioStatus scenario={s} /><Stip /><span>{aantal(s.inhoud.stappen.length, "stap", "stappen")}</span></>}
         acties={s && <>
           <KleineActies
-            rechts={<MeerMenu label="Meer bij het scenario" maat="sm">
+            rechts={<MeerMenu label="Meer bij het scenario">
               {(sluit) => <>
                 <MenuVerwijder ariaLabel={verwijderLabel("scenario")} titel={VERWIJDER_UITLEG.scenario}
                   onBevestig={async () => { await verwijder(); sluit(); }} />

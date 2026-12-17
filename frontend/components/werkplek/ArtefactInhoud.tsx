@@ -485,7 +485,7 @@ export function AnnotatieKop({ doc, opschrift, pagina, opPagina = false, opnemen
     <PaneelKop soort={ARTEFACT_SOORT_LABEL.annotatie} titel={opschrift} pagina={pagina} onder={onder} balk={balk} vraag={vraag} opPagina={opPagina}
       status={<span className="flex min-w-0 items-center gap-1.5">
         <StandLabel stand={doc.stand} />{extraStatus}</span>}
-      hoofdactie={onStatus && <StatusKnop status={doc.status} bezig={statusBezig} onZet={zetStatus} maat={opPagina ? "sm" : "xs"} />}
+      hoofdactie={onStatus && <StatusKnop status={doc.status} bezig={statusBezig} onZet={zetStatus} opPagina={opPagina} />}
       // Zonder handeling geen menu: een leeg ⋯ is een knop die niets doet.
       menu={(opnemen || onVerwijder) ? (sluit) => <>
         {opnemen && <MenuOpnemen onKies={() => { sluit(); setOpnemenOpen(true); }} />}
@@ -503,10 +503,10 @@ export function AnnotatieKop({ doc, opschrift, pagina, opPagina = false, opnemen
 }
 
 function StatusKnop({
-  status, bezig, onZet, maat,
+  status, bezig, onZet, opPagina,
 }: {
   status: DocumentStatus;
-  maat: "xs" | "sm";
+  opPagina: boolean;
   bezig: boolean;
   onZet: (status: "geaccordeerd" | "in_review") => void;
 }) {
@@ -518,7 +518,7 @@ function StatusKnop({
       disabled={bezig}
       onClick={() => onZet(afgerond ? "in_review" : "geaccordeerd")}
       data-status-knop
-      className={`${knopKlasse("secondary", maat)} ${maat === "sm" ? "w-full sm:w-auto" : ""}`}
+      className={`${knopKlasse("secondary", "sm")} ${opPagina ? "w-full sm:w-auto" : ""}`}
     >
       {bezig ? "Bezig…" : afgerond ? "Heropenen" : "Annotatie accorderen"}
     </button>

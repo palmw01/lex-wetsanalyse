@@ -400,7 +400,8 @@ try {
   await page.getByText("Invorderingswet – artikel 9 lid 2", { exact: true }).last().click();
   await wettekst().getByText("UITSLUITEND TWEE", { exact: false }).waitFor();
   assert.equal(await wettekst().getByText("ontvanger", { exact: false }).count(), 0);
-  // Een terugval draagt geen klasse: de kaart vraagt om een keuze, en akkoord kan pas daarna.
+  // Een terugval draagt geen klasse: de rij zegt het, open vraagt hij om een keuze, en akkoord kan pas daarna.
+  await page.locator("[data-review-kaart]").getByText("Geen klasse", { exact: true }).first().click();
   await page.getByRole("button", { name: "Kies een klasse" }).first().waitFor();
   assert.equal(await page.getByRole("button", { name: "Akkoord", exact: true }).first().isDisabled(), true);
   await page.reload();

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { Button, KNOP_XS } from "@/components/ui/Button";
+import { Button, IcoonKnop } from "@/components/ui/Button";
 import { Potlood } from "@/components/ui/Icoon";
 import { foutTekst } from "@/lib/api";
 import { bewerkToets, isGewijzigd } from "@/lib/bewerken";
@@ -14,16 +14,17 @@ import { bewerkToets, isGewijzigd } from "@/lib/bewerken";
  *  venster. Geen pop-up om tekst te bewerken; een keuze die meteen geldt (een klasse, een rol) en een selectie in een
  *  boom (bronnen koppelen) vallen hierbuiten. */
 
-/** De pil *Bewerken* met een potloodje, rechts in de kop van het blok of de rij. `wat` maakt de naam ("Deelvraag
- *  bewerken"), want dezelfde knop staat bij elk blok en een schermlezer moet horen bij welk. */
+/** *Bewerken*: alleen een potlood, in de vorm van elke icoonknop (`IcoonKnop`, zoals ⋯; besluit gebruiker 17 dec 2026),
+ *  rechts in de kop van het blok of de rij. `wat` maakt de naam ("Deelvraag bewerken"), want dezelfde knop staat bij elk
+ *  blok en een schermlezer moet horen bij welk; de tooltip zegt hetzelfde. */
 export function BewerkKnop({ wat, onClick, disabled, className = "" }: {
   wat: string; onClick: () => void; disabled?: boolean; className?: string;
 }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} aria-label={`${wat} bewerken`} data-bewerk-knop
-      className={`${KNOP_XS} border-line text-lint hover:border-lint hover:bg-lint/5 ${className}`}>
-      <Potlood className="text-sm" />Bewerken
-    </button>
+    <IcoonKnop onClick={onClick} disabled={disabled} aria-label={`${wat} bewerken`} title={`${wat} bewerken`} data-bewerk-knop
+      className={className}>
+      <Potlood className="text-base" />
+    </IcoonKnop>
   );
 }
 
@@ -42,7 +43,7 @@ export function BewerkVoet({ onAnnuleer, onOpslaan, bezig, gewijzigd, opslaanTek
     <div className="mt-2" data-bewerk-voet>
       {fout && <p role="alert" className="mb-2 text-sm text-fout">{fout}</p>}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="ghost" size="sm" onClick={onAnnuleer} disabled={bezig} className="w-full sm:w-auto">
+        <Button type="button" variant="secondary" size="sm" onClick={onAnnuleer} disabled={bezig} className="w-full sm:w-auto">
           Annuleren
         </Button>
         <Button type={submit ? "submit" : "button"} size="sm" onClick={submit ? undefined : onOpslaan}

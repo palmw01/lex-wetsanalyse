@@ -13,7 +13,7 @@ import { BewerkKnop, BewerkVoet, useBewerken } from "@/components/ui/Bewerkbaar"
 import { AutoTextarea } from "@/components/ui/AutoTextarea";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Select } from "@/components/ui/Field";
-import { IcoonBevestig } from "@/components/ui/IcoonBevestig";
+import { BeslisKnop } from "@/components/ui/BeslisKnop";
 import { LeegWaarde } from "@/components/ui/Leeg";
 import { Lijst, LijstRij, Regel, Regels, Voorstel } from "@/components/ui/Lijst";
 import { KnopHelften } from "@/components/ui/Pagina";
@@ -192,10 +192,10 @@ function KenmerkenLezen({ stand, begrip, bewerkbaar }: { stand: BegripStand; beg
                 <Voorstel key={v.begrip_id} data-kenmerk-voorstel={v.begrip_id}
                   titel={<>Kenmerk van <strong>{v.naam}</strong>: een passage van dit begrip is in de annotatie een kenmerk van een passage van {v.naam}.</>}
                   acties={<>
-                    <Button size="sm" className="w-full sm:w-auto"
+                    <Button variant="akkoord" size="sm" className="w-full sm:w-auto"
                       onClick={() => void stand.muteer((r) => stand.api.wijzig(r, { ...i, kenmerk_van: v.begrip_id }),
                         { gelukt: "Overgenomen; dat is een nieuwe revisie." })}>Overnemen</Button>
-                    <Button size="sm" variant="secondary" className="w-full sm:w-auto"
+                    <Button size="sm" variant="afwijzen" className="w-full sm:w-auto"
                       onClick={() => void stand.muteer((r) => stand.api.wijzig(r, {
                         ...i, kenmerk_van_afgewezen: [...(i.kenmerk_van_afgewezen ?? []), v.begrip_id],
                       }), { gelukt: "Afgewezen; Lex stelt dit niet opnieuw voor." })}>Afwijzen</Button>
@@ -286,7 +286,7 @@ function InterpretatieFormulier({ b }: { b: ReturnType<typeof useBewerken<BronRe
           <Field label="Duiding" hint="wat deze bron over de betekenis zegt, in eigen woorden">
             <AutoTextarea value={x.duiding} onChange={(e) => zet(n, { duiding: e.target.value })} rows={2} maxLength={1000} />
           </Field>
-          <IcoonBevestig soort="verwijderen" label={`Interpretatiebron ${n + 1} verwijderen`}
+          <BeslisKnop soort="verwijderen" label={`Interpretatiebron ${n + 1} verwijderen`}
             onBevestig={() => b.zet(rijen.filter((_, k) => k !== n))} />
         </fieldset>
       ))}
@@ -334,7 +334,7 @@ export function ValiderenBlok({ stand, begrip, naast }: { stand: BegripStand; be
       {mogelijk[0] && <p className="text-xs text-ink" data-kan-valideren>{kanValiderenZin(mogelijk[0])}</p>}
       {!open ? (
         <KnopHelften>
-          <Button size="sm" variant="secondary" onClick={() => { setToelichting(""); setOpen(true); }}>Valideren</Button>
+          <Button size="sm" variant="akkoord" onClick={() => { setToelichting(""); setOpen(true); }}>Valideren</Button>
           {naast}
         </KnopHelften>
       ) : (<>

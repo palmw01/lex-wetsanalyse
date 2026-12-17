@@ -1935,14 +1935,15 @@ die erover gaat, zet je in `TekstEnLijst`; bouw geen eigen kolommen of eigen hoo
   **geel = "Keuze voor jou"** (twijfel die de reviewer niet besliste). De UI kent ook **rood =
   "Waarschijnlijk fout"**, maar de keten zet dat niet: de resolver in graph-qa geeft alleen groen of
   geel. Het veld `review_uitleg` draagt de uitleg van de review en staat uitgeklapt als "Review: …".
-- **De aandacht is een badge met tekst**, in dezelfde vorm als de documentstatus-badge
-  (`StatusLabel`): één badgevorm in de app. Kleur
-  doet mee via de linker accentrand en de zachte tint (het scan-signaal), maar draagt het oordeel niet
-  alleen. De badge staat op volle sterkte terwijl de kaart dezelfde tint op 40% draagt – anders
-  verdwijnt hij in zijn kleurfamilie.
-- **De kaartkop is mobiel gestapeld en op `sm:` één regel**: aandacht-badge en lidnummer mét de
-  acties, de klassebadge daaronder over de volle breedte. Klassenamen zijn canoniek en mogen niet
-  korter ("Parameter en parameterwaarde"), dus de ruimte moet mee.
+- **Een markering is een rij** (vraag gebruiker 17 dec 2026, zoals het tabblad Markeringen van de begrippen): de lijst
+  is `GROEP_LIJST` met per markering een `GroepRij` die openklapt. Dicht staan het citaat (afgekapt; een langer citaat
+  staat open voluit in `PassageCitaat`), de herkomst met tijd en lid, en de labels: de klasse (`KlasseLabel`, of geel
+  *Geen klasse*), de aandacht, twijfel, *gedegradeerd*, *niet in de tekst* en het oordeel. Open staan de klasse als knop
+  (het palet), de toelichting, *Waarom?*, de alternatieven en grenzen, de relaties, *Vraag Lex*, en onderaan de
+  beslissing als twee gelijke helften (`KnopHelften`): *Akkoord* (`BeslisKnop`, een tweede klik beslist) en *Verwerpen*
+  of *Wissen* die rood kleurt, zoals *Openen* · *Verwijderen* op een overzichtskaart; een beoordeelde rij toont *Heropenen*. Een rij openen is de
+  markering kiezen (`onKies`), dus de tekst ernaast licht dezelfde markering uit.
+- **De aandacht is een label met tekst** (`StatusLabel`), geen gekleurde rand of tint (17 dec 2026).
 - **Het lidnummer staat alleen op de kaart als het document meer dan één lid beslaat** (`toonLid`,
   afgeleid van `doc.lid`, niet van de elementen – anders verschijnt en verdwijnt het tijdens het
   reviewen).
@@ -1965,8 +1966,8 @@ die erover gaat, zet je in `TekstEnLijst`; bouw geen eigen kolommen of eigen hoo
 - **Relaties** (ADR-011, stap 4A; `components/annotaties/Relaties.tsx`, rekenkern in `lib/annotatieNodeAdapter.ts` en
   `dragerRevisies` in `lib/annotatieNode.ts`). De uitgeklapte kaart draagt het blok *Relaties* (`elementExtra` van
   `ArtefactInhoud`): een lijst, gelezen vanaf dit element (de inverse als het element `naar` is), een veranderde relatie
-  bovenaan met "Een eindpunt is veranderd …", herkomst en oordeel als bij een element. Akkoord (`IcoonBevestig`), *Klopt
-  nog* bij een veranderde beoordeelde, *Afwijzen* met een optionele reden, *Heropenen*, en wissen alleen van een eigen
+  bovenaan met "Een eindpunt is veranderd …", herkomst en oordeel als bij een element. *Akkoord* (`BeslisKnop`) of *Klopt
+  nog* bij een veranderde beoordeelde en *Afwijzen* met een optionele reden als twee gelijke helften (`KnopHelften`), *Heropenen*, en wissen alleen van een eigen
   relatie (de userid uit de sessie). *Verbind met…* kiest uit wat in beeld is (markeringen en impliciete partijen, geen
   zoekvenster) en biedt de typen uit `typenTussen` in beide richtingen, met de zin die zegt wat van en wat naar is; een plek
   alleen bij `invoer`/`operand`. *Impliciete partijen* staat bij de bepaling (`extra`): label en verplichte toelichting.

@@ -27,7 +27,7 @@ export function RegelOverzichtKaart({ r, onVerwijder, keten }: {
       stand={r.stand}
       sub={[...plek, REGEL_SOORT_LABEL[r.soort], aantal(r.gevallen, "geval", "gevallen"),
         r.brontype === "beleid" ? "beleidsregel" : ""].filter(Boolean).join(" · ")}
-      verwijder={<VerwijderKnop soort="regel" maat="sm" onBevestig={onVerwijder} />}>
+      verwijder={<VerwijderKnop soort="regel" onBevestig={onVerwijder} />}>
       <p className="text-sm text-ink">{kort(r.regeltekst)}</p>
     </OverzichtKaart>
   );

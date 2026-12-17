@@ -29,7 +29,7 @@ export function BegripOverzichtKaart({ b, onVerwijder, inKader, aandacht }: {
             : b.werkgebied_naam}
         {b.alternatieve_termen.length > 0 && ` · ook: ${b.alternatieve_termen.join(", ")}`}
       </>}
-      verwijder={onVerwijder && b.status !== "vervangen" && <VerwijderKnop soort="begrip" maat="sm" onBevestig={onVerwijder} />}>
+      verwijder={onVerwijder && b.status !== "vervangen" && <VerwijderKnop soort="begrip" onBevestig={onVerwijder} />}>
       {b.definitie ? <p className="text-sm text-ink">{kort(b.definitie)}</p> : <p className="text-sm"><LeegWaarde>Nog geen definitie.</LeegWaarde></p>}
       {b.vervangen_door && <p className="text-xs text-muted">Vervangen door {b.vervangen_door.naam}</p>}
       {aandacht && <p className="text-xs text-aandacht-geel-tekst" data-aandachtspunt>{aandacht}</p>}

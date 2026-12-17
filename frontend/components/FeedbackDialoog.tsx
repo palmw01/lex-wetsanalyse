@@ -124,7 +124,7 @@ export function FeedbackDialoog({ onSluit }: { onSluit: () => void }) {
               <Button onClick={() => void verzend()} disabled={bezig || !tekst.trim()}>
                 {bezig ? "Verzenden…" : "Verzenden"}
               </Button>
-              <Button variant="ghost" onClick={onSluit} disabled={bezig}>
+              <Button variant="secondary" onClick={onSluit} disabled={bezig}>
                 Annuleren
               </Button>
             </ButtonRow>

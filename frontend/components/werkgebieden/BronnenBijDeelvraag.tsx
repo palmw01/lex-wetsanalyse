@@ -378,30 +378,30 @@ function Voorstel({ o, d, k, beslis, inGesprek = false, alleenLezen = false }: {
               <Input autoFocus value={reden} onChange={(e) => setReden(e.target.value)}
                 aria-label={metReden === "opnemen" ? `Waarom neem je ${k.label} op bij deze deelvraag?` : `Waarom sluit je ${k.label} uit bij deze deelvraag?`}
                 placeholder={metReden === "opnemen" ? "Waarom bij deze deelvraag? (optioneel)" : "Waarom niet bij deze deelvraag? (optioneel)"} />
-              <Button type="submit" size="xs" variant="secondary" disabled={bezig}>
+              <Button type="submit" size="sm" variant="secondary" disabled={bezig}>
                 {metReden === "opnemen" ? "Opnemen" : "Uitsluiten"}
               </Button>
-              <Button type="button" size="xs" variant="ghost" onClick={() => setUitsluiten(false)}>Annuleren</Button>
+              <Button type="button" size="sm" variant="secondary" onClick={() => setUitsluiten(false)}>Annuleren</Button>
             </form>
           ) : leden !== null ? (
             <div className="flex w-full flex-col items-stretch gap-1 sm:items-start" data-lidkeuze>
               {leden === "laden" ? <span className="text-xs text-muted">Leden ophalen…</span>
                 : leden === "geen" ? <span className="text-xs text-muted">Deze bepaling heeft geen leden om apart op te nemen.</span>
                 : leden.map((l) => (
-                  <Button key={l.bron_iri} size="xs" variant="secondary" disabled={bezig} aria-label={`Opnemen: ${l.label}`}
+                  <Button key={l.bron_iri} size="sm" variant="secondary" disabled={bezig} aria-label={`Opnemen: ${l.label}`}
                     onClick={() => void doe(opnemen(undefined, l.bron_iri)).then(() => setLeden(null))}>
                     {l.label}
                   </Button>
                 ))}
-              <Button type="button" size="xs" variant="ghost" onClick={() => setLeden(null)}>Annuleren</Button>
+              <Button type="button" size="sm" variant="secondary" onClick={() => setLeden(null)}>Annuleren</Button>
             </div>
           ) : k.stand === "onbekend" ? null : k.stand !== "uitgesloten" ? (
             <>
-              <Button size="xs" variant="secondary" disabled={bezig} aria-label={`Opnemen: ${k.label}`}
+              <Button size="sm" variant="secondary" disabled={bezig} aria-label={`Opnemen: ${k.label}`}
                 onClick={() => doe(opnemen())}>
                 Opnemen
               </Button>
-              <Button size="xs" variant="secondary" disabled={bezig} aria-label={`Uitsluiten: ${k.label}`} onClick={() => setUitsluiten(true)}>
+              <Button size="sm" variant="afwijzen" disabled={bezig} aria-label={`Uitsluiten: ${k.label}`} onClick={() => setUitsluiten(true)}>
                 Uitsluiten…
               </Button>
               <MeerMenu label={`Meer besluiten: ${k.label}`}>
@@ -414,7 +414,7 @@ function Voorstel({ o, d, k, beslis, inGesprek = false, alleenLezen = false }: {
               </MeerMenu>
             </>
           ) : (
-            <Button size="xs" variant="secondary" disabled={bezig} onClick={() => doe({ besluit: "heropenen", overal: k.overal })}>
+            <Button size="sm" variant="secondary" disabled={bezig} onClick={() => doe({ besluit: "heropenen", overal: k.overal })}>
               Heropenen
             </Button>
           )}

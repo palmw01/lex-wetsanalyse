@@ -13,7 +13,7 @@ import { Lijst, LijstRij, Regel as RegelVeld, Regels, Sectie, StandLabel, Status
 import { parseStand } from "@/lib/status";
 import { Select } from "@/components/ui/Field";
 import { Melding } from "@/components/ui/Melding";
-import { Kaart, SplitDetail } from "@/components/ui/Pagina";
+import { Kaart, SplitDetail, KnopHelften } from "@/components/ui/Pagina";
 import { Uitklap } from "@/components/ui/Uitklap";
 import { OpenPunten } from "@/components/werkgebieden/OpenPunten";
 import { Markdown } from "@/components/werkplek/Markdown";
@@ -201,7 +201,7 @@ function Gevallen({ stand, regel }: { stand: RegelStand; regel: Regel }) {
                         {kan && (
                           <ButtonRow className="mt-1">
                             {(v.oordeel === "open" ? OORDELEN : (["open"] as VoorbeeldOordeel[])).map((o) => (
-                              <Button key={o} size="xs" variant={o === "juist" ? "secondary" : "ghost"} disabled={stand.bezig}
+                              <Button key={o} size="sm" variant="secondary" disabled={stand.bezig}
                                 onClick={() => void beoordeel(nr, o)} data-voorbeeld-oordeel={o}
                                 aria-label={`Voorbeeld ${nr}: ${OORDEEL_KNOP[o].toLowerCase()}`}>{OORDEEL_KNOP[o]}</Button>
                             ))}
@@ -239,15 +239,15 @@ function Dragers({ stand, regel }: { stand: RegelStand; regel: Regel }) {
             acties={kan && d.beoordeling !== "afgewezen" && d.actualiteit && d.actualiteit !== "actueel" ? (
               // De markering veranderde: de drager draagt het bewijs van toen. Verversen zet hem op de stand van nu, en
               // dan beoordeel je hem opnieuw (de poort houdt een gewijzigde drager tegen).
-              <Button size="xs" variant="secondary" disabled={stand.bezig}
+              <Button size="sm" variant="secondary" disabled={stand.bezig}
                 onClick={() => void stand.muteer((r) => verversRegelDrager(regel.werkgebied_id, regel.id, d.id, r))}
                 aria-label={`${DRAGER_ROL_LABEL[d.rol]} ${d.element_id} verversen op de stand van nu`}>Verversen</Button>
-            ) : kan && d.beoordeling === "open" && <>
-              <Button size="xs" variant="secondary" disabled={stand.bezig} onClick={() => void beoordeel(d, "akkoord")}
+            ) : kan && d.beoordeling === "open" && <KnopHelften className="w-full">
+              <Button size="sm" variant="akkoord" disabled={stand.bezig} onClick={() => void beoordeel(d, "akkoord")}
                 aria-label={`Akkoord met ${DRAGER_ROL_LABEL[d.rol].toLowerCase()} ${d.element_id}`}>Akkoord</Button>
-              <Button size="xs" variant="ghost" disabled={stand.bezig} onClick={() => void beoordeel(d, "afgewezen")}
+              <Button size="sm" variant="afwijzen" disabled={stand.bezig} onClick={() => void beoordeel(d, "afgewezen")}
                 aria-label={`${DRAGER_ROL_LABEL[d.rol]} ${d.element_id} afwijzen`}>Afwijzen</Button>
-            </>} />
+            </KnopHelften>} />
         ))}
       </Lijst>
     </Kaart>
@@ -349,7 +349,7 @@ export function Beoordeling({ stand, regel, keten }: { stand: RegelStand; regel:
             {afwijzen || !isOpen(regel) ? <>
               <Button size="sm" variant="danger" disabled={stand.bezig || (!isOpen(regel) && !opvolger)}
                 onClick={() => void wijsAf()}>{opvolger ? "Vervangen" : "Afwijzen"}</Button>
-              {isOpen(regel) && <Button size="sm" variant="ghost" onClick={() => setAfwijzen(false)}>Annuleren</Button>}
+              {isOpen(regel) && <Button size="sm" variant="secondary" onClick={() => setAfwijzen(false)}>Annuleren</Button>}
             </> : <>
               <Button size="sm" disabled={stand.bezig || !regel.accorderen.mag} onClick={() => void accordeer()}
                 data-regel-accorderen>Accorderen</Button>

@@ -204,7 +204,7 @@ export function DeelvraagVoorstel({ wgId, deelvraag: d, alle, muteer }: {
   return (
     <VoorstelRij data-voorstel-deelvraag={d.id} titel={d.vraag} acties={!afwijzen && (
       <>
-        <Button size="sm" className="w-full sm:w-auto" aria-label={`Overnemen: ${d.vraag}`}
+        <Button variant="akkoord" size="sm" className="w-full sm:w-auto" aria-label={`Overnemen: ${d.vraag}`}
           onClick={() => void muteer((r) => wijzigDeelvraag(wgId, d.id, { status: "actief" }, r), { gelukt: overgenomenZin(d, alle) })}>
           Overnemen
         </Button>
@@ -224,10 +224,10 @@ export function DeelvraagVoorstel({ wgId, deelvraag: d, alle, muteer }: {
           <label className="sr-only" htmlFor={`reden-${d.id}`}>Reden van afwijzen</label>
           <Input id={`reden-${d.id}`} value={reden} onChange={(e) => setReden(e.target.value)} autoFocus
             placeholder="Waarom hoort dit er niet bij? (optioneel)" maxLength={2000} />
-          <Button type="submit" size="sm" variant="secondary" className="w-full sm:w-auto">
+          <Button type="submit" size="sm" variant="afwijzen" className="w-full sm:w-auto">
             Afwijzen
           </Button>
-          <Button type="button" size="sm" variant="ghost" className="w-full sm:w-auto" onClick={() => setAfwijzen(false)}>
+          <Button type="button" size="sm" variant="secondary" className="w-full sm:w-auto" onClick={() => setAfwijzen(false)}>
             Annuleren
           </Button>
         </form>

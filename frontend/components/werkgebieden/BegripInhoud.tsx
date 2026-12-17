@@ -12,7 +12,7 @@ import { AutoTextarea } from "@/components/ui/AutoTextarea";
 import { BewerkKnop, BewerkVoet, useBewerken } from "@/components/ui/Bewerkbaar";
 import { Button, knopKlasse } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
-import { IcoonBevestig } from "@/components/ui/IcoonBevestig";
+import { BeslisKnop } from "@/components/ui/BeslisKnop";
 import { Lijst, LijstRij, Regel, Regels, Sectie, StandLabel } from "@/components/ui/Lijst";
 import { MeerMenu, MenuKnop, MenuVerwijder } from "@/components/ui/MeerMenu";
 import { usePaneelKopVulling } from "@/components/ui/PaneelKop";
@@ -193,9 +193,8 @@ function useBegripMenu({ stand, onNaarBegrip, onGestopt }: {
 }
 
 /** Het menu ⋯ van een begrip in de kop van zijn pagina (`KleineActies`). */
-export function BegripMenu({ stand, maat = "sm", onNaarBegrip, onGestopt }: {
+export function BegripMenu({ stand, onNaarBegrip, onGestopt }: {
   stand: BegripStand;
-  maat?: "xs" | "sm";
   onNaarBegrip?: (begripId: string) => void;
   onGestopt?: () => void | Promise<void>;
 }) {
@@ -203,7 +202,7 @@ export function BegripMenu({ stand, maat = "sm", onNaarBegrip, onGestopt }: {
   if (!regels) return null;
   return (
     <>
-      <MeerMenu label="Meer voor dit begrip" maat={maat}>
+      <MeerMenu label="Meer voor dit begrip">
         {(sluit) => regels(sluit)}
       </MeerMenu>
       {venster}
@@ -282,7 +281,7 @@ const magBewerken = (stand: BegripStand, begrip: Begrip) =>
 
 /** De weg naar de pagina van een generiek begrip. */
 function NaarGeneriek({ begrip }: { begrip: Begrip }) {
-  return <Link href={generiekPad(begrip.id)} className={`focus-ring ${knopKlasse("secondary", "xs")}`}>Bewerk generiek begrip</Link>;
+  return <Link href={generiekPad(begrip.id)} className={`focus-ring ${knopKlasse("secondary", "sm")}`}>Bewerk generiek begrip</Link>;
 }
 
 /** Term en betekenis. De herkomst van de definitie kiest niemand: de api leidt haar af, en het label volgt wat er staat. */
@@ -408,12 +407,12 @@ function VoorbeeldenBlok({ stand, begrip, weergave, onbewaard, onOnbewaard }: Bl
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <OordeelKeuze waarde={v.oordeel} onKies={(o) => zet(i, { oordeel: o })}
                       label={`Oordeel bij voorbeeld ${i + 1}`} naam={`oordeel-${begrip.id}-${i}`} />
-                    <IcoonBevestig soort="verwijderen" label={`Verwijder voorbeeld ${i + 1}`}
+                    <BeslisKnop soort="verwijderen" label={`Verwijder voorbeeld ${i + 1}`}
                       onBevestig={() => b.zet(b.concept.filter((_, j) => j !== i))} />
                   </div>
                 </div>
               ))}
-              <Button type="button" size="xs" variant="secondary" onClick={() => b.zet([...b.concept, { tekst: "", oordeel: "wel" }])}>
+              <Button type="button" size="sm" variant="secondary" onClick={() => b.zet([...b.concept, { tekst: "", oordeel: "wel" }])}>
                 Voorbeeld toevoegen
               </Button>
             </fieldset>

@@ -174,8 +174,10 @@ export function ObjectRijen({ label, children, leeg }: { label: string; children
 }
 
 /** Het kader van één rij die een eigen vak is (de `itemrow` van de mock-up, spoor K): een rij naar een object
- *  (`ObjectRij`) en een markering in de review (`ReviewQueue`). Eén vorm, zodat begrip, regel en annotatie gelijk ogen. */
-export const RIJ_KADER = "rounded-lg border border-line bg-paper px-3.5 py-3";
+ *  (`ObjectRij`) en een markering in de review (`ReviewQueue`). Eén vorm, zodat begrip, regel en annotatie gelijk ogen,
+ *  en die vorm is die van elke andere kaart (besluit gebruiker 17 dec 2026): `rounded-kaart`, een lichte rand en
+ *  `shadow-zacht`. Een kleur aan de rand (de aandacht van een markering) staat er niet meer: dat zegt het label. */
+export const RIJ_KADER = "rounded-kaart border border-line bg-paper px-4 py-3 shadow-zacht";
 
 /** Een rij die afgehandeld is (een beslist kaartje, een afgewezen passage): rustiger door een grijs vlak, niet door
  *  `opacity`. Doorzichtigheid trekt elke tekst en elk label in de rij naar de achtergrond en haalt hun contrast onder de
@@ -211,6 +213,9 @@ export function ObjectRij({ href, onKies, titel, sub, status, voor, ...rest }: {
   );
 }
 
+/** Het kader van een lijst rijen (`Groep`, de reviewlijst): één kaart met een scheidingslijn tussen de rijen. */
+export const GROEP_LIJST = "divide-y divide-line rounded-kaart border border-line bg-paper shadow-zacht [&>li:first-child]:rounded-t-kaart [&>li:last-child]:rounded-b-kaart [&>li>*:first-child]:rounded-[inherit]";
+
 /** Een groep rijen in één kader (spoor K, de `groupbox` van de mock-up): een kop met telling en status, en
  *  daaronder de rijen met een scheidingslijn – rustiger dan losse kaartjes, en geen boom. */
 export function Groep({ kop, sub, telling, status, label, children, leeg, ...rest }: {
@@ -234,7 +239,7 @@ export function Groep({ kop, sub, telling, status, label, children, leeg, ...res
         {sub && <p className="w-full text-xs text-muted">{sub}</p>}
       </div>
       {kinderen.length ? (
-        <ul aria-label={label} className="divide-y divide-line rounded-kaart border border-line bg-paper shadow-zacht [&>li:first-child]:rounded-t-kaart [&>li:last-child]:rounded-b-kaart [&>li>*:first-child]:rounded-[inherit]">
+        <ul aria-label={label} className={GROEP_LIJST}>
           {kinderen}
         </ul>
       ) : leeg ? <Leeg>{leeg}</Leeg> : null}

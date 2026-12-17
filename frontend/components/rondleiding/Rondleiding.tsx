@@ -318,7 +318,7 @@ export function Rondleiding({
         </div>
         <div className="border-t border-line px-5 py-3">
           <ButtonRow>
-            <button type="button" onClick={() => sluit(false)} className={knopKlasse("ghost", "md")}>
+            <button type="button" onClick={() => sluit(false)} className={knopKlasse("secondary", "md")}>
               Nu even niet
             </button>
             {hervatBij !== null && (

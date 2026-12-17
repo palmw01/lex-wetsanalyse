@@ -15,7 +15,7 @@ export function WerkgebiedKaart({ wg, onVerwijder }: { wg: WerkgebiedSamenvattin
   return (
     <OverzichtKaart data-werkgebied-kaart={wg.id} titel={wg.naam} href={`/werkgebieden/${encodeURIComponent(wg.id)}`}
       fase={<StatusLabel>{STATUS_LABEL[wg.status]}</StatusLabel>}
-      verwijder={<VerwijderKnop soort="werkgebied" maat="sm" onBevestig={onVerwijder} />}>
+      verwijder={<VerwijderKnop soort="werkgebied" onBevestig={onVerwijder} />}>
       {wg.analysevraag && <p className="line-clamp-2 text-xs text-ink">{wg.analysevraag}</p>}
       <p className="text-xs text-muted">
         {aantal(wg.aantal_bronnen ?? 0, "bron", "bronnen")} · gewijzigd {datum(wg.gewijzigd)}

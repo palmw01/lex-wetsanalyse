@@ -95,7 +95,7 @@ export function FeedbackLijstClient() {
                   disabled={bezig === item.id}
                   ariaLabel={`Feedbackbericht #${item.id} verwijderen`}
                   bevestigTekst="Verwijderen?"
-                  className={knopKlasse("danger", "xs")}
+                  className={knopKlasse("danger", "sm")}
                   bevestigClassName={KNOP_GEVAAR_SCHERP}
                 >
                   {bezig === item.id ? "…" : "Verwijderen"}

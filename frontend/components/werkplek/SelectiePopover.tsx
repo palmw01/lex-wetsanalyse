@@ -157,7 +157,7 @@ export function SelectiePopover({
 
       <div className="flex items-center justify-between">
         <span />
-        <Button size="sm" variant="ghost" onClick={onSluit} disabled={bezig}>
+        <Button size="sm" variant="secondary" onClick={onSluit} disabled={bezig}>
           Annuleren
         </Button>
       </div>

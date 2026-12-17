@@ -104,7 +104,7 @@ export function ChatKop({
         <Popover
           ariaLabel="Gesprek"
           className={`w-64 ${MENU_PANEEL}`}
-          trigger={(open, toggle) => <MeerKnop label="Acties voor dit gesprek" open={open} onClick={toggle} maat="sm" />}
+          trigger={(open, toggle) => <MeerKnop label="Acties voor dit gesprek" open={open} onClick={toggle} />}
         >
           {(sluit) => (
             <GesprekActies

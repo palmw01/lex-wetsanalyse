@@ -48,7 +48,7 @@ function CodeFormulier({ uitleg, knop, gevaar = false, bezig, onBevestig, onAnnu
           <Button type="submit" size="sm" variant={gevaar ? "danger" : undefined} disabled={bezig}>
             {knop}
           </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={onAnnuleer} disabled={bezig}>
+          <Button type="button" size="sm" variant="secondary" onClick={onAnnuleer} disabled={bezig}>
             Annuleren
           </Button>
         </FormKnoppen>
@@ -190,7 +190,7 @@ export function AccountClient() {
             ziet ze hierna niet meer terug; bewaar ze buiten je telefoon.
           </p>
           <KopieerVeld waarde={herstelcodes.join("\n")} label="Herstelcodes" />
-          <Button size="sm" variant="ghost" className="mt-2" onClick={() => setHerstelcodes(null)}>
+          <Button size="sm" variant="secondary" className="mt-2" onClick={() => setHerstelcodes(null)}>
             Ik heb ze bewaard
           </Button>
         </Melding>
@@ -262,7 +262,7 @@ export function AccountClient() {
                   <Button
                     type="button"
                     size="sm"
-                    variant="ghost"
+                    variant="secondary"
                     onClick={() => { setWachtwoord(""); setHuidigeCode(""); setOpnieuw(false); }}
                     disabled={bezig}
                   >
@@ -315,7 +315,7 @@ export function AccountClient() {
                   <Button
                     type="button"
                     size="sm"
-                    variant="ghost"
+                    variant="secondary"
                     onClick={() => { setWachtwoord(""); setInschakelen(false); }}
                     disabled={bezig}
                   >
@@ -355,7 +355,7 @@ export function AccountClient() {
                     <Button
                       type="button"
                       size="sm"
-                      variant="ghost"
+                      variant="secondary"
                       onClick={() => setKoppeling(null)}
                       disabled={bezig}
                     >

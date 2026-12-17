@@ -131,7 +131,7 @@ export function ApiTokensPanel() {
             <Button size="sm" variant="secondary" onClick={() => void kopieer(nieuw.token)}>
               {gekopieerd ? "Gekopieerd" : "Kopiëren"}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setNieuw(null)}>
+            <Button size="sm" variant="secondary" onClick={() => setNieuw(null)}>
               Sluiten
             </Button>
           </ButtonRow>

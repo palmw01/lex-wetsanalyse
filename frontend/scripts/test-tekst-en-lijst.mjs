@@ -103,7 +103,7 @@ async function gekoppeld(waar) {
   // Tekst → kaartje: de laatste markering kiezen brengt het laatste kaartje in beeld en licht het uit.
   await page.locator('[data-tekst-kolom] [data-element="e8"]').first().scrollIntoViewIfNeeded();
   await page.locator('[data-tekst-kolom] [data-element="e8"]').first().click();
-  await inBeeld('[data-review-kaart="e8"]', "[data-lijst-kolom]", `${waar}, tekst → kaartje`);
+  await inBeeld('[data-review-kaart="e8"] > div', "[data-lijst-kolom]", `${waar}, tekst → kaartje`);
   assert.match(await page.locator('[data-review-kaart="e8"]').getAttribute("class"), /ring-1/, `${waar}: het kaartje is uitgelicht`);
   // Kaartje → tekst: het eerste kaartje kiezen brengt de eerste markering in beeld.
   await page.locator('[data-lijst-kolom]').evaluate((el) => { el.scrollTop = 0; });

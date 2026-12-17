@@ -125,7 +125,7 @@ export function StartActiviteiten({ alleenLezen = false }: { alleenLezen?: boole
           <Voorstel data-startactiviteiten-advies
             titel={<>Bij &ldquo;{aanleidingLabel(code)}&rdquo; raadt de methode deze activiteiten aan:</>}
             acties={!alleenLezen && <>
-              <Button size="sm" onClick={() => void bewaar({ gekozen: advies.activiteiten, redenen: {} }, "Het advies is overgenomen.")}
+              <Button variant="akkoord" size="sm" onClick={() => void bewaar({ gekozen: advies.activiteiten, redenen: {} }, "Het advies is overgenomen.")}
                 data-startactiviteiten-overnemen>Overnemen</Button>
               <Button size="sm" variant="secondary" onClick={startMetSet}>Aanpassen</Button>
             </>}>

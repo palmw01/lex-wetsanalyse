@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { foutTekst, haalArtefactVersie, haalArtefactVersies } from "@/lib/api";
 import { beginPlek, isNu, plekLabel, versieTijd } from "@/lib/artefactVersie";
 import type { ArtefactVersie } from "@/lib/types";
+import { ICOON_KNOP } from "@/components/ui/Button";
 
 /** De versiekiezer van een artefact, in het slot `onder` van `PaneelKop` (deel 2 van de artefacten, naar het voorbeeld
  *  van Claude): ‹ *Versie n van m* › en daarachter *Nu*. Een versie is de stand direct na een beurt van Lex (api
@@ -89,7 +90,7 @@ export function VersieKiezer({ versie, gekozen, onKies }: {
   }
 
   if (!ids) return fout ? <p className="border-b border-line bg-surface/60 px-5 py-1.5 text-xs text-muted" data-versie-fout>{fout}</p> : null;
-  const knop = "focus-ring rounded-knop-xs px-2 py-1 text-xs font-medium text-lint hover:bg-lint/5 disabled:cursor-default disabled:text-faint disabled:hover:bg-transparent";
+  const knop = ICOON_KNOP;
   const nu = isNu(plek, ids.length);
   return (
     <div data-versiekiezer data-versie-plek={nu ? "nu" : plek + 1} className="shrink-0">

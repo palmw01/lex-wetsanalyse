@@ -212,7 +212,7 @@ function DocumentRij({ d, eigen, onPrive, onVerwijder }: {
           <>
             <BevestigKnop bevestigTekst="Weer privé?" onBevestig={onPrive} className={knopClass}
               titel="Alleen jij leest het dan; de gesprekken van anderen verliezen het">Maak privé</BevestigKnop>
-            <VerwijderKnop soort="document" maat="sm" bevestigTekst="Definitief verwijderen?" onBevestig={onVerwijder} />
+            <VerwijderKnop soort="document" bevestigTekst="Definitief verwijderen?" onBevestig={onVerwijder} />
           </>
         )}
       </>} />

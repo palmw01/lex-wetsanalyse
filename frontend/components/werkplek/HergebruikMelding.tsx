@@ -3,6 +3,7 @@
 import { Melding } from "@/components/ui/Melding";
 import { hergebruikTekst } from "@/lib/annotatie";
 import type { AgentHergebruik } from "@/lib/types";
+import { knopKlasse } from "@/components/ui/Button";
 
 /** Bij een annotatie in het gesprek: kwam (een deel) uit de gedeelde laag, en de weg naar een nieuwe
  *  ronde.
@@ -35,7 +36,7 @@ export function HergebruikMelding({
           onClick={onOpnieuw}
           disabled={uitgeschakeld}
           title="Lex bekijkt de bepaling opnieuw en vult de annotatie aan. Wat al beoordeeld is blijft staan."
-          className="focus-ring inline-flex min-h-[24px] items-center rounded-knop-xs border border-line px-2.5 py-0.5 text-2xs font-medium text-muted transition-colors hover:bg-surface hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 coarse:min-h-[44px]"
+          className={`focus-ring ${knopKlasse("secondary", "sm")}`}
         >
           Lex opnieuw laten annoteren
         </button>

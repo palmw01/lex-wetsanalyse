@@ -163,7 +163,7 @@ export function UsersPanel() {
           </p>
           <KopieerVeld waarde={tijdelijk.wachtwoord} label="Tijdelijk wachtwoord" />
           <ButtonRow align="start" className="mt-2">
-            <Button size="sm" variant="ghost" onClick={() => setTijdelijk(null)}>
+            <Button size="sm" variant="secondary" onClick={() => setTijdelijk(null)}>
               Sluiten
             </Button>
           </ButtonRow>

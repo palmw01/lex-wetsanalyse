@@ -250,7 +250,7 @@ function BestandenKaart({ paden, gekozen, kies, w, perBestand, bewerkbaar, formu
   return (
           <Kaart titel="Bestanden" telling={paden.length} data-blok="bestanden"
             acties={bewerkbaar && !formulier ? (
-              <Button variant="secondary" size="xs" onClick={() => setFormulier({ soort: "nieuw", pad: "" })} data-actie="bestand-nieuw">
+              <Button variant="secondary" size="sm" onClick={() => setFormulier({ soort: "nieuw", pad: "" })} data-actie="bestand-nieuw">
                 <Plus className="h-3 w-3" />Bestand</Button>) : undefined}>
             {formulier && (
               <form onSubmit={onFormulier} className="mb-3" data-bestand-formulier={formulier.soort}>
@@ -331,7 +331,7 @@ function InhoudKaart({ gekozen, tekst, lezen, setLezen, bewerkbaar, grenzen, maa
           acties={gekozen ? (
             <span className="flex items-center gap-1.5">
               {isMarkdown && (
-                <Button variant="secondary" size="xs" aria-pressed={lezen} onClick={() => setLezen((l) => !l)} data-actie="lezen">
+                <Button variant="secondary" size="sm" aria-pressed={lezen} onClick={() => setLezen((l) => !l)} data-actie="lezen">
                   {lezen ? "Bewerken" : "Lezen"}</Button>
               )}
               {bewerkbaar && (

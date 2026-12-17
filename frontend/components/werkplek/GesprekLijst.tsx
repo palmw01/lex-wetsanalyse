@@ -70,7 +70,7 @@ const KOP = "px-2 pb-1 pt-3 text-3xs font-semibold uppercase tracking-wide text-
 function MeerLaden({ laden, onMeer }: { laden: boolean; onMeer: () => void }) {
   return (
     <div className="px-1 pt-1">
-      <Button size="xs" variant="ghost" onClick={onMeer} disabled={laden} data-meer-laden>
+      <Button size="sm" variant="secondary" onClick={onMeer} disabled={laden} data-meer-laden>
         {laden ? "Laden…" : "Meer laden"}
       </Button>
     </div>

@@ -1,36 +1,47 @@
 import Link from "next/link";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
-type Size = "xs" | "sm" | "md";
+type Variant = "primary" | "secondary" | "akkoord" | "afwijzen" | "danger";
+type Size = "sm" | "md";
 
 // Rijkshuisstijl: primaire knop in lintblauw. De tweede keuze heeft de vorm van *Nieuw gesprek* (spoor K): wit, een
-// lichte rand en een zachte schaduw die bij hover dieper wordt.
+// lichte rand en een zachte schaduw die bij hover dieper wordt. Een rustige knop zonder rand (ghost) bestaat niet meer
+// (besluit gebruiker 17 dec 2026): *Annuleren* en elke andere tweede handeling is een tweede keuze.
+//
+// Een beslissing is een knop met tekst in die vorm, en de kleur zegt wat hij doet (besluit gebruiker 17 dec 2026, één
+// lijn door de app): `akkoord` (akkoord, klopt nog, valideren, overnemen) heeft de blauwe tekst
+// van *Openen*, `afwijzen` (afwijzen, verwerpen, uitsluiten) kleurt rood zoals *Verwijderen* (`VerwijderKnop`). Geen groen
+// (vraag gebruiker 17 dec 2026: "zoals dit, dat die blauw rood wordt"). Bij een tweede klik (`BeslisKnop`) is de knop
+// gevuld: blauw of rood (`SCHERP`). Een icoon zonder tekst is alleen gereedschap: ⋯, bewerken, ‹ ›.
 const variants: Record<Variant, string> = {
   primary: "bg-accent text-paper hover:bg-accent-soft border-transparent",
   secondary: "bg-paper text-lint hover:border-lint/40 border-line",
-  ghost: "bg-transparent text-muted hover:bg-surface hover:text-lint border-transparent",
+  akkoord: "bg-paper text-lint hover:border-lint/40 border-line",
+  afwijzen: "bg-paper text-muted border-line hover:border-fout/40 hover:text-fout",
   danger: "bg-transparent text-fout hover:bg-fout/10 border-fout/40",
 };
 
 // Min. hoogte 48px voor primaire/secundaire knoppen (md); sm is compact voor inline-acties.
 // Compact met een muis, ruim op touch: de 48px-eis uit de Rijkshuisstijl gaat over
 // aanraakbediening. Met een fijne pointer oogt dat log, terwijl 40px daar ruim volstaat.
-// xs is de rijactie (spoor I4): klein in een rij of lijst, met het klikdoel van WCAG 2.5.8 (24px) en 44px op touch.
+// Een kleinere rijactie (xs, 24px) bestaat niet meer (besluit gebruiker 17 dec 2026): elke knop in een rij, een blok of
+// een paneel heeft de maat en vorm van *Valideren* (sm).
 const sizes: Record<Size, string> = {
-  xs: "min-h-[24px] coarse:min-h-[44px] px-2.5 py-0.5 text-2xs",
   sm: "min-h-[32px] coarse:min-h-[44px] px-3 py-1.5 text-sm",
   md: "min-h-[40px] coarse:min-h-[48px] px-4 py-2 text-sm",
 };
 
 // De vorm (besluit gebruiker 5 nov 2026, het stijlblad): **een pil is een label, een afgeronde rechthoek is een knop.**
-// Elke maat is de rechthoek van *Nieuw gesprek*: `rounded-kaart` (md, 40px), `rounded-knop` (sm, 32px) en
-// `rounded-knop-xs` (xs, 24px, een rijactie – tot 5 nov 2026 een pil, en dus niet van een label te onderscheiden). Met een
-// vlak (primair, tweede keuze) een zachte schaduw die bij hover dieper wordt; een rijactie krijgt die pas bij hover.
-// `app/knoppen.test.ts` legt het vast.
-const vorm: Record<Size, string> = { xs: "rounded-knop-xs", sm: "rounded-knop", md: "rounded-kaart" };
+// Elke maat is de rechthoek van *Nieuw gesprek*: `rounded-kaart` (md, 40px) en `rounded-knop` (sm, 32px). Met een vlak
+// (primair, tweede keuze) een zachte schaduw die bij hover dieper wordt. `app/knoppen.test.ts` legt het vast.
+const vorm: Record<Size, string> = { sm: "rounded-knop", md: "rounded-kaart" };
 const SCHADUW = "shadow-zacht hover:shadow-kaart";
-const metSchaduw = (variant: Variant, size: Size) =>
-  variant === "primary" || variant === "secondary" ? ` ${size === "xs" ? "hover:shadow-zacht" : SCHADUW}` : "";
+const metSchaduw = (variant: Variant) => variant === "danger" ? "" : ` ${SCHADUW}`;
+
+/** De tweede stand van een beslissing (`BeslisKnop`): gevuld in de kleur van wat er gaat gebeuren. */
+export const SCHERP = {
+  akkoord: "border-lint bg-lint text-paper hover:bg-lint hover:text-paper",
+  afwijzen: "border-fout bg-fout text-paper hover:bg-fout hover:text-paper",
+} as const;
 
 const base =
   "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap border font-medium transition disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lint";
@@ -41,31 +52,28 @@ export const KNOP_GEVAAR_SCHERP = "border-fout bg-fout text-paper hover:bg-fout 
 
 /** De klassen van een knop, voor een element dat geen `Button` kan zijn (een `BevestigKnop`, een link). */
 export function knopKlasse(variant: Variant = "primary", size: Size = "md"): string {
-  return `${base} ${vorm[size]} ${sizes[size]} ${variants[variant]}${metSchaduw(variant, size)}`;
+  return `${base} ${vorm[size]} ${sizes[size]} ${variants[variant]}${metSchaduw(variant)}`;
 }
 
 /** Vorm en maat van een knop zonder kleur, voor een knop met een eigen kleurgedrag (`VerwijderKnop`: rustig, rood bij
  *  hover en scherp). Zo is hij in elke maat even hoog en even rond als de knop ernaast; vanaf `sm` met de schaduw van een
  *  tweede keuze. */
 export function knopVorm(size: Size = "sm"): string {
-  return `${base} ${vorm[size]} ${sizes[size]}${metSchaduw("secondary", size)}`;
+  return `${base} ${vorm[size]} ${sizes[size]}${metSchaduw("secondary")}`;
 }
 
-/** Een rijactie in een lijst (`size="xs"`), rustig: lijn en lintblauwe tekst. Wat de losse `KNOP`-constanten
- *  in de werkgebiedcomponenten waren; de kleur zet de aanroeper erbij als die iets betekent. */
 export const KNOP_GEVAAR = knopKlasse("danger", "sm");
-export const KNOP_XS = `${base} ${vorm.xs} ${sizes.xs} bg-paper hover:shadow-zacht`;
 
-/** Een knop met alleen een icoon (⋯, ✕, ‹ ›): een vierkant met de vorm, rand en hover van een knop. `xs` in een rij,
- *  `sm` in een kop naast knoppen van 32px. Een `aria-label` is verplicht: er staat geen tekst op. */
-export function icoonKnopKlasse(size: "xs" | "sm" = "xs"): string {
-  const maat = size === "xs" ? "h-6 w-6 rounded-knop-xs" : "h-8 w-8 rounded-knop";
-  return `focus-ring inline-flex shrink-0 items-center justify-center border border-line bg-paper text-muted transition hover:border-lint/40 hover:text-lint hover:shadow-zacht aria-expanded:border-lint aria-expanded:text-lint disabled:cursor-not-allowed disabled:opacity-50 coarse:h-11 coarse:w-11 ${maat}`;
-}
+/** Een knop met alleen een icoon (⋯, ✕, ‹ ›): een vierkant met de vorm, rand en hover van een knop, even hoog als de
+ *  knoppen ernaast (32px; besluit gebruiker 17 dec 2026: geen kleinere maat meer). Een `aria-label` is verplicht: er
+ *  staat geen tekst op. */
+export const ICOON_VORM = "focus-ring inline-flex h-8 min-w-[2rem] shrink-0 items-center justify-center rounded-knop border border-line bg-paper text-muted transition hover:border-lint/40 hover:shadow-zacht disabled:cursor-not-allowed disabled:opacity-50 coarse:h-11 coarse:min-w-[2.75rem]";
+/** `ICOON_VORM` met de lintblauwe hover; een icoon met een eigen betekenis (akkoord groen, verwijderen rood) zet zijn
+ *  eigen hoverkleur op `ICOON_VORM` (`ReviewQueue`: verwerpen). */
+export const ICOON_KNOP = `${ICOON_VORM} hover:text-lint aria-expanded:border-lint aria-expanded:text-lint`;
 
-export function IcoonKnop({ size = "xs", className = "", ...props }: { size?: "xs" | "sm"; "aria-label": string }
-  & React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" className={`${icoonKnopKlasse(size)} ${className}`} {...props} />;
+export function IcoonKnop({ className = "", ...props }: { "aria-label": string } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button type="button" className={`${ICOON_KNOP} ${className}`} {...props} />;
 }
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {

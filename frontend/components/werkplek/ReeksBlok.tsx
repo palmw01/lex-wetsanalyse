@@ -4,6 +4,7 @@ import { aantal } from "@/lib/aantal";
 import { useState, type ReactNode } from "react";
 import { Melding } from "@/components/ui/Melding";
 import { actiefOnderdeel, reeksDegradatie, reeksSamenvatting, type Reeks, type ReeksOnderdeel } from "@/lib/reeks";
+import { knopKlasse } from "@/components/ui/Button";
 
 /** Meerdere onderdelen van één artikel, geannoteerd in één run: per onderdeel een blok.
  *
@@ -36,7 +37,7 @@ export function ReeksBlok({
         </span>
         {loopt && !reeks.afgerond && onStop && (
           <button type="button" onClick={onStop}
-            className="focus-ring rounded-knop-xs border border-line px-3 py-1 text-xs font-medium text-muted hover:text-ink">
+            className={`focus-ring ${knopKlasse("secondary", "sm")}`}>
             Stop
           </button>
         )}
@@ -74,7 +75,7 @@ function OnderdeelRegel({
         </button>
         {o.annotatie_doel && (
           <button type="button" onClick={onOpen}
-            className="focus-ring shrink-0 rounded-knop-xs border border-line px-2.5 py-0.5 text-2xs font-medium text-lint hover:bg-lint/5">
+            className={`focus-ring ${knopKlasse("secondary", "sm")}`}>
             Open ›
           </button>
         )}

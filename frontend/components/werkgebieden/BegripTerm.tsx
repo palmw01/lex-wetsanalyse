@@ -416,7 +416,7 @@ export function VraagRegel({ vraag: v, data, bezig, onApart, onSamen }: {
           <Input autoFocus value={naam} maxLength={200} onChange={(e) => setNaam(e.target.value)}
             aria-label={`Naam van het begrip uit: ${zin}`} className="sm:w-56" />
           <Button type="submit" size="sm" disabled={bezig || !naam.trim()}>Eén begrip maken</Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => setNaam(null)}>Annuleren</Button>
+          <Button type="button" size="sm" variant="secondary" onClick={() => setNaam(null)}>Annuleren</Button>
         </form>
       ) : (
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -424,7 +424,7 @@ export function VraagRegel({ vraag: v, data, bezig, onApart, onSamen }: {
             onClick={() => setNaam(data.groepen.find((g) => g.leden.some((l) => l.element_id === v.van))?.voorstel.naam ?? "")}>
             Samen
           </Button>
-          <Button size="sm" variant="ghost" disabled={bezig} aria-label={`Apart: ${zin}`} onClick={onApart}>Apart</Button>
+          <Button size="sm" variant="secondary" disabled={bezig} aria-label={`Apart: ${zin}`} onClick={onApart}>Apart</Button>
         </div>
       )}
     </li>
@@ -504,9 +504,9 @@ export function ActieBalk({ aantal: gekozen, klassen = [], bezig, lijktOp, herge
             Koppelen aan {b.naam}{b.generiek ? " (generiek)" : ""} {n}
           </Button>
         ))}
-        {later && <Button size="sm" variant="ghost" disabled={uit} onClick={onLater}>Later</Button>}
-        {geparkeerd && <Button size="sm" variant="ghost" disabled={uit} onClick={onHeropenen}>Heropenen</Button>}
-        <Button size="sm" variant="ghost" disabled={uit} aria-expanded={geenBegrip} onClick={() => onGeenBegripOpen(!geenBegrip)}>
+        {later && <Button size="sm" variant="secondary" disabled={uit} onClick={onLater}>Later</Button>}
+        {geparkeerd && <Button size="sm" variant="secondary" disabled={uit} onClick={onHeropenen}>Heropenen</Button>}
+        <Button size="sm" variant="secondary" disabled={uit} aria-expanded={geenBegrip} onClick={() => onGeenBegripOpen(!geenBegrip)}>
           Geen begrip…
         </Button>
         <button type="button" onClick={onWis} className="focus-ring rounded text-xs text-muted underline sm:ml-auto">Keuze wissen</button>

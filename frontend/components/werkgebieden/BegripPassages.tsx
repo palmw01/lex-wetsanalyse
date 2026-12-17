@@ -7,10 +7,10 @@ import { Leeg } from "@/components/ui/Leeg";
 import { useEffect, useMemo, useState } from "react";
 
 import { BronBoom } from "@/components/ui/BronBoom";
-import { Button } from "@/components/ui/Button";
+import { Button, knopKlasse } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Input, Select } from "@/components/ui/Field";
-import { IcoonBevestig } from "@/components/ui/IcoonBevestig";
+import { BeslisKnop } from "@/components/ui/BeslisKnop";
 import { KlasseLabel, Lijst, LijstRij, PassageCitaat, StatusLabel } from "@/components/ui/Lijst";
 import { MeerMenu, MenuKeuze, MenuKnop, MenuLink, MenuVerwijder } from "@/components/ui/MeerMenu";
 import { Melding } from "@/components/ui/Melding";
@@ -31,7 +31,7 @@ import { elementPad } from "@/lib/werkgebiedPaden";
 const ROLLEN = Object.keys(KOPPELROL_LABEL) as KoppelRol[];
 const BEOORDELING_TOON = { akkoord: "groen", afgewezen: "rood", open: "neutraal" } as const;
 
-const BULKKNOP = "focus-ring rounded-knop-xs border border-line px-2.5 py-1 text-xs text-muted transition hover:border-lint hover:text-ink";
+const BULKKNOP = `focus-ring ${knopKlasse("secondary", "sm")}`;
 
 /** De bronpassages van het begrip, elk een eigen rij: de letterlijke tekst zoals die gekoppeld werd, waar hij staat,
  *  en hoe het er nu mee staat. Een samenvatting vervangt de passages nooit. Akkoord is een vinkje in de rij; de rol,
@@ -70,7 +70,7 @@ export function BegripPassages({ id, begrip, primair, muteer, geraakt, weergave 
             Klopt nog, alle {teBevestigen.length}
           </BevestigKnop>
         )}
-        <Button size="xs" variant="secondary" onClick={() => setKiezerOpen(true)}>Passages toevoegen</Button>
+        <Button size="sm" variant="secondary" onClick={() => setKiezerOpen(true)}>Passages toevoegen</Button>
       </>}>
       {passages.length === 0 ? (
         <Leeg>Nog geen passages. Een begrip krijgt zijn onderbouwing uit de annotaties: voeg de passages toe die
@@ -118,7 +118,7 @@ function Passage({ id, begrip, koppeling: k, muteer, geraakt }: {
           </StatusLabel>
         )}
         {open && !vervangen && (
-          <IcoonBevestig soort="akkoord" label={`Akkoord met ${bij}`} onBevestig={async () => { await wijzig({ beoordeling: "akkoord" }); }} />
+          <BeslisKnop soort="akkoord" label={`Akkoord met ${bij}`} onBevestig={async () => { await wijzig({ beoordeling: "akkoord" }); }} />
         )}
         <MeerMenu label={`Acties: ${bij}`}>
           {(sluit) => <>
@@ -258,7 +258,7 @@ function PassagesDialoog({ id, begrip, primair, muteer, onKlaar }: {
           <Button size="sm" className="w-full sm:w-auto" disabled={bezig || gekozen.size === 0} onClick={() => void koppel()}>
             {bezig ? "Bezig…" : gekozen.size ? `Toevoegen (${gekozen.size})` : "Toevoegen"}
           </Button>
-          <Button size="sm" variant="ghost" className="w-full sm:w-auto" onClick={onKlaar}>Annuleren</Button>
+          <Button size="sm" variant="secondary" className="w-full sm:w-auto" onClick={onKlaar}>Annuleren</Button>
         </div>
       </div>
     </Dialog>

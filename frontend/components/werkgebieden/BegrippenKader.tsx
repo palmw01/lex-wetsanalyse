@@ -148,7 +148,7 @@ export function BegrippenKader({ id, deel = "lijst" }: { id: string; deel?: "lij
         filterLabel="Status"
         extra={(lijst?.generiek_te_gebruiken ?? 0) > 0 ? (
           // Alleen als er een generiek begrip is om te gebruiken (vraag gebruiker 17 dec 2026).
-          <Button size="sm" variant="ghost" className="w-full sm:w-auto" onClick={() => setGebruiken(true)}>
+          <Button size="sm" variant="secondary" className="w-full sm:w-auto" onClick={() => setGebruiken(true)}>
             Generiek begrip gebruiken
           </Button>
         ) : undefined}

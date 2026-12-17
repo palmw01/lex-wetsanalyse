@@ -82,7 +82,6 @@ export function GesprekkenPanel() {
               </Button>
               <VerwijderKnop
                 soort="gesprekken"
-                maat="sm"
                 disabled={telling.recent === 0}
                 bevestigTekst={bevestigVerwijderen(telling.recent)}
                 onBevestig={() => verwijder("recent")}
@@ -96,7 +95,6 @@ export function GesprekkenPanel() {
             <div className="flex flex-wrap gap-2" data-groep-opruimen="archief">
               <VerwijderKnop
                 soort="gesprekken"
-                maat="sm"
                 disabled={telling.archief === 0}
                 bevestigTekst={bevestigVerwijderen(telling.archief)}
                 onBevestig={() => verwijder("archief")}

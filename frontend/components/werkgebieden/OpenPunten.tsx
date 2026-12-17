@@ -7,7 +7,7 @@ import { AutoTextarea } from "@/components/ui/AutoTextarea";
 import { Button } from "@/components/ui/Button";
 import { ButtonRow } from "@/components/ui/ButtonRow";
 import { Field, Select } from "@/components/ui/Field";
-import { IcoonBevestig } from "@/components/ui/IcoonBevestig";
+import { BeslisKnop } from "@/components/ui/BeslisKnop";
 import { LaadRegel } from "@/components/ui/LaadStand";
 import { Lijst, LijstRij, StandLabel, StatusLabel, Voorstel } from "@/components/ui/Lijst";
 import { Melding } from "@/components/ui/Melding";
@@ -157,7 +157,7 @@ function NieuwPunt({ werkgebiedId, doel, gevallen, onGemaakt }: {
         </Field>
       ))}
       {keuze && n.lezingen.length < 10 && (
-        <Button size="xs" variant="ghost" onClick={() => zet({ lezingen: [...n.lezingen, ""] })}>Lezing toevoegen</Button>
+        <Button size="sm" variant="secondary" onClick={() => zet({ lezingen: [...n.lezingen, ""] })}>Lezing toevoegen</Button>
       )}
       <Field label="Toelichting" hint="optioneel">
         <AutoTextarea rows={2} className="w-full" value={n.toelichting} onChange={(e) => zet({ toelichting: e.target.value })} />
@@ -165,7 +165,7 @@ function NieuwPunt({ werkgebiedId, doel, gevallen, onGemaakt }: {
       {fout && <Melding type="waarschuwing" compact>{fout}</Melding>}
       <ButtonRow>
         <Button size="sm" disabled={bezig} onClick={() => void leg()} data-open-punt-vastleggen>Vastleggen</Button>
-        <Button size="sm" variant="ghost" onClick={() => { setOpen(false); setN(LEEG_NIEUW); setFout(null); }}>Annuleren</Button>
+        <Button size="sm" variant="secondary" onClick={() => { setOpen(false); setN(LEEG_NIEUW); setFout(null); }}>Annuleren</Button>
       </ButtonRow>
     </fieldset>
   );
@@ -221,7 +221,7 @@ function Omhangen({ punt: p, werkgebiedId, regels, opvolger, onGewijzigd }: {
       </div>
       {fout && <Melding type="waarschuwing" compact className="mt-2">{fout}</Melding>}
       <ButtonRow className="mt-2">
-        <Button size="xs" variant="secondary" disabled={bezig || !doel || !labels} onClick={() => void hang()}
+        <Button size="sm" variant="secondary" disabled={bezig || !doel || !labels} onClick={() => void hang()}
           data-omhangen-vastleggen>Omhangen</Button>
       </ButtonRow>
     </Uitklap>
@@ -287,7 +287,7 @@ function VerwijderPunt({ punt: p, werkgebiedId, onGewijzigd }: { punt: OpenPunt;
   return (
     <span className="ml-auto inline-flex items-center gap-2" data-open-punt-verwijder={p.id}>
       {fout && <Melding type="fout" compact>{fout}</Melding>}
-      <IcoonBevestig soort="verwijderen" label="Verwijder dit open punt" onBevestig={async () => {
+      <BeslisKnop soort="verwijderen" label="Verwijder dit open punt" onBevestig={async () => {
         setFout(null);
         try {
           await verwijderOpenPunt(werkgebiedId, p.id, p.revisie);
@@ -383,7 +383,7 @@ function VondstOvernemen({ punt: p, index, werkgebiedId, onGewijzigd }: {
   if (tekst === null) {
     return (
       <div className="mt-1">
-        <Button variant="secondary" size="xs" data-vondst-overnemen={index}
+        <Button variant="secondary" size="sm" data-vondst-overnemen={index}
           onClick={() => setTekst(uitkomstUitVondsten(vondstenVoor(p, p.inhoud.te_toetsen[index])))}>
           Neem de vondst over als uitkomst
         </Button>
@@ -526,7 +526,7 @@ function Heropenen({ punt: p, werkgebiedId, onGewijzigd, nogTeToetsen }: {
     <div className="space-y-1">
       {nogTeToetsen > 0 && <p className="text-xs text-muted">{aantal(nogTeToetsen, "punt moet", "punten moeten")} nog getoetst worden.</p>}
       {fout && <Melding type="waarschuwing" compact>{fout}</Melding>}
-      <Button size="xs" variant="secondary" onClick={() => void heropen()}>Besluit heropenen</Button>
+      <Button size="sm" variant="secondary" onClick={() => void heropen()}>Besluit heropenen</Button>
     </div>
   );
 }

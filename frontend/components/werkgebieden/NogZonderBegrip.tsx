@@ -22,7 +22,7 @@ import { isRevisieConflict } from "@/lib/werkgebied";
 /** *Nog zonder begrip* (plan begrippen-uit-markeringen, S2): wat tussen *Te doen* (de voorstellen van Lex) en de
  *  begrippen in valt – de markeringen die nergens landen, per term en per blok in de volgorde van de methode. Bovenaan
  *  hoeveel er landt en hoeveel begrippen af zijn. Per term drie handelingen, één tegelijk: een begrip maken, koppelen aan
- *  een begrip (ook als waarde), of geen begrip met een reden. Vink je één of meer termen aan, dan maak je er met *Eén begrip
+ *  een begrip (ook als waarde), of geen begrip met een reden. Vink je meer termen aan, dan maak je er met *Eén begrip
  *  maken* één begrip van; wat geen begrip kreeg, staat onder *Geen begrip* met *Terughalen* (plan
  *  annotaties-en-begrippen-scheiden A4). Dit is de enige plek waar een begrip uit markeringen ontstaat. Wat Lex moet
  *  doen, vraag je in het gesprek.
@@ -82,7 +82,7 @@ export function NogZonderBegrip({ id, begrippen, onGewijzigd }: {
           {teller.begrippenAf} van {aantal(teller.begrippen, "begrip", "begrippen")} af
         </span>}
         leeg={aantalTermen ? undefined : "Elke markering landt bij een begrip, in een voorstel of bij haar drager."} />
-      {gekozen.size > 0 && <SamenEenBegrip id={id} {...samenGekozen(termen, gekozen)} aantalTermen={gekozen.size}
+      {gekozen.size > 1 && <SamenEenBegrip id={id} {...samenGekozen(termen, gekozen)} aantalTermen={gekozen.size}
         onWis={() => setGekozen(new Set())} onKlaar={klaar} />}
       {blokken.map(({ blok, rijen }) => {
         return (
@@ -238,7 +238,7 @@ function TermHandelingen({ id, rij: r, doelen, onKlaar }: {
   );
 }
 
-/** Eén of meer termen gekozen: één begrip op al hun markeringen, als duiding (een begrip rust op een aanduidende passage). */
+/** Meer termen gekozen: één begrip op al hun markeringen, als duiding (een begrip rust op een aanduidende passage). */
 function SamenEenBegrip({ id, naam: voorstel, elementIds, aantalTermen, onWis, onKlaar }: {
   id: string;
   naam: string;

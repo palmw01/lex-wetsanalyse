@@ -54,7 +54,7 @@ describe("één begrip uit gekozen termen en geen begrip (A4)", () => {
     const c = await blok();
     expect(c.querySelector("[data-samen-een-begrip]")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “aanslag” voor één begrip" }));
-    expect(c.querySelector("[data-samen-een-begrip]")!.textContent).toContain("1 term gekozen, 2 markeringen.");
+    expect(c.querySelector("[data-samen-een-begrip]")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “zes weken” voor één begrip" }));
     expect(c.querySelector("[data-samen-een-begrip]")!.textContent).toContain("2 termen gekozen, 3 markeringen.");
     fireEvent.click(screen.getByRole("button", { name: "Keuze wissen" }));
@@ -67,18 +67,6 @@ describe("één begrip uit gekozen termen en geen begrip (A4)", () => {
     await waitFor(() => expect(api.maakBegrip).toHaveBeenCalledWith("wg",
       { inhoud: { naam: "aanslagtermijn" }, element_ids: ["c", "d", "g"], rol: "duiding" }));
     await waitFor(() => expect(c.querySelector("[data-samen-een-begrip]")).toBeNull());
-  });
-
-  it("maakt ook van één aangevinkte term een begrip (vraag gebruiker 17 dec 2026)", async () => {
-    api.maakBegrip.mockResolvedValue({});
-    const c = await blok();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “indien” voor één begrip" }));
-    expect(c.querySelector("[data-samen-een-begrip]")!.textContent).not.toContain("samen");
-    fireEvent.click(screen.getByRole("button", { name: "Eén begrip maken" }));
-    expect((screen.getByLabelText("Naam van het begrip") as HTMLInputElement).value).toBe("indien");
-    fireEvent.click(screen.getByRole("button", { name: "Begrip maken" }));
-    await waitFor(() => expect(api.maakBegrip).toHaveBeenCalledWith("wg",
-      { inhoud: { naam: "indien" }, element_ids: ["v"], rol: "duiding" }));
   });
 
   it("een mislukt begrip zegt het; annuleren gaat terug", async () => {

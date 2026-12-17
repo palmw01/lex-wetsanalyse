@@ -201,6 +201,7 @@ In het skelet van de Afleidingsregel-markering:
 - `rechtsobject_als_invoer`: de enige invoer is een rechtsobject, geen waarde.
 - `voorwaarde_bij_andere_drager`: een voorwaarde in de bepaling hangt aan een andere drager, niet aan de regel.
 - `afwijking_zonder_uitzondering`: "in afwijking van" zonder relatie `uitzondering_op`.
+- `dubbele_uitvoer`: de afleidingsregel ligt binnen een andere die hetzelfde afleidt (`afleidt`); één regel per uitvoer.
 
 Bij het regelobject:
 - `uitvoer_zonder_begrip`: de uitvoerformulering draagt geen begrip.

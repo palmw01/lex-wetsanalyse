@@ -220,6 +220,7 @@ export function elementVanNode(el: NodeElement, nb: NodeBron, runs?: NodeWeergav
     review_uitleg: el.review_uitleg,
     trace: el.trace,
     jas_subtype: el.jas_subtype,
+    afleidt: el.afleidt,
     grensopties: el.verouderd ? [] : grensOpties(el, nb),
     anker: bereik ? maakAnker(nb.bron, bereik.start, bereik.eind, bereik.lid) : null,
     beslissingen: el.beslissingen ?? [],
@@ -286,6 +287,8 @@ export function beslissingNaarNode(
   if (w.toelichting != null) wijziging.toelichting = w.toelichting;
   // Het subtype (een tijdsaanduiding die een parameter of een variabele verbijzondert); "" maakt het onbepaald.
   if (w.jas_subtype != null) wijziging.jas_subtype = w.jas_subtype;
+  // Wat een afleidingsregel afleidt; "" maakt het onbenoemd.
+  if (w.afleidt != null) wijziging.afleidt = w.afleidt;
   if (w.tekst) {
     const bereik = w.anker ? { start: w.anker.start, eind: w.anker.eind } : zoekFragment(nb, w.tekst, huidig?.anker);
     if (!bereik) throw new Error("Dit fragment staat niet letterlijk in de wettekst van deze bepaling.");

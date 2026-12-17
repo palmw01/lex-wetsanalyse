@@ -210,7 +210,7 @@ try {
   // annotaties-en-begrippen-scheiden A4; de dekkingsbalk van de oude tab Elementen is weg, de teller zegt hetzelfde).
   await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen?deel=markeringen`);
   const zonder = page.locator("[data-nog-zonder-begrip]");
-  await zonder.locator("[data-landing]").getByText(/van 3 markeringen landen bij een begrip/).waitFor();
+  await zonder.locator("[data-term-rij]").first().waitFor();
   await zonder.getByRole("button", { name: "Gamma: markeringen en handelingen" }).click();
   await zonder.getByRole("button", { name: "Geen begrip", exact: true }).click();
   await zonder.getByLabel("Reden voor geen begrip").fill("Alleen een tijdsaanduiding.");

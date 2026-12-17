@@ -91,13 +91,6 @@ export function perBlok(rijen: readonly TermRij[]): { blok: Blok; rijen: TermRij
   })).filter((b) => b.rijen.length > 0);
 }
 
-/** De regel boven het blok: de landing (maat 1) en hoeveel begrippen af zijn (maat 2). */
-export function landingTeller(d: Dekking | null): { geland: number; totaal: number; begrippenAf: number; begrippen: number } | null {
-  if (!d) return null;
-  const geland = d.geland ?? (d.totalen.gekoppeld + d.totalen.bij_drager + d.totalen.buiten_behandeling);
-  return { geland, totaal: d.totaal, begrippenAf: d.begrippen?.af ?? 0, begrippen: d.begrippen?.totaal ?? 0 };
-}
-
 /** De begrippen waaraan je een term kunt koppelen: niet vervangen en geen regelbegrip, op naam. */
 export function koppelbaar(begrippen: readonly BegripSamenvatting[]): BegripSamenvatting[] {
   return begrippen.filter((b) => b.status !== "vervangen" && !b.regelbegrip)

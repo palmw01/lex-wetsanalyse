@@ -100,9 +100,10 @@ describe("één begrip uit gekozen termen en geen begrip (A4)", () => {
 });
 
 describe("nog zonder begrip", () => {
-  it("toont de landing en de termen per blok in de volgorde van de methode", async () => {
+  it("toont de termen per blok in de volgorde van de methode, zonder kop met tellingen erboven", async () => {
     const c = await blok();
-    expect(c.querySelector("[data-landing]")!.textContent).toBe("1 van 5 markeringen landen bij een begrip · 1 van 2 begrippen af");
+    expect(c.querySelector("[data-landing]")).toBeNull();
+    expect(screen.queryByText("Nog zonder begrip")).toBeNull();
     expect([...c.querySelectorAll("[data-blok]")].map((b) => b.getAttribute("data-blok"))).toEqual(["sokkel", "variabelen", "voorwaarden"]);
     expect(c.querySelector("[data-term-rij='sokkel:aanslag']")!.textContent).toContain("2 markeringen");
   });

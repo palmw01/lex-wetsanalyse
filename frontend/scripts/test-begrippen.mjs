@@ -421,10 +421,11 @@ try {
   // Nog zonder begrip: op de tab Markeringen, één term per rij, één handeling tegelijk.
   await page.locator("[data-tab=markeringen]").click();
   await page.waitForURL(/deel=markeringen/);
-  await page.locator("[data-nog-zonder-begrip] [data-landing]").waitFor();
+  await page.locator("[data-nog-zonder-begrip] [data-term-rij]").first().waitFor();
   await foto("markeringen");
   const zonder = page.locator("[data-nog-zonder-begrip]");
-  await zonder.locator("[data-landing]").getByText("4 van 6 markeringen landen bij een begrip").waitFor();
+  // Geen kop met tellingen boven de termen (vraag gebruiker 17 dec 2026): de blokken zeggen het zelf.
+  assert.equal(await zonder.locator("[data-landing]").count(), 0);
   await zonder.locator("[data-term-rij='variabelen:zes weken'] button[aria-expanded]").click();
   await zonder.getByRole("button", { name: "Koppelen aan begrip" }).click();
   assert.ok(await zonder.getByRole("checkbox", { name: "Als waarde van dit begrip" }).isChecked(), "een duur koppel je als waarde");

@@ -1074,6 +1074,20 @@ bestaat los van de gesprekken.
   ontstaat** (plan annotaties-en-begrippen-scheiden A4; `app/begripMaken.test.ts`: `maakBegrip` alleen hier, koppelen
   hier en op de begrippagina). Geen filters, geen tabel en geen bulkknoppen: een voorstel beoordelen gebeurt bij *Te
   doen*, Lex aan het werk zetten via *Bespreek met Lex*.
+- **Passages toevoegen aan een begrip** (vraag gebruiker 17 dec 2026: aansluiten op de pagina Markeringen in plaats van
+  een eigen venster met een bronboom): *Passages toevoegen* in het blok *Passages* van een begrip is een link naar de tab
+  *Markeringen* met het begrip als doel (`artefactPad(id, "begrippen", { deel: "markeringen", voor })`, `?voor=`). Daar
+  staat bovenaan het begrip met de rol van de nieuwe passages en *n passages toevoegen* · *Annuleren* (terug naar het
+  begrip); de keuze *Zonder begrip* / *Alle markeringen* (`termenVoorBegrip`): alle toont ook wat al een ander begrip
+  aanduidt ("duidt al “…” aan"), want zo'n passage kan de definitie van dit begrip dragen, maar nooit wat al bij dit
+  begrip hoort of onder *Geen begrip* staat. Een term kies je met het vinkje rechts (half als je een deel koos), losse
+  markeringen in de uitgeklapte rij. Toevoegen koppelt met de revisie van nu (één keer opnieuw na een 412) en gaat terug
+  naar het begrip. *Geen begrip* en *Eén begrip maken* staan er dan niet.
+- **Eén weergave van markeringen per term** (generieke componenten, 17 dec 2026; `app/markeringTermen.test.ts`):
+  `components/werkgebieden/MarkeringTermen.tsx` – `MarkeringTermen` (de blokken als `Groep`), `TermRegel` (de rij van een
+  term met het vinkje, het aantal markeringen, de begrippen die hij al aanduidt en de klasse) en `MarkeringKeuze` (de
+  markeringen van een term, elk met een vinkje). *Nog zonder begrip* en *Passages toevoegen* gebruiken ze; geen eigen rij
+  met `data-term-rij` ernaast.
 - **Het artefact JAS-annotaties is het annotatieoverzicht** (plan annotaties-en-begrippen-scheiden A3): dezelfde
   `AnnotatieOverzicht` als op `/annotaties`, met het werkgebied vast (`werkgebiedId`, geen keuzelijst). Per regeling de
   lagen van het werkgebied (`GET /v1/annotatie/node-lagen?werkgebied_id=`), een contextbron met het label *context*, en
@@ -1482,6 +1496,18 @@ regels op als concept (de regels-agent, R5: *Stel regels op*, actie `regels_opst
   Beleidsregel · Afgewezen · Vervangen*, en zoeken in naam, uitvoer en regeltekst; `regelPast`). Een concept is te doen;
   de gele regel zegt wat accorderen nog vraagt (`regelTeDoen`: eerst de open punten, dan de reden van de poort, anders
   "Beoordelen en accorderen", bij een regel van Lex "Voorstel van Lex: …").
+- **Drie tabs op Afleidingsregels** (vraag gebruiker 17 dec 2026, naar het begrippenkader; handleiding 3b leidend):
+  *Regels* (`?deel` leeg: opgebouwd als de tab Begrippen, dus altijd de balk met filters en zoeken en dan meteen de
+  kaartjes, zonder kop of toelichting erboven; afgewezen en vervangen regels in een uitklap; geen signalen en basisgegevens), *Markeringen* (`?deel=markeringen`,
+  `RegelMarkeringen`) en *Samenhang* (`?deel=samenhang`: de keten als rijen van onder naar boven, met de signalen en de
+  basisgegevens; handleiding §c, een afgeleid begrip is invoer van de volgende regel). `RegelKeten` krijgt `deel`;
+  zonder `deel` (naast het gesprek) staat alles bij elkaar. *Markeringen* toont de akkoord bevonden afleidingsregel- en
+  delegatiemarkeringen waarop geen geldende regel rust (`termenZonderRegel`: niet afgewezen of vervangen, niet onder *Geen
+  begrip*), per term met `MarkeringTermen`, uitgeklapt met een link naar elke markering. De handleiding: een formulering
+  die als afleidingsregel is geclassificeerd, krijgt eerst een begrip "bepalen <uitvoer>" en dan de regel met de
+  begrippen als invoer en uitvoer. Dat begrip ontstaat dus met de regel; Begrippen › Markeringen toont het blok *Regels*
+  daarom niet meer, maar verwijst met één regel naar deze tab (`data-naar-regelmarkeringen`). De regels opstellen doet Lex
+  (*Bespreek met Lex*), de jurist accordeert.
 - **Open punten op de regel** (R3, ADR-018 besluit 7.13; `components/werkgebieden/OpenPunten.tsx`, rekenkern
   `lib/openPunten.ts` met een drifttest op `open_punt_contracts.py`): per punt de soort, het geval, de vraag, de lezingen
   met hun grondslag (opklapbaar, de vorm van `DefinitieOnderbouwing`), wat nog getoetst moet worden en de keuze. Een
@@ -1538,14 +1564,14 @@ regels op als concept (de regels-agent, R5: *Stel regels op*, actie `regels_opst
 - **De vorm van het beleid** (G2): bij ontbrekend uitvoeringsbeleid met *signaleren* kies je de vorm (`data-besluit-vorm`:
   een beleidsregel of een intern document; `VORM_LABEL`). De lijsten per geadresseerde staan niet meer in de werkplek
   (9 dec 2026: de enige export is het rapport van het werkgebied, als PDF of JSON); de api-route `open-punten/export` blijft.
-- **Validatiegevallen** (G16, stap 1; `Validatiegevallen` onder de keten, rekenkern `lib/validatiegevallen.ts` met een
-  drifttest op `api/app/validatiegevallen.py`): de beoordeelde voorbeelden van regels en begrippen per object, met het
-  oordeel en of het object geaccordeerd is. Alleen lezen, zonder export.
+- **Validatiegevallen** (G16) staan niet als blok in de werkplek (besluit gebruiker 17 dec 2026): de beoordeelde
+  voorbeeldreeksen staan bij de regel zelf, de voorbeelden van een begrip bij het begrip; de verzameling voor een bouwteam
+  is de api-route (alleen regels, zie `docs/componenten/api.md` §*Validatiegevallen*) en het rapport van het werkgebied.
 - **Een elementpagina in een werkgebied**: `elementPad(id, werkgebiedId)` zet `?werkgebied=` op de link (passages van een
   begrip, dragers van een regel, de grondslag van een open punt); alleen dan staan de open punten van die markering op de
   pagina.
 - Browserregressie: `scripts/test-regels.mjs` (ook de pagina *Open punten*: filter, geen zijwaartse scroll, geen
-  exportmenu). Het lezen van de regels, open punten en validatiegevallen van een werkgebied staat in `SCHIL`
+  exportmenu). Het lezen van de regels en open punten van een werkgebied staat in `SCHIL`
   (`nepApi.mjs`): de artefactkaarten en de begripskaart vragen het op elke werkgebiedpagina; `SCHIL_LEEG` geeft daar de
   lege vorm van die lijsten.
 
@@ -1971,8 +1997,9 @@ die erover gaat, zet je in `TekstEnLijst`; bouw geen eigen kolommen of eigen hoo
   `dragerRevisies` in `lib/annotatieNode.ts`). De uitgeklapte kaart draagt het blok *Relaties* (`elementExtra` van
   `ArtefactInhoud`): een lijst, gelezen vanaf dit element (de inverse als het element `naar` is), een veranderde relatie
   bovenaan met "Een eindpunt is veranderd …", herkomst en oordeel als bij een element. *Akkoord* (`BeslisKnop`) of *Klopt
-  nog* bij een veranderde beoordeelde en *Afwijzen* met een optionele reden als twee gelijke helften (`KnopHelften`), *Heropenen*, en wissen alleen van een eigen
-  relatie (de userid uit de sessie). *Verbind met…* kiest uit wat in beeld is (markeringen en impliciete partijen, geen
+  nog* bij een veranderde beoordeelde en *Afwijzen* met een optionele reden als gelijke delen in één rij (`KnopHelften`), *Heropenen*, en wissen alleen van een eigen
+  relatie (de userid uit de sessie), in dezelfde rij en niet rechtsboven; passen ze niet naast elkaar, dan vallen ze
+  onder elkaar (melding gebruiker 17 dec 2026). Een begriprelatie (`BegripRelaties`) heeft *Verwijderen* zo ook in de rij. *Verbind met…* kiest uit wat in beeld is (markeringen en impliciete partijen, geen
   zoekvenster) en biedt de typen uit `typenTussen` in beide richtingen, met de zin die zegt wat van en wat naar is; een plek
   alleen bij `invoer`/`operand`. *Impliciete partijen* staat bij de bepaling (`extra`): label en verplichte toelichting.
   `verwachte_revisies` is die van de dragerlaag; ligt die niet in beeld, dan volgt een 412 en leest het paneel opnieuw.

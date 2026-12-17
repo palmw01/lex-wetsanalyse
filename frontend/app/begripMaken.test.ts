@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // Begrippen alleen in het kader (plan annotaties-en-begrippen-scheiden A4, kernprincipe: één component per patroon). Een
-// begrip uit markeringen maken gebeurt alleen in *Nog zonder begrip*; markeringen aan een bestaand begrip koppelen daar
-// en op de begrippagina (*Passages toevoegen*). Geen tweede selectiebalk ernaast, zoals de oude tab Elementen had.
+// begrip uit markeringen maken gebeurt alleen in *Nog zonder begrip*; markeringen aan een bestaand begrip koppelen ook,
+// want *Passages toevoegen* op de begrippagina opent die pagina met het begrip als doel (17 dec 2026). Geen tweede selectiebalk ernaast, zoals de oude tab Elementen had.
 const ROOT = join(__dirname, "..");
 const bron = (pad: string) => readFileSync(join(ROOT, pad), "utf8");
 function bestanden(map: string): string[] {
@@ -25,8 +25,9 @@ describe("begrippen maken alleen in het kader", () => {
     expect(gebruikers("maakBegrip")).toEqual([NOG_ZONDER]);
   });
 
-  it("koppelElementen staat alleen in NogZonderBegrip en BegripPassages", () => {
-    expect(gebruikers("koppelElementen")).toEqual([PASSAGES, NOG_ZONDER].sort());
+  it("koppelElementen staat alleen in NogZonderBegrip; de begrippagina heeft geen eigen kiezer", () => {
+    expect(gebruikers("koppelElementen")).toEqual([NOG_ZONDER]);
+    expect(bron(PASSAGES)).not.toMatch(/<Dialog\b|haalInventaris|BronBoom/);
   });
 
   it("buiten behandeling zetten en terughalen staan alleen in NogZonderBegrip", () => {

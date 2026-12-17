@@ -186,7 +186,8 @@ try {
     await blok.waitFor();
     const lees = blok.locator("[data-begrip-kenmerken]");
     await lees.getByText(VAR).first().waitFor();
-    await lees.getByText("uit 1 passage").waitFor();
+    // Geen telling van de passages achter de klasse: die staan op de kaart zelf (melding gebruiker 17 dec 2026).
+    assert.equal(await lees.getByText(/uit \d+ passages?/).count(), 0);
     await lees.getByText("aantal, 0 decimalen, van 1 tot en met 12").waitFor();
     await lees.getByText("Inning").waitFor();
     await blok.scrollIntoViewIfNeeded();

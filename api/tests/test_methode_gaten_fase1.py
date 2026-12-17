@@ -208,14 +208,9 @@ def test_alleen_beoordeelde_voorbeelden_zijn_een_geval():
                    {"invoer": "13", "uitkomst": "2", "oordeel": "open"}]}},
               {"id": "r2", "naam": "oud", "status": "vervangen", "begrippen": {},
                "inhoud": {"gevallen": [], "voorbeelden": [{"invoer": "1", "uitkomst": "1", "oordeel": "juist"}]}}]
-    begrippen = [{"id": "c1", "status": "concept", "inhoud": {"naam": "schuld", "voorbeelden": [
-        {"tekst": "een boete", "oordeel": "wel"}, {"tekst": "een gift", "oordeel": "niet", "toelichting": "Geen plicht."},
-        {"tekst": "een lening", "oordeel": "onzeker"}]}}]
-    gevallen = [*validatiegevallen.regelgevallen(regels), *validatiegevallen.begripgevallen(begrippen)]
-    assert [(g["soort"], g["id"], g["nr"], g["goedgekeurd"]) for g in gevallen] == [
-        ("regel", "r1", 1, True), ("begrip", "c1", 1, False), ("begrip", "c1", 2, False)]
+    gevallen = validatiegevallen.regelgevallen(regels)
+    assert [(g["soort"], g["id"], g["nr"], g["goedgekeurd"]) for g in gevallen] == [("regel", "r1", 1, True)]
     assert gevallen[0]["waarden"] == [{"begrip": "aantal", "waarde": "=12"}]
-    assert gevallen[2]["uitkomst"] == "valt er niet onder" and gevallen[2]["reden"] == "Geen plicht."
     rijen = list(csv.reader(io.StringIO(validatiegevallen.csv_export({"gevallen": gevallen}).decode("utf-8-sig"))))
     assert rijen[0] == list(validatiegevallen.KOLOMMEN)
     assert rijen[1][rijen[0].index("waarden")] == "aantal==12"
@@ -223,17 +218,19 @@ def test_alleen_beoordeelde_voorbeelden_zijn_een_geval():
 
 
 async def test_de_route_geeft_json_en_csv(client):
+    # Een beoordeeld voorbeeld bij een begrip is geen validatiegeval (besluit gebruiker 17 dec 2026): dat toetst de
+    # definitie en hoort bij het begrip. Alleen de voorbeeldreeksen van regels tellen (test_regel_rekenen).
     wg, ids = await _opzet(client)
     b = await _begrip(client, wg, "termijnbedrag", ids["var"])
     inhoud = {**b["inhoud"], "voorbeelden": [{"tekst": "100 euro per maand", "oordeel": "wel"}]}
     r = await client.patch(f"{WG}/{wg['id']}/begrippen/{b['id']}", json={"verwachte_revisie": b["revisie"], "inhoud": inhoud})
     assert r.status_code == 200, r.text
     doc = (await client.get(f"{WG}/{wg['id']}/validatiegevallen")).json()
-    assert doc["schema"] == "validatiegevallen-v1" and doc["telling"] == {"totaal": 1, "goedgekeurd": 0}
-    assert doc["gevallen"][0]["invoer"] == "100 euro per maand"
+    assert doc["schema"] == "validatiegevallen-v2" and doc["telling"] == {"totaal": 0, "goedgekeurd": 0}
+    assert doc["gevallen"] == []
     r = await client.get(f"{WG}/{wg['id']}/validatiegevallen?formaat=csv")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
     assert 'filename="validatiegevallen-' in r.headers["content-disposition"]
     r = await client.get(f"{WG}/{wg['id']}/validatiegevallen?download=true")
-    assert json.loads(r.content)["telling"]["totaal"] == 1 and "attachment" in r.headers["content-disposition"]
+    assert json.loads(r.content)["telling"]["totaal"] == 0 and "attachment" in r.headers["content-disposition"]
     assert (await client.get(f"{WG}/bestaat-niet/validatiegevallen")).status_code == 404

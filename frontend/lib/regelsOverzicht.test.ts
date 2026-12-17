@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { Regel } from "./regels";
+import { ALLE } from "./status";
 import {
-  KETEN_KEUZES, overzichtRijVan, regelFiltersUitParams, regelParamsVan, regelPast,
+  KETEN_KEUZES, legeKetenTekst, overzichtRijVan, type KetenFilter, regelFiltersUitParams, regelParamsVan, regelPast,
 } from "./regelsOverzicht";
 
 describe("regelsOverzicht", () => {
@@ -53,5 +54,14 @@ describe("regelsOverzicht", () => {
     expect(regelFiltersUitParams(new URLSearchParams("status=geaccordeerd_als_beleidsregel")).status).toBe("geaccordeerd");
     expect(regelFiltersUitParams(new URLSearchParams("status=onzin")).status).toBe("alle");
     expect(regelParamsVan(regelFiltersUitParams(new URLSearchParams("")), "api").toString()).toBe("");
+  });
+});
+
+describe("legeKetenTekst", () => {
+  it("zegt per keuze wat er leeg is", () => {
+    expect(legeKetenTekst(ALLE, "")).toMatch(/^Nog geen afleidingsregels/);
+    expect(legeKetenTekst("te_doen" as KetenFilter, " ")).toBe("Niets te doen: elke regel is beoordeeld.");
+    expect(legeKetenTekst("te_doen" as KetenFilter, "x")).toBe("Geen afleidingsregels bij deze keuze.");
+    expect(legeKetenTekst(ALLE, "x")).toBe("Geen afleidingsregels bij deze keuze.");
   });
 });

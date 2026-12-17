@@ -114,7 +114,7 @@ export function BegripInhoud({ stand, weergave, onOnbewaard, onNaarBegrip, onGew
   }
 
   const passages = (
-    <BegripPassages id={stand.id} begrip={begrip} primair={stand.lijst?.primair ?? {}} muteer={stand.muteer} weergave={weergave}
+    <BegripPassages id={stand.id} begrip={begrip} muteer={stand.muteer} weergave={weergave}
       geraakt={geraaktPerKoppeling(stand.herbeoordeling, stand.begripId)} />
   );
   const beoordeling = <BeoordelingBlok stand={stand} begrip={begrip} weergave={weergave} onbewaard={onbewaard} onNaarBegrip={onNaarBegrip} />;

@@ -31,6 +31,8 @@ interface Project {
   wg: Werkgebied;
   laad: () => Promise<void>;
   muteer: Mutatie;
+  /** Loopt er een mutatie? Een knop die muteert staat dan uit, anders geeft een dubbelklik een 412 (FC6). */
+  bezig: boolean;
   verwijder: () => Promise<void>;
   meld: (type: "bevestiging" | "waarschuwing", tekst: string) => void;
   /** Ruimer dan de leesbreedte (de begrippen, de graaf); de pagina die het nodig heeft, zet het. */
@@ -77,6 +79,7 @@ export function WerkgebiedProject({ id, children }: { id: string; children: Reac
   const [fout, setFout] = useState<string | null>(null);
   const [melding, setMelding] = useState<{ type: "bevestiging" | "waarschuwing"; tekst: string } | null>(null);
   const [breed, setBreed] = useState(false);
+  const [lopend, setLopend] = useState(0);
   const { onbewaard, melder: meldOnbewaard, wis: wisOnbewaard } = useOnbewaardPerBlok();
   const bewaker = useOnbewaardBewaker(onbewaard);
   const vraagRef = useRef<HTMLDivElement>(null);
@@ -108,6 +111,7 @@ export function WerkgebiedProject({ id, children }: { id: string; children: Reac
       if (!wg) return false;
       setFout(null);
       setMelding(null);
+      setLopend((n) => n + 1);
       try {
         setWg(await actie(wg.revisie));
         if (gelukt) setMelding({ type: "bevestiging", tekst: typeof gelukt === "function" ? gelukt() : gelukt });
@@ -123,6 +127,8 @@ export function WerkgebiedProject({ id, children }: { id: string; children: Reac
           setFout(foutTekst(e));
         }
         return false;
+      } finally {
+        setLopend((n) => n - 1);
       }
     },
     [wg, laad],
@@ -146,11 +152,11 @@ export function WerkgebiedProject({ id, children }: { id: string; children: Reac
   }, [wg, id, laad, router]);
 
   const waarde = useMemo<Project | null>(() => wg && ({
-    wg, laad, muteer, verwijder, onbewaard,
+    wg, laad, muteer, bezig: lopend > 0, verwijder, onbewaard,
     meld: (type, tekst) => setMelding({ type, tekst }),
     zetBreed: setBreed,
     meldOnbewaard,
-  }), [wg, laad, muteer, verwijder, onbewaard, meldOnbewaard]);
+  }), [wg, laad, muteer, lopend, verwijder, onbewaard, meldOnbewaard]);
 
   if (nietGevonden)
     return (

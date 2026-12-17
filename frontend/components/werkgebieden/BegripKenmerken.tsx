@@ -193,10 +193,10 @@ function KenmerkenLezen({ stand, begrip, bewerkbaar }: { stand: BegripStand; beg
                 <Voorstel key={v.begrip_id} data-kenmerk-voorstel={v.begrip_id}
                   titel={<>Kenmerk van <strong>{v.naam}</strong>: een passage van dit begrip is in de annotatie een kenmerk van een passage van {v.naam}.</>}
                   acties={<>
-                    <Button variant="akkoord" size="sm" className="w-full sm:w-auto"
+                    <Button variant="akkoord" size="sm" className="w-full sm:w-auto" disabled={stand.bezig}
                       onClick={() => void stand.muteer((r) => stand.api.wijzig(r, { ...i, kenmerk_van: v.begrip_id }),
                         { gelukt: "Overgenomen; dat is een nieuwe revisie." })}>Overnemen</Button>
-                    <Button size="sm" variant="afwijzen" className="w-full sm:w-auto"
+                    <Button size="sm" variant="afwijzen" className="w-full sm:w-auto" disabled={stand.bezig}
                       onClick={() => void stand.muteer((r) => stand.api.wijzig(r, {
                         ...i, kenmerk_van_afgewezen: [...(i.kenmerk_van_afgewezen ?? []), v.begrip_id],
                       }), { gelukt: "Afgewezen; Lex stelt dit niet opnieuw voor." })}>Afwijzen</Button>

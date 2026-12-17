@@ -1525,7 +1525,10 @@ open punt.
   stap per naspeling. Afgerond zodra elke stap een oordeel heeft; klopte alles, dan legt `begrippen` de geaccordeerde
   begrippen van de stappen vast met hun revisie (V3; de status *gevalideerd* is G6, fase 3). Een naspeling hoort bij één
   revisie: verandert de **inhoud** daarna (accorderen telt niet), dan 409 `scenario_gewijzigd` op een oordeel en het
-  signaal *opnieuw naspelen*. Elk scenario draagt `naspeling` (de laatste, kort, met `opnieuw_naspelen`).
+  signaal *opnieuw naspelen*. Elk scenario draagt `naspeling` (de laatste, kort, met `opnieuw_naspelen`). Loopt er een
+  nieuwe naspeling op dezelfde inhoud als de laatste afgeronde, dan is `naspeling` de afgeronde met `lopend` (het id van
+  de nieuwe) tot de nieuwe af is: opnieuw naspelen haalt een gevalideerd scenario niet terug naar Geaccordeerd
+  (`laatste_in`, review dec 2026, AW5).
   `GET …/naspelen` geeft per stap de begrippen (via de verwijzingen, de markeringen van de stap en haar bronnen, en
   dragende passages binnen een bronselectie van de stap) en de regels (via hun dragers op diezelfde markeringen), elk met
   status. Een gewist scenario neemt naspelingen en besluiten mee (`wis_bij`); de open punten aan zijn stappen blijven.

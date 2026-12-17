@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { kortCitaat } from "@/lib/begripVoorstellen";
@@ -18,6 +19,7 @@ import {
 } from "@/lib/begrippentabel";
 import type { BegripSamenvatting, Dekking, GroepenAntwoord } from "@/lib/types";
 import { isRevisieConflict } from "@/lib/werkgebied";
+import { begripPad } from "@/lib/werkgebiedPaden";
 
 /** *Nog zonder begrip* (plan begrippen-uit-markeringen, S2): wat tussen *Te doen* (de voorstellen van Lex) en de
  *  begrippen in valt – de markeringen die nergens landen, per term en per blok in de volgorde van de methode. Bovenaan
@@ -83,7 +85,7 @@ export function NogZonderBegrip({ id, begrippen, onGewijzigd }: {
         </span>}
         leeg={aantalTermen ? undefined : "Elke markering landt bij een begrip, in een voorstel of bij haar drager."} />
       {gekozen.size > 1 && <SamenEenBegrip id={id} {...samenGekozen(termen, gekozen)} aantalTermen={gekozen.size}
-        onWis={() => setGekozen(new Set())} onKlaar={klaar} />}
+        onWis={() => setGekozen(new Set())} />}
       {blokken.map(({ blok, rijen }) => {
         return (
           <Groep key={blok.id} kop={blok.kop} telling={rijen.length} sub={blok.uitleg} label={blok.kop} data-blok={blok.id}>
@@ -143,6 +145,7 @@ function TermHandelingen({ id, rij: r, doelen, onKlaar }: {
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
   const ids = r.elementen.filter((e) => gekozen.has(e.element_id)).map((e) => e.element_id);
+  const router = useRouter();
 
   async function doe(actie: () => Promise<unknown>) {
     setBezig(true);
@@ -150,6 +153,20 @@ function TermHandelingen({ id, rij: r, doelen, onKlaar }: {
     try {
       await actie();
       await onKlaar();
+    } catch (e) {
+      setFout(foutTekst(e, "Dat is niet gelukt."));
+      setBezig(false);
+    }
+  }
+
+  /** Een nieuw begrip opent meteen: de uitwerking (definitie, voorbeelden, *Bespreek met Lex*) gebeurt op het begrip
+   *  zelf (vraag gebruiker 17 dec 2026). */
+  async function maak() {
+    setBezig(true);
+    setFout(null);
+    try {
+      const b = await maakBegrip(id, { inhoud: { naam: naam.trim() }, element_ids: ids, rol: "duiding" });
+      router.push(begripPad(id, b.id));
     } catch (e) {
       setFout(foutTekst(e, "Dat is niet gelukt."));
       setBezig(false);
@@ -205,7 +222,7 @@ function TermHandelingen({ id, rij: r, doelen, onKlaar }: {
         <div>
           <Input value={naam} onChange={(e) => setNaam(e.target.value)} aria-label="Naam van het begrip" maxLength={200} autoFocus />
           <BewerkVoet onAnnuleer={sluit} bezig={bezig} gewijzigd={!!naam.trim()} opslaanTekst="Begrip maken" fout={fout}
-            onOpslaan={() => void doe(() => maakBegrip(id, { inhoud: { naam: naam.trim() }, element_ids: ids, rol: "duiding" }))} />
+            onOpslaan={() => void maak()} />
         </div>
       )}
 
@@ -238,15 +255,16 @@ function TermHandelingen({ id, rij: r, doelen, onKlaar }: {
   );
 }
 
-/** Meer termen gekozen: één begrip op al hun markeringen, als duiding (een begrip rust op een aanduidende passage). */
-function SamenEenBegrip({ id, naam: voorstel, elementIds, aantalTermen, onWis, onKlaar }: {
+/** Meer termen gekozen: één begrip op al hun markeringen, als duiding (een begrip rust op een aanduidende passage). Het
+ *  nieuwe begrip opent meteen. */
+function SamenEenBegrip({ id, naam: voorstel, elementIds, aantalTermen, onWis }: {
   id: string;
   naam: string;
   elementIds: string[];
   aantalTermen: number;
   onWis: () => void;
-  onKlaar: () => Promise<void>;
 }) {
+  const router = useRouter();
   const [maken, setMaken] = useState(false);
   const [naam, setNaam] = useState(voorstel);
   const [bezig, setBezig] = useState(false);
@@ -256,8 +274,8 @@ function SamenEenBegrip({ id, naam: voorstel, elementIds, aantalTermen, onWis, o
     setBezig(true);
     setFout(null);
     try {
-      await maakBegrip(id, { inhoud: { naam: naam.trim() }, element_ids: elementIds, rol: "duiding" });
-      await onKlaar();
+      const b = await maakBegrip(id, { inhoud: { naam: naam.trim() }, element_ids: elementIds, rol: "duiding" });
+      router.push(begripPad(id, b.id));
     } catch (e) {
       setFout(foutTekst(e, "Dat is niet gelukt."));
       setBezig(false);

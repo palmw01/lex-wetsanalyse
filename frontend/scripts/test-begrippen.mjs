@@ -248,8 +248,12 @@ try {
   const gemaakt = requests.findLast((r) => r.p === "/api/werkgebieden/wg1/begrippen" && r.m === "POST");
   assert.deepEqual([...gemaakt.body.element_ids].sort(), ["e1", "e2", "e3"]);
   assert.equal(gemaakt.body.rol, "duiding");
-  await samen.waitFor({ state: "detached" });
-  await nogZonder.locator("[data-term-rij='sokkel:belastingschuldige']").waitFor({ state: "detached" });
+  // Het nieuwe begrip opent meteen (vraag gebruiker 17 dec 2026); terug op de tab staat de term er niet meer bij.
+  await page.waitForURL(/\/werkgebieden\/wg1\/begrippen\/b\d+$/);
+  await page.locator("[data-begrip-pagina]").waitFor();
+  await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen?deel=markeringen`);
+  await nogZonder.locator("[data-term-rij]").first().waitFor();
+  assert.equal(await nogZonder.locator("[data-term-rij='sokkel:belastingschuldige']").count(), 0);
   // Geen begrip: een open blok met de reden, en Terughalen zet de markering weer bij de termen.
   await nogZonder.getByText("Geen begrip: Alleen een voorzetsel.").waitFor();
   await nogZonder.getByRole("button", { name: "Haal “binnen” terug in behandeling" }).click();
@@ -484,7 +488,7 @@ try {
   await foto("begrip-mobiel");
   assert.deepEqual(errors, []);
   controleerOnbekend();
-  console.log("Browser OK: één begrip uit drie termen in twee regelingen, Geen begrip terughalen, poort met redenen, opslaan met revisie, 412 met behoud van invoer, tabwissel bewaakt, beoordelen, accorderen, link naar het element, geen export, herladen, historie, het kader verschijnt in één keer, smal scherm.");
+  console.log("Browser OK: één begrip uit drie termen in twee regelingen dat meteen opent, Geen begrip terughalen, poort met redenen, opslaan met revisie, 412 met behoud van invoer, tabwissel bewaakt, beoordelen, accorderen, link naar het element, geen export, herladen, historie, het kader verschijnt in één keer, smal scherm.");
 } catch (e) {
   await foto("begrippen-fout");
   throw e;

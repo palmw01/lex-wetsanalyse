@@ -1062,7 +1062,7 @@ bestaat los van de gesprekken.
   operatoren als open blokken, niet ingeklapt: besluit gebruiker 16 dec 2026). Bovenaan de landing en hoeveel begrippen af zijn (`landingTeller`). Een rij klapt uit naar de
   markeringen (aan te vinken, zo splits je een homoniem) en één handeling tegelijk: *Begrip maken*, *Koppelen aan begrip*
   (ook *als waarde*, `kan_waarde`) of *Geen begrip* met een reden, elk met `BewerkVoet`. Vink je meer termen aan (het
-  vinkje rechts in de rij), dan verschijnt *Eén begrip maken* (`samenGekozen`: de markeringen van de gekozen termen, als duiding). Eén term maak je een begrip in de uitgeklapte rij. Wat bewust geen begrip kreeg, staat onder *Geen begrip* met de reden en *Terughalen*
+  vinkje rechts in de rij), dan verschijnt *Eén begrip maken* (`samenGekozen`: de markeringen van de gekozen termen, als duiding). Eén term maak je een begrip in de uitgeklapte rij. Een nieuw begrip opent meteen, zodat je het daar uitwerkt (met *Bespreek met Lex*; vraag gebruiker 17 dec 2026). Wat bewust geen begrip kreeg, staat onder *Geen begrip* met de reden en *Terughalen*
   (`geenBegrip`, `DELETE …/dekking/buiten-behandeling/{id}`). **Dit is de enige plek waar een begrip uit markeringen
   ontstaat** (plan annotaties-en-begrippen-scheiden A4; `app/begripMaken.test.ts`: `maakBegrip` alleen hier, koppelen
   hier en op de begrippagina). Geen filters, geen tabel en geen bulkknoppen: een voorstel beoordelen gebeurt bij *Te

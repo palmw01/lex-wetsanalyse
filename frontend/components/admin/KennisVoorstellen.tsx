@@ -5,7 +5,7 @@
 // api toetst het). Een gepubliceerde regeling neemt hij op in de graaf: het BWB-id op de importlijst (een PR) en de link.
 
 import { useSession } from "next-auth/react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { PaginaKiezer } from "@/components/werkplek/DocumentVenster";
@@ -143,7 +143,7 @@ function VoorstelRij({ v, eigen, stukken, onBesluit }: {
           <Button size="sm" onClick={() => setOpen("opnemen")} data-kennisvoorstel-opnemen>
             {v.bronsoort === "regeling" ? "Opgenomen in de graaf…" : "Opnemen…"}</Button>
           <Button size="sm" variant="secondary" onClick={() => setOpen("aanvulling")} data-kennisvoorstel-aanvulling>Aanvulling vragen…</Button>
-          <Button size="sm" variant="danger" onClick={() => setOpen("afwijzen")} data-kennisvoorstel-afwijzen>Afwijzen…</Button>
+          <Button size="sm" variant="afwijzen" onClick={() => setOpen("afwijzen")} data-kennisvoorstel-afwijzen>Afwijzen…</Button>
         </>
       ) : undefined}>
       <div className="w-full space-y-2">
@@ -166,9 +166,9 @@ function VoorstelRij({ v, eigen, stukken, onBesluit }: {
         {open === "opnemen" && v.bronsoort === "regeling" && <OpnemenGraaf bezig={bezig} onAnnuleer={() => setOpen(null)} onBevestig={(link, reden) => void doe({ besluit: "opgenomen", link, reden })} />}
         {open === "opnemen" && v.bronsoort === "document" && <OpnemenKennisbank v={v} stukken={stukken} bezig={bezig}
           onAnnuleer={() => setOpen(null)} onBevestig={(b) => void doe({ besluit: "opgenomen", ...b })} />}
-        {open === "afwijzen" && <RedenFormulier bezig={bezig} knop="Afwijzen" gevaar onAnnuleer={() => setOpen(null)}
+        {open === "afwijzen" && <RedenFormulier bezig={bezig} knop="Afwijzen" afwijzen onAnnuleer={() => setOpen(null)}
           onBevestig={(reden) => void doe({ besluit: "afgewezen", reden })} />}
-        {open === "aanvulling" && <RedenFormulier bezig={bezig} knop="Aanvulling vragen" label="Wat moet de indiener aanvullen? (verplicht, de indiener ziet het)"
+        {open === "aanvulling" && <RedenFormulier bezig={bezig} knop="Aanvulling vragen" verplicht label="Wat moet de indiener aanvullen? (de indiener ziet het)"
           onAnnuleer={() => setOpen(null)} onBevestig={(reden) => void doe({ besluit: "aanvulling", reden })} />}
         {fout && <Melding type="fout" compact>{fout}</Melding>}
       </div>
@@ -199,18 +199,21 @@ function OpnemenGraaf({ bezig, onBevestig, onAnnuleer }: {
   );
 }
 
-/** Een besluit met een optionele reden: afwijzen, of een aanvulling vragen. */
-function RedenFormulier({ bezig, knop, label = "Reden (optioneel, de indiener ziet haar)", gevaar = false, onBevestig, onAnnuleer }: {
-  bezig: boolean; knop: string; label?: string; gevaar?: boolean; onBevestig: (reden: string) => void; onAnnuleer: () => void;
+/** Een besluit met een reden: afwijzen (optioneel), of een aanvulling vragen (`verplicht`: de knop staat uit zolang het
+ *  veld leeg is). */
+function RedenFormulier({ bezig, knop, label = "Reden (optioneel, de indiener ziet haar)", afwijzen = false, verplicht = false, onBevestig, onAnnuleer }: {
+  bezig: boolean; knop: string; label?: string; afwijzen?: boolean; verplicht?: boolean; onBevestig: (reden: string) => void;
+  onAnnuleer: () => void;
 }) {
   const [reden, setReden] = useState("");
   return (
     <div className="space-y-2" data-kennisvoorstel-reden-formulier>
-      <Field label={label}>
-        <Input value={reden} onChange={(e) => setReden(e.target.value)} maxLength={500} autoFocus data-reden />
+      <Field label={label} required={verplicht}>
+        <Input value={reden} onChange={(e) => setReden(e.target.value)} maxLength={500} autoFocus required={verplicht} data-reden />
       </Field>
       <FormKnoppen>
-        <Button size="sm" variant={gevaar ? "danger" : "primary"} disabled={bezig} onClick={() => onBevestig(reden.trim())}
+        <Button size="sm" variant={afwijzen ? "afwijzen" : "primary"} disabled={bezig || (verplicht && !reden.trim())}
+          onClick={() => onBevestig(reden.trim())}
           data-kennisvoorstel-wijs-af>{bezig ? "Bezig…" : knop}</Button>
         <Button size="sm" variant="secondary" onClick={onAnnuleer}>Annuleren</Button>
       </FormKnoppen>
@@ -224,30 +227,34 @@ function DocumentLezen({ v }: { v: Kennisvoorstel }) {
   const eerste = v.herkomst.find((h) => h.passage)?.passage?.pagina ?? 1;
   const totaal = v.gegevens.paginas ?? eerste;
   const [pagina, setPagina] = useState(eerste);
-  const [tekst, setTekst] = useState<string | null>(null);
-  const [fout, setFout] = useState<string | null>(null);
+  // De tekst en de fout dragen hun pagina (het sleutelpatroon van `PaginaTekst`): een antwoord van een pagina die je al
+  // verliet, komt niet meer in beeld (codereview dec 2026, FC3).
+  const [tekst, setTekst] = useState<{ pagina: number; tekst: string } | null>(null);
+  const [fout, setFout] = useState<{ pagina: number; tekst: string } | null>(null);
+  const gevraagd = useRef(pagina);
   async function lees(n: number) {
+    gevraagd.current = n;
     setPagina(n);
-    setFout(null);
-    setTekst(null);
     try {
       const [p] = await haalVoorstelPaginas(v.id, n);
-      setTekst(p?.tekst ?? "");
+      if (gevraagd.current === n) setTekst({ pagina: n, tekst: p?.tekst ?? "" });
     } catch (e) {
-      setFout(foutTekst(e, "Het document kon niet worden gelezen."));
+      if (gevraagd.current === n) setFout({ pagina: n, tekst: foutTekst(e, "Het document kon niet worden gelezen.") });
     }
   }
+  const hier = tekst?.pagina === pagina ? tekst.tekst : null;
+  const foutHier = fout?.pagina === pagina ? fout.tekst : null;
   return (
     <Uitklap samenvatting="Document lezen" data-kennisvoorstel-document
-      onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open && tekst === null && !fout) void lees(pagina); }}>
+      onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open && hier === null && !foutHier) void lees(pagina); }}>
       <div className="mt-2 space-y-2">
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
           <PaginaKiezer nu={pagina} totaal={totaal} onKies={(n) => void lees(n)} />
           <a href={voorstelBestandUrl(v.id)} className="focus-ring ml-auto text-lint underline underline-offset-2">Origineel downloaden</a>
         </div>
-        {fout ? <Melding type="fout" compact>{fout}</Melding>
+        {foutHier ? <Melding type="fout" compact>{foutHier}</Melding>
           : <p className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-kaart border border-line bg-surface px-3 py-2 text-sm text-ink"
-            data-kennisvoorstel-tekst>{tekst ?? "Laden…"}</p>}
+            data-kennisvoorstel-tekst>{hier ?? "Laden…"}</p>}
       </div>
     </Uitklap>
   );

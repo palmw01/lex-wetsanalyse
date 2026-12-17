@@ -15,6 +15,7 @@ import {
   type Scenario, type ScenarioInhoud, type ScenarioVoorstel, type StapDeel, type StapVoorstel, type VoorstelBetrekking,
   type VoorstelGevolg, type VoorstelVeld,
 } from "@/lib/scenario";
+import { aantal } from "@/lib/aantal";
 
 // Het stapvoorstel uit de relaties (G10e, plan methode-gaten fase 5 §4, deel 5b). De api leidt het af zonder model
 // (`api/app/scenario_voorstel.py`); hier staan per stap toen en nu naast elkaar, met *Overnemen* per stap of voor alles.
@@ -49,7 +50,7 @@ function Veldinhoud({ deel, veld }: { deel: StapDeel; veld: VoorstelVeld }) {
 
 function stapToon(s: StapVoorstel): { toon: "groen" | "geel" | "rood" | "neutraal"; tekst: string } {
   if (s.over_te_nemen) return { toon: "geel", tekst: "over te nemen" };
-  if (s.gaten.length) return { toon: "rood", tekst: s.gaten.length === 1 ? "een gat" : `${s.gaten.length} gaten` };
+  if (s.gaten.length) return { toon: "rood", tekst: aantal(s.gaten.length, "gat", "gaten") };
   if (s.verschillen.length) return { toon: "neutraal", tekst: "wijkt af" };
   return { toon: "groen", tekst: "gelijk" };
 }

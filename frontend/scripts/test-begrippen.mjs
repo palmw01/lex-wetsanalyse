@@ -234,15 +234,15 @@ const foto = (naam) => process.env.SCREENSHOT_DIR
 const zie = (tekst) => page.getByText(tekst, { exact: false }).first().waitFor();
 const kaart = () => page.locator("[data-begrip-paneel]");
 try {
-  // 1. Uit Nog zonder begrip (A4), op de tab Markeringen: drie termen uit twee regelingen samen één begrip. Wat geen
+  // 1. Uit Nog zonder begrip (A4), op de tab Markeringen: drie termen uit twee regelingen één begrip. Wat geen
   // begrip kreeg, haal je terug.
   await page.goto(`${base}/werkgebieden/wg1/artefacten/begrippen?deel=markeringen`);
   const nogZonder = page.locator("[data-nog-zonder-begrip]");
   for (const t of ["belastingschuldige", "degene die de belasting verschuldigd is", "belastingplichtige"])
-    await nogZonder.getByRole("checkbox", { name: `Kies de term “${t}” voor samen één begrip` }).check();
+    await nogZonder.getByRole("checkbox", { name: `Kies de term “${t}” voor één begrip` }).check();
   const samen = nogZonder.locator("[data-samen-een-begrip]");
-  await samen.getByText("3 termen gekozen, samen 3 markeringen.").waitFor();
-  await samen.getByRole("button", { name: "Samen één begrip" }).click();
+  await samen.getByText("3 termen gekozen, 3 markeringen.").waitFor();
+  await samen.getByRole("button", { name: "Eén begrip maken" }).click();
   await samen.getByRole("textbox", { name: "Naam van het begrip" }).fill("Belastingschuldige");
   await samen.getByRole("button", { name: "Begrip maken" }).click();
   const gemaakt = requests.findLast((r) => r.p === "/api/werkgebieden/wg1/begrippen" && r.m === "POST");
@@ -429,7 +429,7 @@ try {
   // Geen begrip zonder annotatie (19 nov 2026): het kader heeft geen *Nieuw begrip* met alleen een naam; een begrip
   // ontstaat onder Nog zonder begrip (A4), niet bij de JAS-annotaties.
   assert.equal(await page.getByRole("button", { name: "Nieuw begrip", exact: true }).count(), 0);
-  await page.locator("[data-nieuw-begrip-uitleg]").getByText("Samen één begrip", { exact: false }).waitFor();
+  await page.locator("[data-nieuw-begrip-uitleg]").getByText("maak er één begrip van", { exact: false }).waitFor();
   // Geen export bij de begrippen (9 dec 2026): de enige export is de PDF van het werkgebied.
   assert.equal(await page.getByRole("button", { name: "Exporteren" }).count(), 0);
 
@@ -484,7 +484,7 @@ try {
   await foto("begrip-mobiel");
   assert.deepEqual(errors, []);
   controleerOnbekend();
-  console.log("Browser OK: Samen één begrip uit drie termen in twee regelingen, Geen begrip terughalen, poort met redenen, opslaan met revisie, 412 met behoud van invoer, tabwissel bewaakt, beoordelen, accorderen, link naar het element, geen export, herladen, historie, het kader verschijnt in één keer, smal scherm.");
+  console.log("Browser OK: één begrip uit drie termen in twee regelingen, Geen begrip terughalen, poort met redenen, opslaan met revisie, 412 met behoud van invoer, tabwissel bewaakt, beoordelen, accorderen, link naar het element, geen export, herladen, historie, het kader verschijnt in één keer, smal scherm.");
 } catch (e) {
   await foto("begrippen-fout");
   throw e;

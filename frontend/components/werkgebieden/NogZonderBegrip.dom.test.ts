@@ -48,20 +48,20 @@ async function blok(onGewijzigd = vi.fn()) {
 const open = (c: HTMLElement, sleutel: string) =>
   fireEvent.click(c.querySelector(`[data-term-rij='${sleutel}'] button[aria-expanded]`)!);
 
-describe("samen één begrip en geen begrip (A4)", () => {
-  it("vinkt meer termen aan en maakt er samen één begrip van", async () => {
+describe("één begrip uit gekozen termen en geen begrip (A4)", () => {
+  it("vinkt meer termen aan en maakt er één begrip van", async () => {
     api.maakBegrip.mockResolvedValue({});
     const c = await blok();
     expect(c.querySelector("[data-samen-een-begrip]")).toBeNull();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “aanslag” voor samen één begrip" }));
-    expect(c.querySelector("[data-samen-een-begrip]")).toBeNull();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “zes weken” voor samen één begrip" }));
-    expect(screen.getByText("2 termen gekozen, samen 3 markeringen.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “aanslag” voor één begrip" }));
+    expect(c.querySelector("[data-samen-een-begrip]")!.textContent).toContain("1 term gekozen, 2 markeringen.");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “zes weken” voor één begrip" }));
+    expect(c.querySelector("[data-samen-een-begrip]")!.textContent).toContain("2 termen gekozen, 3 markeringen.");
     fireEvent.click(screen.getByRole("button", { name: "Keuze wissen" }));
     expect(c.querySelector("[data-samen-een-begrip]")).toBeNull();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “aanslag” voor samen één begrip" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “zes weken” voor samen één begrip" }));
-    fireEvent.click(screen.getByRole("button", { name: "Samen één begrip" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “aanslag” voor één begrip" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “zes weken” voor één begrip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Eén begrip maken" }));
     fireEvent.change(screen.getByLabelText("Naam van het begrip"), { target: { value: "aanslagtermijn" } });
     fireEvent.click(screen.getByRole("button", { name: "Begrip maken" }));
     await waitFor(() => expect(api.maakBegrip).toHaveBeenCalledWith("wg",
@@ -69,16 +69,28 @@ describe("samen één begrip en geen begrip (A4)", () => {
     await waitFor(() => expect(c.querySelector("[data-samen-een-begrip]")).toBeNull());
   });
 
+  it("maakt ook van één aangevinkte term een begrip (vraag gebruiker 17 dec 2026)", async () => {
+    api.maakBegrip.mockResolvedValue({});
+    const c = await blok();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “indien” voor één begrip" }));
+    expect(c.querySelector("[data-samen-een-begrip]")!.textContent).not.toContain("samen");
+    fireEvent.click(screen.getByRole("button", { name: "Eén begrip maken" }));
+    expect((screen.getByLabelText("Naam van het begrip") as HTMLInputElement).value).toBe("indien");
+    fireEvent.click(screen.getByRole("button", { name: "Begrip maken" }));
+    await waitFor(() => expect(api.maakBegrip).toHaveBeenCalledWith("wg",
+      { inhoud: { naam: "indien" }, element_ids: ["v"], rol: "duiding" }));
+  });
+
   it("een mislukt begrip zegt het; annuleren gaat terug", async () => {
     api.maakBegrip.mockRejectedValue(new Error("x"));
     await blok();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “aanslag” voor samen één begrip" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “indien” voor samen één begrip" }));
-    fireEvent.click(screen.getByRole("button", { name: "Samen één begrip" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “aanslag” voor één begrip" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “indien” voor één begrip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Eén begrip maken" }));
     fireEvent.click(screen.getByRole("button", { name: "Begrip maken" }));
     expect(await screen.findByText("Dat is niet gelukt.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Annuleren" }));
-    expect(screen.getByRole("button", { name: "Samen één begrip" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Eén begrip maken" })).toBeTruthy();
   });
 
   it("toont geen begrip met de reden, en haalt een markering terug", async () => {

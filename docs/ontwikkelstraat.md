@@ -100,7 +100,7 @@ dan in de `needs` van `poort`; `tests/poort/test_poort_parallel.py` bewaakt dat.
 buiten hun onderdeel lezen, zodat drift ook rood wordt als alleen de andere kant wijzigt. De hook doet hetzelfde.
 De browsertests mocken `/api/**`; een methode- of padfout tussen de lagen vangt alleen dat contract. Daarnaast
 bepaalt hij wat de PR raakt en draait alleen die suites (`*.md` telt niet mee, behalve onder `.claude/skills/` en `.claude/lex-agents/`, en
-`packages/bronmodel/` triggert api én graph-qa). De frontend draait naast vitest/lint/typecheck een
+`packages/bronmodel/` triggert api én graph-qa; `scripts/browser*.mjs`, de shardrunner en zijn preloads, de frontend). De frontend draait naast vitest/lint/typecheck een
 Playwright-browserregressie (`npm run test:browser`); graph-qa en api draaien tegen een
 PostgreSQL-servicecontainer (`RUNSTORE_TEST_DSN`, `ANNOTATIE_TEST_DSN`), zodat de databasetests niet
 alleen lokaal bestaan. Daarvóór staan structurele guards:

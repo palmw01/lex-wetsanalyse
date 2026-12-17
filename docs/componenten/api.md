@@ -69,6 +69,12 @@ Hieronder wat je moet weten om de code te wijzigen.
     elke relatie het subtype van beide eindpunten. Het subtype kiest de jurist met een `edit` (`jas_subtype`); het moet
     bij de klasse horen (`jas_klassen.JAS_SUBTYPEN`, 422 `subtype_past_niet`), en wisselt de klasse, dan vervalt een
     subtype dat niet meer past (`_herzien_subtype`).
+  - **Wat een afleidingsregel afleidt** (besluit gebruiker 18 dec 2026): een element van klasse Afleidingsregel draagt
+    `afleidt`, de uitvoer in woorden ("aantal termijnen"); leeg is nog niet benoemd. Alleen die klasse
+    (`jas_klassen.afleidt_past`): een voorstel met een uitvoer bij een andere klasse verliest haar stil, een `edit` geeft
+    422 `afleidt_past_niet`, en wisselt de klasse weg van Afleidingsregel, dan vervalt de uitvoer (`_herzien_afleidt`).
+    Een ronde van Lex mag het verversen (`VERVERS`); de lijstvorm en de inventaris dragen het mee. Zo is een
+    afleidingsregel binnen een andere met dezelfde uitvoer als dubbeling te herkennen; met een andere uitvoer mag zij.
   - **Een volgordeplek** (invoer, operand) is uniek per type en eindpunt, en alleen een geldende relatie bezet haar
     (`plek_bezet`, voor de jurist, de keten en heropenen): een afgewezen of vervangen relatie is historie. Een afgewezen
     relatie heropenen op een intussen bezette plek is 409 `volgorde_bezet`.

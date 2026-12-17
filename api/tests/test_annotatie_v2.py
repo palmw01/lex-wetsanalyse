@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app import db
 from app import annotatie_v2_store as store
-from app.annotatie_v2_contracts import Batch, Beslissing, Zoekvraag
+from app.annotatie_v2_contracts import Batch, Beslissing, Element, Zoekvraag
 from gedeelde_bron import ART, LAW, ONE, TERUGVAL, TWO, database, element, request, snapshot  # noqa: F401
 
 
@@ -751,6 +751,35 @@ async def test_de_jurist_kiest_welke_klasse_een_tijdsaanduiding_verbijzondert():
     assert r["element"]["jas_subtype"] == ""
     r = await edit(3, klasse="Variabele en variabelewaarde", jas_subtype="variabele")
     assert (r["element"]["klasse"], r["element"]["jas_subtype"]) == ("Variabele en variabelewaarde", "variabele")
+
+
+async def test_een_afleidingsregel_zegt_wat_zij_afleidt():
+    """Besluit gebruiker 18 dec 2026: een Afleidingsregel draagt haar uitvoer (`afleidt`), zodat een afleidingsregel binnen
+    een andere met dezelfde uitvoer als dubbeling herkenbaar is. Bij een andere klasse vervalt het stil in een voorstel,
+    is het een 422 bij een bewerking, en wisselt de klasse weg, dan vervalt de oude uitvoer."""
+    snap = snapshot(ONE)
+    regel = {**element(snap), "klasse": "Afleidingsregel", "afleidt": "  aantal termijnen "}
+    eid = (await store.batch(request(snap, [regel]), snap, "lex"))["elementen"][0]["id"]
+    [el] = (await store.weergave(snap))["elementen"]
+    assert el["afleidt"] == "aantal termijnen"
+    view = await store.weergave(snap)
+    assert store.lijst_weergave(view)["elementen"][0]["afleidt"] == "aantal termijnen"
+
+    def edit(revisie: int, **wijziging):
+        return store.beslis(eid, Beslissing(type="edit", snapshot_id=snap["snapshot_id"], verwachte_revisies={ONE: revisie},
+                                            wijziging=wijziging), snap, "jurist")
+
+    r = await edit(1, afleidt="bedrag per termijn")
+    assert r["element"]["afleidt"] == "bedrag per termijn"
+    assert r["element"]["beslissingen"][-1]["voor"] == {"afleidt": "aantal termijnen"}
+    with pytest.raises(HTTPException) as exc:
+        await edit(2, klasse="Rechtsfeit", afleidt="x")
+    assert exc.value.status_code == 422 and exc.value.detail["fout"] == "afleidt_past_niet"
+    r = await edit(2, klasse="Rechtsfeit")
+    assert r["element"]["afleidt"] == ""
+
+    anders = {**element(snap), "klasse": "Rechtsfeit", "afleidt": "iets"}
+    assert Element.model_validate(anders).afleidt == ""
 
 
 async def test_een_latere_klassekeuze_vervangt_de_onbeoordeelde_terugval():

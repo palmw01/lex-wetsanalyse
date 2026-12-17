@@ -4,6 +4,7 @@ from enum import Enum
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from .jas_klassen import afleidt_past
 
 
 class Lifecycle(str, Enum):
@@ -70,6 +71,17 @@ class Element(BaseModel):
     trace: dict = Field(default_factory=dict)
     # JAS-subtype binnen een samengevoegde klasse; leeg = onbepaald. Expliciet, net als `trace`.
     jas_subtype: str = Field(default="", pattern=r"^(|variabele|variabelewaarde|parameter|parameterwaarde|delegatiebevoegdheid|delegatie-invulling|verbijzondert parameter|verbijzondert variabele)$")
+    # Wat een Afleidingsregel afleidt (de uitvoer, "aantal termijnen"); leeg = nog niet benoemd. Alleen bij die klasse
+    # (`jas_klassen.afleidt_past`). Een afleidingsregel binnen een andere met dezelfde uitvoer is een dubbeling; met een
+    # andere uitvoer mag zij (skill afleidingsregels.md, *Eén regel per uitvoer*; besluit gebruiker 18 dec 2026).
+    afleidt: str = Field(default="", max_length=200)
+
+    @model_validator(mode="after")
+    def _afleidt_bij_de_klasse(self):
+        # Een voorstel dat een uitvoer meegeeft bij een andere klasse, verliest haar stil: de klasse beslist. Een
+        # jurist die het expliciet probeert, krijgt bij de beslissing een 422 (`_herzien_afleidt`).
+        self.afleidt = self.afleidt.strip() if afleidt_past(self.klasse, self.afleidt) else ""
+        return self
 
 
 class Dekking(BaseModel):

@@ -1278,6 +1278,26 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
 - Tests: `tests/test_regels.py`, `test_regeltekst.py`, `test_regel_rekenen.py`, `test_regel_projectie.py`,
   `test_regelgaten.py`, `test_regel_woorden_drift.py` en `test_importeer_regels_termijnen.py`.
 
+## Regelvoorstellen van Lex
+
+ADR-021 §7 (`regel_voorstellen.py`, `regel_voorstellen_store.py`, `regel_voorstellen_contracts.py`, tabel
+`regel_voorstellen`). Lex maakt geen afleidingsregel; hij legt per uitvoer zonder regel een voorstel neer, en de jurist
+maakt de regel of zegt *Niet nu* – de blauwdruk van de begripvoorstellen. Stijl C.
+
+- `POST /v1/werkgebieden/{id}/regels/voorstellen` – alleen de agent (client `graph-qa`; anders 403 `alleen_lex`).
+  Upsert op `sleutel`: een open voorstel wordt bijgewerkt, een *Niet nu* komt alleen terug als de inhoud verandert
+  (`inhoud_hash`), een overgenomen voorstel blijft zoals het is. Heeft de uitvoer al een geldende regel, dan 409
+  `uitvoer_heeft_regel`. Het concept is `RegelInhoud` van contract v2 (ADR-021 bijlage A); soort en uitvoer moeten gelijk
+  zijn aan die van het voorstel.
+- `GET …/regels/voorstellen` – de open voorstellen (`?alle=1`: ook de besloten), zonder de voorstellen waarvan de uitvoer
+  inmiddels een regel heeft. `kan_maken` zegt of er een uitvoerbegrip is.
+- `POST …/regels/voorstellen/{v}/overnemen` – *Regel maken*: de regel ontstaat met dezelfde maakfunctie als
+  `POST …/regels` (`regel_store.maak_leeg`, herkomst `lex`), daarna vult `regel_store.wijzig` het concept als inhoud.
+  Weigert die het concept (409/412/422), dan blijft de regel leeg en zegt `melding` waarom (`concept_overgenomen: false`).
+  Zonder uitvoerbegrip 409 `begrip_ontbreekt`.
+- `POST …/regels/voorstellen/{v}/afwijzen` – *Niet nu*, met een optionele reden. Beide besluiten staan in de audit van het
+  werkgebied (`regelvoorstel-overgenomen`, `regelvoorstel-niet-nu`) en nooit in `agent_toegang.TOEGESTAAN`.
+
 ## Open punten
 
 `/v1/werkgebieden/{id}/open-punten` (L-X-1 uit de lessen van Termijnen; ADR-018 §6), in `open_punten.py`,

@@ -14,7 +14,7 @@ De opdrachten:
   Past de bovenkant van de schatting niet in het budget dat resteert, dan krimpt het plan tot het past.
 
 - **`begrippen`** en **`regels`** (G11): één taak die de begrippen- of de regels-agent start (`begrippen_voorstellen`,
-  `regels_opstellen`), in code en zonder model; de jurist accordeert.
+  `regels_voorstellen`), in code en zonder model; de jurist accordeert.
 - **`begrippen_uitwerken`**: één taak per begrip dat nog niet af is (geen definitie, uitleg, eigen toelichting of
   voorbeeld), elk een kind dat het begrip volledig uitwerkt (`begrip_uitwerken`). Samen hoogstens `PLAFOND_BEGRIPPEN`;
   past de bovenkant van de schatting niet in het budget, dan krimpt het plan tot het past. Wat het kind oplevert, is een
@@ -41,7 +41,7 @@ OPDRACHT_KOP = {"bronnen": "Bronnen", "annoteren": "Annoteren", "begrippen": "Be
                 "begrippen_uitwerken": "Uitwerken"}
 #: De actie en vraag van het kind bij een taak van een taakagent (G11): dezelfde klik als de suggestie in de werkplek.
 TAAKAGENT_ACTIE = {"begrippen": ("begrippen_voorstellen", "Stel begrippen voor uit de annotaties"),
-                   "regels": ("regels_opstellen", "Stel regels op uit het regelskelet")}
+                   "regels": ("regels_voorstellen", "Stel regels voor uit het regelskelet")}
 
 #: Hoeveel bepalingen een regie samen hoogstens annoteert: gelijk aan het plafond van één werkgebiedrun.
 PLAFOND = 40

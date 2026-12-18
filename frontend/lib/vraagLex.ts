@@ -64,7 +64,7 @@ export const ACTIES = [
   "uitleg", "voorbeelden", "betekenisverschil", "begrip_uitwerken", "relaties", "dossier_aanvullen", "bronselectie",
   "bepaling_toevoegen", "regie_bronnen", "regie_annoteren", "regie_uitwerken", "regie_begrippen", "contenttoets",
   // De regels-agent (R5): alles in code, zonder model.
-  "regels_inventariseren", "regels_opstellen", "regels_toetsen", "regels_uitsluiting", "regels_voorbeelden",
+  "regels_inventariseren", "regels_voorstellen", "regels_toetsen", "regels_uitsluiting", "regels_voorbeelden",
   // De keuzekaart voor open punten (graph-qa `KEUZE_ACTIES`, fase 4a): Lex legt voor, de jurist kiest.
   "kies_lezing",
   // *Werk dit diagram uit* (graph-qa `DIAGRAM_ACTIES`, fase 4d, G11): de stand per formulering, zonder model.
@@ -233,7 +233,7 @@ const SUGGESTIES: Record<Exclude<ObjectSoort, "artefact">, Suggestie[]> = {
     { tekst: "Hoe staat de dekking ervoor?", actie: "dekking", commando: { naam: "dekking", hulp: "Hebben de deelvragen een bron en een geaccordeerd begrip?" } },
     // De afleidingsregels (activiteit 3b, R5): de regels-agent werkt in code; een conceptregel accordeert de jurist.
     { tekst: "Welke afleidingsregels heeft dit werkgebied nodig?", actie: "regels_inventariseren", commando: { naam: "inventaris-regels", hulp: "Lex zet per uitvoer de dragers en de stand op een rij" } },
-    { tekst: "Stel regels op", actie: "regels_opstellen", commando: { naam: "regels-opstellen", hulp: "Lex stelt conceptregels op uit het regelskelet, van onder naar boven" } },
+    { tekst: "Stel regels voor", actie: "regels_voorstellen", commando: { naam: "regels-voorstellen", hulp: "Lex legt voorstelkaartjes op de tab Regels, van onder naar boven" } },
     { tekst: "Toets de regels op volledigheid", actie: "regels_toetsen", commando: { naam: "regels-toetsen", hulp: "Welke gaten hebben de regels en de keten?" } },
     { tekst: "Toets de uitsluiting", actie: "regels_uitsluiting", commando: { naam: "uitsluiting", hulp: "Sluiten de gevallen van de regels elkaar uit?" } },
   ],
@@ -304,7 +304,7 @@ const ARTEFACT_SUGGESTIES: Record<ArtefactSoort, Suggestie[]> = {
   annotaties: [...vanWerkgebied("deelvragen_annoteren", "werkgebied_annoteren"), { tekst: "Welke markeringen vragen nog aandacht?" }],
   begrippen: [...vanWerkgebied("begrippen_voorstellen", "regie_begrippen", "begrippen_meedenken"),
     { tekst: "Welke generieke begrippen passen bij dit werkgebied?" }],
-  regels: [...vanWerkgebied("regels_inventariseren", "regels_opstellen", "regels_toetsen", "regels_uitsluiting", "kies_lezing")],
+  regels: [...vanWerkgebied("regels_inventariseren", "regels_voorstellen", "regels_toetsen", "regels_uitsluiting", "kies_lezing")],
   "open-punten": [...vanWerkgebied("kies_lezing"), { tekst: "Welke open punten houden de regels nog tegen?" }],
 };
 

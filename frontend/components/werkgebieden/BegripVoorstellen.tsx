@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Melding } from "@/components/ui/Melding";
 import { Groep, GroepRij, OverzichtKaart } from "@/components/ui/Pagina";
+import { VoorstelKaart } from "@/components/ui/VoorstelKaart";
 import { VraagRegel } from "@/components/werkgebieden/BegripTerm";
 import { StatusLabel } from "@/components/ui/Lijst";
 import { akkoordGroep, beantwoordVraag, foutTekst, haalGroepen, haalLaatsteBegrippenRun } from "@/lib/api";
@@ -30,7 +31,7 @@ const datum = momentKort;
  *  "tijdvak" stond er zeven keer) en de relaties. Beoordelen gebeurt op de pagina van een term
  *  (`BegripTermPagina`). Een voorstel is geen begrip, en geen besluit wijzigt een annotatie. */
 /** De voorstellen van de laatste ronde, met de ronde zelf. Het kader zet de open termen en de losse twijfelvragen als
- *  kaartjes in zijn raster (`VoorstelKaart`, `TwijfelKaart`) en meldt boven het raster als de ronde verouderd of mislukt
+ *  kaartjes in zijn raster (`TermVoorstelKaart`, `TwijfelKaart`) en meldt boven het raster als de ronde verouderd of mislukt
  *  is (`rondeMelding`); het verslag van de ronde staat alleen naast het gesprek (`BegripVoorstellen`). */
 export function useBegripVoorstellen(id: string, opname?: GroepenAntwoord, onGeladen?: () => void) {
   const [data, setData] = useState<GroepenAntwoord | null>(opname ?? null);
@@ -216,16 +217,16 @@ export function TwijfelKaart({ id, vraag, stand }: { id: string; vraag: TwijfelV
 /** Eén term met open voorstellen als kaartje in het raster van het kader (`OverzichtKaart`): het is te doen, dus de
  *  status is *Te doen* en de gele regel zegt dat het een voorstel van Lex is (`teDoenStand`). De naam opent de
  *  termpagina, waar je beoordeelt. Geen *Verwijderen*: een voorstel wijs je af op die pagina. */
-export function VoorstelKaart({ id, t }: { id: string; t: Term }) {
+export function TermVoorstelKaart({ id, t }: { id: string; t: Term }) {
   return (
-    <OverzichtKaart data-term={t.sleutel} titel={termTitel(t)} href={termPad(id, t.sleutel)}
-      stand={teDoenStand(`Voorstel van Lex: ${aantal(t.open.length, "voorstel staat", "voorstellen staan")} open om te beoordelen.`)}
+    <VoorstelKaart data-term={t.sleutel} titel={termTitel(t)} href={termPad(id, t.sleutel)}
+      reden={`Voorstel van Lex: ${aantal(t.open.length, "voorstel staat", "voorstellen staan")} open om te beoordelen.`}
       sub={<>
         {termOmvang(t)} · {aantal(t.passages, "passage", "passages")}
         {t.vragenBuiten.length > 0 && ` · ${aantal(t.vragenBuiten.length, "vraag", "vragen")} naar een andere term`}
       </>}>
       <TermLabels t={t} />
-    </OverzichtKaart>
+    </VoorstelKaart>
   );
 }
 

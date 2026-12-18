@@ -46,7 +46,7 @@ FASEN: tuple[tuple[Fase, str, str], ...] = (
     ("1", "bronnen", "de bronnen per deelvraag zoeken"),
     ("2", "annoteren", "annoteren wat je per deelvraag opnam"),
     ("3a", "begrippen", "de begrippen voorstellen uit die annotaties"),
-    ("3b", "regels", "de afleidingsregels opstellen uit het regelskelet"),
+    ("3b", "regels", "de afleidingsregels voorstellen uit het regelskelet"),
     ("4", "naspelen", "het scenario naspelen (dat doe jij)"),
     ("5", "open_punten", "de open punten besluiten (dat doe jij)"),
 )

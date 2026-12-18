@@ -11,7 +11,7 @@ import { OverzichtBalk } from "@/components/ui/OverzichtBalk";
 import { OverzichtRaster, OverzichtSkelet } from "@/components/ui/Pagina";
 import { Uitklap } from "@/components/ui/Uitklap";
 import {
-  TwijfelKaart, VoorstelKaart, losseTwijfels, openTermen, rondeMelding, useBegripVoorstellen,
+  TwijfelKaart, TermVoorstelKaart, losseTwijfels, openTermen, rondeMelding, useBegripVoorstellen,
 } from "@/components/werkgebieden/BegripVoorstellen";
 import { GeneriekGebruiken } from "@/components/werkgebieden/GeneriekGebruiken";
 import { NogZonderBegrip } from "@/components/werkgebieden/NogZonderBegrip";
@@ -180,7 +180,7 @@ export function BegrippenKader({ id, deel = "lijst", voor }: {
         </Leeg>
       ) : (
         <OverzichtRaster data-testid="begrippenkader">
-          {termKaarten.map((t) => <VoorstelKaart key={t.sleutel} id={id} t={t} />)}
+          {termKaarten.map((t) => <TermVoorstelKaart key={t.sleutel} id={id} t={t} />)}
           {twijfelKaarten.map((v) => <TwijfelKaart key={v.kandidaat_id} id={id} vraag={v} stand={voorstellen} />)}
           {volgorde.map(kaart)}
         </OverzichtRaster>

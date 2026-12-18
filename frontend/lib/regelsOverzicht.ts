@@ -91,7 +91,7 @@ export function regelPast(r: Pick<Regel, "stand" | "naam" | "uitvoer" | "regelte
 /** De lege toestand van de regels van een werkgebied: niets te doen, niets bij deze keuze, of nog geen regels. */
 export function legeKetenTekst(filter: KetenFilter, term: string): string {
   const zoekt = term.trim() !== "";
-  if (filter === ALLE && !zoekt) return "Nog geen afleidingsregels. Vraag Lex in het gesprek om ze op te stellen.";
+  if (filter === ALLE && !zoekt) return "Nog geen afleidingsregels. Vraag Lex in het gesprek om ze voor te stellen.";
   if (filter === "te_doen" && !zoekt) return "Niets te doen: elke regel is beoordeeld.";
   return "Geen afleidingsregels bij deze keuze.";
 }

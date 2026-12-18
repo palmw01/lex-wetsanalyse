@@ -16,11 +16,11 @@ import { RegelKeten } from "./RegelKeten";
 
 const regel = (id: string, over: Partial<Regel> = {}): Regel => ({
   id, werkgebied_id: "wg1", status: "concept", revisie: 1, herkomst: "lex", naam: `regel ${id}`, uitvoer: `uit ${id}`,
-  inhoud: { soort: "berekening", brontype: "wet", gevallen: [{}] }, regeltekst: { tekst: `Tekst ${id}.`, markdown: "", gevallen: [] },
+  inhoud: { soort: "rekenregel", gevallen: [{}] }, regeltekst: { tekst: `Tekst ${id}.`, markdown: "", gevallen: [] },
   gewijzigd: "2026-12-16", vervangen_door: null, ...over,
 } as unknown as Regel);
 const REGELS = [
-  regel("r2"), regel("r1", { inhoud: { soort: "berekening", brontype: "beleid", gevallen: [{}, {}] } as unknown as Regel["inhoud"] }),
+  regel("r2"), regel("r1", { inhoud: { soort: "rekenregel", gevallen: [{}, {}] } as unknown as Regel["inhoud"] }),
   regel("r3", { status: "vervangen", vervangen_door: "r1" }), regel("r4", { status: "afgewezen", vervangen_door: "rx" }),
 ];
 const KETEN: Keten = {
@@ -45,7 +45,7 @@ describe("op de pagina: kaartjes", () => {
     const r2 = within(document.querySelector('[data-regel-kaart="r2"]') as HTMLElement);
     expect(r2.getByText(/nr\. 2 in de keten · volgt op 1 regel/)).toBeTruthy();
     const r1 = within(document.querySelector('[data-regel-kaart="r1"]') as HTMLElement);
-    expect(r1.getByText(/2 gevallen · beleidsregel/)).toBeTruthy();
+    expect(r1.getByText(/2 gevallen/)).toBeTruthy();
     expect(within(document.querySelector('[data-regel-kaart="r3"]') as HTMLElement).getByText(/vervangen door regel r1/)).toBeTruthy();
     expect(within(document.querySelector('[data-regel-kaart="r4"]') as HTMLElement).getByText(/vervangen door rx/)).toBeTruthy();
     expect(document.querySelector('[data-keten-signaal="zelfde_uitvoer"]')).toBeTruthy();
@@ -91,7 +91,7 @@ describe("naast het gesprek: rijen", () => {
     expect(document.querySelectorAll("[data-regel-kaart]").length).toBe(0);
     const rij = document.querySelector('[data-regel-rij="r2"]') as HTMLElement;
     expect(within(rij).getByText(/volgt op 1 regel/)).toBeTruthy();
-    expect(within(document.querySelector('[data-regel-rij="r1"]') as HTMLElement).getByText(/beleidsregel/)).toBeTruthy();
+    expect(within(document.querySelector('[data-regel-rij="r1"]') as HTMLElement).getByText(/2 gevallen/)).toBeTruthy();
     expect(within(document.querySelector('[data-regel-rij="r4"]') as HTMLElement).getByText(/vervangen door rx/)).toBeTruthy();
     fireEvent.click(within(rij).getAllByRole("button")[0] ?? within(rij).getAllByRole("link")[0]);
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: "r2" }));

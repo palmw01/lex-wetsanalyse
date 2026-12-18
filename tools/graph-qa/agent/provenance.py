@@ -226,8 +226,8 @@ def _zoektools() -> frozenset[str]:
 REGEL_LEESTOOL = "get_regel"
 
 
-def _regeldragers(text: str) -> list[dict[str, Any]]:
-    """De dragers van een gelezen regel met een bronnode: wat de regel draagt, staat letterlijk in die bepaling (de ankers
+def _regelpassages(text: str) -> list[dict[str, Any]]:
+    """De passages van een gelezen regel (ADR-021 bijlage A) met een bronnode: wat de regel draagt, staat letterlijk in die bepaling (de ankers
     van de markering zijn getoetst). Ze komen in de bronnenlijst met hun vindplaats, ook een Leidraad-divisie zonder jci
     (herhaalmeting na #1796: LI 9.1 en 9.5 geciteerd, niet in de bronnen). Het resultaat van de regel zelf blijft afgeleide
     duiding: het is nooit grounding."""
@@ -235,7 +235,7 @@ def _regeldragers(text: str) -> list[dict[str, Any]]:
         data = json.loads(text)
     except ValueError:
         return []
-    return [d for d in (data.get("dragers") or []) if isinstance(d, dict) and d.get("bron_iri")] \
+    return [d for d in (data.get("passages") or []) if isinstance(d, dict) and d.get("bron_iri")] \
         if isinstance(data, dict) else []
 
 
@@ -247,7 +247,7 @@ def regel_bronnen(entries: Iterable[tuple[str, str]], answer_text: str, getoond:
     """De afleidingsregels waarop een antwoord rust, als bron (laatste meting na #1797: V2 had geen bronnen). Een regel
     staat erin als het antwoord haar toont (het blok `regels`, `getoond`) of haar bij naam of id noemt. De bron is de
     regelkaart (`link`, een pad in de werkplek); de wettekst waarop ze rust, staat er via haar dragers al bij
-    (`_regeldragers`)."""
+    (`_regelpassages`)."""
     from .sjablonen.regels import regels_in_trace
     regels = regels_in_trace(list(entries))
     laag, getoond = (answer_text or "").casefold(), set(getoond)
@@ -299,7 +299,7 @@ def _bijzondere_bronnen(tool: str, text: str) -> list[Source] | None:
     # bronnenlijst bij een ECLI die niet bestaat (meting Rechtspraak R14, 11 nov 2026).
     if tool == REGEL_LEESTOOL and text and not is_fout(text):
         uit = []
-        for d in _regeldragers(text):
+        for d in _regelpassages(text):
             vp = vindplaats(d["bron_iri"])
             sleutel = vp.bron_iri if vp else d["bron_iri"]
             uit.append(Source(label=bepaling_label(sleutel, d.get("vindplaats") or "") or sleutel, uri=sleutel,

@@ -33,7 +33,7 @@ GEEN_EIGEN_BEGRIP = frozenset({"Voorwaarde", "Brondefinitie"})
 #: Per stap de actie van de suggestie (een taak van een agent uit `ACTIE_TAAK`, of de keuzekaart) en haar tekst.
 STAPPEN: tuple[tuple[str, str, str], ...] = (
     ("begrip", "begrippen_voorstellen", "Stel begrippen voor"),
-    ("regel", "regels_opstellen", "Stel regels op"),
+    ("regel", "regels_voorstellen", "Stel regels voor"),
     ("voorbeeld", "", "Beoordeel de voorbeelden op de regelkaart"),
     ("open_punt", "kies_lezing", "Kies een lezing"),
 )

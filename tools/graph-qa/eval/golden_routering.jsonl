@@ -60,9 +60,9 @@
 {"id": "werkgebied-annoteer-deelvraag", "vraag": "Annoteer de bronnen onder deelvraag 3 die nog niet geannoteerd zijn.", "context": {"werkgebied_id": "w1"}, "verwacht": {"route": "agent_taak", "model": false}}
 {"id": "werkgebied-annoteer-geheel", "vraag": "Annoteer de bronnen van het werkgebied", "context": {"werkgebied_id": "w1"}, "verwacht": {"route": "agent_taak", "model": false}}
 {"id": "contenttoets-proefvlag-uit", "vraag": "/contenttoets U kunt uw belastingschuld betalen in maximaal 24 maanden, in gelijke termijnen.", "verwacht": {"route": "afwijzen", "model": false}}
-{"id": "regels-opstellen-actie", "vraag": "Stel regels op", "context": {"werkgebied_id": "w1", "actie": "regels_opstellen"}, "verwacht": {"route": "agent_taak", "model": false}}
+{"id": "regels-voorstellen-actie", "vraag": "Stel regels voor", "context": {"werkgebied_id": "w1", "actie": "regels_voorstellen"}, "verwacht": {"route": "agent_taak", "model": false}}
 {"id": "regels-inventaris-actie", "vraag": "Welke afleidingsregels heeft dit werkgebied nodig?", "context": {"werkgebied_id": "w1", "actie": "regels_inventariseren"}, "verwacht": {"route": "agent_taak", "model": false}}
-{"id": "regels-opstellen-zin", "vraag": "Stel de afleidingsregels van dit werkgebied op als concept", "context": {"werkgebied_id": "w1"}, "verwacht": {"model": true}}
+{"id": "regels-voorstellen-zin", "vraag": "Stel de afleidingsregels van dit werkgebied voor", "context": {"werkgebied_id": "w1"}, "verwacht": {"model": true}}
 {"id": "keuzekaart-regel", "vraag": "Welke keuzes staan open bij regel R4?", "context": {"werkgebied_id": "w1"}, "verwacht": {"route": "keuzekaart_bouwen", "model": false}}
 {"id": "keuzekaart-afleidingsregel", "vraag": "Welke keuzes staan nog open bij afleidingsregel 'Vervaldag'?", "context": {"werkgebied_id": "w1"}, "verwacht": {"route": "keuzekaart_bouwen", "model": false}}
 {"id": "keuzekaart-open-punten", "vraag": "Welke open punten zijn er nog?", "context": {"werkgebied_id": "w1"}, "verwacht": {"route": "keuzekaart_bouwen", "model": false}}

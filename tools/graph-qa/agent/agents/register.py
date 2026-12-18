@@ -60,6 +60,9 @@ def parameters(agent: str, taak: str, *, vraag: str = "", herschreven: str = "",
     elif agent == "regels":
         if o.get("soort") == "regel" and o.get("id"):
             p["regel_id"] = o["id"]
+        if taak == "uitwerken":
+            from ..regel_beurt import actie_uit
+            p["actie"] = regels.ACTIE_BLOK.get(actie) or actie_uit(vraag)
     elif agent == "begrippen":
         if o.get("soort") == "begrip" and o.get("id"):
             p["begrip_id"] = o["id"]

@@ -103,7 +103,8 @@ describe("een object stuurt alleen soort en id's", () => {
     expect(suggestiesVan(sc)[0]).toMatchObject({ tekst: "Vul dit scenario aan uit de analyse", actie: "scenario_aanvullen" });
     expect(verzoekVan(sc)).toEqual({ onderwerp: { soort: "scenario", werkgebied_id: "wg1", id: "s1", label: "S01 Aanslag" } });
     const r: Onderwerp = { soort: "regel", werkgebied_id: "wg1", id: "r1", label: "Termijn" };
-    expect(suggestiesVan(r).map((x) => x.actie)).toEqual(["regels_voorbeelden", "kies_lezing", undefined, undefined]);
+    expect(suggestiesVan(r).map((x) => x.actie)).toEqual(["regel_uitwerken", "regel_gevallen", "regel_uitleg", "regel_toelichting",
+      "regel_voorbeelden", "interpretatie_zoeken", "kies_lezing", undefined, undefined]);
     expect(overVan(r)).toBe("afleidingsregel Termijn");
     for (const o of [sc, r]) expect(onderwerpUitUrl(new URL(`http://x${vraagUrl(o)!}`).searchParams)).toEqual(o);
   });

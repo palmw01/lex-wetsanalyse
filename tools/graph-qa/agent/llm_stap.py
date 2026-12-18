@@ -77,6 +77,8 @@ class Rol(Enum):
     BEGRIP_VERGELIJK = ("begrip_vergelijk", None, False)
     BEGRIP_KAART = ("begrip_kaart", None, False)
     KAARTACTIE = ("kaartactie", None, False)
+    # Lex werkt een regel uit (ADR-021 bijlage B, `regel_kaart.py`): één blok als voorstel, een strict tool per actie.
+    REGEL_KAART = ("regel_kaart", None, False)
     DEELVRAGEN_VOORSTEL = ("deelvragen_voorstel", "deelvragen", False)
     DEELVRAAG_VERBETER = ("deelvraag_verbeter", "deelvragen", False)
     INTAKE = ("intake", None, False)

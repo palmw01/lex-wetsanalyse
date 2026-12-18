@@ -368,7 +368,8 @@ export function boomVerbruik(eigen: Contextopbouw | undefined, kinderen: KindRij
 const ROL_LABEL: Record<string, string> = {
   antwoord: "Antwoord", centraal: "Centrale agent", ophaal: "Bepaling zoeken", bepaling_toelichting: "Toelichting bij de bepaling",
   jas_classifier: "Markeringen classificeren", jas_reviewer: "Twijfelgevallen beoordelen", begrip_vergelijk: "Begrippen vergelijken",
-  begrip_kaart: "Begripskaart", kaartactie: "Begrip uitwerken", deelvragen_voorstel: "Deelvragen voorstellen",
+  begrip_kaart: "Begripskaart", kaartactie: "Begrip uitwerken", regel_kaart: "Regel uitwerken",
+  deelvragen_voorstel: "Deelvragen voorstellen",
   scenario_opzet: "Juridisch scenario opzetten",
   scenario_verband: "Juridisch scenario aanvullen",
   deelvraag_verbeter: "Deelvraag verbeteren", intake: "Werkgebied samenstellen", stukcontrole: "Controle per stuk",

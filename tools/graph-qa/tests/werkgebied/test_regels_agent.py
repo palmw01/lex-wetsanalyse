@@ -152,7 +152,8 @@ def _voer(taak: str, api: NepApi, **extra):
 
 def test_de_agent_staat_in_het_register_en_bij_de_overdracht():
     assert register.AGENTS["regels"] is regels and "regels" in TAAKAGENTS
-    assert regels.MODEL_TAKEN == frozenset(), "alles in code (K2 is een latere keuze)"
+    # ADR-021 bijlage B: alleen `uitwerken` vraagt een model (per blok een kaartrun, `regel_kaart`); de rest is code.
+    assert regels.MODEL_TAKEN == frozenset({regels.Taak.UITWERKEN})
 
 
 def test_voorstellen_legt_kaartjes_neer_en_schrijft_geen_regel():

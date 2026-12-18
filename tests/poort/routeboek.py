@@ -258,6 +258,8 @@ _HULPPADEN = {
     "_run_pad": "/v1/werkgebieden/{id}/begrippen-runs/{run}",
     "_bronnen_pad": "/v1/werkgebieden/{id}/bronnen-runs/{run}",
     "_kaart_pad": "/v1/werkgebieden/{id}/begrippen/{b}/kaart-runs/{run}",
+    "_regelkaart_runs": "/v1/werkgebieden/{id}/regels/{r}/kaart-runs",
+    "_regelkaart_pad": "/v1/werkgebieden/{id}/regels/{r}/kaart-runs/{run}",
 }
 
 

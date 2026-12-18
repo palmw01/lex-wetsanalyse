@@ -78,8 +78,8 @@ def regie_voorstel_node(b: Bouw, state: State) -> dict[str, Any]:
 
 
 #: Wat de leesronde zegt zonder open punt of begrip als onderwerp, of buiten een werkgebied.
-LEESRONDE_ZONDER = ("De leesronde start ik vanuit een open punt (*Onderbouw de lezingen*) of een begrip (*Zoek de "
-                    "interpretatie*) in een werkgebied. Kies daar *Vraag Lex*, dan maak ik het plan.")
+LEESRONDE_ZONDER = ("De leesronde start ik vanuit een open punt (*Onderbouw de lezingen*), een begrip of een regel (*Zoek "
+                    "de interpretatie*) in een werkgebied. Kies daar *Vraag Lex*, dan maak ik het plan.")
 
 
 def leesronde_plan_node(b: Bouw, state: State) -> dict[str, Any]:
@@ -93,7 +93,7 @@ def leesronde_plan_node(b: Bouw, state: State) -> dict[str, Any]:
     onderwerp = state.get("onderwerp") or {}
     wid = str(onderwerp.get("werkgebied_id") or state.get("werkgebied_id") or "")
     soort, oid = onderwerp.get("soort"), str(onderwerp.get("id") or "")
-    if not wid or soort not in {"open_punt", "begrip"} or not oid:
+    if not wid or soort not in {"open_punt", "begrip", "regel"} or not oid:
         return _klaar(writer, LEESRONDE_ZONDER)
     budgetten = {p: MAX_TOKENS_SUBAGENT for p in leesronde.LEESPROFIEL.values()}
 
@@ -101,6 +101,8 @@ def leesronde_plan_node(b: Bouw, state: State) -> dict[str, Any]:
         async with met_api(b, state.get("user_id", "")) as api:
             if soort == "open_punt":
                 plan = leesronde.plan_open_punt(await api.haal_open_punt(wid, oid), wid)
+            elif soort == "regel":
+                plan = leesronde.plan_regel(await api.haal_regel(wid, oid), wid)
             else:
                 plan = leesronde.plan_begrip(await api.haal_begrip(wid, oid), wid)
             if not plan.taken:
@@ -113,7 +115,7 @@ def leesronde_plan_node(b: Bouw, state: State) -> dict[str, Any]:
         tekst, kaart = draai(maak, loop=b.loop, schrijf=writer)
     except WetsanalyseApiFout as fout:
         logger.warning("leesronde: api-fout", extra={"categorie": "technisch", "status": fout.status})
-        return _klaar(writer, "Dat open punt of begrip vind ik niet (meer) in dit werkgebied." if fout.status == 404
+        return _klaar(writer, "Dat open punt, begrip of die regel vind ik niet (meer) in dit werkgebied." if fout.status == 404
                       else STORING)
     except httpx.HTTPError:
         # Een weggevallen verbinding of time-out (review dec 2026, GK8): een storing, geen afgebroken beurt.

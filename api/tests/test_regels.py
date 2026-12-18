@@ -289,6 +289,13 @@ async def test_de_relaties_van_een_regel(client):
     eerst = (await client.get(_url(wg, eerst["id"]))).json()
     assert eerst["relaties"]["invoer_van"] == [{"id": daarna["id"], "naam": "bepalen termijnbedrag"}]
     assert eerst["relaties"]["tijd"]["naam"] == "jaar"
+    # Per begrip in de regel: welke andere regels het afleiden (de regel zelf niet), voor de aanklikbare regelzin.
+    assert daarna["begrippen"][b["in"]["id"]]["afgeleid_door"] == [{"id": eerst["id"], "naam": "bepalen aantal termijnen"}]
+    assert daarna["begrippen"][b["uit"]["id"]]["afgeleid_door"] == []
+    assert eerst["begrippen"][b["in"]["id"]]["afgeleid_door"] == []
+    zin = daarna["regeltekst"]["gevallen"][0]["zinnen"][0]
+    assert {(d["begrip_id"], d["rol"]) for d in zin["delen"] if d["soort"] == "begrip"} >= {
+        (b["uit"]["id"], "uitvoer"), (b["in"]["id"], "invoer")}
 
 
 async def test_hierarchie_en_afwijzen(client):

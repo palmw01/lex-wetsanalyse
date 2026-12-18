@@ -197,7 +197,8 @@ een **signaal** (tabel 3.4 toetst bewust met onmogelijke invoer).
 ```
 Regel = {id, werkgebied_id, revisie, status, stand, naam,            # naam = naam van het regelbegrip
          inhoud: RegelInhoud,
-         regeltekst: {tekst, markdown, gevallen: [{label, tekst}]},
+         regeltekst: {tekst, markdown, gevallen: [{label, tekst, zinnen: [Zin]}]},   # zinnen: zie hieronder
+         begrippen: {begrip_id: {..., afgeleid_door: [regel]}},     # elk genoemd begrip; afgeleid_door zonder de regel zelf
          passages: [{koppeling_id, element_id, klasse, tekst, vindplaats, bronreferentie, beoordeling, actueel}],
          relaties: {uitvoer, onderwerp?, tijd?, invoer: [begrip], parameters: [begrip],
                     afgeleid_door: [regel], invoer_van: [regel]},    # begrip = {id, naam, status, klasse, waardebereik?}; regel = {id, naam}
@@ -205,6 +206,29 @@ Regel = {id, werkgebied_id, revisie, status, stand, naam,            # naam = na
          poort: {mag, redenen: [{code, melding}]}, signalen: [{code, melding}],
          herkomst, opvolger_van, vervangen_door, aangemaakt*, gewijzigd, geaccordeerd*}
 ```
+
+### De regelzin in delen (aanvulling 18 dec 2026)
+
+De webapp toont de regelzin met aanklikbare begrippen, en typt hem nooit na: de api levert elke zin ook in delen, in
+dezelfde doorloop die `tekst` en `markdown` maakt (`regeltekst.py`; die twee zijn een weergave van de delen en blijven
+byte-gelijk).
+
+```
+Zin  = {niveau: 0|1|2, delen: [Deel]}     # één zin per regel van gevallen[].tekst, in dezelfde volgorde
+                                          # 0 = hoofdzin, 1 = voorwaarde, 2 = voorwaarde in een groep
+Deel = {soort: "tekst", tekst}
+     | {soort: "begrip", begrip_id, naam, rol: "uitvoer"|"onderwerp"|"tijd"|"invoer"|"operator"}
+     | {soort: "woord", code, label}
+     | {soort: "waarde", waarde}
+```
+
+- De delen van een zin achter elkaar geven precies zijn regel van `tekst`, zonder het lijstteken ("• ") en de
+  inspringing: die tekent de webapp. "niet: ", "…" en de koppen "aan alle volgende voorwaarden is voldaan:" zijn
+  tekstdelen. De hoofdletter aan het begin van de zin staat in het deel waar de zin begint (ook een begripnaam).
+- `rol`: uitvoer, onderwerp en tijd naar hun plek in de zin; een begrip in een term is `operator` als het een
+  operatorbegrip is (`regeltekst.is_operator`: klasse Operator of een naam of alternatieve term uit de operatorentabel),
+  anders `invoer` (ook een parameter: die leest de webapp uit `relaties`).
+- De kaartvoorstellen `gevallen` (bijlage B) dragen dezelfde `zinnen` in hun `regeltekst.gevallen`.
 
 ### Routes (onder `/v1/werkgebieden/{id}/regels`, gespiegeld aan de begrippen)
 
@@ -278,7 +302,7 @@ VoorstelInvoer  = {blok, gevallen?: Geval[1..20], tekst?: str (≤4000), interpr
 KaartUitkomst   = {invoer_id, voorstellen: VoorstelInvoer[0..20], melding, model, promptversie, tokens, meting}
 Voorstel (GET)  = {id, regel_id, run_id, actie, blok, volgorde, basis, waarde, motivatie, aandacht, aandachtspunten,
                    status: "open" | "overgenomen" | "aangepast" | "afgewezen", verouderd, wacht_op_regel,
-                   regeltekst?: {tekst, markdown},                # bij gevallen: de zin zoals de api hem maakt
+                   regeltekst?: {tekst, markdown, gevallen},      # bij gevallen: de zin zoals de api hem maakt, met zinnen
                    poort?: {mag, redenen},                        # bij gevallen: de poort als het voorstel overgenomen was
                    voorspelling?: {uitvoer, kan, reden},          # bij een voorbeeld: wat code rekent
                    reden, besloten_door, besloten_op, regel_revisie, gemaakt}

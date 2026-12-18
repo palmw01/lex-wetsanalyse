@@ -91,6 +91,8 @@ async def test_gevallen_voorstellen_toetsen_tonen_en_overnemen(client):
     assert (v["blok"], v["status"], v["motivatie"], v["verouderd"], v["wacht_op_regel"]) == (
         "gevallen", "open", "art. 1 lid 2", False, False)
     assert "600" in v["regeltekst"]["tekst"] and "markdown" in v["regeltekst"]
+    assert [len(g["zinnen"]) for g in v["regeltekst"]["gevallen"]] == [len(g["tekst"].split("\n"))
+                                                                       for g in v["regeltekst"]["gevallen"]]
     assert set(v["poort"]) == {"mag", "redenen"} and not v["poort"]["mag"]
     assert v["basis"] == {"revisie": 1, "gevallen": regel["inhoud"]["gevallen"]}
     melding = (await client.get(_url(wg, regel["id"], "kaart-runs", run["id"]))).json()["melding"]
@@ -111,6 +113,7 @@ async def test_gevallen_voorstellen_toetsen_tonen_en_overnemen(client):
     alle = await _voorstellen(client, wg, regel, status="alle")
     assert (alle[0]["status"], alle[0]["regel_revisie"], alle[0]["besloten_door"]) == ("overgenomen", 2, "jurist-a")
     assert "regeltekst" in alle[0] and "poort" not in alle[0]
+    assert alle[0]["regeltekst"]["gevallen"][0]["zinnen"][0]["niveau"] == 0
     assert await _voorstellen(client, wg, regel) == []
     revs = (await client.get(_url(wg, regel["id"], "revisies"))).json()["revisies"]
     assert revs[0]["actie"] == "regel-voorstel-overgenomen"

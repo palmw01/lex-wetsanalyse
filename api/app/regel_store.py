@@ -31,14 +31,13 @@ from sqlalchemy import delete, insert, select, update
 
 from . import annotatie_v2_store as annotaties, begrip_store, db, regel_rekenen, weergavestatus
 from .begrip_store import Resolver
-from .jas_operatoren import herken as herken_operator
 from .jas_regelgaten import gat
 from .regel_contracts import (  # noqa: F401  (GRONDSLAG_KLASSEN: ook hier te lezen)
     GRONDSLAG_KLASSEN, ONBEKEND, Afwijzing, ParameterWaardeInvoer, PassagesBeoordelen, PassagesKoppelen, RegelAanmaak,
     RegelInhoud,
     VoorbeeldBeoordeling, begrippen_in_termen,
 )
-from .regeltekst import genoemde_begrippen, regeltekst
+from .regeltekst import genoemde_begrippen, is_operator, regeltekst
 from .waardebereik import SOORTNAAM, past_in
 from .werkgebied_store import _audit as werkgebied_audit, toets_revisie, werkgebied_rij
 
@@ -116,12 +115,6 @@ async def _begrippen(conn, werkgebied_id: str, ids: set[str]) -> dict[str, dict]
                      **({"waardebereik": wb} if (wb := i.get("waardebereik")) else {}),
                      **({"alternatieve_termen": at} if (at := i.get("alternatieve_termen")) else {})}
     return uit
-
-
-def is_operator(b: dict) -> bool:
-    """Een operatorbegrip: klasse Operator, of een naam of alternatieve term uit de operatorentabel."""
-    return b.get("klasse") == "Operator" or herken_operator(b.get("naam", ""), *(b.get("alternatieve_termen") or [])) \
-        is not None
 
 
 #: De JAS-klasse van een parameter (en de korte naam, die tests en oudere aanroepers gebruiken).
@@ -504,7 +497,9 @@ def relaties(regel_id: str, inhoud: dict, begrippen: dict[str, dict], g: dict) -
 
 def _regel(row, dragers: list[dict], begrippen: dict[str, dict], open_punten: list[dict] | None = None,
            gaten: list[dict] | None = None, geerfd: list[dict] | None = None, opvolging: dict | None = None,
-           samenhang: dict | None = None) -> dict:
+           samenhang: dict | None = None, afleiders: dict[str, list[dict]] | None = None) -> dict:
+    """De regel zoals de api hem toont. `afleiders`: per uitvoerbegrip de geldende regels in het werkgebied die het
+    afleiden (`{id, naam}`); elk item van `begrippen` krijgt daaruit `afgeleid_door`, zonder deze regel zelf."""
     namen = {i: b["naam"] for i, b in begrippen.items()}
     inhoud = row.inhoud
     voorspellingen = regel_rekenen.voorspellingen(inhoud, begrippen)
@@ -514,8 +509,10 @@ def _regel(row, dragers: list[dict], begrippen: dict[str, dict], open_punten: li
            "opvolging": opvolging or {"vervangen_door": None, "vervangt": []},
            "inhoud": inhoud,
            "naam": namen.get(inhoud["regelbegrip_id"], ""), "uitvoer": namen.get(inhoud["uitvoer_begrip_id"], ""),
-           "regeltekst": regeltekst(inhoud, namen),
-           "begrippen": {i: begrippen[i] for i in genoemde_begrippen(inhoud) if i in begrippen},
+           "regeltekst": regeltekst(inhoud, namen, begrippen),
+           "begrippen": {i: {**begrippen[i], "afgeleid_door": [x for x in (afleiders or {}).get(i, [])
+                                                                if x["id"] != row.id]}
+                         for i in genoemde_begrippen(inhoud) if i in begrippen},
            "afgeleid": afgeleid(inhoud, begrippen), "relaties": samenhang or {},
            "passages": [_passage(d) for d in dragers], "poort": poort(inhoud, dragers, begrippen, open_punten, geerfd),
            "voorspellingen": voorspellingen,
@@ -568,6 +565,11 @@ async def _lees(conn, werkgebied_id: str, rows) -> list[dict]:
     g = await _gatgegevens(conn, werkgebied_id, rows, dragers)
     naam = {rid: x["naam"] for rid, x in g["regels"].items()}
     kort_ = lambda rid: {"id": rid, "naam": naam.get(rid, "")}  # noqa: E731
+    # Per begrip de geldende regels die het als uitvoer hebben: dezelfde gegevens als `relaties.afgeleid_door`.
+    afleiders: dict[str, list[dict]] = {}
+    for rid, x in g["regels"].items():
+        if rid in g["geldig"]:
+            afleiders.setdefault(x["uitvoer"], []).append(kort_(rid))
 
     def opvolging(r) -> dict:
         vervangt = list(dict.fromkeys([*([r.opvolger_van] if r.opvolger_van else []), *voor.get(r.id, [])]))
@@ -576,7 +578,7 @@ async def _lees(conn, werkgebied_id: str, rows) -> list[dict]:
     return [_regel(r, dragers.get(r.id, []), begrippen, punten.get(r.id, []),
                    regel_gaten(r.inhoud, dragers.get(r.id, []), begrippen, g),
                    [p for v in voor.get(r.id, []) for p in punten.get(v, [])], opvolging(r),
-                   relaties(r.id, r.inhoud, begrippen, g)) for r in rows]
+                   relaties(r.id, r.inhoud, begrippen, g), afleiders) for r in rows]
 
 
 def voorbeeld_invoer(v: dict, begrippen: dict[str, dict]) -> str:

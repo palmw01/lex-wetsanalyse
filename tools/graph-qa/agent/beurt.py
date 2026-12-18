@@ -25,6 +25,8 @@ import logging
 from collections.abc import AsyncIterator
 from typing import Any
 
+import httpx
+
 from .annotatie import sleutel_van
 from .config import Settings
 from .contextopbouw import contextopbouw
@@ -101,6 +103,8 @@ async def _maak_werkgebied(api: WetsanalyseApi, verzoek: dict[str, Any], gesprek
     return await api.maak_werkgebied(invoer)
 
 
+KOPPELING_MISLUKT = ("De stappen van het scenario koppelde ik niet aan de deelvragen: de wetsanalyse-api haperde. Koppel ze "
+                     "in het scenario, of vraag het me opnieuw.")
 SCENARIO_MISLUKT = ("Het juridisch scenario kon ik niet aanmaken; het werkgebied staat er wel. Vraag me het scenario op te "
                     "stellen (Vraag Lex), dan maak ik het opnieuw.")
 
@@ -122,13 +126,20 @@ async def _maak_scenario(api: WetsanalyseApi, verzoek: dict[str, Any], werkgebie
             if not inhoud.get("praktijkvoorbeeld_id") and voorbeelden:
                 inhoud["praktijkvoorbeeld_id"] = str(voorbeelden[0].get("id") or "")
             bestaand = await api.maak_scenario(wid, inhoud)
-        await _koppel(api, wid, bestaand, verzoek.get("koppelingen") or [], werkgebied)
-    except WetsanalyseApiFout:
+    except (WetsanalyseApiFout, httpx.HTTPError):
+        # Ook een weggevallen verbinding (review dec 2026, GK8): het werkgebied staat er, dus geen kale storing.
         logger.warning("intake: scenario niet aangemaakt", extra={"categorie": "technisch"}, exc_info=True)
         return " " + SCENARIO_MISLUKT
     n = len((bestaand.get("inhoud") or {}).get("stappen") or [])
-    return (f" Het happy scenario ({bestaand.get('sid') or 'S01'}, {n} {'stap' if n == 1 else 'stappen'}) staat als concept "
-            "bij het werkgebied.")
+    zin = (f" Het happy scenario ({bestaand.get('sid') or 'S01'}, {n} {'stap' if n == 1 else 'stappen'}) staat als "
+           "concept bij het werkgebied.")
+    try:
+        await _koppel(api, wid, bestaand, verzoek.get("koppelingen") or [], werkgebied)
+    except (WetsanalyseApiFout, httpx.HTTPError):
+        # Het scenario bestaat wel: zeg dat, en alleen wat er niet lukte.
+        logger.warning("intake: koppelingen van het scenario niet gezet", extra={"categorie": "technisch"}, exc_info=True)
+        return zin + " " + KOPPELING_MISLUKT
+    return zin
 
 
 async def _koppel(api: WetsanalyseApi, werkgebied_id: str, scenario: dict[str, Any], koppelingen: list[dict[str, Any]],

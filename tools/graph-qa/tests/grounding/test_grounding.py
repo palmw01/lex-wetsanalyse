@@ -505,3 +505,32 @@ def test_curate_een_lid_van_een_artikel_dat_twee_regelingen_hebben_snoeit_niet()
     awr = [Source(label=f"AWR 25 lid {n}", uri=f"urn:bwb:BWBR0002320:artikel:25:lid:{n}") for n in (1, 2)]
     bronnen = [*_artikel25(3), *awr]
     assert curate_sources(bronnen, "Artikel 25, lid 1 geeft de bevoegdheid.") == bronnen
+
+
+# ── één normaalvorm en geen regeling weg om een niet-gelezen lid (review dec 2026, GT1) ──────────────────────────────
+
+AWB_340 = "urn:bwb:BWBR0005537:artikel:3%3A40"
+
+
+def test_curate_een_artikelnummer_met_dubbelepunt_houdt_zijn_leden():
+    """Awb 3:40 lid 1 en 2 gelezen, het antwoord noemt "het tweede lid": de IRI draagt `3%3A40`, de tekst `3:40`."""
+    bronnen = [Source(label=f"Awb 3:40 lid {n}", uri=f"{AWB_340}:lid:{n}", bwb_id="BWBR0005537") for n in (1, 2)]
+    antwoord = "Volgens artikel 3:40 Awb treedt een besluit pas in werking als het is bekendgemaakt; het tweede lid zegt meer."
+    assert [s.uri for s in curate_sources(bronnen, antwoord)] == [f"{AWB_340}:lid:2"]
+    assert [s.uri for s in curate_sources(bronnen, antwoord + " (BWBR0005537)")] == [f"{AWB_340}:lid:2"]
+
+
+def test_curate_een_lid_dat_niet_gelezen_is_laat_de_regeling_heel():
+    """Iw art. 25 lid 1 en 2 gelezen, het antwoord noemt "lid 4": de regeling blijft heel in plaats van leeg."""
+    bronnen = _artikel25(2)
+    assert curate_sources(bronnen, "Artikel 25, lid 4 noemt twaalf maanden.") == bronnen
+    assert curate_sources(bronnen, "Artikel 25, lid 4 noemt twaalf maanden (BWBR0004770).") == bronnen
+
+
+def test_curate_een_jci_naar_een_ongelezen_lid_laat_die_regeling_heel():
+    """Een geciteerde vindplaats die niet als bron bestaat, snoeit haar regeling niet leeg (alleen de leden gelezen, niet
+    het artikel zelf: dat zou op het pad liggen en blijven staan)."""
+    bronnen = [*_artikel25(2)[1:], Source(label="Leidraad 26", uri=LEIDRAAD, bwb_id="BWBR0024096")]
+    antwoord = ("Zie jci1.3:c:BWBR0004770&artikel=25&lid=4 en jci1.3:c:BWBR0024096&artikel=26 "
+                "(BWBR0004770, BWBR0024096).")
+    assert curate_sources(bronnen, antwoord) == bronnen

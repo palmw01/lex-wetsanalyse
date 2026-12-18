@@ -11,7 +11,7 @@ leggen dezelfde verbindingen (`VERBINDING_VAN_TOOL`). Wat het pad toont:
 - `stappen`: per stap `van`, `verbinding`, `naar`, de labels, de `rang` (uit de rij, anders uit `bronmodel.rang`) en de
   `toestand` als die er is (vervallen, niet op de peildatum);
 - `leemtes`: een verbinding die gezocht is en niets gaf, met de bron vanwaar;
-- `knopen`: de id's op het pad, voor de graaf-tab;
+- `knopen`: de id's op het pad, voor de graaf-tab (geen nummer zonder graafadres);
 - `route`: één korte regel voor het denkproces ("Iw 1990 art. 25 → Leidraad Invordering 2008 art. 25 → ECLI:…").
 """
 from __future__ import annotations
@@ -21,8 +21,10 @@ import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import quote, unquote
 
 from bronmodel.rang import RANGNAAM, Rang, brontype_van_id, rang
+from bronmodel.vindplaats import vindplaats
 
 #: Hoeveel stappen het pad hoogstens draagt (de route noemt er minder); daarboven telt `meer`.
 MAX_STAPPEN = 24
@@ -90,16 +92,24 @@ def _json(tekst: str) -> dict[str, Any]:
     return data if isinstance(data, dict) and data.get("status", "ok") in ("ok", "partial") else {}
 
 
+#: Het teken in een anker-id dat geen graaf-IRI is: een nummer van een bepaling (`nummer`) zonder graafadres.
+GEEN_IRI = "#"
+
+
 def _anker_id(args: Mapping[str, Any]) -> str:
-    """De bepaling (of regeling) waarop een aanroep gericht is, als graaf-id."""
+    """De bepaling (of regeling) waarop een aanroep gericht is, als graaf-id: zoals `bronmodel.vindplaats` hem bouwt
+    (`Wetsverwijzing.bron_iri`), dus met een gecodeerd artikelnummer (`3%3A40`, review dec 2026, GT8). Een `nummer`
+    zonder artikel heeft geen graafadres: dan `urn:bwb:<id>#<nummer>`, dat nooit een knoop wordt (`GEEN_IRI`)."""
     bwb = str(args.get("bwb_id") or "").strip().upper()
     if not _BWB_RE.fullmatch(bwb):
         return str(args.get("bepaling") or "")
     artikel = str(args.get("artikel") or "").strip()
     if not artikel:
-        return f"urn:bwb:{bwb}" if not args.get("nummer") else f"urn:bwb:{bwb}#{args['nummer']}"
-    iri = f"urn:bwb:{bwb}:artikel:{artikel}"
-    return f"{iri}:lid:{args['lid']}" if args.get("lid") else iri
+        return f"urn:bwb:{bwb}" if not args.get("nummer") else f"urn:bwb:{bwb}{GEEN_IRI}{args['nummer']}"
+    lid = str(args.get("lid") or "").strip()
+    jci = f"jci1.3:c:{bwb}&artikel={quote(artikel, safe='')}" + (f"&lid={quote(lid, safe='')}" if lid else "")
+    v = vindplaats(jci)
+    return v.bron_iri if v else f"urn:bwb:{bwb}"
 
 
 def _rij_id(rij: Mapping[str, Any]) -> str:
@@ -233,11 +243,27 @@ def _gebruikt(aanroepen: list[Aanroep], bronnen: Iterable[str]) -> set[str]:
     return {u for u in uit if u}
 
 
+def _segmenten(iri: str) -> tuple[str, ...] | None:
+    """De segmenten van een graaf-IRI (BWB-id, dan sleutel/waarde-paren), elk gedecodeerd; None als het geen nette
+    graaf-IRI is (een oneven aantal na het BWB-id, een `#`-nummer)."""
+    if not iri.startswith("urn:bwb:") or GEEN_IRI in iri:
+        return None
+    delen = iri[len("urn:bwb:"):].split(":")
+    return tuple(unquote(d) for d in delen) if len(delen) % 2 == 1 else None
+
+
+def _onder(kort: tuple[str, ...], lang: tuple[str, ...]) -> bool:
+    return len(kort) < len(lang) and lang[:len(kort)] == kort
+
+
 def _raakt(naar: str, gebruikt: set[str]) -> bool:
-    """Is deze bron gebruikt, of een deel ervan (een lid van het artikel), of zij als deel (het artikel van een lid)?"""
+    """Is deze bron gebruikt, of een deel ervan (een lid van het artikel), of zij als deel (het artikel van een lid)? Op
+    hele segmenten: artikel 3 is geen deel van artikel 3:40 (review dec 2026, GT8)."""
     if naar in gebruikt:
         return True
-    return any(g.startswith(naar + ":") or naar.startswith(g + ":") for g in gebruikt if g.startswith("urn:bwb:"))
+    if (n := _segmenten(naar)) is None:
+        return False
+    return any((g_ := _segmenten(g)) is not None and (g_ == n or _onder(n, g_) or _onder(g_, n)) for g in gebruikt)
 
 
 def _rang(r: _Rand) -> str:
@@ -287,7 +313,7 @@ def bouw(aanroepen: list[Aanroep], bronnen: Iterable[str] = (), labels: Mapping[
     meer = max(0, len(stappen) - MAX_STAPPEN)
     stappen = stappen[:MAX_STAPPEN]
     leemte_rijen = [{"van": v, "van_label": alle_labels.get(v, v), "verbinding": s} for v, s in leemtes]
-    knopen = list(dict.fromkeys([s["van"] for s in stappen] + [s["naar"] for s in stappen]))
+    knopen = [k for k in dict.fromkeys([s["van"] for s in stappen] + [s["naar"] for s in stappen]) if not (k.startswith("urn:bwb:") and GEEN_IRI in k)]
     pad: dict[str, Any] = {"stappen": stappen, "leemtes": leemte_rijen, "knopen": knopen,
                            "route": route(stappen, leemte_rijen)}
     if meer:

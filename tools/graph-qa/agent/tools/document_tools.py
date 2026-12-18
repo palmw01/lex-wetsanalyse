@@ -31,8 +31,9 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date
+from datetime import date, datetime
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from bronmodel.extern import BLOK, PAGINA, doc_delen, doc_id
 from bronmodel.rang import Rang, rangzin
@@ -240,10 +241,21 @@ def is_kennisbank(d: dict[str, Any]) -> bool:
     return d.get("scope") == "platform" or bool(d.get("kennisbank"))
 
 
-def niet_meer_geldig(geldig_tot: Any, vandaag: date | None = None) -> bool:
-    """Of `geldig_tot` (een ISO-datum) voorbij is."""
+def vandaag_nl(nu: datetime | None = None) -> date:
+    """De datum van vandaag in Nederland (Europe/Amsterdam), niet in de tijdzone van de container (UTC): tussen middernacht
+    en 01:00 of 02:00 Nederlandse tijd is het in UTC nog gisteren (review dec 2026, GT13). Zonder tijdzonedata de datum
+    in UTC."""
     try:
-        return date.fromisoformat(str(geldig_tot)) < (vandaag or date.today())
+        zone = ZoneInfo("Europe/Amsterdam")
+    except ZoneInfoNotFoundError:
+        return (nu or datetime.now()).date()
+    return (nu.astimezone(zone) if nu else datetime.now(zone)).date()
+
+
+def niet_meer_geldig(geldig_tot: Any, vandaag: date | None = None) -> bool:
+    """Of `geldig_tot` (een ISO-datum) voorbij is, op de Nederlandse datum van vandaag (`vandaag_nl`)."""
+    try:
+        return date.fromisoformat(str(geldig_tot)) < (vandaag or vandaag_nl())
     except ValueError:
         return False
 

@@ -110,18 +110,25 @@ Tot 12 dec 2026 stonden deze secties in `tools/graph-qa/CLAUDE.md`; ze zijn lett
   de contextopbouw (`contextdelen.AGENTTOOLS`, met een label in `frontend/lib/contextdelen.ts`).
 - **Rang en peildatum (ADR-020, F4 en X4c).** Elke vindplaats in een sjabloon draagt alleen de beweringsoort van haar
   rang (`sjablonen/rangtoets.py`, code `rang_draagt_niet`, ná `document_in_bron`; een uitspraak of standpunt in de
-  onderbouwing, afgeleid werk in een blok). De peildatum van de beurt (`agent/peildatum.py`: die de vraag noemt, anders
-  die van het werkgebied) zet `execute_tool` op elke tool met een argument `peildatum`, en een graaftool labelt tekst die
+  onderbouwing, afgeleid werk in een blok). De peildatum van de beurt (`agent/peildatum.py`: die de getypte vraag noemt,
+  anders die van het werkgebied) zet `execute_tool` op elke tool met een argument `peildatum`, en een graaftool labelt tekst die
   toen niet gold (`label`, byte-gelijk zonder afwijking); `finalize_node` zet er een leemte onder (`met_leemte`). De
-  documentpoort krijgt dezelfde peildatum (de kennisbank, F6). `BRONSOORTEN` en de omhulsels komen uit
+  documentpoort krijgt dezelfde peildatum (de kennisbank, F6). Review dec 2026 (GT3–GT5): "op/per <datum>" bij een
+  gebeurtenis in dezelfde zin ("oordeelde de Hoge Raad op 12 mei 2021") is geen peildatum, tenzij er een tijdswoord
+  vóór staat ("gold op", "luidde op", "peildatum"); een datum uit de door een model herschreven `zelfstandige_vraag`
+  telt alleen als de gebruiker hem zelf typte (in deze vraag of eerder); en noemt de vraag een ander moment dan het
+  werkgebied ("in 2015"), dan vult het werkgebied niet aan en blijft de peildatum van het model staan
+  (`noemt_ander_moment`). `BRONSOORTEN` en de omhulsels komen uit
   `bronmodel.rang.rangtekst`/`rangzin` (F5): een wijziging daar is een wijziging van de prompt.
 - **De ankerstap (plan kennis-retrieval X2a, `agent/anker.py`; besluit KR5).** Na de routes in code en vóór de eerste
   modelronde van de centrale agent herkent `supervisie._ankers` wat de vraag letterlijk noemt: bepalingen en regelingen
   (`bronmodel.wetsverwijzingen`, met de namen uit de graaf en de toestand uit `wetsverwijzingen.toestand`, dezelfde regel
   als de api voor een document; een regeling buiten de graaf neemt wat `buiten_graaf.genoemd` al opzocht, via `vorm`),
   een stuk bij zijn id (`bronmodel.extern`, met de stand van zijn connector), een begrip uit de projectie van het
-  werkgebied (naam of alternatieve term, op woordgrens) en een bijlage bij titel of bestandsnaam. Een kale "artikel 4"
-  zonder regeling is geen anker. **Omschrijft de vraag een bepaling in een genoemde regeling** ("het artikel over herziening in de Awir",
+  werkgebied (naam of alternatieve term, op woordgrens; de graaf filtert al op termen die in de vraag staan, met een
+  vaste volgorde en een logregel `begrippen begrensd` bij de grens, review dec 2026, GT11) en een bijlage bij titel of bestandsnaam. Een kale "artikel 4"
+  zonder regeling is geen anker. Een regeling als geheel valt weg naast een bepaling uit die regeling, ook bij een
+  wet-lokale `:id:`-IRI (GT13). **Omschrijft de vraag een bepaling in een genoemde regeling** ("het artikel over herziening in de Awir",
   "het boeteartikel in de AWR"; een afkorting telt dan op de vaste plek erna), dan zoekt `anker.kandidaten` binnen dat
   BWB-id op opschrift en tekst (`queries.bepalingen_in_regeling`, de som per artikel, eerst alle woorden, dan één) en zet de
   eerste `MAX_KANDIDATEN` onder de kop KANDIDATEN (zoektreffers, Lex kiest); zonder kandidaten is het blok byte-gelijk.
@@ -138,7 +145,9 @@ Tot 12 dec 2026 stonden deze secties in `tools/graph-qa/CLAUDE.md`; ze zijn lett
   `omgeving` zet de soort `beleidsregels` bovenaan, elke rij met `lezen`. Schrijft het antwoord dat een bron apart, later
   of zelf op te zoeken is terwijl de beurt haar leesaanroep al had en haar niet las, dan is dat een bewering `uitgesteld:`
   voor de correctieronde (`agent/uitstel.py`, in `verify_node`; niet na een rapport of bij een overzicht); één regel, geen
-  promptregel. `tests/centrale_agent/test_ankerstap.py`, `tests/grounding/test_uitstel.py`.
+  promptregel. De zin moet de bron noemen (regeling of nummer); een zin over "beleid" in het algemeen raakt alleen een
+  bron uit het beleid (`Klaar.beleid`: het anker-beleid en de rijen beleidsregels van `omgeving`), en een bron zonder
+  regeling of nummer telt alleen als gelezen op haar id (review dec 2026, GK5/GK6). `tests/centrale_agent/test_ankerstap.py`, `tests/grounding/test_uitstel.py`.
 - **Eén subagent (ADR-016 §A3, `agent/subagent.py`).** De overdracht `subagent` (een profiel uit `profielen.KIESBAAR` en
   de opdracht in vaste velden, `SubagentOpdracht`, strict) start een kindgesprek en wacht erop, in dezelfde beurt:
   - een delegatie van soort `subagent` bij de api (`/v1/delegaties`, ook in een los gesprek; 409 = er loopt al werk van
@@ -191,7 +200,12 @@ Tot 12 dec 2026 stonden deze secties in `tools/graph-qa/CLAUDE.md`; ze zijn lett
     `ACTIE_TAAK`), en die pas als er bij de stap iets geannoteerd is. Naspelen (4) en de open punten (5) wijst de regie
     aan onder *Aan jou*, ze start ze niet. De stand per fase en eenheid staat bij de api (`werkvoortgang`, soort `regie`,
     onderwerp `<fase>:<eenheid>`): `starten` bij de start van een bevestigd plan, `afronden` als alle kinderen klaar zijn;
-    een voorstel schrijft niets. Een plan langs de volgorde draagt `fase` en `eenheid` in zijn `plan_id`, en de knop
+    een voorstel schrijft niets. Elke stap draagt de revisie die `plan_volgorde` las (`Plan.revisie`, `wv.revisies`): na
+    heropenen of een fase die in behandeling bleef, eist de api die (anders 422 en bleef de fase hangen; review dec 2026,
+    GK2). Een kind van een taakagent is pas *klaar* als de agent minstens één voorstel deed: de regisseur leest de
+    uitkomst van de agent op de run (`run.resultaat["agent_uitkomst"]`, `agent_afloop`), want de run eindigt ook na een
+    weigering of storing als klaar. Een fout of weigering is *mislukt*, gedaan zonder voorstel is *leeg* (in de bundel
+    "niets opgeleverd"); in beide gevallen rondt de regie de fase niet af en zegt ze het (GK1). Een plan langs de volgorde draagt `fase` en `eenheid` in zijn `plan_id`, en de knop
     `volgorde: true` (de werkplek start dan `regie_uitwerken`). `regie_bronnen` en `regie_annoteren` blijven per
     deelvraag, zodat het nulpunt van de regie-meting vergelijkbaar blijft. `tests/centrale_agent/test_werkvolgorde.py`.
   - **het rapport valt niet om op één passage** (meting 14 nov 2026, S03 en D01): elke passage gaat door de toets van een
@@ -467,7 +481,10 @@ Tot 12 dec 2026 stonden deze secties in `tools/graph-qa/CLAUDE.md`; ze zijn lett
   van het model haalt de code niets op. Een markering "niet opgehaald" bestaat bewust niet. **Wat al gelezen is, neemt de code zelf
   over** (hermeting spoor X, BK-07: twee weigeringen, daarna tekst met een citaat dat niet letterlijk was, *ongegrond*):
   noemt de uitleg een artikel dat een gelezen bepaling noemt, dan zet de code de zin die het noemt erbij
-  (`duiding.uit_gelezen_tekst`; hoogstens `MAX_AANVULLEN`, `waarom` leeg, logregel `passage overgenomen`). Is de tekst van
+  (`duiding.uit_gelezen_tekst`; hoogstens `MAX_AANVULLEN`, `waarom` leeg, logregel `passage overgenomen`), alleen als de
+  regeling klopt (de uitleg en de zin noemen bij het artikel geen van beide een regeling, of dezelfde: `_regeling_na`) en
+  met een `Leemte` dat het artikel zelf niet gelezen is (`overgenomen_tekst`; review dec 2026, GT2). Klopt de regeling niet,
+  dan blijft het een weigering met de passage als voorstel (`genoemd_in_tekst`). Is de tekst van
   het artikel zelf gelezen zonder aangewezen passage, dan weigert de code niet, maar plakt ze er ook geen eerste zin bij:
   die is letterlijk, maar draagt de bewering niet. Een `Leemte` zegt dan dat de bewering niet met een citaat gestaafd is
   (`zonder_citaat_tekst`; review graph-qa punt 17). Alleen wat niet gelezen is, blijft een weigering (`genoemd_op_te_halen`,
@@ -542,7 +559,9 @@ met een vergaderjaar in één zin moet samen in één toolresultaat staan (`bron
   (de `tool_use`- en `tool_result`-blokken in de berichten, `pad.aanroepen_uit`) het pad: stappen van een bron langs een
   soort verbinding naar een bron, met rang en toestand, alleen als die bron gebruikt is, en leemtes. Een statusregel
   "Lex · pad: …" en het event `pad` (bewaard op het bericht, `BeurtSchrijver._VERVANG`); een fout kost alleen het pad.
-  Nooit uit modeltekst. `tests/denkproces/test_pad.py`, meting `eval/pad_ketens.py`.
+  Nooit uit modeltekst. Het id van een aanroep is de bronnode zoals `bronmodel.vindplaats` hem bouwt (`3%3A40`); "gebruikt"
+  vergelijkt op hele segmenten (artikel 3 is geen deel van 3:40), en een `nummer` zonder graafadres is geen knoop
+  (review dec 2026, GT8). `tests/denkproces/test_pad.py`, meting `eval/pad_ketens.py`.
 - **`finalize_node`** – de enige plek in de antwoordketen die `token` uitstuurt (ook voor het overzicht; `tests/sjablonen/test_uitgifte_na_controle.py` bewaakt het). Een controle die volgt op publicatie
   houdt niets tegen, dus de jurist ziet een antwoord pas ná `verify` en afgekeurde tekst nooit, ook niet in
   het denkproces (besluit 6 nov 2026). Blijft de tekst na de correctieronde afgekeurd, dan gaat hij mee met
@@ -550,7 +569,9 @@ met een vergaderjaar in één zin moet samen in één toolresultaat staan (`bron
   → `curate_sources` → `met_regelingnamen` → emit `sources` + `grounding`; werkt `entities_seen` bij. `curate_sources`
   telt een lid dat het antwoord in gewone taal noemt ("artikel 25, lid 1", "het vierde lid") als geciteerde vindplaats
   als de regeling geen jci of IRI in de tekst heeft, ook zonder BWB-id (`_leden_in_tekst`; eval D01: 21 leden in de lijst
-  voor een antwoord over twee).
+  voor een antwoord over twee). Alleen een lid dat ook als bron bestaat, snoeit; een regeling waarvan geen bron op een
+  geciteerd pad ligt, blijft heel (`_snoei_op_pad`), en IRI, jci en tekst worden op één normaalvorm vergeleken
+  (`unquote(...).casefold()`: `3%3A40` = `3:40`; review dec 2026, GT1: Awb 3:40 viel anders geheel uit de lijst).
   Het afgekeurde antwoord blijft wel als modelbericht in de checkpoint staan.
   **Een antwoord uit code** (`antwoord_uit_code`: de lijstroute, of een sjabloon met alleen blokken uit `NIET_GETOETST`, zoals
   de lijstroute van een bron) krijgt `door: "code"` op het `grounding`-event: er staat geen zin van het model, dus de
@@ -672,9 +693,15 @@ bruikbaar is.
   deelvraag `stappen: [index]`), en die worden de koppelingen; zonder stappen is het verzoek van de deelvragen byte-gelijk.
   **Aanmaken** (`beurt._maak_scenario`): eerst het werkgebied, dan het happy scenario (herkomst `lex`, dus concept), dan de
   koppelingen; idempotent op het intake-id, en mislukt het scenario dan zegt de samenvatting dat (`SCENARIO_MISLUKT`), het
-  werkgebied staat er. **Aanvullen** (`aanvul_intake`, `scenario_doel`): zonder happy scenario stelt Lex het op; een tweede
+  werkgebied staat er. Een weggevallen verbinding (`httpx.HTTPError`) telt net zo; mislukt alleen het koppelen, dan staat
+  het scenario er wel en zegt Lex alleen dat (`KOPPELING_MISLUKT`; review dec 2026, GK8, ook in `leesronde_plan`). **Aanvullen** (`aanvul_intake`, `scenario_doel`): zonder happy scenario stelt Lex het op; een tweede
   praktijkvoorbeeld wordt een variant (de jurist zegt wat er anders is); een bestaand scenario krijgt een nieuwe revisie met
-  toen → nu (`inhoud(basis=)` houdt id's, toestanden en gevolgen van een stap met dezelfde gebeurtenis). In een werkgebied
+  toen → nu. `inhoud(basis=)` houdt id, rechtsfeit, toestanden, gevolgen en bronnen van een stap die de code als dezelfde
+  herkent (`koppel_stappen`: gelijk na normaliseren, dan de sterkste gelijkenis boven `GELIJKENIS`, dan bij evenveel
+  overgebleven stappen op volgorde), en daarmee de koppeling met deelvragen, die bij de api aan het id van de stap hangt.
+  Een leeg moment en het rechtssubject (zolang de opzet geen andere rol noemt) blijven die van de jurist; wat op een
+  stap zonder plek in de nieuwe opzet stond, staat per stap als *Vervalt: …* in de samenvatting (`vervallen`; review
+  dec 2026, GK3; eerder telde alleen exact dezelfde gebeurtenis en ging de rest stil verloren). In een werkgebied
   gaat "stel het juridisch scenario op" in code naar die stap (`is_scenariovraag`, route `juridisch_scenario`); daarbuiten
   blijft de vraag bij de centrale agent. Meetset `eval/scenario_opzet.jsonl` met `eval/scenario_opzet_eval.py`;
   `tests/werkgebied/test_scenario_opzet.py`.
@@ -1011,7 +1038,8 @@ bruikbaar is.
   ook een denkproces (`werkgebied_annotatie`). De regel "zoekt in …" van een specialist noemt alleen de connectors van zijn
   profiel die aanstaan, en zonder zo'n connector staat hij er niet (`bronstand.eigen`). Een leestool waarvan "gelezen"
   niet zegt wat hij opleverde, krijgt zijn uitkomst uit zijn resultaat (`spoorbronnen.EIGEN_UITKOMST`: de dekking, de
-  weergave en de bronnode van de annotatieroute), en een review-telling sluit op het aantal markeringen
+  weergave en de bronnode van de annotatieroute, de tellingen van de omgevingstool; een soort die uit stond of mislukte,
+  staat daar apart als "niet doorzocht" of "mislukt", nooit als "niets dat eraan hangt", review dec 2026, GT12), en een review-telling sluit op het aantal markeringen
   (`bron_annotatie.telling_tekst`, met afgewezen); acceptatie 24 nov 2026, `tests/denkproces/test_denkproces_annotatie_hergebruik.py`.
   **Geen lege plekken**: `narratie._stap` toetst elke regel
   (`lege_plekken`: "(art. )", "None", "{veld}", een dubbele spatie, een regel die op een scheiding eindigt). In de
@@ -1158,7 +1186,7 @@ uit, alleen acceptatie; dezelfde parameter `documenten` in `main.bicep` als de a
   en `bekijk_pagina` lezen een stuk uit de kennisbank ook zonder koppeling (`_leesbaar`: eerst de bijlagen, dan de
   kennisbank); een ingetrokken stuk staat niet in de lijst, dus geen tool leest het. Elk resultaat draagt een eigen
   `herkomst` en omhulsel (`HERKOMST_KENNISBANK`, `OMHULSEL_KENNISBANK`: beleid is toepassing, de wet wint), en versie,
-  datum, geldigheid en `niet_meer_geldig` (`kennis`). De context van de beurt noemt alleen de omvang per soort
+  datum, geldigheid en `niet_meer_geldig` (`kennis`, op de Nederlandse datum: `vandaag_nl`, Europe/Amsterdam; GT13). De context van de beurt noemt alleen de omvang per soort
   (`documenten.kennisbank_van`, `kennisbank_blok`, `State.kennisbank`, per beurt vers), nooit titels: zonder stukken is het
   verzoek byte-gelijk. Een bron uit de kennisbank draagt `kennisbank: true` en de versie in het label
   (`provenance.document_bronnen`), voor een eigen groep in de werkplek. De normhiërarchie in het voorvoegsel noemt de
@@ -1168,7 +1196,11 @@ uit, alleen acceptatie; dezelfde parameter `documenten` in `main.bicep` als de a
   (`contenttoets.contenttoets_zonder`, `Agent.toolschemas(zonder=)`); dan staat `KENNISBANK_TOETS` in de context van de beurt.
   Zonder stukken is het verzoek byte-gelijk. De poort heeft dan `alleen_kennisbank` (`tool_execution.document_port`):
   geen bijlagen, alleen de kennisbank. Het sjabloon citeert alleen een gelezen pagina uit de kennisbank
-  (`sjablonen/contenttoets.kennisbank_paginas`), en een oordeel dat alleen daarop rust krijgt `grond: "beleid"`. Wijst
+  (`sjablonen/contenttoets.kennisbank_paginas`), en een oordeel dat alleen daarop rust krijgt `grond: "beleid"`. Rust een
+  oordeel op een stuk dat niet (zeker) geldt (`niet_meer_geldig`, `ingetrokken`, `op_peildatum` `nee`/`onbekend`, zoals
+  `document_tools.kennis` ze zet), dan zet de code die reden als twijfel bij het oordeel (`twijfel_geldigheid`; review
+  dec 2026, GT6). `passage_in` zoekt de ankers met `afbreekpatroon`, zoals `documenten._zoek_passage`, en toont de passage
+  zonder U+FFFE en U+00AD (GT7). Wijst
   het rapport een pagina aan die `zoek_in_document` in deze beurt vond maar die niet gelezen is, dan leest de code haar
   vóór het vullen (`contenttoets.vooraf`, `Sjabloon.vooraf`, hoogstens `MAX_VOORAF_LEZEN` stukken); meting T5 op
   acceptatie, 4 dec 2026: anders viel het oordeel stil terug op *niet in de bron*. De vindplaats van een citaat uit de
@@ -2262,7 +2294,9 @@ reeks) en `doelen`.
   stand `starten`/`afronden` bij de api), `volledigheidstoets` (de gaten van de api, niet nagerekend), `uitsluiting_toetsen`
   (per paar gevallen: sluiten uit, sluiten niet uit, niet vast te stellen; en kringen in de keten) en `voorbeelden`
   (normaal, niet vervuld en grenswaarden uit de voorwaarden van één regel, uitkomst open). **Hij leest, hij bouwt niet na**:
-  de weergaven `lijst` en `skelet`, de begrippen met `primair`, de regels en de hiërarchie komen van de api. Een
+  de weergaven `lijst` en `skelet`, de begrippen met `primair`, de regels en de hiërarchie komen van de api; de
+  weergaven leest `lees_dossier` tegelijk, hoogstens `PARALLEL_LEZEN` (8) aanroepen, in de volgorde van de bronnen
+  (review dec 2026, GK7; eerder tot 120 aanroepen na elkaar). Een
   conceptregel is een voorstel: accorderen doet de jurist, en een ontbrekend begrip maakt de agent niet (het staat in
   `ontbreekt`, ook als de tekst van de invoer begrippen noemt). Een voorwaarde zonder eigen begrip is een signaal, geen
   ontbrekend onderdeel (de api meldt het gat `voorwaarde_zonder_begrip`); de tekst van een Rechtsbetrekking levert geen

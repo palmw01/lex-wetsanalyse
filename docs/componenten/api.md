@@ -1150,7 +1150,7 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   (`tools/graph-qa/scripts/genereer_operatoren.py`, drift-test `tests/test_regel_woorden_drift.py`). Een woord buiten het
   register is een 422. Een waarde *waar*/*onwaar* bewaart de api als `waar`/`onwaar`; ja/nee en true/false neemt hij aan
   (`regel_contracts.WAAR_WOORDEN`). Invoer, parameters en operatoren volgen uit de termen (`regel_store.afgeleid`): een begrip met
-  klasse Parameter is een parameter, een operatorbegrip een operator, de rest invoer.
+  klasse Parameter (en parameterwaarde) is een parameter, een operatorbegrip een operator, de rest invoer.
 - **Gevallen en voorwaarden in twee lagen**: een geval heeft een uitkomst (leeg mag in een concept) en voorwaarden
   (`alle` of `een_van`, met voorwaarden en hooguit één laag groepen). Meer gevallen met dezelfde uitvoer staan onder
   elkaar, zonder voorrang; bij meer heeft elk een uniek label.
@@ -1166,11 +1166,21 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   is alleen een genoemd begrip dat niet bestaat (`begrip_onbekend`) of niet geaccordeerd is (`begrip_niet_geaccordeerd`),
   een regelbegrip zonder naam (`naam_ontbreekt`), geen passage die niet is afgewezen (`geen_passage`), een open punt op
   de regel of op een regel die hij vervangt (`open_punt`, `open_punt_voorganger`) en een voorbeeld op `nee`
-  (`voorbeeld_nee`). De reden bij accorderen is optioneel.
+  (`voorbeeld_nee`). Daarbij de vier redenen van het waardebereik (besluiten 18 dec 2026, `regel_store._soortredenen`):
+  een variabele of parameter in de regel zonder waardebereik (`waardebereik_ontbreekt`: de uitvoer, behalve bij een
+  specialisatie, de invoer en de parameters), een soortfout (`soort_past_niet`: een bewerking of vergelijking tussen
+  soorten die niet samengaan, zoals een datum min een bedrag, een voorwaarde die geen waar of onwaar geeft, of een
+  uitkomst van een andere soort dan de uitvoer; `regel_rekenen.soortfouten` toetst met de evaluator zelf, op een
+  proefwaarde per soort), een vaste waarde in de regel die niet in het bereik van haar begrip past
+  (`waarde_buiten_bereik`) en een soort van de regel die niet bij de uitvoer past (`soort_regel_past_niet`, met
+  `voorgestelde_soort`; een specialisatie met een uitvoer waar/onwaar past). Een begrip zonder waardebereik zegt over
+  soorten niets: daar is `waardebereik_ontbreekt` voor. De reden bij accorderen is optioneel.
 - **Signalen** (`signalen: [{code, melding}]`) houden niets tegen: de gaten uit de skill, een geval zonder uitkomst waar
-  de soort er een vraagt (`uitkomst_ontbreekt`; een beslisregel met onderwerp mag zonder), een passage die open of niet
+  de soort er een vraagt (`uitkomst_ontbreekt`; een beslisregel met onderwerp of een uitvoer waar/onwaar mag zonder:
+  dan is de uitkomst WAAR), een opsomming met de waarden ja en nee (`opsomming_waar_onwaar`), een passage die open of niet
   actueel is, een specialisatie zonder onderwerp, een gesignaleerde keuze of ontbrekend beleid, een waarde buiten het
-  waardebereik, een voorspelling die afwijkt en een voorbeeld dat zijn maker zelf beoordeelde.
+  waardebereik in een voorbeeld (`waarde_buiten_bereik`, "Voorbeeld N: …": tabel 3.4 toetst bewust met onmogelijke
+  invoer), een voorspelling die afwijkt en een voorbeeld dat zijn maker zelf beoordeelde.
 - **Voorbeelden** (ADR-021 §5): per invoerbegrip een waarde (`onbekend` mag; waar/onwaar bewaard als WAAR/ONWAAR), de
   voorspelde `uitvoer` (ook "Geen geval van toepassing", in die schrijfwijze bewaard), het `geval`, en
   één oordeel: `open`, `ja` of `nee` (is de uitvoer juridisch juist), met `toelichting`. De POST en de PATCH zetten nooit
@@ -1190,7 +1200,7 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   geval zonder uitkomst) is `kan: false` met een reden, nooit een gok of een 500.
 - **De regeltekst rekent de server** (`regeltekst.regeltekst`, puur, ADR-021 §2): `{tekst, markdown, gevallen}`. Een
   rekenregel: "De ‹uitvoer› [van een ‹onderwerp›] [in een ‹tijd›] moet berekend worden als ‹uitkomst›"; een
-  beslisregel: "Een ‹onderwerp› heeft (geen) ‹uitvoer›", of "De ‹uitvoer› is ‹uitkomst›"; een specialisatie: "Een
+  beslisregel: "Een ‹onderwerp› heeft (geen) ‹uitvoer›", of "De ‹uitvoer› is ‹uitkomst›" (zonder uitkomst: "is waar"); een specialisatie: "Een
   ‹onderwerp› is ‹uitvoer›". Eén voorwaarde staat in de zin ("indien …"); meer worden een lijst onder "indien aan alle
   (één van de) volgende voorwaarden is voldaan:". In de Markdown zijn woorden vet en begrippen cursief; lijsten, nooit een
   tabel. Meer gevallen staan als blokken onder elkaar, met hun label.
@@ -1205,7 +1215,8 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   vastgelegde snapshot; `soort` `jci`, `anker` of `geen`; een jci wordt nooit afgeleid) en wie hem toevoegde en
   beoordeelde. `GET …/passages` geeft ze los.
 - **Relaties** (`relaties`, afgeleid bij het lezen): de uitvoer, het onderwerp en de tijd, de invoer en parameters (elk
-  `{id, naam, status}`), de geldende regels die een begrip van deze regel afleiden (`afgeleid_door`) en die zijn uitvoer
+  `{id, naam, status, klasse, waardebereik?}`, zodat de regelpagina en Lex de keuzes filteren zonder extra verzoek),
+  de geldende regels die een begrip van deze regel afleiden (`afgeleid_door`) en die zijn uitvoer
   gebruiken (`invoer_van`, elk `{id, naam}`).
 - **Gevalideerd** (`weergavestatus.van_regel`, `regel_gevalideerd`): geaccordeerd, en elk geval heeft een voorbeeld op
   `ja` (bij meer gevallen het geval dat het voorbeeld noemt).

@@ -184,3 +184,46 @@ def test_waar_onwaar_en_geen_geval_staan_in_een_vaste_vorm():
     vb_ = RegelVoorbeeld(waarden=[{"begrip_id": "x", "waarde": "nee"}], uitvoer="geen geval van toepassing.")
     assert (vb_.waarden[0].waarde, vb_.uitvoer) == ("ONWAAR", "Geen geval van toepassing")
     assert RegelVoorbeeld(uitvoer="true").uitvoer == "WAAR"
+
+
+SOORTEN = {
+    "bedrag": {"naam": "bedrag", "waardebereik": {"soort": "bedrag"}},
+    "dag": {"naam": "dagtekening", "waardebereik": {"soort": "datum"}},
+    "termijn": {"naam": "betalingstermijn", "waardebereik": {"soort": "duur"}},
+    "recht": {"naam": "recht", "waardebereik": {"soort": "waar_onwaar"}},
+    "tarief": {"naam": "tarief", "waardebereik": {"soort": "opsomming", "waarden": ["hoog", "laag"]}},
+    "vrij": {"naam": "vrij begrip"},
+}
+
+
+def _fouten(uitvoer, *gevallen):
+    from app.regel_store import past_in
+    from app.regel_rekenen import soortfouten
+    return soortfouten({"soort": "rekenregel", "uitvoer_begrip_id": uitvoer, "gevallen": list(gevallen)}, SOORTEN,
+                       past_in)
+
+
+def test_een_soortfout_in_een_bewerking_een_voorwaarde_of_de_uitkomst():
+    # Een datum min een bedrag gaat niet samen; een datum plus een duur wel.
+    f = _fouten("dag", {"uitkomst": [b("dag"), w("min"), b("bedrag")]})
+    assert f["soort_past_niet"] == ["Dagtekening (een datum) − bedrag (een bedrag) gaat niet samen."]
+    assert _fouten("dag", {"uitkomst": [b("dag"), w("plus"), b("termijn")]}) == {
+        "soort_past_niet": [], "waarde_buiten_bereik": []}
+    # Een uitkomst van een andere soort dan de uitvoer.
+    f = _fouten("bedrag", {"label": "a", "uitkomst": [b("dag")]}, {"label": "b", "uitkomst": [v("12")]})
+    assert f["soort_past_niet"] == ["Geval a: De uitkomst is een datum, de uitvoer bedrag een bedrag."]
+    # Een vergelijking tussen soorten die niet passen, en een voorwaarde die geen waar of onwaar geeft.
+    vw = {"delen": [_vw(b("dag"), w("groter_dan"), b("bedrag")), _vw(b("bedrag"))]}
+    f = _fouten("bedrag", {"uitkomst": [b("bedrag")], "voorwaarden": vw})
+    assert f["soort_past_niet"] == ["Dagtekening (een datum) > bedrag (een bedrag) gaat niet samen.",
+                                    "De voorwaarde bedrag geeft een bedrag, geen waar of onwaar."]
+    # Een begrip zonder waardebereik zegt niets (dat is waardebereik_ontbreekt).
+    assert _fouten("bedrag", {"uitkomst": [b("vrij"), w("plus"), b("dag")]})["soort_past_niet"] == []
+
+
+def test_een_vaste_waarde_buiten_het_bereik():
+    vw = {"delen": [_vw(b("tarief"), w("gelijk_aan"), v("middel")), _vw(v("WAAR"), w("gelijk_aan"), b("recht"))]}
+    f = _fouten("tarief", {"uitkomst": [v("extra")], "voorwaarden": vw})
+    assert f["waarde_buiten_bereik"] == ["De waarde \"middel\" past niet in het waardebereik van tarief.",
+                                         "De uitkomst \"extra\" past niet in het waardebereik van tarief."]
+    assert f["soort_past_niet"] == []

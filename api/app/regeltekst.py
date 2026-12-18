@@ -99,7 +99,8 @@ def _hoofdzin(inhoud: dict, geval: dict, namen: dict[str, str], md: bool) -> str
         if kaal == "onwaar":
             return f"een {b(onderwerp)} heeft geen {uitvoer}{tijd}"
         return f"{_met_lidwoord(inhoud, uitvoer)} van een {b(onderwerp)}{tijd} is {uitkomst}"
-    return f"{_met_lidwoord(inhoud, uitvoer)}{tijd} is {uitkomst or LEEG}"
+    # Een beslisregel zonder uitkomst zegt wanneer de uitvoer waar is (handleiding §3.5.5 c).
+    return f"{_met_lidwoord(inhoud, uitvoer)}{tijd} is {uitkomst or 'waar'}"
 
 
 def _geval(inhoud: dict, geval: dict, namen: dict[str, str], md: bool) -> list[str]:

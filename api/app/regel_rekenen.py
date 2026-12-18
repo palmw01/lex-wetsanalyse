@@ -440,3 +440,146 @@ def voorspellingen(inhoud: dict, begrippen: dict) -> list[dict]:
         uit.append({"nr": nr, "uitvoer": b["uitvoer"], "kan": b["kan"], "reden": b["reden"],
                     "wijkt_af": wijkt_af(b, v)})
     return uit
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Soorten toetsen (ADR-021 bijlage A, besluit 18 dec 2026: een soortfout is een poortreden)
+
+#: Een waarde per soort, om met de evaluator zelf te toetsen of een bewerking twee soorten verbindt: zo zijn de
+#: rekenregels van de poort dezelfde als die van de voorspelling. Een opsomming vergelijkt als tekst.
+_PROEF = {"getal": Waarde("getal", Decimal(1)), "bedrag": Waarde("bedrag", Decimal(1)),
+          "aantal": Waarde("aantal", Decimal(1)), "percentage": Waarde("percentage", Decimal(1)),
+          "datum": Waarde("datum", date(2000, 1, 1)), "tijdstip": Waarde("tijdstip", datetime(2000, 1, 1)),
+          "duur": Waarde("duur", (1, "dagen")), "waar_onwaar": Waarde("waar_onwaar", True),
+          "tekst": Waarde("tekst", "x"), "opsomming": Waarde("tekst", "x")}
+_SOORTWOORD = {"getal": "een getal", "bedrag": "een bedrag", "aantal": "een aantal", "percentage": "een percentage",
+               "datum": "een datum", "tijdstip": "een tijdstip", "duur": "een duur", "waar_onwaar": "waar of onwaar",
+               "tekst": "tekst", "opsomming": "een keuze uit een lijst"}
+
+
+def soort_van_begrip(b: dict) -> str | None:
+    """De soort van het waardebereik van een begrip, of None als het er geen heeft."""
+    soort = (b.get("waardebereik") or {}).get("soort")
+    return soort if soort in _PROEF else None
+
+
+def _soort_van_term(t: dict, begrippen: dict) -> str | None:
+    if t.get("soort") == "waarde":
+        try:
+            w = lees(t.get("waarde", ""))
+        except NietTeRekenen:
+            return None
+        return None if w.onbekend else w.soort
+    return soort_van_begrip(begrippen.get(t.get("begrip_id", "")) or {})
+
+
+def _naam_van_term(t: dict, begrippen: dict) -> str:
+    if t.get("soort") == "waarde":
+        return f"\"{t.get('waarde', '')}\""
+    return _naam(begrippen, t.get("begrip_id", ""))
+
+
+def _soort_kant(termen: list[dict], begrippen: dict, fouten: list[str]) -> str | None:
+    """De soort van één kant, of None als ze niet te zeggen is (een operand zonder waardebereik, een vorm die niet
+    klopt: dat zegt de voorspelling). Een bewerking die de evaluator weigert, is een fout."""
+    reeks: list[object] = []
+    for t in termen:
+        op = _bewerking_van(t, begrippen)
+        if (op is None) == (not reeks or isinstance(reeks[-1], str)):
+            reeks.append(op if op is not None else (_soort_van_term(t, begrippen), _naam_van_term(t, begrippen)))
+        else:
+            return None
+    if not reeks or isinstance(reeks[-1], str):
+        return None
+    for groep in (VOOR, None):
+        i = 1
+        while i < len(reeks):
+            op = reeks[i]
+            if groep is None or op in groep:
+                (sa, na), (sb, nb) = reeks[i - 1], reeks[i + 1]  # type: ignore[misc]
+                reeks[i - 1:i + 2] = [(_soort_bewerking(op, sa, sb, na, nb, fouten), f"{na} {_TEKEN.get(op, op)} {nb}")]  # type: ignore[arg-type]
+            else:
+                i += 2
+    return reeks[0][0]  # type: ignore[index]
+
+
+def _soort_bewerking(op: str, a: str | None, b: str | None, na: str, nb: str, fouten: list[str]) -> str | None:
+    if a is None or b is None:
+        return None
+    try:
+        return bewerk(op, _PROEF[a], _PROEF[b]).soort
+    except NietTeRekenen:
+        fouten.append(f"{na} ({_SOORTWOORD[a]}) {_TEKEN.get(op, op)} {nb} ({_SOORTWOORD[b]}) gaat niet samen")
+        return None
+
+
+def soort_uitdrukking(termen: list[dict], begrippen: dict, fouten: list[str]) -> str | None:
+    """De soort van een reeks termen (één kant, of twee kanten met een vergelijking: waar of onwaar)."""
+    plekken = [i for i, t in enumerate(termen) if _bewerking_van(t, begrippen) in VERGELIJKING]
+    if len(plekken) != 1:
+        return _soort_kant(termen, begrippen, fouten) if not plekken else None
+    i = plekken[0]
+    a = _soort_kant(termen[:i], begrippen, fouten)
+    b = _soort_kant(termen[i + 1:], begrippen, fouten)
+    op = _bewerking_van(termen[i], begrippen)
+    return _soort_bewerking(op, a, b, " ".join(_naam_van_term(t, begrippen) for t in termen[:i]),  # type: ignore[arg-type]
+                            " ".join(_naam_van_term(t, begrippen) for t in termen[i + 1:]), fouten)
+
+
+def past_bij(uitkomst: str, uitvoer: str) -> bool:
+    """Past een uitkomst van deze soort bij een uitvoer van die soort? Een getal past bij elk getal, tekst bij een
+    opsomming."""
+    return (uitkomst == uitvoer or (uitkomst in NUMERIEK and uitvoer in NUMERIEK and "getal" in (uitkomst, uitvoer))
+            or (uitkomst == "tekst" and uitvoer in ("opsomming", "tekst")))
+
+
+def _voorwaarden(voorwaarden: dict | None) -> list[dict]:
+    uit = []
+    for deel in (voorwaarden or {}).get("delen") or []:
+        uit += [deel] if "termen" in deel else list(deel.get("voorwaarden") or [])
+    return uit
+
+
+def _vaste_waarden(termen: list[dict], begrippen: dict) -> list[tuple[dict, dict]]:
+    """(waardeterm, begrip) voor een vergelijking van één begrip met één vaste waarde."""
+    plekken = [i for i, t in enumerate(termen) if _bewerking_van(t, begrippen) in VERGELIJKING]
+    if len(plekken) != 1 or len(termen) != 3:
+        return []
+    a, b = termen[0], termen[2]
+    if a.get("soort") == "waarde":
+        a, b = b, a
+    if a.get("soort") == "begrip" and b.get("soort") == "waarde":
+        return [(b, begrippen.get(a.get("begrip_id", "")) or {})]
+    return []
+
+
+def soortfouten(inhoud: dict, begrippen: dict, past_in) -> dict[str, list[str]]:
+    """Wat aan de soorten van de regel niet klopt (poortredenen): `soort_past_niet` (een bewerking of vergelijking
+    tussen soorten die niet samengaan, een voorwaarde die geen waar of onwaar geeft, een uitkomst van een andere soort
+    dan de uitvoer) en `waarde_buiten_bereik` (een vaste waarde in de regel die niet in het bereik van haar begrip past).
+    `past_in(waarde, waardebereik)` komt van de aanroeper."""
+    fout: list[str] = []
+    buiten: list[str] = []
+    uitvoer = begrippen.get(inhoud.get("uitvoer_begrip_id") or "") or {}
+    uit_soort = soort_van_begrip(uitvoer)
+    for n, g in enumerate(inhoud.get("gevallen") or [], start=1):
+        pre = f"Geval {g['label']}: " if g.get("label") else (f"Geval {n}: " if len(inhoud["gevallen"]) > 1 else "")
+        eigen: list[str] = []
+        for v in _voorwaarden(g.get("voorwaarden")):
+            s = soort_uitdrukking(v.get("termen") or [], begrippen, eigen)
+            if s is not None and s != "waar_onwaar":
+                eigen.append(f"de voorwaarde {' '.join(_naam_van_term(t, begrippen) for t in v['termen'])} geeft "
+                             f"{_SOORTWOORD[s]}, geen waar of onwaar")
+            for t, b in _vaste_waarden(v.get("termen") or [], begrippen):
+                if b.get("waardebereik") and past_in(t["waarde"], b["waardebereik"]) is False:
+                    buiten.append(f"{pre}de waarde \"{t['waarde']}\" past niet in het waardebereik van {b.get('naam')}.")
+        if g.get("uitkomst"):
+            s = soort_uitdrukking(g["uitkomst"], begrippen, eigen)
+            if s is not None and uit_soort is not None and not past_bij(s, uit_soort):
+                eigen.append(f"de uitkomst is {_SOORTWOORD[s]}, de uitvoer {uitvoer.get('naam')} {_SOORTWOORD[uit_soort]}")
+            if (len(g["uitkomst"]) == 1 and g["uitkomst"][0].get("soort") == "waarde" and uitvoer.get("waardebereik")
+                    and past_in(g["uitkomst"][0]["waarde"], uitvoer["waardebereik"]) is False):
+                buiten.append(f"{pre}de uitkomst \"{g['uitkomst'][0]['waarde']}\" past niet in het waardebereik van "
+                              f"{uitvoer.get('naam')}.")
+        fout += [pre + f[:1].upper() + f[1:] + "." if pre else f[:1].upper() + f[1:] + "." for f in eigen]
+    return {"soort_past_niet": fout, "waarde_buiten_bereik": [b[:1].upper() + b[1:] for b in buiten]}

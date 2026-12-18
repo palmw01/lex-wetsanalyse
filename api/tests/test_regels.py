@@ -36,9 +36,10 @@ async def _keur_goed(eid: str):
                        snap, "jurist-a")
 
 
-async def _begrip(client, wg, naam, eid=None, rol="duiding") -> dict:
+async def _begrip(client, wg, naam, eid=None, rol="duiding", waardebereik=None) -> dict:
+    extra = {"waardebereik": waardebereik} if waardebereik else {}
     r = await client.post(f"/v1/werkgebieden/{wg['id']}/begrippen",
-                          json={"inhoud": {"naam": naam, **DEF}, "element_ids": [eid] if eid else [], "rol": rol})
+                          json={"inhoud": {"naam": naam, **DEF, **extra}, "element_ids": [eid] if eid else [], "rol": rol})
     assert r.status_code == 201, r.text
     return r.json()
 
@@ -57,8 +58,8 @@ async def _opzet(client):
     wg = await _nieuw(client)
     wg = (await _bron(client, wg, bron_iri=ART))["werkgebied"]
     begrippen = {"regel": await _begrip(client, wg, "bepalen termijnbedrag", ids["ar"]),
-                 "uit": await _begrip(client, wg, "termijnbedrag", ids["var"]),
-                 "in": await _begrip(client, wg, "aantal termijnen", ids["rs"])}
+                 "uit": await _begrip(client, wg, "termijnbedrag", ids["var"], waardebereik={"soort": "bedrag"}),
+                 "in": await _begrip(client, wg, "aantal termijnen", ids["rs"], waardebereik={"soort": "aantal"})}
     return wg, ids, begrippen
 
 
@@ -280,7 +281,9 @@ async def test_de_relaties_van_een_regel(client):
                                      "gevallen": [{"uitkomst": [b_(jaar)]}]}, [ids["ar"]])
     daarna = await _maak(client, wg, _inhoud(b), [ids["ar"]])
     rel = daarna["relaties"]
-    assert rel["uitvoer"] == {"id": b["uit"]["id"], "naam": "termijnbedrag", "status": "concept"}
+    assert {k: rel["uitvoer"][k] for k in ("id", "naam", "status", "klasse")} == {
+        "id": b["uit"]["id"], "naam": "termijnbedrag", "status": "concept", "klasse": "Variabele en variabelewaarde"}
+    assert rel["uitvoer"]["waardebereik"]["soort"] == "bedrag"
     assert [x["naam"] for x in rel["invoer"]] == ["aantal termijnen"] and rel["parameters"] == []
     assert rel["afgeleid_door"] == [{"id": eerst["id"], "naam": "bepalen aantal termijnen"}]
     assert rel["invoer_van"] == [] and "onderwerp" not in rel
@@ -397,3 +400,43 @@ async def test_de_start_wist_de_regels_van_voor_adr_021(client):
         assert await db.wis_regels_v1(conn) == 0
     assert await _tel(oud["id"]) == [0, 0, 0]
     assert (await _tel(nieuw["id"]))[0] == 1
+
+
+def test_de_poortredenen_van_het_waardebereik():
+    """ADR-021 bijlage A (besluiten 18 dec 2026): een variabele of parameter zonder waardebereik, een soortfout, een vaste
+    waarde buiten het bereik en een soort die niet bij de uitvoer past, houden het accorderen tegen."""
+    from app.regel_store import poort, voorgestelde_soort
+    bg = {"r": {"naam": "bepalen recht", "status": "geaccordeerd"},
+          "u": {"naam": "recht", "status": "geaccordeerd", "waardebereik": {"soort": "waar_onwaar"}},
+          "i": {"naam": "inkomen", "status": "geaccordeerd"},
+          "p": {"naam": "drempel", "status": "geaccordeerd", "klasse": "Parameter en parameterwaarde",
+                "waardebereik": {"soort": "bedrag", "minimum": "0"}},
+          "d": {"naam": "verzekerde", "status": "geaccordeerd", "klasse": "Rechtssubject"}}
+    vw = {"delen": [{"termen": [b_({"id": "i"}), {"soort": "woord", "woord": "groter_dan"}, b_({"id": "p"})]},
+                    {"termen": [b_({"id": "p"}), {"soort": "woord", "woord": "gelijk_aan"},
+                                {"soort": "waarde", "waarde": "-5"}]}]}
+    inhoud = {"soort": "rekenregel", "regelbegrip_id": "r", "uitvoer_begrip_id": "u",
+              "gevallen": [{"uitkomst": [], "voorwaarden": vw}]}
+    p = poort(inhoud, [{"beoordeling": "akkoord"}], bg)
+    assert [r["code"] for r in p["redenen"]] == ["waardebereik_ontbreekt", "waarde_buiten_bereik",
+                                                 "soort_regel_past_niet"]
+    assert p["redenen"][0]["melding"].startswith("Zonder waardebereik: inkomen.")
+    assert "dat is een beslisregel" in p["redenen"][2]["melding"]
+    # Met een waardebereik bij de invoer en als beslisregel: alleen de vaste waarde houdt nog tegen.
+    bg["i"]["waardebereik"] = {"soort": "bedrag"}
+    p = poort({**inhoud, "soort": "beslisregel"}, [{"beoordeling": "akkoord"}], bg)
+    assert [r["code"] for r in p["redenen"]] == ["waarde_buiten_bereik"]
+    # Een specialisatie vraagt geen waardebereik bij haar uitvoer.
+    spec = {"soort": "specialisatie", "regelbegrip_id": "r", "uitvoer_begrip_id": "d", "onderwerp_begrip_id": "i",
+            "gevallen": [{"uitkomst": []}]}
+    assert poort(spec, [{"beoordeling": "akkoord"}], bg)["mag"]
+    assert [voorgestelde_soort(bg[x]) for x in ("u", "p", "d", "r")] == ["beslisregel", "rekenregel", "specialisatie",
+                                                                       None]
+    assert voorgestelde_soort({"waardebereik": {"soort": "opsomming", "waarden": ["a"]}}) == "beslisregel"
+
+
+def test_een_opsomming_ja_nee_is_een_signaal():
+    from app.regel_store import signalen
+    bg = {"u": {"naam": "keuze", "waardebereik": {"soort": "opsomming", "waarden": ["Ja", "Nee"]}}}
+    inhoud = {"soort": "beslisregel", "regelbegrip_id": "r", "uitvoer_begrip_id": "u", "gevallen": [{"uitkomst": []}]}
+    assert [s["code"] for s in signalen(inhoud, [], begrippen=bg)] == ["uitkomst_ontbreekt", "opsomming_waar_onwaar"]

@@ -121,6 +121,27 @@ def is_operator(b: dict) -> bool:
         is not None
 
 
+#: De JAS-klasse van een parameter (en de korte naam, die tests en oudere aanroepers gebruiken).
+PARAMETER = ("Parameter en parameterwaarde", "Parameter")
+#: Een uitvoer zonder waardebereik van deze klassen maakt een specialisatie (boek klasse 6: de doelgroep).
+_SPECIALISATIEKLASSEN = ("Rechtssubject", "Rechtsobject")
+_REKENSOORTEN = ("bedrag", "getal", "aantal", "percentage", "datum", "tijdstip", "duur")
+
+
+def voorgestelde_soort(uitvoer: dict) -> str | None:
+    """De soort die bij een uitvoer past (ADR-021 bijlage A, besluit 18 dec 2026): waar/onwaar of een opsomming →
+    beslisregel; een getal, bedrag, aantal, percentage, datum, tijdstip of duur → rekenregel; een rechtssubject of
+    rechtsobject zonder waardebereik → specialisatie. None als het niet te zeggen is. Code stelt voor, de jurist kiest."""
+    soort = regel_rekenen.soort_van_begrip(uitvoer)
+    if soort in ("waar_onwaar", "opsomming"):
+        return "beslisregel"
+    if soort in _REKENSOORTEN:
+        return "rekenregel"
+    if soort is None and uitvoer.get("klasse") in _SPECIALISATIEKLASSEN:
+        return "specialisatie"
+    return None
+
+
 def afgeleid(inhoud: dict, begrippen: dict[str, dict]) -> dict[str, list[str]]:
     """Wat de regel invoert, afgeleid uit de termen (ADR-021 §3): `invoer` (de begrippen met een waarde per voorbeeld),
     `parameters` (klasse Parameter: de regel noemt de parameter, nooit de waarde) en `operatoren` (operatorbegrippen,
@@ -128,7 +149,7 @@ def afgeleid(inhoud: dict, begrippen: dict[str, dict]) -> dict[str, list[str]]:
     uit: dict[str, list[str]] = {"invoer": [], "parameters": [], "operatoren": []}
     for bid in begrippen_in_termen(inhoud):
         b = begrippen.get(bid) or {}
-        soort = "operatoren" if b and is_operator(b) else "parameters" if b.get("klasse") == "Parameter" else "invoer"
+        soort = "operatoren" if b and is_operator(b) else "parameters" if b.get("klasse") in PARAMETER else "invoer"
         uit[soort].append(bid)
     return uit
 
@@ -149,9 +170,38 @@ def _begripredenen(inhoud: dict, begrippen: dict[str, dict]) -> list[dict]:
     return redenen
 
 
-def uitkomst_ontbreekt(inhoud: dict) -> list[str]:
-    """De labels van de gevallen zonder uitkomst waar de soort er een vraagt (een lege uitkomst mag in een concept)."""
+def _soortredenen(inhoud: dict, begrippen: dict[str, dict]) -> list[dict]:
+    """De poortredenen van het waardebereik (ADR-021 bijlage A, besluiten 18 dec 2026): een variabele of parameter
+    zonder waardebereik, een soortfout, een vaste waarde buiten het bereik, en een soort die niet bij de uitvoer past."""
+    redenen = []
+    a = afgeleid(inhoud, begrippen)
+    uitvoer = begrippen.get(inhoud["uitvoer_begrip_id"])
+    rollen = [*a["invoer"], *a["parameters"]]
+    if uitvoer and inhoud["soort"] != "specialisatie":
+        rollen.insert(0, inhoud["uitvoer_begrip_id"])
+    zonder = list(dict.fromkeys(begrippen[i]["naam"] or i for i in rollen if i in begrippen
+                                and not begrippen[i].get("waardebereik")))
+    if zonder:
+        redenen.append(_melding("waardebereik_ontbreekt", "Zonder waardebereik: " + ", ".join(zonder)
+                                + ". Leg bij het begrip vast wat voor waarde het heeft."))
+    fouten = regel_rekenen.soortfouten(inhoud, begrippen, past_in)
+    redenen += [_melding(code, zin) for code in ("soort_past_niet", "waarde_buiten_bereik") for zin in fouten[code]]
+    past = voorgestelde_soort(uitvoer) if uitvoer else None
+    # Een specialisatie met een uitvoer waar/onwaar ("is verzekerde indien") is ook een ja-of-nee: dat past.
+    ook = inhoud["soort"] == "specialisatie" and regel_rekenen.soort_van_begrip(uitvoer or {}) == "waar_onwaar"
+    if past and past != inhoud["soort"] and not ook:
+        redenen.append(_melding("soort_regel_past_niet", f"Een {inhoud['soort']} past niet bij de uitvoer "
+                                f"{uitvoer['naam']} ({_SOORTNAAM.get(regel_rekenen.soort_van_begrip(uitvoer) or '', 'zonder waardebereik')}): "
+                                f"dat is een {past}."))
+    return redenen
+
+
+def uitkomst_ontbreekt(inhoud: dict, begrippen: dict[str, dict] | None = None) -> list[str]:
+    """De labels van de gevallen zonder uitkomst waar de soort er een vraagt (een lege uitkomst mag in een concept). Bij
+    een uitvoer waar/onwaar is een lege uitkomst WAAR, net als bij een beslisregel met onderwerp."""
     if inhoud["soort"] not in _UITKOMST_NODIG or (inhoud["soort"] == "beslisregel" and inhoud.get("onderwerp_begrip_id")):
+        return []
+    if regel_rekenen.soort_van_begrip((begrippen or {}).get(inhoud.get("uitvoer_begrip_id") or "") or {}) == "waar_onwaar":
         return []
     return [g.get("label") or str(n) for n, g in enumerate(inhoud["gevallen"], start=1) if not g.get("uitkomst")]
 
@@ -176,7 +226,7 @@ def poort(inhoud: dict, dragers: list[dict], begrippen: dict[str, dict], open_pu
           geerfd: list[dict] | None = None) -> dict:
     """Mag deze regel geaccordeerd worden (ADR-021 §6), en wat er nog openstaat. `open_punten`: de punten die aan de
     regel of een van zijn gevallen hangen; `geerfd`: die nog aan een regel hangen die door deze is vervangen."""
-    redenen = _begripredenen(inhoud, begrippen)
+    redenen = _begripredenen(inhoud, begrippen) + _soortredenen(inhoud, begrippen)
     if not any(d["beoordeling"] != "afgewezen" for d in dragers):
         redenen.append(_melding("geen_passage", "De regel rust nog op geen passage die niet is afgewezen."))
     redenen += _puntredenen(open_punten, geerfd)
@@ -231,7 +281,7 @@ def signalen(inhoud: dict, dragers: list[dict], open_punten: list[dict] | None =
     if weg:
         uit.append(_melding("passage_niet_actueel", _meervoud(
             weg, "1 passage is gewijzigd, verworpen of verdwenen.", "{n} passages zijn gewijzigd, verworpen of verdwenen.")))
-    if (zonder := uitkomst_ontbreekt(inhoud)):
+    if (zonder := uitkomst_ontbreekt(inhoud, begrippen)):
         uit.append(_melding("uitkomst_ontbreekt", ("Het geval heeft nog geen uitkomst." if len(inhoud["gevallen"]) == 1
                                                    else "Nog geen uitkomst bij geval " + ", ".join(zonder) + ".")))
     if inhoud["soort"] == "specialisatie" and not inhoud.get("onderwerp_begrip_id"):
@@ -247,6 +297,12 @@ def signalen(inhoud: dict, dragers: list[dict], open_punten: list[dict] | None =
         uit.append(_melding("beleid_ontbreekt", _meervoud(
             beleid, "1 punt van ontbrekend uitvoeringsbeleid is gesignaleerd: het beleid ontbreekt.",
             "{n} punten van ontbrekend uitvoeringsbeleid zijn gesignaleerd: het beleid ontbreekt.")))
+    janee = [x["naam"] for i in genoemde_begrippen(inhoud) if (x := (begrippen or {}).get(i))
+             and (x.get("waardebereik") or {}).get("soort") == "opsomming"
+             and {w.casefold() for w in x["waardebereik"].get("waarden") or []} in ({"ja", "nee"}, {"waar", "onwaar"})]
+    if janee:
+        uit.append(_melding("opsomming_waar_onwaar", "Een keuze uit ja en nee is waar of onwaar: geef "
+                            + ", ".join(janee) + " het waardebereik waar/onwaar."))
     uit += [_melding("waarde_buiten_bereik", t) for t in _waarden_buiten_bereik(inhoud.get("voorbeelden") or [],
                                                                                  begrippen or {})]
     for v in voorspellingen or []:
@@ -412,7 +468,8 @@ def _passage(d: dict) -> dict:
 
 def _begripkort(bid: str, begrippen: dict[str, dict]) -> dict:
     b = begrippen.get(bid) or {}
-    return {"id": bid, "naam": b.get("naam", ""), "status": b.get("status", "")}
+    return {"id": bid, "naam": b.get("naam", ""), "status": b.get("status", ""), "klasse": b.get("klasse", ""),
+            **({"waardebereik": b["waardebereik"]} if b.get("waardebereik") else {})}
 
 
 def relaties(regel_id: str, inhoud: dict, begrippen: dict[str, dict], g: dict) -> dict:

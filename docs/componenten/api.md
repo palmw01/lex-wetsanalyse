@@ -1163,12 +1163,12 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   revisie +1, revisiekopie en audit (`regel-*`, `drager-*`). Elke mutatie behalve accorderen maakt een geaccordeerde regel
   weer een concept; een vervangen regel is alleen-lezen (409).
 - **De smalle poort** (ADR-021 §6; `poort: {mag, redenen: [{code, melding}], vraagt: []}`): wat accorderen tegenhoudt,
-  is een genoemd begrip dat niet bestaat (`begrip_onbekend`) of niet geaccordeerd is (`begrip_niet_geaccordeerd`), een
-  regelbegrip zonder naam (`naam_ontbreekt`), een geval zonder uitkomst waar de soort er een vraagt
-  (`uitkomst_ontbreekt`; een beslisregel met onderwerp mag zonder), geen passage die niet is afgewezen
-  (`geen_passage`), een open punt op de regel of op een regel die hij vervangt (`open_punt`, `open_punt_voorganger`) en
-  een voorbeeld op `nee` (`voorbeeld_nee`). De reden bij accorderen is optioneel.
-- **Signalen** (`signalen: [{code, melding}]`) houden niets tegen: de gaten uit de skill, een passage die open of niet
+  is alleen een genoemd begrip dat niet bestaat (`begrip_onbekend`) of niet geaccordeerd is (`begrip_niet_geaccordeerd`),
+  een regelbegrip zonder naam (`naam_ontbreekt`), geen passage die niet is afgewezen (`geen_passage`), een open punt op
+  de regel of op een regel die hij vervangt (`open_punt`, `open_punt_voorganger`) en een voorbeeld op `nee`
+  (`voorbeeld_nee`). De reden bij accorderen is optioneel.
+- **Signalen** (`signalen: [{code, melding}]`) houden niets tegen: de gaten uit de skill, een geval zonder uitkomst waar
+  de soort er een vraagt (`uitkomst_ontbreekt`; een beslisregel met onderwerp mag zonder), een passage die open of niet
   actueel is, een specialisatie zonder onderwerp, een gesignaleerde keuze of ontbrekend beleid, een waarde buiten het
   waardebereik, een voorspelling die afwijkt en een voorbeeld dat zijn maker zelf beoordeelde.
 - **Voorbeelden** (ADR-021 §5): per invoerbegrip een waarde (`onbekend` mag; waar/onwaar bewaard als WAAR/ONWAAR), de
@@ -1194,10 +1194,21 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   ‹onderwerp› is ‹uitvoer›". Eén voorwaarde staat in de zin ("indien …"); meer worden een lijst onder "indien aan alle
   (één van de) volgende voorwaarden is voldaan:". In de Markdown zijn woorden vet en begrippen cursief; lijsten, nooit een
   tabel. Meer gevallen staan als blokken onder elkaar, met hun label.
-- **Passages** (in 1a nog onder de routes `…/dragers`): `POST …/dragers {verwachte_revisie, element_ids}`,
-  `PATCH …/dragers/{d} {beoordeling, motivering}`, `DELETE …/dragers/{d}`. Een passage draagt de regel als geheel, zonder
-  rol of geval. Een passage noemt zijn bron (`bron`, uit de vastgelegde snapshot; `soort` `jci`, `anker` of `geen`; een
-  jci wordt nooit afgeleid).
+- **Passages** (ADR-021 §6, zoals de koppelingen van een begrip): een passage draagt de regel als geheel, zonder rol of
+  geval. `POST …/passages {verwachte_revisie, element_ids, akkoord?}` koppelt (wat er al is, slaat het over);
+  `POST …/passages/beoordelen {verwachte_revisie, koppeling_ids, beoordeling}` beoordeelt in bulk, in één revisie en
+  alles of niets (een onbekende passage is 404 `onbekende_passage`); `DELETE …/passages/{koppeling_id}` ontkoppelt, en
+  de laatste passage is 409 `laatste_passage`. Met `akkoord` zijn de nieuwe passages meteen beoordeeld en blijft een
+  geaccordeerde regel geaccordeerd als de poort het toelaat (`_heraccordeer`, in dezelfde transactie); anders maakt een
+  wijziging hem een concept. Verversen en beoordelen per drager zijn vervallen. Een passage op de regel is
+  `{koppeling_id, element_id, klasse, tekst, vindplaats, bronreferentie, beoordeling, actueel}`, met `bron` (uit de
+  vastgelegde snapshot; `soort` `jci`, `anker` of `geen`; een jci wordt nooit afgeleid) en wie hem toevoegde en
+  beoordeelde. `GET …/passages` geeft ze los.
+- **Relaties** (`relaties`, afgeleid bij het lezen): de uitvoer, het onderwerp en de tijd, de invoer en parameters (elk
+  `{id, naam, status}`), de geldende regels die een begrip van deze regel afleiden (`afgeleid_door`) en die zijn uitvoer
+  gebruiken (`invoer_van`, elk `{id, naam}`).
+- **Gevalideerd** (`weergavestatus.van_regel`, `regel_gevalideerd`): geaccordeerd, en elk geval heeft een voorbeeld op
+  `ja` (bij meer gevallen het geval dat het voorbeeld noemt).
 - **Lex leest de regels**: `GET /v1/werkgebieden/{id}` draagt `regels` (`regel_store.samenvatting`), graph-qa leest met
   `GET /v1/regels` en `GET …/regels/{id}`.
 - **De regels in de kennisgraaf** (`regel_projectie.py`, `shapes/regels-wa.ttl`, WA-vocabulaire 4.0.0): per regel status,
@@ -1206,7 +1217,7 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   de termen), de voorbeelden met waarden, uitvoer en oordeel (`wav:VoorbeeldShape`: open, ja of nee), en de passages met
   `wa:rustOp` en `prov:wasDerivedFrom` naar de bronnode. Zie ook §*Begrippen naar de kennisgraaf*.
 - **Compact lezen en schrijven**: `?vorm=kort` (of `stand`) op elke schrijfroute, op `GET …/regels/{id}` en op de lijst
-  geeft `regel_store.kort`. `GET …/regels/{id}/dragers` geeft de passages smal en `GET …/regels/{id}/poort` de stand.
+  geeft `regel_store.kort`; `GET …/regels/{id}/poort` geeft de stand.
 - **De opvolging met namen** (`opvolging: {vervangen_door: {id, naam} | null, vervangt: [{id, naam}]}`), ook in het
   overzicht. **Vervangen** gaat met `POST …/afwijzen` en `opvolger_id`; de open punten van de voorganger tellen in de poort
   van de opvolger tot ze zijn omgehangen. **De opvolger wissen herstelt de voorganger** (`_herstel_voorgangers`).

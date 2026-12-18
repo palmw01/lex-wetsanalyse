@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from types import SimpleNamespace
 from contextlib import asynccontextmanager
 
 from fastapi import HTTPException
@@ -31,8 +32,7 @@ from .begrip_store import Resolver
 from .jas_operatoren import herken as herken_operator
 from .jas_regelgaten import gat
 from .regel_contracts import (  # noqa: F401  (GRONDSLAG_KLASSEN: ook hier te lezen)
-    GRONDSLAG_KLASSEN, ONBEKEND, Afwijzing, DragersToevoegen, DragerVerversing, DragerWijziging, ParameterWaardeInvoer,
-    RegelAanmaak,
+    GRONDSLAG_KLASSEN, ONBEKEND, Afwijzing, ParameterWaardeInvoer, PassagesBeoordelen, PassagesKoppelen, RegelAanmaak,
     RegelWijziging, VoorbeeldBeoordeling, begrippen_in_termen,
 )
 from .regeltekst import genoemde_begrippen, regeltekst
@@ -177,9 +177,6 @@ def poort(inhoud: dict, dragers: list[dict], begrippen: dict[str, dict], open_pu
     """Mag deze regel geaccordeerd worden (ADR-021 §6), en wat er nog openstaat. `open_punten`: de punten die aan de
     regel of een van zijn gevallen hangen; `geerfd`: die nog aan een regel hangen die door deze is vervangen."""
     redenen = _begripredenen(inhoud, begrippen)
-    if (zonder := uitkomst_ontbreekt(inhoud)):
-        redenen.append(_melding("uitkomst_ontbreekt", ("Het geval heeft nog geen uitkomst." if len(inhoud["gevallen"]) == 1
-                                                       else "Nog geen uitkomst bij geval " + ", ".join(zonder) + ".")))
     if not any(d["beoordeling"] != "afgewezen" for d in dragers):
         redenen.append(_melding("geen_passage", "De regel rust nog op geen passage die niet is afgewezen."))
     redenen += _puntredenen(open_punten, geerfd)
@@ -234,6 +231,9 @@ def signalen(inhoud: dict, dragers: list[dict], open_punten: list[dict] | None =
     if weg:
         uit.append(_melding("passage_niet_actueel", _meervoud(
             weg, "1 passage is gewijzigd, verworpen of verdwenen.", "{n} passages zijn gewijzigd, verworpen of verdwenen.")))
+    if (zonder := uitkomst_ontbreekt(inhoud)):
+        uit.append(_melding("uitkomst_ontbreekt", ("Het geval heeft nog geen uitkomst." if len(inhoud["gevallen"]) == 1
+                                                   else "Nog geen uitkomst bij geval " + ", ".join(zonder) + ".")))
     if inhoud["soort"] == "specialisatie" and not inhoud.get("onderwerp_begrip_id"):
         uit.append(_melding("onderwerp_ontbreekt", "Een specialisatie zegt wie of wat tot de groep hoort: kies het "
                                                    "onderwerp."))
@@ -395,8 +395,48 @@ async def _gatgegevens(conn, werkgebied_id: str, rows, dragers: dict[str, list[d
             "geldig": {x.id for x in geldig}}
 
 
+def _passage(d: dict) -> dict:
+    """Een passage zoals de regel haar toont (ADR-021 bijlage A): de markering met klasse, tekst en vindplaats, de weg
+    naar de wettekst (`bronreferentie`: de jci, anders het anker) en haar beoordeling. `koppeling_id` is de sleutel voor
+    beoordelen en ontkoppelen."""
+    b, bron = d.get("bewijs") or {}, d.get("bron") or {}
+    return {"koppeling_id": d["id"], "element_id": d["element_id"], "klasse": b.get("klasse", ""),
+            "tekst": b.get("tekst", ""), "vindplaats": b.get("vindplaats", ""),
+            "bronreferentie": bron.get("jci") or bron.get("bron_url") or bron.get("url") or "", "bron": bron,
+            "beoordeling": d["beoordeling"], "actueel": d.get("actualiteit", "actueel") == "actueel",
+            "actualiteit": d.get("actualiteit", "actueel"), "motivering": d.get("motivering", ""),
+            "beoordeeld_door": d.get("beoordeeld_door"), "beoordeeld_op": d.get("beoordeeld_op"),
+            "toegevoegd_door": d.get("toegevoegd_door"), "toegevoegd": d.get("toegevoegd"),
+            **({"bron_verwijderd": d["bron_verwijderd"]} if d.get("bron_verwijderd") else {})}
+
+
+def _begripkort(bid: str, begrippen: dict[str, dict]) -> dict:
+    b = begrippen.get(bid) or {}
+    return {"id": bid, "naam": b.get("naam", ""), "status": b.get("status", "")}
+
+
+def relaties(regel_id: str, inhoud: dict, begrippen: dict[str, dict], g: dict) -> dict:
+    """Met welke begrippen en regels deze regel samenhangt (ADR-021 bijlage A), afgeleid uit de termen: de uitvoer,
+    het onderwerp en de tijd, de invoer en parameters (`afgeleid`), de geldende regels die een begrip van deze regel
+    afleiden (`afgeleid_door`) en die de uitvoer van deze regel gebruiken (`invoer_van`)."""
+    a = afgeleid(inhoud, begrippen)
+    eigen = set(begrippen_in_termen(inhoud)) | {inhoud.get("onderwerp_begrip_id"), inhoud.get("tijd_begrip_id")}
+    anderen = [(rid, x) for rid, x in g["regels"].items() if rid != regel_id and rid in g["geldig"]]
+    uit = {"uitvoer": _begripkort(inhoud["uitvoer_begrip_id"], begrippen),
+           "invoer": [_begripkort(i, begrippen) for i in a["invoer"]],
+           "parameters": [_begripkort(i, begrippen) for i in a["parameters"]],
+           "afgeleid_door": [{"id": rid, "naam": x["naam"]} for rid, x in anderen if x["uitvoer"] in eigen],
+           "invoer_van": [{"id": rid, "naam": x["naam"]} for rid, x in anderen
+                          if inhoud["uitvoer_begrip_id"] in x["termen"]]}
+    for veld, sleutel in (("onderwerp", "onderwerp_begrip_id"), ("tijd", "tijd_begrip_id")):
+        if inhoud.get(sleutel):
+            uit[veld] = _begripkort(inhoud[sleutel], begrippen)
+    return uit
+
+
 def _regel(row, dragers: list[dict], begrippen: dict[str, dict], open_punten: list[dict] | None = None,
-           gaten: list[dict] | None = None, geerfd: list[dict] | None = None, opvolging: dict | None = None) -> dict:
+           gaten: list[dict] | None = None, geerfd: list[dict] | None = None, opvolging: dict | None = None,
+           samenhang: dict | None = None) -> dict:
     namen = {i: b["naam"] for i, b in begrippen.items()}
     inhoud = row.inhoud
     voorspellingen = regel_rekenen.voorspellingen(inhoud, begrippen)
@@ -408,8 +448,8 @@ def _regel(row, dragers: list[dict], begrippen: dict[str, dict], open_punten: li
            "naam": namen.get(inhoud["regelbegrip_id"], ""), "uitvoer": namen.get(inhoud["uitvoer_begrip_id"], ""),
            "regeltekst": regeltekst(inhoud, namen),
            "begrippen": {i: begrippen[i] for i in genoemde_begrippen(inhoud) if i in begrippen},
-           "afgeleid": afgeleid(inhoud, begrippen),
-           "dragers": dragers, "poort": poort(inhoud, dragers, begrippen, open_punten, geerfd),
+           "afgeleid": afgeleid(inhoud, begrippen), "relaties": samenhang or {},
+           "passages": [_passage(d) for d in dragers], "poort": poort(inhoud, dragers, begrippen, open_punten, geerfd),
            "voorspellingen": voorspellingen,
            "signalen": signalen(inhoud, dragers, open_punten, begrippen, gaten, voorspellingen), "gaten": gaten or [],
            "open_punten": {"open": sum(p["status"] == "open" for p in open_punten or []),
@@ -467,16 +507,8 @@ async def _lees(conn, werkgebied_id: str, rows) -> list[dict]:
                 "vervangt": [kort_(v) for v in vervangt]}
     return [_regel(r, dragers.get(r.id, []), begrippen, punten.get(r.id, []),
                    regel_gaten(r.inhoud, dragers.get(r.id, []), begrippen, g),
-                   [p for v in voor.get(r.id, []) for p in punten.get(v, [])], opvolging(r)) for r in rows]
-
-
-def smalle_drager(d: dict) -> dict:
-    """Een passage zonder ankers en bewijsstand: wat een beoordelaar nodig heeft."""
-    b = d.get("bewijs") or {}
-    return {"id": d["id"], "element_id": d["element_id"], "rol": "grondslag", "geval": "",
-            "beoordeling": d["beoordeling"], "motivering": d.get("motivering", ""), "actualiteit": d.get("actualiteit"),
-            "beoordeeld_door": d.get("beoordeeld_door"), "klasse": b.get("klasse", ""), "tekst": b.get("tekst", ""),
-            "vindplaats": b.get("vindplaats", ""), "bron": d.get("bron")}
+                   [p for v in voor.get(r.id, []) for p in punten.get(v, [])], opvolging(r),
+                   relaties(r.id, r.inhoud, begrippen, g)) for r in rows]
 
 
 def voorbeeld_invoer(v: dict, begrippen: dict[str, dict]) -> str:
@@ -505,11 +537,8 @@ def stand(regel: dict) -> dict:
             "open_punten": regel["open_punten"], "stand": regel.get("stand")}
 
 
-def kort(regel: dict, drager_id: str | None = None) -> dict:
-    uit = stand(regel)
-    if drager_id:
-        uit["drager"] = next((smalle_drager(d) for d in regel["dragers"] if d["id"] == drager_id), None)
-    return uit
+def kort(regel: dict) -> dict:
+    return stand(regel)
 
 
 def _niet_gevonden() -> HTTPException:
@@ -569,7 +598,7 @@ async def overzicht(q: str = "", status: list[str] | None = None, werkgebied_id:
                       "status": x.status, "revisie": x.revisie, "soort": x.inhoud["soort"],
                       "gevallen": len(x.inhoud["gevallen"]), "regeltekst": regeltekst(x.inhoud, namen)["tekst"],
                       "herkomst": x.herkomst, "gewijzigd": _iso(x.gewijzigd),
-                      "stand": weergavestatus.van_regel(x.status, herkomst=x.herkomst,
+                      "stand": weergavestatus.van_regel(x.status, herkomst=x.herkomst, gevallen=x.inhoud["gevallen"],
                                                         voorbeelden=x.inhoud.get("voorbeelden") or ()),
                       "opvolging": {"vervangen_door": kort_(x.vervangen_door) if x.vervangen_door else None,
                                     "vervangt": [kort_(v) for v in vervangt]}})
@@ -888,84 +917,83 @@ async def beoordeel_voorbeeld(werkgebied_id: str, regel_id: str, nr: int, w: Voo
     return await haal(werkgebied_id, regel_id)
 
 
-async def voeg_dragers_toe(werkgebied: dict, regel_id: str, w: DragersToevoegen, actor: str, resolve: Resolver) -> dict:
+async def _heraccordeer(conn, werkgebied_id: str, row, stand: dict, actor: str, inhoud: dict | None = None) -> bool:
+    """`akkoord` bij een wijziging (zoals bij een begrip): een geaccordeerde regel blijft geaccordeerd als de poort het
+    na de wijziging toelaat, in dezelfde transactie; anders wordt hij een concept, zoals bij elke wijziging. De
+    passages moeten al geschreven zijn; `inhoud` is de nieuwe inhoud als die verandert."""
+    if row.status not in GEACCORDEERD:
+        return False
+    nu = SimpleNamespace(**{**row._mapping, "inhoud": inhoud if inhoud is not None else row.inhoud})
+    await _leesslot(conn, nu)
+    if not (await _lees(conn, werkgebied_id, [nu]))[0]["poort"]["mag"]:
+        return False
+    stand["status"] = "geaccordeerd"
+    stand["waarden"] = {"geaccordeerd_door": actor, "geaccordeerd_op": db.utcnow(),
+                        "geaccordeerd_revisie": row.revisie + 1}
+    return True
+
+
+async def koppel_passages(werkgebied: dict, regel_id: str, w: PassagesKoppelen, actor: str, resolve: Resolver) -> dict:
+    """Passages koppelen (ADR-021 §6). Wat de regel al draagt, slaat het over; met `akkoord` zijn de nieuwe meteen
+    beoordeeld en blijft een geaccordeerde regel geaccordeerd als de poort het toelaat."""
     bewijs = await begrip_store.bewijzen(werkgebied, w.element_ids, resolve)
     wid = werkgebied["id"]
-    detail: dict = {}
+    detail: dict = {"akkoord": w.akkoord}
     async with db.get_engine().begin() as conn:
-        async with _gewijzigd_in(conn, wid, regel_id, w.verwachte_revisie, actor, "drager-toegevoegd",
-                                 detail) as (_, stand):
-            nieuw = await _voeg_dragers_toe(conn, wid, regel_id, w.element_ids, bewijs, actor)
+        async with _gewijzigd_in(conn, wid, regel_id, w.verwachte_revisie, actor, "passage-gekoppeld",
+                                 detail) as (row, stand):
+            nieuw = await _voeg_dragers_toe(conn, wid, regel_id, w.element_ids, bewijs, actor,
+                                            "akkoord" if w.akkoord else "open")
             if not nieuw:
                 stand["geen_wijziging"] = True
+            elif w.akkoord:
+                detail["opnieuw_geaccordeerd"] = await _heraccordeer(conn, wid, row, stand, actor)
             detail["element_ids"] = nieuw
     return await haal(wid, regel_id)
 
 
-async def wijzig_drager(werkgebied_id: str, regel_id: str, drager_id: str, w: DragerWijziging, actor: str) -> dict:
-    d = db.regel_dragers
-    motivering = w.motivering.strip()
-    detail: dict = {"drager_id": drager_id, "beoordeling": w.beoordeling.value,
-                    **({"motivering": motivering} if motivering else {})}
+async def beoordeel_passages(werkgebied_id: str, regel_id: str, w: PassagesBeoordelen, actor: str) -> dict:
+    """Dezelfde beoordeling op meer passages, in één revisie (zoals `…/koppelingen/beoordelen` bij een begrip). Wat er
+    al zo staat, telt niet mee; een onbekende passage maakt het geheel een 404."""
+    d, beoordeling = db.regel_dragers, w.beoordeling.value
+    detail: dict = {"beoordeling": beoordeling}
     async with db.get_engine().begin() as conn:
-        async with _gewijzigd_in(conn, werkgebied_id, regel_id, w.verwachte_revisie, actor, "drager-beoordeeld",
+        async with _gewijzigd_in(conn, werkgebied_id, regel_id, w.verwachte_revisie, actor, "passage-beoordeeld",
                                  detail) as (_, stand):
-            rij = (await conn.execute(select(d).where(d.c.id == drager_id, d.c.regel_id == regel_id,
-                                                      d.c.verwijderd.is_(None)))).first()
-            if rij is None:
-                raise HTTPException(404, {"fout": "niet_gevonden", "melding": "Deze passage bestaat niet (meer)."})
-            if rij.beoordeling == w.beoordeling.value and (not motivering or motivering == (rij.motivering or "")):
-                stand["geen_wijziging"] = True
-            else:
-                open_ = w.beoordeling.value == "open"
-                await conn.execute(update(d).where(d.c.id == drager_id).values(
-                    beoordeling=w.beoordeling.value, beoordeeld_door=None if open_ else actor,
-                    beoordeeld_op=None if open_ else db.utcnow(), motivering=motivering))
+            rijen = {r.id: r for r in (await conn.execute(select(d).where(
+                d.c.id.in_(w.koppeling_ids), d.c.regel_id == regel_id, d.c.verwijderd.is_(None)))).all()}
+            if onbekend := [i for i in w.koppeling_ids if i not in rijen]:
+                raise HTTPException(404, {"fout": "onbekende_passage", "koppeling_ids": onbekend,
+                                          "melding": _meervoud(len(onbekend), "1 passage bestaat niet (meer) bij "
+                                                               "deze regel.", "{n} passages bestaan niet (meer) bij "
+                                                               "deze regel.")})
+            anders = [i for i in w.koppeling_ids if rijen[i].beoordeling != beoordeling]
+            detail["koppeling_ids"] = anders
+            stand["geen_wijziging"] = not anders
+            if anders:
+                open_ = beoordeling == "open"
+                await conn.execute(update(d).where(d.c.id.in_(anders)).values(
+                    beoordeling=beoordeling, beoordeeld_door=None if open_ else actor,
+                    beoordeeld_op=None if open_ else db.utcnow()))
     return await haal(werkgebied_id, regel_id)
 
 
-async def ververs_drager(werkgebied: dict, regel_id: str, drager_id: str, w: DragerVerversing, actor: str,
-                         resolve: Resolver) -> dict:
-    """Een passage op de stand van nu (e2e-run 20 nov 2026): de markering veranderde (verlengd, andere klasse), en
-    opnieuw toevoegen slaat een element over dat de regel al draagt. Het bewijs wordt de markering van nu,
-    dus de actualiteit is weer `actueel`, en het oordeel volgt de verversing (`open`, of `akkoord` met motivering). Een
-    markering die verworpen of verdwenen is, ververs je niet: 422 van `bewijzen`."""
-    werkgebied_id, d = werkgebied["id"], db.regel_dragers
-    async with db.get_engine().connect() as conn:
-        rij = (await conn.execute(select(d).where(d.c.id == drager_id, d.c.regel_id == regel_id,
-                                                  d.c.werkgebied_id == werkgebied_id, d.c.verwijderd.is_(None)))).first()
-    if rij is None:
-        raise HTTPException(404, {"fout": "niet_gevonden", "melding": "Deze drager bestaat niet (meer)."})
-    bewijs = (await begrip_store.bewijzen(werkgebied, [rij.element_id], resolve))[rij.element_id]
-    motivering = w.motivering.strip()
-    detail: dict = {"drager_id": drager_id, "element_id": rij.element_id, "beoordeling": w.beoordeling,
-                    **({"motivering": motivering} if motivering else {})}
-    async with db.get_engine().begin() as conn:
-        async with _gewijzigd_in(conn, werkgebied_id, regel_id, w.verwachte_revisie, actor, "drager-ververst",
-                                 detail) as (_, stand):
-            nu = (await conn.execute(select(d).where(d.c.id == drager_id, d.c.verwijderd.is_(None)))).first()
-            if nu is None:
-                raise HTTPException(404, {"fout": "niet_gevonden", "melding": "Deze drager bestaat niet (meer)."})
-            if nu.bewijs == bewijs and nu.beoordeling == w.beoordeling:
-                stand["geen_wijziging"] = True
-            else:
-                beoordeeld = w.beoordeling == "akkoord"
-                await conn.execute(update(d).where(d.c.id == drager_id).values(
-                    bewijs=bewijs, beoordeling=w.beoordeling, motivering=motivering,
-                    beoordeeld_door=actor if beoordeeld else None, beoordeeld_op=db.utcnow() if beoordeeld else None))
-    return await haal(werkgebied_id, regel_id)
-
-
-async def verwijder_drager(werkgebied_id: str, regel_id: str, drager_id: str, verwacht: int, actor: str) -> dict:
+async def ontkoppel_passage(werkgebied_id: str, regel_id: str, koppeling_id: str, verwacht: int, actor: str) -> dict:
+    """Een passage ontkoppelen. Een regel rust altijd op minstens één passage: de laatste geeft 409."""
     d = db.regel_dragers
-    detail: dict = {"drager_id": drager_id}
+    detail: dict = {"koppeling_id": koppeling_id}
     async with db.get_engine().begin() as conn:
-        async with _gewijzigd_in(conn, werkgebied_id, regel_id, verwacht, actor, "drager-verwijderd", detail) as (_, __):
-            rij = (await conn.execute(select(d).where(d.c.id == drager_id, d.c.regel_id == regel_id,
-                                                      d.c.verwijderd.is_(None)))).first()
+        async with _gewijzigd_in(conn, werkgebied_id, regel_id, verwacht, actor, "passage-ontkoppeld",
+                                 detail) as (_, __):
+            rijen = (await conn.execute(select(d.c.id, d.c.element_id).where(
+                d.c.regel_id == regel_id, d.c.verwijderd.is_(None)))).all()
+            rij = next((r for r in rijen if r.id == koppeling_id), None)
             if rij is None:
                 raise HTTPException(404, {"fout": "niet_gevonden", "melding": "Deze passage bestaat niet (meer)."})
-            await conn.execute(update(d).where(d.c.id == drager_id).values(verwijderd=db.utcnow()))
+            if len(rijen) == 1:
+                raise HTTPException(409, {"fout": "laatste_passage", "melding": "Een regel rust op minstens één "
+                                          "passage: koppel eerst een andere, of verwijder de regel."})
+            await conn.execute(update(d).where(d.c.id == koppeling_id).values(verwijderd=db.utcnow()))
             detail["element_id"] = rij.element_id
     return await haal(werkgebied_id, regel_id)
 

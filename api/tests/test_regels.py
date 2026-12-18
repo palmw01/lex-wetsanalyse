@@ -150,7 +150,8 @@ async def test_van_aanmaken_tot_accorderen(client):
     assert regel["regeltekst"]["markdown"] == ("Het _termijnbedrag_ moet berekend worden als 1200 **gedeeld door** "
                                                "_aantal termijnen_.")
     assert regel["afgeleid"] == {"invoer": [b["in"]["id"]], "parameters": [], "operatoren": []}
-    assert sorted(d["bewijs"]["tekst"] for d in regel["dragers"]) == ["Alfa", "Beta"]
+    assert sorted(d["tekst"] for d in regel["passages"]) == ["Alfa", "Beta"]
+    assert {(d["klasse"], d["beoordeling"], d["actueel"]) for d in regel["passages"]} >= {("Afleidingsregel", "open", True)}
     # De smalle poort: alleen de begrippen houden tegen; een open passage is een signaal.
     assert _codes(regel) == ["begrip_niet_geaccordeerd"]
     assert regel["poort"]["redenen"][0]["melding"] == ("Nog niet geaccordeerd: bepalen termijnbedrag, termijnbedrag, "
@@ -161,6 +162,8 @@ async def test_van_aanmaken_tot_accorderen(client):
 
     regel = await _accordeer(client, wg, await _klaar(client, wg, ids, b))
     assert (regel["status"], regel["geaccordeerd_door"]) == ("geaccordeerd", "jurist-a")
+    # Gevalideerd: geaccordeerd, en het ene geval heeft een voorbeeld op ja.
+    assert regel["stand"]["status"] == "gevalideerd"
     assert regel["voorspellingen"] == [{"nr": 1, "uitvoer": "100", "kan": True, "reden": "", "wijkt_af": None}]
 
     # Een wijziging maakt hem weer een concept en zet het oordeel van een geraakt voorbeeld terug; oud is 412.
@@ -201,35 +204,89 @@ async def test_een_voorbeeld_op_nee_houdt_tegen(client):
 async def test_een_lege_uitkomst_en_een_beslisregel(client):
     wg, ids, b = await _opzet(client)
     leeg = await _maak(client, wg, _inhoud(b, gevallen=[{"label": "a"}, {"label": "b"}]), [ids["ar"]])
-    assert "uitkomst_ontbreekt" in _codes(leeg)
-    assert next(x for x in leeg["poort"]["redenen"] if x["code"] == "uitkomst_ontbreekt")["melding"] == \
+    # Een lege uitkomst is een signaal, geen reden van de poort (ADR-021 §6: de poort is smal).
+    assert "uitkomst_ontbreekt" not in _codes(leeg)
+    assert next(x for x in leeg["signalen"] if x["code"] == "uitkomst_ontbreekt")["melding"] == \
         "Nog geen uitkomst bij geval a, b."
     # Een beslisregel met onderwerp mag zonder uitkomst: dan heeft het onderwerp de uitvoer.
     besl = await _maak(client, wg, _inhoud(b, soort="beslisregel", onderwerp_begrip_id=b["in"]["id"],
                                            gevallen=[{}]), [ids["ar"]])
-    assert "uitkomst_ontbreekt" not in _codes(besl)
+    assert "uitkomst_ontbreekt" not in [x["code"] for x in besl["signalen"]]
     assert besl["regeltekst"]["tekst"] == "Een aantal termijnen heeft termijnbedrag."
 
 
-async def test_passages_toevoegen_beoordelen_en_weghalen(client):
+async def test_passages_koppelen_beoordelen_en_ontkoppelen(client):
     wg, ids, b = await _opzet(client)
     regel = await _maak(client, wg, _inhoud(b), [ids["ar"]])
-    r = await client.post(_url(wg, regel["id"], "dragers"),
-                          json={"verwachte_revisie": regel["revisie"], "element_ids": [ids["rs"]]})
+    r = await client.post(_url(wg, regel["id"], "passages"),
+                          json={"verwachte_revisie": regel["revisie"], "element_ids": [ids["rs"], ids["ar"]]})
     assert r.status_code == 200, r.text
     regel = r.json()
-    d = regel["dragers"][-1]
-    regel = (await client.patch(_url(wg, regel["id"], "dragers", d["id"]),
-                                json={"verwachte_revisie": regel["revisie"], "beoordeling": "afgewezen"})).json()
-    eerste = regel["dragers"][0]
-    regel = (await client.patch(_url(wg, regel["id"], "dragers", eerste["id"]),
-                                json={"verwachte_revisie": regel["revisie"], "beoordeling": "afgewezen"})).json()
+    assert [p["element_id"] for p in regel["passages"]] == [ids["ar"], ids["rs"]]
+    eerste, tweede = (p["koppeling_id"] for p in regel["passages"])
+    # Al gekoppeld: geen nieuwe revisie.
+    zelfde = (await client.post(_url(wg, regel["id"], "passages"),
+                                json={"verwachte_revisie": regel["revisie"], "element_ids": [ids["rs"]]})).json()
+    assert zelfde["revisie"] == regel["revisie"]
+    # In bulk beoordelen; een onbekende passage maakt het geheel een 404.
+    r = await client.post(_url(wg, regel["id"], "passages", "beoordelen"), json={
+        "verwachte_revisie": regel["revisie"], "koppeling_ids": [eerste, "bestaat-niet"], "beoordeling": "afgewezen"})
+    assert r.status_code == 404 and r.json()["detail"]["koppeling_ids"] == ["bestaat-niet"]
+    r = await client.post(_url(wg, regel["id"], "passages", "beoordelen"), json={
+        "verwachte_revisie": regel["revisie"], "koppeling_ids": [eerste, eerste], "beoordeling": "akkoord"})
+    assert r.status_code == 422
+    regel = (await client.post(_url(wg, regel["id"], "passages", "beoordelen"), json={
+        "verwachte_revisie": regel["revisie"], "koppeling_ids": [eerste, tweede], "beoordeling": "afgewezen"})).json()
+    assert {p["beoordeling"] for p in regel["passages"]} == {"afgewezen"}
     assert "geen_passage" in _codes(regel)
-    r = await client.delete(_url(wg, regel["id"], "dragers", d["id"]), params={"verwachte_revisie": regel["revisie"]})
+    nogmaals = (await client.post(_url(wg, regel["id"], "passages", "beoordelen"), json={
+        "verwachte_revisie": regel["revisie"], "koppeling_ids": [eerste], "beoordeling": "afgewezen"})).json()
+    assert nogmaals["revisie"] == regel["revisie"]
+    # Ontkoppelen; de laatste passage blijft.
+    r = await client.delete(_url(wg, regel["id"], "passages", tweede), params={"verwachte_revisie": regel["revisie"]})
     assert r.status_code == 200, r.text
-    assert [x["id"] for x in r.json()["dragers"]] == [eerste["id"]]
-    smal = (await client.get(_url(wg, regel["id"], "dragers"))).json()
-    assert smal["dragers"][0]["element_id"] == ids["ar"]
+    regel = r.json()
+    assert [p["koppeling_id"] for p in regel["passages"]] == [eerste]
+    r = await client.delete(_url(wg, regel["id"], "passages", eerste), params={"verwachte_revisie": regel["revisie"]})
+    assert r.status_code == 409 and r.json()["detail"]["fout"] == "laatste_passage"
+    r = await client.delete(_url(wg, regel["id"], "passages", "weg"), params={"verwachte_revisie": regel["revisie"]})
+    assert r.status_code == 404
+    lijst = (await client.get(_url(wg, regel["id"], "passages"))).json()
+    assert lijst["passages"][0]["element_id"] == ids["ar"] and lijst["passages"][0]["bron"]["soort"] in ("jci", "anker",
+                                                                                                         "geen")
+    revs = (await client.get(_url(wg, regel["id"], "revisies"))).json()["revisies"]
+    assert {"passage-gekoppeld", "passage-beoordeeld", "passage-ontkoppeld"} <= {x["actie"] for x in revs}
+
+
+async def test_akkoord_bij_koppelen_houdt_een_geaccordeerde_regel_geaccordeerd(client):
+    wg, ids, b = await _opzet(client)
+    regel = await _accordeer(client, wg, await _klaar(client, wg, ids, b))
+    regel = (await client.post(_url(wg, regel["id"], "passages"), json={
+        "verwachte_revisie": regel["revisie"], "element_ids": [ids["rs"]], "akkoord": True})).json()
+    assert regel["status"] == "geaccordeerd" and regel["geaccordeerd_revisie"] == regel["revisie"]
+    assert {p["beoordeling"] for p in regel["passages"]} >= {"akkoord"}
+    # Zonder akkoord wordt hij een concept, zoals bij elke wijziging.
+    regel = (await client.post(_url(wg, regel["id"], "passages"), json={
+        "verwachte_revisie": regel["revisie"], "element_ids": [ids["var"]]})).json()
+    assert regel["status"] == "concept"
+
+
+async def test_de_relaties_van_een_regel(client):
+    wg, ids, b = await _opzet(client)
+    regel_b = await _begrip(client, wg, "bepalen aantal termijnen", ids["ar"], rol="definitie")
+    jaar = await _begrip(client, wg, "jaar", ids["var"], rol="definitie")
+    eerst = await _maak(client, wg, {"soort": "rekenregel", "regelbegrip_id": regel_b["id"],
+                                     "uitvoer_begrip_id": b["in"]["id"], "tijd_begrip_id": jaar["id"],
+                                     "gevallen": [{"uitkomst": [b_(jaar)]}]}, [ids["ar"]])
+    daarna = await _maak(client, wg, _inhoud(b), [ids["ar"]])
+    rel = daarna["relaties"]
+    assert rel["uitvoer"] == {"id": b["uit"]["id"], "naam": "termijnbedrag", "status": "concept"}
+    assert [x["naam"] for x in rel["invoer"]] == ["aantal termijnen"] and rel["parameters"] == []
+    assert rel["afgeleid_door"] == [{"id": eerst["id"], "naam": "bepalen aantal termijnen"}]
+    assert rel["invoer_van"] == [] and "onderwerp" not in rel
+    eerst = (await client.get(_url(wg, eerst["id"]))).json()
+    assert eerst["relaties"]["invoer_van"] == [{"id": daarna["id"], "naam": "bepalen termijnbedrag"}]
+    assert eerst["relaties"]["tijd"]["naam"] == "jaar"
 
 
 async def test_hierarchie_en_afwijzen(client):
@@ -340,22 +397,3 @@ async def test_de_start_wist_de_regels_van_voor_adr_021(client):
         assert await db.wis_regels_v1(conn) == 0
     assert await _tel(oud["id"]) == [0, 0, 0]
     assert (await _tel(nieuw["id"]))[0] == 1
-
-
-async def test_een_passage_verversen(client):
-    wg, ids, b = await _opzet(client)
-    regel = await _maak(client, wg, _inhoud(b), [ids["ar"]])
-    d = regel["dragers"][0]
-    url = _url(wg, regel["id"], "dragers", d["id"], "verversen")
-    r = await client.post(url, json={"verwachte_revisie": regel["revisie"], "beoordeling": "akkoord",
-                                     "motivering": "Nieuwe stand gezien."})
-    assert r.status_code == 200, r.text
-    [nu] = r.json()["dragers"]
-    assert (nu["beoordeling"], nu["beoordeeld_door"], nu["actualiteit"]) == ("akkoord", "jurist-a", "actueel")
-    # Dezelfde stand nog een keer: geen nieuwe revisie.
-    r = await client.post(url, json={"verwachte_revisie": r.json()["revisie"], "beoordeling": "akkoord",
-                                     "motivering": "Nieuwe stand gezien."})
-    assert r.status_code == 200 and r.json()["revisie"] == regel["revisie"] + 1
-    r = await client.post(_url(wg, regel["id"], "dragers", "bestaat-niet", "verversen"),
-                          json={"verwachte_revisie": 2})
-    assert r.status_code == 404

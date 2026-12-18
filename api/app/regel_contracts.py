@@ -272,21 +272,25 @@ class RegelWijziging(Revisie):
     inhoud: RegelInhoud
 
 
-class DragersToevoegen(Revisie):
+class PassagesKoppelen(Revisie):
+    """Passages koppelen (ADR-021 §6, zoals `…/koppelingen` bij een begrip). `akkoord`: de jurist zag ze en is akkoord;
+    ze zijn meteen beoordeeld, en een geaccordeerde regel wordt in dezelfde transactie opnieuw geaccordeerd als de poort
+    het toelaat."""
     element_ids: list[str] = Field(min_length=1, max_length=60)
+    akkoord: bool = False
 
 
-class DragerWijziging(Revisie):
+class PassagesBeoordelen(Revisie):
+    """Dezelfde beoordeling op meer passages, in één revisie: alles of niets."""
+    koppeling_ids: list[str] = Field(min_length=1, max_length=500)
     beoordeling: Beoordeling
-    motivering: str = Field(default="", max_length=2000)
 
-
-class DragerVerversing(Revisie):
-    """Een passage op de stand van nu zetten (de markering is gewijzigd, bijvoorbeeld verlengd): het bewijs wordt de
-    markering van nu, en het oordeel wordt opnieuw gegeven. `akkoord` met een motivering als de beoordelaar de nieuwe
-    stand gezien heeft; anders staat hij weer open."""
-    beoordeling: Literal["open", "akkoord"] = "open"
-    motivering: str = Field(default="", max_length=2000)
+    @field_validator("koppeling_ids")
+    @classmethod
+    def _uniek(cls, v: list[str]) -> list[str]:
+        if len(v) != len(set(v)):
+            raise ValueError("elke passage hoogstens één keer")
+        return v
 
 
 class VoorbeeldBeoordeling(Revisie):

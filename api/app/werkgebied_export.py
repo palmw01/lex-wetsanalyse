@@ -800,10 +800,10 @@ def _afleidingsregels(data: dict) -> list[Afleidingsregel]:
         uit.append(Afleidingsregel(
             naam=r["naam"] or r["id"], uitvoer=r.get("uitvoer") or "", status=r["status"],
             regeltekst=(r.get("regeltekst") or {}).get("tekst", ""),
-            dragers=[RegelDrager(rol=d["rol"], geval=d.get("geval") or "", tekst=d.get("tekst") or "",
+            dragers=[RegelDrager(rol="grondslag", geval="", tekst=d.get("tekst") or "",
                                  klasse=d.get("klasse") or "", vindplaats=d.get("vindplaats") or "",
                                  beoordeling=d.get("beoordeling") or "open")
-                     for d in map(regel_store.smalle_drager, r.get("dragers") or [])],
+                     for d in r.get("passages") or []],
             voorbeelden=[RegelVoorbeeld(nr=v["nr"], geval=v.get("geval") or "", invoer=v.get("invoer") or "",
                                         uitkomst=v.get("uitvoer") or "", oordeel=v.get("oordeel") or "open",
                                         reden=v.get("toelichting") or "")

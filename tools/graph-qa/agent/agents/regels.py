@@ -48,7 +48,8 @@ UitwerkActie = Literal["regel", "uitleg", "toelichting", "interpretatie", "voorb
 #: Een klik op *Bespreek met Lex* bij een regel (`models.ACTIE_TAAK`) → het blok. *Zoek de interpretatie* is de actie
 #: `interpretatie_zoeken` van de leesronde, met de regel als onderwerp.
 ACTIE_BLOK: dict[str, str] = {"regel_uitwerken": "alles", "regel_gevallen": "regel", "regel_uitleg": "uitleg",
-                              "regel_toelichting": "toelichting", "regel_voorbeelden": "voorbeelden"}
+                              "regel_toelichting": "toelichting", "regel_interpretatie": "interpretatie",
+                              "regel_voorbeelden": "voorbeelden"}
 
 #: De taken die de drempel van ADR-018 bijlage A §7.4 op de ontwikkelset (Termijnen) nog niet halen, met wat er
 #: ontbreekt. Zo'n taak blijft aangeboden, maar zegt bij elke uitkomst dat het een proef is. Sinds ADR-021 §7 schrijft

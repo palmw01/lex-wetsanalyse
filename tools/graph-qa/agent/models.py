@@ -204,6 +204,7 @@ ACTIE_TAAK: dict[str, tuple[str, str]] = {
     "regel_gevallen": ("regels", "uitwerken"),
     "regel_uitleg": ("regels", "uitwerken"),
     "regel_toelichting": ("regels", "uitwerken"),
+    "regel_interpretatie": ("regels", "uitwerken"),
     "regel_voorbeelden": ("regels", "uitwerken"),
 }
 # Een actie die geen taak van een agent is: het dossier van het werkgebied aanvullen loopt via de
@@ -223,7 +224,7 @@ Actie = Literal["werkgebied_annoteren", "deelvragen_annoteren", "deelvragen_voor
                 "scherper", "uitleg", "voorbeelden", "betekenisverschil", "begrip_uitwerken", "relaties", "dossier_aanvullen",
                 "bronselectie", "bepaling_toevoegen", "regie_bronnen", "regie_annoteren", "regie_uitwerken", "regie_begrippen", "contenttoets",
                 "regels_inventariseren", "regels_voorstellen", "regels_toetsen", "regels_uitsluiting",
-                "regels_voorbeelden", "regel_uitwerken", "regel_gevallen", "regel_uitleg", "regel_toelichting",
+                "regels_voorbeelden", "regel_uitwerken", "regel_gevallen", "regel_uitleg", "regel_toelichting", "regel_interpretatie",
                 "regel_voorbeelden",
                 "regelingen", "klassen", "werkgebieden", "connectors", "graaf", "documenten", "regels", "kies_lezing",
                 "diagram_uitwerken", "lezingen_onderbouwen", "interpretatie_zoeken", "scenario_aanvullen"]

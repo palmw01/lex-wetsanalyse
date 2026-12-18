@@ -66,7 +66,7 @@ export const ACTIES = [
   // De regels-agent (R5): alles in code, zonder model.
   "regels_inventariseren", "regels_voorstellen", "regels_toetsen", "regels_uitsluiting", "regels_voorbeelden",
   // Lex werkt een regel uit (ADR-021 bijlage B): een blok als voorstel (de gevallen, uitleg, toelichting, voorbeelden) of alles.
-  "regel_uitwerken", "regel_gevallen", "regel_uitleg", "regel_toelichting", "regel_voorbeelden",
+  "regel_uitwerken", "regel_gevallen", "regel_uitleg", "regel_toelichting", "regel_interpretatie", "regel_voorbeelden",
   // De keuzekaart voor open punten (graph-qa `KEUZE_ACTIES`, fase 4a): Lex legt voor, de jurist kiest.
   "kies_lezing",
   // *Werk dit diagram uit* (graph-qa `DIAGRAM_ACTIES`, fase 4d, G11): de stand per formulering, zonder model.

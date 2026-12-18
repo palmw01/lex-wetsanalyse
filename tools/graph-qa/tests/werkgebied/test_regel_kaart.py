@@ -403,6 +403,10 @@ def test_een_klik_kiest_het_blok():
                                                                            "werkgebied_id": "w1"},
                             actie="regel_voorbeelden")
     assert p == {"werkgebied_id": "w1", "regel_id": "r1", "actie": "voorbeelden"}
+    p = register.parameters("regels", "uitwerken", vraag="", onderwerp={"soort": "regel", "id": "r1",
+                                                                       "werkgebied_id": "w1"},
+                            actie="regel_interpretatie")
+    assert p["actie"] == "interpretatie"
 
 
 # --- de leesronde bij een regel -------------------------------------------------------------------------------------

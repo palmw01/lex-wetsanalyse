@@ -32,7 +32,7 @@ from bronmodel.antwoord import (Antwoord, Contenttoets, Leemte, Toelichting, Toe
 from bronmodel.contenttoets import CRITERIA, CRITERIA_BIJ, MET_BRON, OORDEEL_LABEL, OORDELEN
 from bronmodel.extern import BLOK, PAGINA, doc_delen
 
-from ..annotatie import TYPOGRAFISCH
+from ..annotatie import _ZACHT, TYPOGRAFISCH, afbreekpatroon
 from ..tools.document_tools import LEZEN, ZOEKEN
 from .duiding import _binnen, _citaat, _lex, valuta_patroon
 from .vullen import Onvulbaar, Trace, bron_rijen, ouders, vindplaats_van
@@ -191,8 +191,33 @@ def kennisbank_paginas(trace: Trace) -> dict[str, dict[str, Any]]:
                 blok = "blok" in r
                 uit[r["vindplaats"]] = {"tekst": r["tekst"], "titel": str(doc.get("titel") or doc.get("label") or ""),
                                         "versie": str(kennis.get("versie") or ""),
-                                        "plek": f"{'blok' if blok else 'p.'} {r.get('blok' if blok else 'pagina')}"}
+                                        "plek": f"{'blok' if blok else 'p.'} {r.get('blok' if blok else 'pagina')}",
+                                        "geldigheid": geldigheid(kennis)}
     return uit
+
+
+def geldigheid(kennis: dict[str, Any]) -> str:
+    """Waarom een stuk uit de kennisbank niet (zeker) geldt, uit de velden van `document_tools.kennis`: `niet_meer_geldig`,
+    `ingetrokken` en `op_peildatum` (`nee`, `onbekend`); leeg als het geldt. Een oordeel dat op zo'n stuk rust, krijgt
+    die reden als twijfel (review dec 2026, GT6: verouderd beleid is geen waarheid)."""
+    redenen = []
+    if kennis.get("niet_meer_geldig"):
+        redenen.append("geldt niet meer" + (f" (geldig tot {kennis['geldig_tot']})" if kennis.get("geldig_tot") else ""))
+    if kennis.get("ingetrokken"):
+        redenen.append(f"is ingetrokken op {kennis['ingetrokken']}")
+    if kennis.get("op_peildatum") == "nee":
+        redenen.append("gold niet op de peildatum")
+    elif kennis.get("op_peildatum") == "onbekend":
+        redenen.append("gold misschien niet op de peildatum (geen begin van de gelding bekend)")
+    return " en ".join(redenen)
+
+
+def twijfel_geldigheid(bronnen: list[ToetsBron], trace: Trace) -> str:
+    """De twijfel uit code bij een oordeel dat rust op een stuk uit de kennisbank dat niet (zeker) geldt, of leeg."""
+    paginas = kennisbank_paginas(trace) if any(is_beleid(b) for b in bronnen) else {}
+    zinnen = [f"{b.vindplaats.label or b.vindplaats.iri} {reden}: het oordeel rust op beleid dat niet (zeker) geldt."
+              for b in bronnen if is_beleid(b) and (reden := (paginas.get(b.vindplaats.iri) or {}).get("geldigheid"))]
+    return " ".join(dict.fromkeys(zinnen))
 
 
 #: Zoveel stukken uit de kennisbank leest de code vóór het vullen zelf (`vooraf`); de rest moet het model lezen.
@@ -242,12 +267,15 @@ def vooraf(invoer: dict[str, Any], trace: Trace) -> list[dict[str, Any]]:
 
 
 def _woorden(tekst: str) -> str:
-    return r"\s+".join(re.escape(w) for w in tekst.translate(TYPOGRAFISCH).split())
+    """Het zoekpatroon van een anker: witruimte-, typografie- en afbreekteken-ongevoelig, zoals `documenten._zoek_passage`
+    (een afgebroken woord uit een PDF draagt U+FFFE, een zacht afbreekstreepje U+00AD; review dec 2026, GT7)."""
+    return afbreekpatroon(tekst.translate(_ZACHT).translate(TYPOGRAFISCH))
 
 
 def passage_in(tekst: str, van: str, tot: str) -> str:
-    """De passage van `van` tot en met `tot` in de tekst (witruimte- en typografie-ongevoelig), letterlijk zoals ze er
-    staat; leeg als ze er niet staat. Leeg `van`: vanaf het begin; leeg `tot`: tot het eind."""
+    """De passage van `van` tot en met `tot` in de tekst (witruimte-, typografie- en afbreekteken-ongevoelig), letterlijk
+    zoals ze er staat, zonder afbreektekens (U+FFFE, U+00AD): die horen nooit bij het woord; leeg als ze er niet staat.
+    Leeg `van`: vanaf het begin; leeg `tot`: tot het eind."""
     vorm = tekst.translate(TYPOGRAFISCH)
     begin = 0
     if van.strip():
@@ -261,7 +289,7 @@ def passage_in(tekst: str, van: str, tot: str) -> str:
         if not m:
             return ""
         eind = begin + m.end()
-    return tekst[begin:eind].strip()
+    return tekst[begin:eind].translate(_ZACHT).strip()
 
 
 def _uit_kennisbank(stuk: dict[str, Any], paginas: dict[str, dict[str, Any]], fouten: list[str]) -> ToetsBron | None:
@@ -397,6 +425,8 @@ def _bevinding(i: int, x: dict[str, Any], content: str, rijen: dict[str, dict[st
     twijfel = _lex(x.get("twijfel"), trace)
     if oordeel == "juist" and (kant := kanttekening_j4(content[plek[0]:plek[1]], content, bronnen)):
         twijfel = f"{twijfel} {kant}".strip()
+    if verouderd := twijfel_geldigheid(bronnen, trace):
+        twijfel = f"{twijfel} {verouderd}".strip()
     # De grond uit de code: alleen kennisbank is beleid; zodra er een passage uit de graaf bij staat, rust het op de wet.
     grond = "beleid" if bronnen and all(is_beleid(b) for b in bronnen) else "wet"
     return Toetsbevinding(nr=0, citaat=content[plek[0]:plek[1]], begin=plek[0], eind=plek[1], oordeel=oordeel,

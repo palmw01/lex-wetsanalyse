@@ -117,7 +117,9 @@ jobs:
           # composite action raken elke job, dus dan draait alles – anders zou een kapotte poort pas bij de
           # volgende PR van dat onderdeel rood worden.
           if [ "$(heeft 'scripts/pytest_shard.py')" = true ]; then graph_qa=true; api=true; fi
-          browser_zelf=$(heeft 'scripts/browsertests.mjs')
+          # De browserregressie: de shardrunner en de preloads die hij via NODE_OPTIONS laadt
+          # (browsertoegankelijkheid.mjs, browserdekking.mjs). Alle drie draaien alleen in de frontend-job.
+          browser_zelf=$(heeft 'scripts/browser')
           poort_zelf=false
           if [ "$(heeft '.github/workflows/poort.yml')" = true ] || [ "$(heeft '.github/actions/frontend-deps/')" = true ]; then
             echo "De poort zelf gewijzigd: alle suites draaien."

@@ -62,18 +62,18 @@ async def _stuk(conn, document_id: str, *, slot: bool = False):
     return rij
 
 
-async def lijst(*, met_ingetrokken: bool = False, peildatum: str = "") -> list[dict[str, Any]]:
+async def lijst(*, met_ingetrokken: bool = False, peildatum: str = "", met_geweigerd: bool = False) -> list[dict[str, Any]]:
     """De stukken van de kennisbank, nieuwste upload eerst; zonder `met_ingetrokken` alleen wat geldt of nog verwerkt
-    wordt. Elk stuk noemt de versie die het verving (`vervangen_door`), en hoeveel wetsverwijzingen het noemt en hoeveel
+    wordt. Een geweigerde upload alleen met `met_geweigerd` (de beheerder, AD14): voor iedereen is het geen stuk. Elk stuk noemt de versie die het verving (`vervangen_door`), en hoeveel wetsverwijzingen het noemt en hoeveel
     daarvan niet meer kloppen (`verwijzingen`: vervallen of vernummerd, X1c; `getoetst` False als de graaf nog niet te
     bereiken was).
 
     Met `peildatum` (ADR-020 §7) ook een ingetrokken versie die op die datum gold (`store.toen_geldig`), en elk stuk met
     `op_peildatum`: een stuk dat toen niet gold staat erin met dat label."""
     d = db.documenten.c
-    q = select(db.documenten).where(d.scope == store.PLATFORM, d.status != "verwijderd")
-    if not (met_ingetrokken or peildatum):
-        q = q.where(d.status != store.INGETROKKEN)
+    statussen = [*store.ACTIEF, *((store.INGETROKKEN,) if met_ingetrokken or peildatum else ()),
+                 *(("geweigerd",) if met_geweigerd else ())]
+    q = select(db.documenten).where(d.scope == store.PLATFORM, d.status.in_(statussen))
     async with db.get_engine().connect() as conn:
         rijen = (await conn.execute(q.order_by(d.geupload_op.desc(), d.id))).mappings().all()
         opvolgers = {v: i for i, v in (await conn.execute(select(d.id, d.vervangt).where(
@@ -94,12 +94,10 @@ async def lijst(*, met_ingetrokken: bool = False, peildatum: str = "") -> list[d
 
 
 async def _toets_vorige(vervangt: str) -> None:
-    """De versie die een upload vervangt: een geldend stuk uit de kennisbank."""
+    """De versie die een upload vervangt, vóór de body gelezen wordt (`store.toets_vervangt`); de upload toetst het
+    opnieuw onder het slot van de kennisbank (AD7)."""
     async with db.get_engine().connect() as conn:
-        vorige = await _stuk(conn, vervangt)
-    if vorige["status"] != "klaar":
-        raise store._fout(409, "Alleen een geldende versie kun je vervangen.", code="niet_geldend",
-                          status=vorige["status"])
+        await store.toets_vervangt(conn, vervangt)
 
 
 async def wijzig(document_id: str, velden: dict[str, str], door: str) -> dict[str, Any]:
@@ -123,6 +121,9 @@ async def wijzig(document_id: str, velden: dict[str, str], door: str) -> dict[st
         if nieuw:
             await conn.execute(update(db.documenten).where(db.documenten.c.id == document_id).values(
                 **nieuw, bijgewerkt_op=db.utcnow()))
+            if "titel" in nieuw:
+                # De titel staat in de index van elke chunk (5g): zonder dit vond zoeken de nieuwe titel niet (AD10).
+                await store._vul_fulltext(conn, document_id)
             await store._audit(conn, "gewijzigd", door, "beheerder", document_id=document_id, eigenaar=rij["eigenaar"],
                                oud={k: rij[k] for k in nieuw}, nieuw=nieuw)
         return store._document(await _stuk(conn, document_id))
@@ -165,7 +166,7 @@ async def lees_lijst(peildatum: date | None = None, _userid: str = Depends(actie
 
 @admin_router.get("")
 async def beheer_lijst(met_ingetrokken: bool = True) -> list[dict[str, Any]]:
-    return await lijst(met_ingetrokken=met_ingetrokken)
+    return await lijst(met_ingetrokken=met_ingetrokken, met_geweigerd=True)
 
 
 @admin_router.post("", status_code=202)
@@ -189,7 +190,7 @@ async def upload(request: Request, background: BackgroundTasks,
         raise store._fout(422, "`geldig_tot` ligt voor `geldig_vanaf`.")
     if vervangt is not None:
         await _toets_vorige(vervangt)
-    inhoud = await lees_body(request, store.KENNISBANK, bestandsnaam)
+    inhoud = await lees_body(request, store.KENNISBANK, bestandsnaam, actor=door, rol="beheerder")
     kennis = store.Kennisstuk(door=door, versie=versie.strip(), datum=_iso(datum), geldig_tot=_iso(geldig_tot),
                               soort=soort, vervangt=vervangt or "", eigenaar=(eigenaar or "").strip(),
                               geldig_vanaf=_iso(geldig_vanaf))

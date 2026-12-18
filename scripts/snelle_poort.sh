@@ -17,6 +17,11 @@ set -uo pipefail
 
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
+# De contracttests draaien buiten een project (`--no-project`), dus zonder lock: pytest staat vast op de versie die de
+# onderdelen in hun lock hebben (api/uv.lock), zodat hier en in de poort dezelfde pytest draait.
+pytest_versie=$(sed -n '/^name = "pytest"$/{n;s/^version = "\(.*\)"$/\1/p;}' api/uv.lock)
+PYTEST="pytest${pytest_versie:+==$pytest_versie}"
+
 # --- de lijsten per onderdeel --------------------------------------------------------------------------------------
 GRAPH_QA_TESTS=(
   tests/evals/test_procestoestand.py
@@ -63,7 +68,7 @@ draai() {  # $1 = label, $2 = map, rest = commando
 
 # De contracttests tussen de onderdelen (alleen de standaardbibliotheek, ±6 s): altijd bij code.
 if grep -v '\.md$' <<<"$paden" | grep -q .; then
-  draai "contract" . uv run --no-project --with pytest pytest -q -p no:cacheprovider tests/poort --rootdir tests/poort
+  draai "contract" . uv run --no-project --with "$PYTEST" pytest -q -p no:cacheprovider tests/poort --rootdir tests/poort
 fi
 
 # De importer telt mee: de kruistest van de ketenset (`test_bronketen_kruis.py`) leest de graaf die hij schrijft.

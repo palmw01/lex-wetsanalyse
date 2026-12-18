@@ -32,6 +32,7 @@ import { AanvulSignalen, NaspeelModus } from "@/components/werkgebieden/Scenario
 import { VoorstelUitAnalyse } from "@/components/werkgebieden/ScenarioVoorstel";
 import type { Werkgebied } from "@/lib/types";
 import { begripPad, elementPad, scenarioPad } from "@/lib/werkgebiedPaden";
+import { aantal } from "@/lib/aantal";
 
 /** De stand van een scenario in een kop: status, soort en revisie. */
 export function ScenarioStatus({ scenario }: { scenario: Scenario }) {
@@ -122,6 +123,7 @@ function Kenmerken({ scenario, wg, scenarios, kan, bewaar }: {
     opslaan: (c) => bewaar({ ...i, naam: c.naam.trim(), happy: c.happy, praktijkvoorbeeld_id: c.praktijkvoorbeeld_id,
       variant_van: c.happy ? "" : c.variant_van, afwijking: c.happy ? "" : c.afwijking,
       rechtssubject: { rol: c.rol.trim(), naam: c.persoon.trim() }, toelichting: c.toelichting }, "Opgeslagen."),
+    kan: (c) => !!c.naam.trim(),
   });
   const c = b.concept;
   return (
@@ -166,7 +168,7 @@ function Kenmerken({ scenario, wg, scenarios, kan, bewaar }: {
           <Field label="Toelichting">
             <AutoTextarea value={c.toelichting} rows={2} maxLength={4000} onChange={(e) => b.zet({ ...c, toelichting: e.target.value })} />
           </Field>
-          <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.gewijzigd && !!c.naam.trim()} fout={b.fout} />
+          <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan} fout={b.fout} />
         </div>
       ) : (
         <Regels className="text-sm">
@@ -385,8 +387,11 @@ function StapFormulier({ stap, werkgebiedId, nieuw = false, onSluit, bewaar }: {
       toestand_voor: c.voor.filter(telt).map(alsBetrekking), toestand_na: c.na.filter(telt).map(alsBetrekking),
       rechtsgevolgen: c.gevolgen.filter(telt).map((g) => ({ effect: g.effect, rechtsbetrekking: alsBetrekking(g), grondslag: g.grondslag })),
     }),
-    // Annuleren (de knop of Escape) sluit het formulier: open zonder bewerkstand bleef *Opslaan* uit.
+    // Annuleren (de knop, Escape of opslaan zonder wijziging) sluit het formulier: open zonder bewerkstand bleef
+    // *Opslaan* uit.
     onAnnuleer: onSluit,
+    kan: (c) => !!c.gebeurtenis.trim(),
+    nieuw,
   });
   // Het formulier staat open zodra het er is: *Bewerken* of *Stap toevoegen* opende het al.
   const gestart = useRef(false);
@@ -485,7 +490,7 @@ function StapFormulier({ stap, werkgebiedId, nieuw = false, onSluit, bewaar }: {
         <AutoTextarea value={c.toelichting} rows={2} maxLength={4000} onChange={(e) => b.zet({ ...c, toelichting: e.target.value })} />
       </Field>
       <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig}
-        gewijzigd={(nieuw || b.gewijzigd) && !!c.gebeurtenis.trim()}
+        gewijzigd={b.magOpslaan}
         opslaanTekst={nieuw ? "Toevoegen" : "Opslaan"} fout={b.fout} />
     </div>
   );
@@ -523,7 +528,7 @@ function Beoordeling({ stand, scenario }: { stand: ScenarioStand; scenario: Scen
       </Regels>
       {scenario.status === "concept" && open > 0 && (
         <Melding type="uitleg" compact className="mt-3">
-          {open === 1 ? "Eén stap heeft" : `${open} stappen hebben`} nog geen rechtsfeit. Accorderen kan wel: het scenario is dan
+          {aantal(open, "stap heeft", "stappen hebben")} nog geen rechtsfeit. Accorderen kan wel: het scenario is dan
           het pad, de analyse volgt.
         </Melding>
       )}

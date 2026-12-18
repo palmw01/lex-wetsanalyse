@@ -1083,7 +1083,11 @@ werkgebieden. Een verwijderd begrip of werkgebied is gewist en bestaat hier dus 
   elke begripkaart en elke regel draagt `stand: {status, reden}` uit `app/weergavestatus.py` (*te_doen · geaccordeerd ·
   gevalideerd · afgewezen · vervangen*; een concept is te doen, herbeoordelen ook, gevalideerd is de hoogste trede).
   `stand=<status>` filtert erop, en `per_stand` telt met dezelfde filters zonder het status- en standfilter: elk object
-  telt één keer, dus de tellers samen zijn alles. `per_status` blijft de opgeslagen status, voor Lex. Dezelfde module geeft
+  telt één keer, dus de tellers samen zijn alles. `per_status` blijft de opgeslagen status, voor Lex. Een begrip krijgt
+  zijn stand op de kaart, in de lijst van het werkgebied en in het overzicht uit één berekening, `begrip_store.stand_van`
+  (de poort, de dragende passages en wat daarnaast veranderde: relaties en een gebruikt generiek begrip); een signaal van
+  eenduidigheid is nooit een reden om te herbeoordelen. Het overzicht leest de koppelingen daarvoor één keer voor alle
+  begrippen en het herbeoordelen buiten de passages één keer per werkgebied (review dec 2026, AW2/AW8). Dezelfde module geeft
   een juridisch scenario (`van_scenario`: gevalideerd na een afgeronde naspeling op deze inhoud waarin elke stap klopte),
   een open punt (`van_open_punt`: *te doen* of *besloten*) en de bronselectie van een deelvraag (`van_bronselectie`:
   beoordeeld is *geaccordeerd*) hun `stand`; de samenvatting van de scenario's telt `per_stand`. Het contract is
@@ -1256,7 +1260,10 @@ dezelfde bouwstenen (`begrip_store.bewijzen`, `actualiteit`, `in_werkgebied`, `w
 - **Een geaccordeerde regel die een blokkerend open punt krijgt, is weer een concept** (besluit gebruiker 20 nov 2026,
   review regelstapel bevinding 3, optie a): `open_punt_store` roept bij aanmaken, heropenen en omhangen naar de regel
   `regel_store.naar_concept_door_open_punt` aan, in dezelfde transactie, met revisie en audit
-  `regel-heropend-door-open-punt`.
+  `regel-heropend-door-open-punt`. **Een punt van Lex (herkomst `lex`) doet dat bij aanmaken niet**: de AI stelt voor,
+  de mens beoordeelt (review dec 2026, AW4). Het agent-token maakt alleen een punt met herkomst `lex` (anders 403
+  `herkomst`, zoals bij scenario's en regels); ook het onderzoekspunt dat Lex bij de bronselectie vastlegt, heet zo, al geeft de analist de tekst (besluit gebruiker
+  17 dec 2026: wat Lex vastlegt heet `lex`; wie de beurt deed staat in de audit).
 - **Een oordeel slaat op een versie van de regel** (`heropen_oordelen`): verandert een geval (voorwaarden, uitkomst,
   voorrang) of de regel zelf (soort, regelbegrip, uitvoer, onderwerp, invoer), dan gaan de oordelen over de voorbeelden
   van dat geval terug op `open` (revisiedetail `voorbeelden_heropend`). Per geval telt alleen een voorbeeld op `juist`
@@ -1469,14 +1476,18 @@ open punt.
   leest de audit). Een stap heet S01.3 (`nr`, de plaats in de tijd) en houdt een eigen `id` (`st-…`): een stap met een
   bekend id blijft die stap, ook als er een stap tussen komt. Daarop hangt straks de koppeling stap ↔ deelvraag (2c).
 - **De inhoud**: naam, `praktijkvoorbeeld_id` (G7), `happy` (hoogstens één per werkgebied, 409 `al_een_happy`),
-  `variant_van` + `afwijking`, `rechtssubject {rol, naam}` en de stappen: gebeurtenis in de term van de wet, moment,
+  `variant_van` + `afwijking` (nooit van zichzelf en nooit in een kring, 422 `variant_van`: een kring is anders niet te
+  wissen), `rechtssubject {rol, naam}` en de stappen: gebeurtenis in de term van de wet, moment,
   soort (handeling, gebeurtenis, tijdsverloop), rechtsfeit (markering en/of begrip), toestand ervoor en erna
   (rechtsbetrekkingen: een verwijzing naar een begrip of markering, of vrije tekst; `stand` leidt de api af:
   `geanalyseerd` of `nog_niet_geanalyseerd`), rechtsgevolgen (`effect` ontstaat, wijzigt of eindigt, met als
   grondslag een relatie `R…` van het type creëert, wijzigt of beëindigt: 422 `grondslag_type` bij een ander type),
   bronnen (een bronselectie of markering) en `buiten_werkgebied {reden}` (het object is de markering, de reden optioneel). Een rechtsgevolg is dus geen eigen element.
 - **Verwijzingen bestaan** bij schrijven (422 `onbekend` met de lijst), en dragen bij lezen `bestaat`
-  (`markering_bestaat`, `begrip_bestaat` bij het rechtsfeit): een markering kan later verdwijnen. Een verwijzing naar een markering
+  (`markering_bestaat`, `begrip_bestaat` bij het rechtsfeit): een markering kan later verdwijnen. Een vervangen of verworpen
+  markering of relatie bestaat hier niet (`NIET_ACTUEEL`, `scenario_voorstel.actueel`/`geldt`): `bestaat: false`, geen
+  bron in de controle en 422 bij schrijven; een begrip bestaat alleen als het in beeld is bij het werkgebied
+  (`begrip_store.in_werkgebied`, review dec 2026, AW3). Een verwijzing naar een markering
   draagt ook `voorstel` (de lifecycle is nog `voorgesteld`): de stand blijft `geanalyseerd`, maar werkplek, Markdown en
   rapport noemen het voorbehoud *markering nog een voorstel* (fase 5c, bevinding 5). De client stuurt het niet terug.
 - **Eén schrijfpad** (`_gewijzigd_in`): werkgebiedslot, scenarioslot, `verwachte_revisie` → 412, revisie +1, kopie en
@@ -1525,7 +1536,10 @@ open punt.
   stap per naspeling. Afgerond zodra elke stap een oordeel heeft; klopte alles, dan legt `begrippen` de geaccordeerde
   begrippen van de stappen vast met hun revisie (V3; de status *gevalideerd* is G6, fase 3). Een naspeling hoort bij één
   revisie: verandert de **inhoud** daarna (accorderen telt niet), dan 409 `scenario_gewijzigd` op een oordeel en het
-  signaal *opnieuw naspelen*. Elk scenario draagt `naspeling` (de laatste, kort, met `opnieuw_naspelen`).
+  signaal *opnieuw naspelen*. Elk scenario draagt `naspeling` (de laatste, kort, met `opnieuw_naspelen`). Loopt er een
+  nieuwe naspeling op dezelfde inhoud als de laatste afgeronde, dan is `naspeling` de afgeronde met `lopend` (het id van
+  de nieuwe) tot de nieuwe af is: opnieuw naspelen haalt een gevalideerd scenario niet terug naar Geaccordeerd
+  (`laatste_in`, review dec 2026, AW5).
   `GET …/naspelen` geeft per stap de begrippen (via de verwijzingen, de markeringen van de stap en haar bronnen, en
   dragende passages binnen een bronselectie van de stap) en de regels (via hun dragers op diezelfde markeringen), elk met
   status. Een gewist scenario neemt naspelingen en besluiten mee (`wis_bij`); de open punten aan zijn stappen blijven.
@@ -1852,16 +1866,21 @@ de vlag geven alle routes 404 en draait de bewaartaak niet, behalve `GET /v1/doc
     (`_gesprekken_van(…, gebruiker)`); de beheerder ziet ze allemaal als metadata.
   - **De lijsten**: `GET /v1/documenten?werkgebied_id=` geeft de gedeelde documenten van dat werkgebied (iedereen; met
     `met_verwijderd` ook de grafstenen); `?gesprek_id=&met_werkgebied=true` de gekoppelde én de gedeelde van het
-    werkgebied van dat (eigen) gesprek, gekoppeld eerst. Beide tegelijk: 422.
+    werkgebied van dat (eigen) gesprek, gekoppeld eerst. Beide tegelijk: 422. Het gesprek van een ander is een 404
+    (`_eigen_gesprek`, AD11). Uploaden met `werkgebied_id` bewaart en deelt in één transactie (`ontvang(…,
+    werkgebied_id=)`): lukt delen niet, dan blijft er geen privédocument achter.
   - **Privé maken** (`_naar_prive`) haalt het document uit de gesprekken van anderen (wat Lex er toen uit las, blijft
     staan: dat las hij terecht). Een **gewist werkgebied** maakt elk gedeeld document weer privé
-    (`los_van_werkgebied`, vanuit `werkgebied_store.wis`): het document is van wie het uploadde.
+    (`los_van_werkgebied`, vanuit `werkgebied_store.wis`): het document is van wie het uploadde. Vóór `wis` de
+    gesprekken loskoppelt, legt de audit (`werkgebied-weg`, `WERKGEBIED_WEG`) bij elk document dat er ooit gedeeld was
+    de gesprekken van het werkgebied vast, zodat een later verwijderen ze nog opschoont (AD1).
     `documenten` staat daarom niet in `WERKGEBIED_TABELLEN`.
   - **De audit** noemt het werkgebied in `details.werkgebied_id` bij `gedeeld`, `prive`, `gekoppeld`, `ontkoppeld` en
     `verwijderd`, met als actor wie het deed en als eigenaar wie uploadde.
   - **Bewaren en opschonen**: de bewaartermijn schuift op bij gebruik door wie dan ook (`_gebruikt` is per document).
     Verwijderen schoont naast de gekoppelde gesprekken ook **elk gesprek in een werkgebied waarin het gedeeld was** (uit de
-    audit `gedeeld`), van iedereen: Lex las het daar zonder koppeling. Een grafsteen houdt zijn `werkgebied_id`.
+    audit `gedeeld`), van iedereen: Lex las het daar zonder koppeling; is het werkgebied gewist, dan uit de audit
+    `werkgebied-weg`. Een grafsteen houdt zijn `werkgebied_id`.
   - **Het rapport** (besluit F3): de bijlage *Eigen documenten* van het werkgebiedrapport (ADR-009) noemt elk document
     dat in het werkgebied gedeeld is (ook een grafsteen) met bestandsnaam, `sha256`, uploaddatum en wie het deelde, en per
     citaat de vindplaats `doc:<id>:p<n>` (`rapport_documenten`). De citaten komen uit de antwoorden van Lex in de
@@ -1886,6 +1905,12 @@ de vlag geven alle routes 404 en draait de bewaartaak niet, behalve `GET /v1/doc
     (`kennisbank_velden`) en, behalve het intrekken, op een zoektreffer. Een datum is een ISO-string.
   - **Een nieuwe versie** (`vervangt`, alleen van een geldend stuk: anders 409 `niet_geldend`) trekt de vorige in zodra ze
     `klaar` is, in de transactie van `_leg_vast` (`_vervang_versie`, reden "nieuwe versie", `vervangen_door` in de audit).
+    Er is hoogstens één nieuwe versie per stuk onderweg: de upload toetst onder het slot van de kennisbank
+    (`toets_vervangt`, 409 `al_vervangen`), en geldt de vorige bij het vastleggen niet meer, dan weigert de verwerking
+    de nieuwe (`vervangt_niet_geldend`), zodat er nooit twee versies naast elkaar gelden (AD7).
+  - **De lijst** (`GET /v1/kennisbank`) noemt alleen wat geldt of nog verwerkt wordt (`ACTIEF`); een geweigerde upload
+    staat alleen in de lijst van de beheerder (AD14). Een nieuwe titel vult de fulltext opnieuw (`_vul_fulltext`, AD10).
+    Een geweigerde upload noemt in de audit de beheerder als actor (`weiger_vooraf(…, actor=, rol=)`, AD13).
   - **Intrekken is niet wissen**: status `ingetrokken` (`INGETROKKEN`). De pagina's, het origineel en het beeld blijven te
     lezen (`_klaar`), voor een oud citaat; zoeken met `kennisbank` en `GET /v1/kennisbank` laten het weg, koppelen kan niet
     (409). Hetzelfde bestand opnieuw is 409 `ingetrokken`. Echt verwijderen blijft de beheerroute, met een optionele reden; het
@@ -1925,7 +1950,11 @@ de vlag geven alle routes 404 en draait de bewaartaak niet, behalve `GET /v1/doc
 - **De verwerking** (`verwerk`, een `BackgroundTask` na het antwoord): `ontvangen → controle → verwerken → klaar |
   geweigerd`, elke stap een conditionele UPDATE (een intussen verwijderd document verwerkt niemand meer). De extractie
   draait als **eigen proces** (`_extraheer_in_proces`: `python -I documenten_extractie.py`, bytes op stdin, JSON op
-  stdout, tijdgrens `DOCUMENTEN_EXTRACTIE_TIMEOUT`; het script zet zelf een geheugen- en CPU-grens). Het script importeert
+  stdout, tijdgrens `DOCUMENTEN_EXTRACTIE_TIMEOUT`; het script zet zelf een geheugen- en CPU-grens). Extractie en render
+  lopen in een eigen pool van `MAX_PROCESSEN` (1) per api-proces (`_in_proces`), niet in de standaard-executor: elk
+  proces mag 512 MiB, een uvicorn-worker heeft 1 GiB, en de andere routes houden hun threads (AD2). Het rekenwerk erna
+  (masker, chunks, hashes, beeldstand in `_vastlegging`; de verwijzingen; het opschonen van berichten; de citaten van het
+  rapport) draait via `asyncio.to_thread`, niet op de event loop (AD3). Het script importeert
   niets uit `app`. Geweigerd wordt een versleutelde PDF (ook met alleen een eigenaarswachtwoord), een kapotte, een te
   trage, een met meer dan `max_paginas` pagina's, en een scan (minder dan de helft van de pagina's heeft tekst; geen OCR).
   Een geweigerd document houdt geen inhoud.
@@ -1972,6 +2001,11 @@ de vlag geven alle routes 404 en draait de bewaartaak niet, behalve `GET /v1/doc
 - **Gebruik schuift de vervaldatum op** (`_gebruikt`: lezen, zoeken, koppelen, opnieuw uploaden): `verloopt_op` = nu plus
   `bewaardagen` (K7). De bewaartaak (`ruim_op`, elk `DOCUMENTEN_OPRUIM_INTERVAL`, idempotent en dus veilig op elke
   replica) verwijdert wat verlopen is (actie `verlopen`) en weigert een verwerking die langer dan een kwartier hangt.
+  Elke ronde (`ronde`) heeft per deeltaak (opruimen, herindexeren, herkennen) een eigen `try`, en elk document een eigen
+  transactie of savepoint: één falend document staat in het log en houdt de rest niet tegen (AD4). Een document waarbij
+  herindexeren faalde, krijgt `index_versie = -INDEX_VERSIE`; een document waarbij herkennen faalde,
+  `verwijzingen_graaf = mislukt_merk(stand)`. Zo komt het pas bij een volgende versie of graafstand terug, en loopt de
+  lus er niet elke ronde op vast.
 - **Verwijderen is echt verwijderen** (D8, `_verwijder_in`): bytes, pagina's, chunks en gebruik weg in één transactie; in
   `documenten` blijft een grafsteen met status `verwijderd`, hash en metadata, zodat een oud citaat verklaarbaar blijft.
   Nog eens verwijderen geeft de grafsteen zonder nieuwe auditregel. Het opschonen van gesprekken (D8.2) is fase 4. Een

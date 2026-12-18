@@ -118,8 +118,28 @@ class Afloop:
     taak: Taak
     gesprek_id: str = ""
     run_id: str = ""
-    uitkomst: str = "niet_gestart"      # klaar | gestopt | mislukt | niet_gestart | budget_op
+    uitkomst: str = "niet_gestart"      # klaar | leeg | gestopt | mislukt | niet_gestart | budget_op
     reden: str = ""
+
+
+def agent_afloop(resultaat: dict[str, Any] | None) -> tuple[str, str]:
+    """Hoe een kind van een taakagent (begrippen, regels) afliep, uit de uitkomst van de agent en niet uit de run: die
+    eindigt ook als *klaar* als de agent weigerde, haperde of niets voorstelde (review dec 2026, GK1). `klaar` alleen
+    met minstens één voorstel; `leeg` is gedaan zonder voorstel (de fase is dan niet af); `mislukt` met een reden."""
+    u = (resultaat or {}).get("agent_uitkomst") or {}
+    status = u.get("status")
+    if not status:
+        return "mislukt", "de agent gaf geen uitkomst"
+    if status == "fout":
+        return "mislukt", "de agent haperde"
+    if status == "geweigerd":
+        reden = " ".join(str(u.get("reden") or "").split())
+        return "mislukt", (reden[:157] + "…" if len(reden) > 160 else reden) or "de agent startte niet"
+    if status == "bevestiging":
+        return "leeg", "wacht op je bevestiging in het deelgesprek"
+    if not u.get("voorstellen"):
+        return "leeg", "geen voorstel; wat ontbreekt, staat in het deelgesprek"
+    return "klaar", ""
 
 
 def _getal(n: int | None) -> str:
@@ -228,6 +248,8 @@ def _bundel(plan: Plan, aflopen: list[Afloop], stand: dict[str, Any]) -> tuple[s
         t = a.taak
         if a.uitkomst == "klaar":
             opgeleverd.append(f"- {t.titel}")
+        elif a.uitkomst == "leeg":
+            mislukt.append(f"- {t.titel}: niets opgeleverd{f' ({a.reden})' if a.reden else ''}")
         elif a.uitkomst == "niet_gestart":
             mislukt.append(f"- {t.titel}: niet aan bod gekomen{f' ({a.reden})' if a.reden else ''}")
         elif a.uitkomst == "budget_op":
@@ -247,8 +269,11 @@ def _bundel(plan: Plan, aflopen: list[Afloop], stand: dict[str, Any]) -> tuple[s
     if plan.volgorde and mislukt:
         # Review graph-qa punt 7: een fase met een mislukt kind is niet af. Ze blijft *in behandeling*, dus de knop
         # hieronder komt bij deze fase terug in plaats van verder te gaan.
-        delen.append("Deze fase is niet af: wat mislukte of niet aan bod kwam, staat hierboven. Ze blijft in behandeling; "
-                     "de knop hieronder maakt het plan voor deze fase opnieuw, op de stand van dat moment.")
+        opnieuw = ("de knop hieronder maakt het plan voor deze fase opnieuw, op de stand van dat moment."
+                   if any(a.uitkomst in ("klaar", "leeg") for a in aflopen) else
+                   "vraag *Werk dit werkgebied uit* opnieuw, dan maak ik het plan voor deze fase op de stand van dat moment.")
+        delen.append("Deze fase is niet af: wat mislukte, niets opleverde of niet aan bod kwam, staat hierboven. Ze blijft "
+                     "in behandeling; " + opnieuw)
     elif plan.volgorde:
         delen.append("Beoordeel wat er ligt; ik neem zelf niets op. De knop hieronder maakt het plan voor de volgende fase "
                      "van de werkvolgorde, op de stand van dat moment.")
@@ -334,7 +359,9 @@ async def plan_volgorde(api: Any, werkgebied_id: str) -> Plan:
     wg = await api.haal_werkgebied(werkgebied_id)
     scenarios = await api.lijst_scenarios(werkgebied_id)
     volgorde = wv.bepaal(wg, scenarios)
-    stand = wv.standen(await api.haal_werkvoortgang(werkgebied_id, wv.SOORT))
+    voortgang = await api.haal_werkvoortgang(werkgebied_id, wv.SOORT)
+    stand = wv.standen(voortgang)
+    revisies = wv.revisies(voortgang)
     meldingen = list(volgorde.meldingen)
     aan_jou = tuple(wv.aan_jou(volgorde, stand, scenarios))
     cache: dict[str, Any] = {}
@@ -368,7 +395,7 @@ async def plan_volgorde(api: Any, werkgebied_id: str) -> Plan:
                              + (f" ({'; '.join(plan.buiten)})" if plan.buiten else "") + ".")
             continue
         return met_id(replace(plan, fase=fase, eenheid=eenheid.id, stap=eenheid.label, aan_jou=aan_jou,
-                               meldingen=tuple(meldingen)))
+                               meldingen=tuple(meldingen), revisie=revisies.get(wv.onderwerp(fase, eenheid.id))))
     if not any(e.fasen for e in volgorde.eenheden):
         klaar = "Geen fase die ik doe (bronnen, annoteren, begrippen, regels) staat in de set van dit werkgebied."
     elif volgorde.buiten_set:
@@ -466,7 +493,9 @@ async def regie_stroom(
         regie_id = str(regie["id"])
         artefact = {"soort": "regie", "ref": {"werkgebied_id": werkgebied_id, "regie_id": regie_id},
                     "titel": f"Regie · {OPDRACHT_KOP[plan.opdracht].lower()}"}
-        voortgang = await _zet_stand(api, plan, "starten")
+        # Staat de fase al in behandeling (een eerdere ronde met een mislukt kind), dan weigert de api `starten`; de
+        # revisie die het plan las, geldt dan nog voor het afronden.
+        voortgang = await _zet_stand(api, plan, "starten", plan.revisie) or plan.revisie
         yield {"type": "regie", "fase": "start", "regie_id": regie_id, "plan": plan.als_dict()}
 
         wachtrij: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
@@ -480,7 +509,8 @@ async def regie_stroom(
         stand = await _stand_na(api, plan)
         tekst, tellingen = _bundel(plan, aflopen, stand)
         gestopt = bool(getattr(run, "stop_gevraagd", False))
-        alles_mis = all(a.uitkomst not in ("klaar",) for a in aflopen)
+        # Een kind zonder voorstel (`leeg`) is geen storing van de regie: zij eindigt klaar, maar de fase is niet af.
+        alles_mis = all(a.uitkomst not in ("klaar", "leeg") for a in aflopen)
         eind = "gestopt" if gestopt else "mislukt" if alles_mis else "klaar"
         with contextlib.suppress(WetsanalyseApiFout):
             await api.wijzig_delegatie(regie_id, {"status": eind, "uitkomst": tellingen})
@@ -587,6 +617,8 @@ async def _draai_kind(index: int, taak: Taak, afloop: Afloop, span: Any, *, regi
         lopend[index] = kind_run
         await kind_run.taak
         afloop.uitkomst = kind_run.uitkomst or kind_run.status or "klaar"
+        if afloop.uitkomst == "klaar" and taak.soort in TAAKAGENT_ACTIE:
+            afloop.uitkomst, afloop.reden = agent_afloop(getattr(kind_run, "resultaat", None))
     except Exception as fout:  # noqa: BLE001 – één kind mag de regie niet breken
         detail = getattr(fout, "detail", None)
         if isinstance(detail, dict) and detail.get("reden") == "budget_op":

@@ -133,7 +133,7 @@ GEVALLEN: list[tuple[str, str]] = [
     ("regelingstand._query", regelingstand._query([IW, LEIDRAAD])),
     ("zoekvragen.q_subdivisies", zoekvragen.q_subdivisies([f"urn:bwb:{IW}:artikel:4"], 10)),
     ("tools.begrip_tools.q_begrippen", begrip_tools.q_begrippen("bestuurder", ["onderzocht"], "wg", 10)),
-    ("anker._q_begrippen", anker._q_begrippen('wg-"1')),
+    ("anker._q_begrippen", anker._q_begrippen('wg-"1', 'Wat is "uitstel"\nvan betaling?')),
     ("tools.__init__._q_regeling_bestaat", _tools._q_regeling_bestaat(IW)),
     ("tools.wetgeving_tools.q_in_graaf", wetgeving_tools.q_in_graaf([IW, "BWBR0015703"])),
     ("tools.wetgeving_tools.q_leesbaar", wetgeving_tools.q_leesbaar("BWBR0047702", 'I"a')),

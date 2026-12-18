@@ -6,7 +6,7 @@ import { useState } from "react";
  *  naast elkaar in `TekstEnLijst`) of een horizontale (de tekst en *Over deze bepaling* eronder, `TekstEnLijst onderTekst`). Slepen met de muis of de vinger, de pijltjes als hij de focus heeft (WCAG
  *  2.1.1), en dubbelklik zet de standaard terug. Wat een stap of een positie betekent, beslist de eigenaar (`onSleep`,
  *  `onLos`, `onToets`); dit component kent alleen het gebaar. */
-export function Scheiding({ label, waarde, min, max, onSleep, onLos, onToets, onStandaard, richting = "verticaal", className = "", ...data }: {
+export function Scheiding({ label, waarde, min, max, onSleep, onLos, onAfbreek, onToets, onStandaard, richting = "verticaal", className = "", ...data }: {
   /** De voorleesnaam ("Breedte van het paneel"). */
   label: string;
   /** De huidige waarde, met de grenzen, voor een schermlezer (`aria-valuenow`). */
@@ -17,6 +17,9 @@ export function Scheiding({ label, waarde, min, max, onSleep, onLos, onToets, on
   onSleep: (positie: number) => void;
   /** Bij loslaten: dan bewaart de eigenaar. */
   onLos: (positie: number) => void;
+  /** Het slepen is afgebroken (`pointercancel`: het systeem nam het gebaar over, een tweede vinger, een venster ervoor):
+   *  zet de waarde van vóór het slepen terug, zonder te bewaren (codereview dec 2026, FC13). */
+  onAfbreek: (waardeVoor: number) => void;
   /** Een toets met de focus erop; `true` als de eigenaar hem gebruikte (dan gaat hij niet door). */
   onToets: (toets: string) => boolean;
   onStandaard: () => void;
@@ -39,22 +42,31 @@ export function Scheiding({ label, waarde, min, max, onSleep, onLos, onToets, on
     // Pas slepen als de wijzer echt beweegt: een klik (of de eerste klik van een dubbelklik) verschuift de lijn niet, anders
     // valt de tweede klik ernaast en zet de dubbelklik de standaard niet terug.
     const start = verticaal ? e.clientX : e.clientY;
+    const waardeVoor = waarde;
     let bewogen = false;
     const beweeg = (ev: PointerEvent) => {
       if (!bewogen && Math.abs(plek(ev) - start) < 3) return;
       bewogen = true;
       onSleep(plek(ev));
     };
-    const los = (ev: PointerEvent) => {
+    const ruimOp = () => {
       doel.removeEventListener("pointermove", beweeg);
       doel.removeEventListener("pointerup", los);
-      doel.removeEventListener("pointercancel", los);
+      doel.removeEventListener("pointercancel", afgebroken);
       setSleept(false);
+    };
+    const los = (ev: PointerEvent) => {
+      ruimOp();
       if (bewogen) onLos(plek(ev));
+    };
+    // Afgebroken is niet loslaten: de positie van de wijzer betekent dan niets, dus niets bewaren.
+    const afgebroken = () => {
+      ruimOp();
+      if (bewogen) onAfbreek(waardeVoor);
     };
     doel.addEventListener("pointermove", beweeg);
     doel.addEventListener("pointerup", los);
-    doel.addEventListener("pointercancel", los);
+    doel.addEventListener("pointercancel", afgebroken);
   }
 
   return (

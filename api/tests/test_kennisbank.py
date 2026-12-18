@@ -379,3 +379,57 @@ async def test_herbeoordeeld_zet_de_volgende_datum_en_staat_in_de_audit(client):
     assert (await client.post(f"/v1/admin/kennisbank/{doc['id']}/herbeoordeeld", headers={**_ADMIN, **B})).status_code == 403
     await client.post(f"/v1/admin/kennisbank/{doc['id']}/intrekken", json={"reden": "ingetrokken beleid"}, headers=BEHEER)
     assert (await client.post(f"/v1/admin/kennisbank/{doc['id']}/herbeoordeeld", headers=BEHEER)).status_code == 409
+
+
+# --- codereview dec 2026 (AD7, AD10, AD14) --------------------------------------------------------------------------
+
+async def test_twee_nieuwe_versies_van_hetzelfde_stuk_gelden_niet_allebei(client, monkeypatch):
+    """AD7: `_toets_vorige` zonder slot liet twee uploads met dezelfde `vervangt` door, en dan golden ze allebei."""
+    from app import documenten_store as store
+
+    oud = await stuk(client)
+
+    async def later(*_a, **_k):
+        return None
+
+    echt = store.verwerk
+    monkeypatch.setattr(store, "verwerk", later)
+    v2 = await stuk(client, NIEUW, versie="2026-2", vervangt=oud["id"])
+    assert v2["status"] == "ontvangen"
+    fout = await stuk(client, maak_pdf(["Werkinstructie uitstel, nog een versie."]), status=409, versie="2026-3",
+                      vervangt=oud["id"])
+    assert (fout["detail"]["code"], fout["detail"]["document_id"]) == ("al_vervangen", v2["id"])
+    # Is de vorige intussen ingetrokken, dan weigert de verwerking de nieuwe versie: anders gold ze ernaast.
+    await client.post(f"/v1/admin/kennisbank/{oud['id']}/intrekken", json={"reden": "weg"}, headers=BEHEER)
+    await echt(v2["id"])
+    na = (await client.get(f"/v1/documenten/{v2['id']}", headers=C)).json()
+    assert na["status"] == "geweigerd" and "geldt intussen niet meer" in na["weigerreden"]
+
+
+async def test_een_nieuwe_titel_komt_in_de_fulltext(client, monkeypatch):
+    """AD10: de titel staat in de index van elke chunk; na het wijzigen ervan wordt die opnieuw gevuld."""
+    from app import documenten_store as store
+
+    doc = await stuk(client)
+    gevuld = []
+    echt = store._vul_fulltext
+
+    async def spion(conn, document_id):
+        gevuld.append(document_id)
+        await echt(conn, document_id)
+
+    monkeypatch.setattr(store, "_vul_fulltext", spion)
+    await client.patch(f"/v1/admin/kennisbank/{doc['id']}", headers=BEHEER, json={"versie": "2026-1b"})
+    assert gevuld == []
+    r = await client.patch(f"/v1/admin/kennisbank/{doc['id']}", headers=BEHEER, json={"titel": "Kwijtschelding"})
+    assert r.status_code == 200 and gevuld == [doc["id"]]
+
+
+async def test_een_geweigerd_stuk_staat_alleen_in_de_lijst_van_de_beheerder(client):
+    """AD14: de lijst voor iedereen noemt alleen wat geldt of nog verwerkt wordt."""
+    geweigerd = await stuk(client, maak_pdf(["", "", "Een pagina met tekst."]))
+    assert geweigerd["status"] == "geweigerd"
+    geldt = await stuk(client)
+    assert [d["id"] for d in (await client.get("/v1/kennisbank", headers=C)).json()] == [geldt["id"]]
+    beheer = {d["id"]: d["status"] for d in (await client.get("/v1/admin/kennisbank", headers=_ADMIN)).json()}
+    assert beheer == {geldt["id"]: "klaar", geweigerd["id"]: "geweigerd"}

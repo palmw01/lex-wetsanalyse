@@ -382,3 +382,35 @@ def test_het_rapport_noemt_een_stap_een_markering_en_een_telling_goed():
          "telling": {"klopt": 0, "klopt_niet": 0, "onduidelijk": 0, "open": 1}}
     assert "; 1 stap nog open." in export._naspeling_zin(n)
     assert "; 3 stappen nog open." in export._naspeling_zin({**n, "telling": {**n["telling"], "open": 3}})
+
+
+async def test_opnieuw_naspelen_op_gelijke_inhoud_laat_een_gevalideerd_scenario_staan(client):
+    """Review dec 2026, AW5: zolang een nieuwe naspeling op dezelfde inhoud loopt, telt de laatste afgeronde. Pas als de
+    nieuwe af is, telt die."""
+    wg, ids = await _opzet(client)
+    s = (await client.post(_url(wg), json={"inhoud": _happy(wg)})).json()
+    stappen = [st["id"] for st in s["inhoud"]["stappen"]]
+
+    async def speel(oordeel: str) -> dict:
+        n = (await client.post(_url(wg, s["id"], "naspelingen"))).json()
+        for st in stappen:
+            r = await client.post(_url(wg, s["id"], "naspelingen", n["id"], "oordelen"),
+                                  json={"stap_id": st, "oordeel": oordeel, **({"reden": "x"} if oordeel != "klopt" else {})})
+            assert r.status_code == 200, r.text
+        return n
+
+    eerste = await speel("klopt")
+    s = (await client.post(_url(wg, s["id"], "accorderen"), json={"verwachte_revisie": 1})).json()
+    assert s["stand"]["status"] == "gevalideerd"
+    tweede = (await client.post(_url(wg, s["id"], "naspelingen"))).json()
+    assert tweede["id"] != eerste["id"]
+    s = (await client.get(_url(wg, s["id"]))).json()
+    assert s["stand"]["status"] == "gevalideerd"
+    assert (s["naspeling"]["id"], s["naspeling"]["lopend"]) == (eerste["id"], tweede["id"])
+    # De nieuwe naspeling af, met een stap die niet klopt: die telt nu.
+    for st in stappen:
+        await client.post(_url(wg, s["id"], "naspelingen", tweede["id"], "oordelen"),
+                          json={"stap_id": st, "oordeel": "klopt_niet", "reden": "x"})
+    s = (await client.get(_url(wg, s["id"]))).json()
+    assert s["naspeling"]["id"] == tweede["id"] and "lopend" not in s["naspeling"]
+    assert s["stand"]["status"] == "geaccordeerd"

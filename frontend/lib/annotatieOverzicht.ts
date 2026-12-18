@@ -261,6 +261,12 @@ export function groepeerMetOpen(docs: DocumentSamenvatting[], open: readonly Ope
   return groepen;
 }
 
+/** Het werkgebied uit `?werkgebied=` van een annotatiepagina (overzicht, bronnode, element): alleen een geldig id, anders
+ *  `undefined`. Eén toets voor alle drie (codereview dec 2026, FL4). */
+export function werkgebiedUitParam(w: unknown): string | undefined {
+  return typeof w === "string" && /^[A-Za-z0-9-]{1,64}$/.test(w) ? w : undefined;
+}
+
 /** De URL van `/annotaties` bij een weergave en een werkgebied; de standaard blijft weg. */
 export function overzichtUrl(weergave: Weergave, werkgebiedId?: string): string {
   const qs = new URLSearchParams();

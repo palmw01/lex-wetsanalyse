@@ -29,7 +29,7 @@ Details, inrichting en runbooks: **`deploy/azure/README.md`**.
 
 | workflow | trigger | wat hij doet |
 |---|---|---|
-| `api-`, `frontend-`, `graph-qa-`, `bwb-import-docker-publish.yml` | push naar `master` (padgefilterd, `*.md` uitgezonderd), `workflow_dispatch` | tests + pip-audit/npm-audit → build naar GHCR → Trivy-gate (HIGH/CRITICAL) → `deploy`-job: image-swap op **digest** naar acceptatie, wacht tot de revisie draait. bwb-import werkt de jobs `bwb-import` en `graafwacht` bij, graph-qa ook de `eval`-job. Luisteren niet op tags. |
+| `api-`, `frontend-`, `graph-qa-`, `bwb-import-docker-publish.yml` | push naar `master` (padgefilterd, `*.md` uitgezonderd), `workflow_dispatch` | tests + pip-audit/npm-audit → build naar GHCR → Trivy-gate (HIGH/CRITICAL) → `deploy`-job: image-swap op **digest** naar acceptatie, wacht tot de revisie draait. bwb-import werkt de jobs `bwb-import` en `graafwacht` bij, graph-qa ook de `eval`-job. Luisteren niet op tags. Een `--ignore-vuln` in pip-audit draagt een einddatum (`uiterlijk <dag> <maand> <jaar>`); is die voorbij, dan maakt `tests/poort/test_audituitzonderingen_verlopen.py` de poort rood. |
 | `promote.yml` | tag `v*` | bouwt niets: neemt de digests over die op acceptatie draaien, toetst per image het OCI-label `org.opencontainers.image.revision` tegen de getagde commit, rolt uit naar productie, wacht op gezonde revisies, zet de GHCR-tags `prd`/`prd-vorige` en verzet de branch `release/prd`. |
 | `rollback.yml` | handmatig | toont de revisies van `api`, `frontend` of `graph-qa` in een straat; met `revisie` ingevuld zet hij het image van die revisie terug (een image-swap, geen `revision activate`) en wacht tot hij draait. Achter dezelfde environment-poort als een uitrol. |
 | `azure-infra.yml` | handmatig | de enige die resources aanmaakt, wijzigt of verwijdert (bicep) – zie hieronder. |
@@ -78,7 +78,9 @@ Azure), dan klopt `:latest` en draait acceptatie toch de vorige versie. Daarom h
 hoogstens twee keer, op hetzelfde image, en faalt hij daarna zelf.
 Het schema alleen is niet genoeg: GitHub liet in nov 2026 van de 96 geplande runs per dag er 3 à 5 door (in dec 1),
 en ook een cron op ongewone minuten komt uren te laat. Daarom start de wacht ook na elke `poort`-run (`workflow_run`;
-na een poort-run van Dependabot is het token alleen-lezen en is een geweigerde dispatch een waarschuwing); een Dependabot-merge wordt zo bij de volgende PR opgemerkt. De
+na een poort-run van Dependabot is het token alleen-lezen en is een geweigerde dispatch een waarschuwing; na elke
+andere poort-run blijft het een fout, anders loopt acceptatie stil achter); een Dependabot-merge wordt zo bij de volgende
+PR opgemerkt. Een poort-run van een fork-PR start de wacht niet (`head_repository` op de job). De
 wacht checkt alleen master uit en neemt niets van de PR over; `tests/poort/test_bouwwacht.py` bewaakt die vorm.
 
 **Eén build per image tegelijk.** De publish-workflows hebben `concurrency` met
@@ -98,7 +100,7 @@ dan in de `needs` van `poort`; `tests/poort/test_poort_parallel.py` bewaakt dat.
 buiten hun onderdeel lezen, zodat drift ook rood wordt als alleen de andere kant wijzigt. De hook doet hetzelfde.
 De browsertests mocken `/api/**`; een methode- of padfout tussen de lagen vangt alleen dat contract. Daarnaast
 bepaalt hij wat de PR raakt en draait alleen die suites (`*.md` telt niet mee, behalve onder `.claude/skills/` en `.claude/lex-agents/`, en
-`packages/bronmodel/` triggert api én graph-qa). De frontend draait naast vitest/lint/typecheck een
+`packages/bronmodel/` triggert api én graph-qa; `scripts/browser*.mjs`, de shardrunner en zijn preloads, de frontend). De frontend draait naast vitest/lint/typecheck een
 Playwright-browserregressie (`npm run test:browser`); graph-qa en api draaien tegen een
 PostgreSQL-servicecontainer (`RUNSTORE_TEST_DSN`, `ANNOTATIE_TEST_DSN`), zodat de databasetests niet
 alleen lokaal bestaan. Daarvóór staan structurele guards:

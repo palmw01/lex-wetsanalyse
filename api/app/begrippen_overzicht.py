@@ -96,25 +96,33 @@ async def _rijen(conn, ids: list[str] | None = None, werkgebied_id: str | None =
     namen = {x.id: x.inhoud.get("naam", "") for x in (await conn.execute(select(b.c.id, b.c.inhoud).where(
         b.c.id.in_({o.naar_begrip for o in opvolgers})))).all()} if opvolgers else {}
     opvolger = {o.van_begrip: {"begrip_id": o.naar_begrip, "naam": namen.get(o.naar_begrip, "")} for o in opvolgers}
-    # Een geaccordeerd begrip waarvan een dragende passage veranderde (de aandachtspunten van de kaart,
-    # uit Postgres): Lex en het overzicht noemen het. Een nieuwe wettekst zonder herannotatie ziet alleen
-    # `GET …/herbeoordelingen` (die vraagt de bronboom); dit is de lichte stand.
-    herbeoordelen: dict[str, int] = {}
+    # De koppelingen met hun actualiteit, één keer voor alle begrippen: daaruit de poort, het aantal veranderde dragende
+    # passages en de status, met dezelfde berekening als de kaart (`begrip_store.stand_van`). Een begrip van een
+    # werkgebied leest zijn eigen passages; een generiek begrip die van alle werkgebieden, zoals `haal_generiek`.
+    per_begrip: dict[str, list[dict]] = {}
+    werkgebied_van = {x.id: x.werkgebied_id for x in rows}
+    for kp in await begrip_store._koppelingen_van(conn, None, begrip_ids=bids):
+        if werkgebied_van[kp["begrip_id"]] in (None, kp["werkgebied_id"]):
+            per_begrip.setdefault(kp["begrip_id"], []).append(kp)
+    # Wat een geaccordeerd begrip naast zijn passages laat herbeoordelen (relaties, een gebruikt generiek begrip): de
+    # kaart in een werkgebied noemt het, dus het overzicht ook. Eén keer per werkgebied, niet per begrip.
+    buiten: dict[str, list[str]] = {}
     for wid in sorted({x.werkgebied_id for x in rows if x.status == "geaccordeerd" and x.werkgebied_id}):
-        for kp in await begrip_store._koppelingen_van(conn, wid):
-            if (kp["begrip_id"] in bids and kp["rol"] in begrip_store.DRAGEND and kp["beoordeling"] != "afgewezen"
-                    and kp["actualiteit"] != "actueel"):
-                herbeoordelen[kp["begrip_id"]] = herbeoordelen.get(kp["begrip_id"], 0) + 1
-    # Een generiek begrip: de werkgebieden die het gebruiken (voor het overzicht), en zijn passages uit alle werkgebieden.
+        for bid, redenen in (await begrip_store._herbeoordelen_buiten_passages(conn, wid)).items():
+            if werkgebied_van.get(bid) == wid:
+                buiten[bid] = redenen
+    herbeoordelen: dict[str, int] = {}
+    stand: dict[str, dict] = {}
+    for x in rows:
+        ks = per_begrip.get(x.id, [])
+        herbeoordelen[x.id] = sum(kp["rol"] in begrip_store.DRAGEND and kp["beoordeling"] != "afgewezen"
+                                  and kp["actualiteit"] != "actueel" for kp in ks)
+        stand[x.id] = begrip_store.stand_van(x.status, gevalideerd=bool(x.validatie), p=begrip_store.poort(x.inhoud, ks),
+                                             koppelingen=ks, herbeoordelen=buiten.get(x.id, []))
+    # Een generiek begrip: de werkgebieden die het gebruiken (voor het overzicht).
     generiek = [x.id for x in rows if x.werkgebied_id is None]
     gebruikt_in = dict((await conn.execute(select(g.c.begrip_id, func.count()).where(
         g.c.begrip_id.in_(generiek), g.c.verwijderd.is_(None)).group_by(g.c.begrip_id))).all()) if generiek else {}
-    for x in rows:
-        if x.werkgebied_id is None and x.status == "geaccordeerd":
-            for kp in await begrip_store._koppelingen_van(conn, None, x.id):
-                if (kp["rol"] in begrip_store.DRAGEND and kp["beoordeling"] != "afgewezen"
-                        and kp["actualiteit"] != "actueel"):
-                    herbeoordelen[x.id] = herbeoordelen.get(x.id, 0) + 1
     return [{"id": x.id, "iri": begrip_store.begrip_iri(x.id), "werkgebied_id": x.werkgebied_id,
              "kader": begrip_store.GENERIEK if x.werkgebied_id is None else "werkgebied",
              "gebruikt_in": gebruikt_in.get(x.id, 0),
@@ -125,18 +133,11 @@ async def _rijen(conn, ids: list[str] | None = None, werkgebied_id: str | None =
              "vervangen_door": opvolger.get(x.id), "aantal_dragend": dragend.get(x.id, 0),
              "herbeoordelen": herbeoordelen.get(x.id, 0) if x.status == "geaccordeerd" else 0,
              # De weergavestatus (plan-statussen): één status, met de reden als er iets te doen is.
-             "stand": _stand(x, herbeoordelen.get(x.id, 0)),
+             "stand": stand[x.id],
              # V3, G6: de stempel op een geaccordeerd begrip; het overzicht toont het als *gevalideerd*.
              "gevalideerd": x.status == "geaccordeerd" and bool(x.validatie),
              "geaccordeerd_op": db.aware(x.geaccordeerd_op).isoformat() if x.geaccordeerd_op else None,
              "gewijzigd": db.aware(x.gewijzigd).isoformat()} for x in rows]
-
-
-def _stand(x, herbeoordelen: int) -> dict:
-    """De weergavestatus van een lichte rij: de poort staat er niet op, dus een concept krijgt de algemene reden."""
-    zin = (f"Herbeoordelen: {herbeoordelen} dragende passage{' veranderde' if herbeoordelen == 1 else 's veranderden'}"
-           " na het accorderen.") if herbeoordelen else ""
-    return weergavestatus.van_begrip(x.status, gevalideerd=bool(x.validatie), herbeoordelen=[zin] if zin else ())
 
 
 def zoek(rijen: list[dict], vraag: BegripZoekvraag) -> list[dict]:

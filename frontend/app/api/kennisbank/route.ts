@@ -5,8 +5,9 @@ import { geenSessie, sessionUserId } from "@/app/api/_lib/session";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
   const userid = await sessionUserId();
   if (!userid) return geenSessie();
-  return proxy("/v1/kennisbank", { headers: { "X-User-Id": userid } });
+  // Alle query-params door (de peildatum, ADR-020 §7), zoals elke BFF-route.
+  return proxy(`/v1/kennisbank${new URL(req.url).search}`, { headers: { "X-User-Id": userid } });
 }

@@ -15,7 +15,13 @@ is, krijgt `kan: false` met een reden, nooit een gok.
   `alle` is onwaar zodra één deel onwaar is, `een_van` waar zodra één deel waar is, en anders onbekend. Een geval dat
   onbekend geldt, maakt de uitvoer onbekend.
 - **De gevallen** in de volgorde van de regel (zonder voorrang): het eerste geval waarvan de voorwaarden gelden. Bij een
-  beslisregel of specialisatie zonder uitkomst is de uitvoer ja als een geval geldt en nee als geen geval geldt.
+  beslisregel of specialisatie zonder uitkomst is de uitvoer ja als een geval geldt en nee als geen geval geldt. Een
+  geval zonder voorwaarden geldt altijd: staat het niet als laatste, of zijn er meer, dan rekent de evaluator met het
+  eerste en komen de gevallen erna nooit aan de beurt. Gevallen sluiten elkaar uit; de poort houdt dat tegen
+  (`regel_store`, `gevallen_zonder_voorwaarden` en `anders_niet_laatst`).
+- **De vorm van de termen** (`termfouten`): een voorwaarde noemt een begrip, tussen twee waarden staat precies één
+  woord, en een uitdrukking begint en eindigt met een waarde. Een poortreden bij een concept, een weigering bij een
+  voorstel van Lex.
 """
 from __future__ import annotations
 
@@ -27,6 +33,7 @@ from typing import cast
 
 from . import jas_operatoren, waardebereik
 from .regel_contracts import ONBEKEND
+from .regeltekst import is_operator
 
 #: eenheid van een duur → (dagen, maanden) per stuk; `None`: vraagt een kalender, rekent de evaluator niet. Een duur
 #: hoort bij een **familie**: dagen en weken (vaste dagen) of maanden en jaren (de kalender). Binnen een familie rekent
@@ -703,3 +710,87 @@ def soortfouten(inhoud: dict, begrippen: dict, past_in) -> dict[str, list[str]]:
                               f"{uitvoer.get('naam')}.")
         fout += [pre + f[:1].upper() + f[1:] + "." if pre else f[:1].upper() + f[1:] + "." for f in eigen]
     return {"soort_past_niet": fout, "waarde_buiten_bereik": [b[:1].upper() + b[1:] for b in buiten]}
+
+
+def uitkomstsoorten(inhoud: dict, begrippen: dict) -> list[str]:
+    """De soorten die de uitkomsten van de gevallen hebben, in volgorde en één keer; een uitkomst waarvan de soort niet te
+    zeggen is (leeg, een begrip zonder waardebereik, een soortfout) telt niet. Leest los van de uitvoer, zodat de poort
+    ook bij een uitvoer zonder waardebereik weet wat de regel oplevert."""
+    lez = lezing(uitvoer_bereik(inhoud, begrippen) or None)
+    uit: list[str] = []
+    for g in inhoud.get("gevallen") or []:
+        if g.get("uitkomst"):
+            s = soort_uitdrukking(g["uitkomst"], begrippen, [], lez)
+            if s is not None and s not in uit:
+                uit.append(s)
+    return uit
+
+
+def soortwoord(soort: str) -> str:
+    """De soort in een zin: "een datum", "waar of onwaar"."""
+    return _SOORTWOORD.get(soort, soort)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# De vorm van de termen (bevinding 3 van de beoordeling, 18 dec 2026)
+
+
+def _is_bewerking(t: dict, begrippen: dict) -> bool:
+    """Een woord, of een operatorbegrip (ook een met klasse Operator waarvan de evaluator de bewerking niet kent)."""
+    if t.get("soort") == "woord" or _bewerking_van(t, begrippen) is not None:
+        return True
+    return t.get("soort") == "begrip" and is_operator(begrippen.get(t.get("begrip_id", "")) or {})
+
+
+def _toon_term(t: dict, begrippen: dict) -> str:
+    if t.get("soort") == "woord":
+        return (jas_operatoren.WOORDEN.get(t.get("woord") or "") or {}).get("label") or t.get("woord", "")
+    if t.get("soort") == "waarde":
+        return t.get("waarde", "")
+    return _naam(begrippen, t.get("begrip_id", ""))
+
+
+def _vormfouten(termen: list[dict], begrippen: dict, wat: str) -> list[str]:
+    """Wat aan de volgorde van één reeks termen niet klopt: begint of eindigt met een bewerking, of twee waarden of twee
+    bewerkingen naast elkaar."""
+    if not termen:
+        return []
+    zin = " ".join(_toon_term(t, begrippen) for t in termen)
+    bew = [_is_bewerking(t, begrippen) for t in termen]
+    uit = []
+    if bew[0]:
+        uit.append(f"{wat} «{zin}» begint met «{_toon_term(termen[0], begrippen)}»: een uitdrukking begint met een "
+                   "waarde")
+    for i in range(1, len(termen)):
+        if bew[i] == bew[i - 1]:
+            uit.append(f"in {wat} «{zin}» staan «{_toon_term(termen[i - 1], begrippen)}» en "
+                       f"«{_toon_term(termen[i], begrippen)}» naast elkaar: tussen twee waarden staat precies één woord")
+    if bew[-1] and len(termen) > 1:
+        uit.append(f"{wat} «{zin}» eindigt met «{_toon_term(termen[-1], begrippen)}»: een uitdrukking eindigt met een "
+                   "waarde")
+    return uit
+
+
+def geval_naam(g: dict, n: int) -> str:
+    """Een geval in een zin: het label tussen aanhalingstekens (labels hebben zelf komma's), anders het nummer."""
+    return f"“{g['label']}”" if g.get("label") else str(n)
+
+
+def termfouten(inhoud: dict, begrippen: dict) -> list[str]:
+    """De vormfouten in de termen van alle gevallen, als zinnen. Een voorwaarde zonder begrip ("indien waar") zegt
+    niets; twee woorden of twee waarden naast elkaar en een uitdrukking die met een bewerking begint of eindigt, zijn
+    niet te lezen. Een lege uitkomst is geen vormfout (dat is `uitkomst_ontbreekt`)."""
+    gevallen = inhoud.get("gevallen") or []
+    uit: list[str] = []
+    for n, g in enumerate(gevallen, start=1):
+        pre = f"Geval {geval_naam(g, n)}: " if g.get("label") or len(gevallen) > 1 else ""
+        eigen: list[str] = []
+        for v in _voorwaarden(g.get("voorwaarden")):
+            termen = v.get("termen") or []
+            if termen and not any(t.get("soort") == "begrip" and not _is_bewerking(t, begrippen) for t in termen):
+                eigen.append(f"de voorwaarde «{' '.join(_toon_term(t, begrippen) for t in termen)}» noemt geen begrip; "
+                             "een voorwaarde zegt iets over een begrip")
+            eigen += _vormfouten(termen, begrippen, "de voorwaarde")
+        eigen += _vormfouten(g.get("uitkomst") or [], begrippen, "de uitkomst")
+        uit += [(pre + f if pre else f[:1].upper() + f[1:]) + "." for f in eigen]
+    return uit

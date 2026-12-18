@@ -1163,7 +1163,7 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   elkaar, zonder voorrang; bij meer heeft elk een uniek label.
 - **Een regel noemt alleen bestaande begrippen** (422 `begrip_onbekend`), geen vervangen begrip (409), en de uitvoer is
   geen term en niet ook het regelbegrip, onderwerp of tijdsbegrip (422). Een waarde in een voorbeeld hoort bij een
-  begrip dat de regel noemt (422 `waarde_geen_invoer`).
+  begrip dat de regel noemt (422 `waarde_geen_invoer`, met de namen in de melding).
 - **Regel maken** (ADR-021 §7, `regel_store.maak_leeg`): `POST …/regels {uitvoer_begrip_id, soort?, element_ids, naam?,
   herkomst?}` maakt in één transactie het regelbegrip "bepalen ‹uitvoer›" (of `naam`) en een regel met één leeg geval;
   de elementen worden passages. Een begrip met die naam in het werkgebied (niet vervangen) wordt hergebruikt; een nieuw
@@ -1205,7 +1205,15 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   proefwaarde per soort), een vaste waarde in de regel die niet in het bereik van haar begrip past
   (`waarde_buiten_bereik`) en een soort van de regel die niet bij de uitvoer past (`soort_regel_past_niet`, met
   `voorgestelde_soort`; een specialisatie met een uitvoer waar/onwaar past). Een begrip zonder waardebereik zegt over
-  soorten niets: daar is `waardebereik_ontbreekt` voor. De reden bij accorderen is optioneel.
+  soorten niets: daar is `waardebereik_ontbreekt` voor, behalve bij de uitvoer als code de soort van de uitkomsten wel
+  kent: dan `uitvoer_zonder_soort` ("De uitkomst is een datum; leg bij ‹uitvoer› een waardebereik datum vast, of kies een
+  uitvoer die een datum is."), met een `voorstel {begrip_id, waardebereik: {soort}, soort?}` in de reden. Verder houden
+  tegen (aanvulling ADR-021 bijlage A, 18 dec 2026): meer gevallen zonder voorwaarden
+  (`gevallen_zonder_voorwaarden`) of een geval zonder voorwaarden dat niet als laatste staat (`anders_niet_laatst`):
+  gevallen sluiten elkaar uit, en de evaluator rekent anders stil met het eerste; en termen zonder leesbare vorm
+  (`termen_vorm`, `regel_rekenen.termfouten`: een voorwaarde zonder begrip, twee woorden of twee waarden naast elkaar,
+  een uitdrukking die met een bewerking begint of eindigt). Een geval heet in een melding bij zijn label tussen
+  aanhalingstekens, of bij zijn nummer, als opsomming met "en". De reden bij accorderen is optioneel.
 - **Signalen** (`signalen: [{code, melding}]`) houden niets tegen: de gaten uit de skill, een opsomming met de waarden ja en nee (`opsomming_waar_onwaar`), een passage die open of niet
   actueel is, een gesignaleerde keuze of ontbrekend beleid, een waarde buiten het
   waardebereik in een voorbeeld (`waarde_buiten_bereik`, "Voorbeeld N: …": tabel 3.4 toetst bewust met onmogelijke
@@ -1367,8 +1375,10 @@ ADR-021 bijlage B, PR 7 (`regel_kaart.py`, `regel_kaart_store.py`, `regel_kaart_
   huidige gevallen rust (`op_voorstel_id`; anders 409 `basis_ongeldig` of `voorstel_verouderd`).
 - `POST …/loopt`, `…/mislukt` en `PUT …/uitkomst` – de levensloop (`runs.py`). De api **toetst de uitkomst opnieuw**: het
   blok hoort bij de actie, elk begrip in voorgestelde gevallen staat in de lijst van de invoer, de inhoud met die
-  gevallen valideert als `RegelInhoud`, en een voorbeeld noemt alleen invoer of parameters van de regel. Wat dat niet
-  haalt, valt weg met "Voorstel <n> viel weg: …" in de `melding` van de run; de rest blijft. Bij een voorbeeld rekent
+  gevallen valideert als `RegelInhoud`, de termen hebben een leesbare vorm (`regel_rekenen.termfouten`: "de termen
+  kloppen niet: …"; in een concept van de jurist is dat een poortreden, `termen_vorm`), en een voorbeeld noemt alleen
+  invoer of parameters van de regel. Wat dat niet haalt, valt weg met "Voorstel <n> viel weg: …" in de `melding` van de
+  run, met begrippen bij hun naam; de rest blijft. Bij een voorbeeld rekent
   `regel_rekenen.voorspel`; wijkt dat af van de uitvoer van Lex (`wijkt_af`), dan wordt het voorstel geel met die zin als
   aandachtspunt. Dezelfde uitkomst nog eens geeft hetzelfde; een andere op een klare run 409.
 - `GET …/kaart-voorstellen?status=open|alle` – de voorstellen (standaard open, nieuwste eerst), per actie de laatste run

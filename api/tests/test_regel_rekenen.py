@@ -343,3 +343,46 @@ def test_r5_ja_en_nee_als_waarden_van_een_opsomming():
     from app.regel_rekenen import soortfouten
     from app.waardebereik import past_in
     assert soortfouten(r, begrippen, past_in) == {"soort_past_niet": [], "waarde_buiten_bereik": []}
+
+
+def test_de_vorm_van_de_termen():
+    """Bevinding 3 (beoordeling 18 dec 2026): een voorwaarde zonder begrip, twee woorden of twee waarden naast elkaar,
+    en een uitdrukking die met een bewerking begint of eindigt, kloppen niet. Een operatorbegrip telt als bewerking."""
+    from app.regel_rekenen import termfouten
+    bg = {**SOORTEN, "na": {"naam": "na", "klasse": "Operator"}, "kaal": {"naam": "rekenen", "klasse": "Operator"}}
+    goed = {"uitkomst": [b("dag"), w("na"), b("termijn")],
+            "voorwaarden": {"delen": [_vw(b("recht"), w("gelijk_aan"), v("waar"))]}}
+    assert termfouten({"gevallen": [goed]}, bg) == []
+    # "termijn na 6 weken na dagtekening, indien waar".
+    fout = {"label": "lid 5, eerste zin", "uitkomst": [b("termijn"), w("na"), v("6 weken"), b("na"), w("na"), b("dag")],
+            "voorwaarden": {"delen": [_vw(v("waar"))]}}
+    assert termfouten({"gevallen": [fout]}, bg) == [
+        "Geval “lid 5, eerste zin”: de voorwaarde «waar» noemt geen begrip; een voorwaarde zegt iets over een begrip.",
+        "Geval “lid 5, eerste zin”: in de uitkomst «betalingstermijn na 6 weken na na dagtekening» staan «na» en «na» "
+        "naast elkaar: tussen twee waarden staat precies één woord."]
+    # Een uitdrukking begint of eindigt niet met een bewerking; ook een operatorbegrip zonder bekend patroon telt.
+    rand = {"uitkomst": [w("plus"), b("bedrag"), b("kaal")]}
+    assert termfouten({"gevallen": [rand, goed]}, bg) == [
+        "Geval 1: de uitkomst «plus bedrag rekenen» begint met «plus»: een uitdrukking begint met een waarde.",
+        "Geval 1: de uitkomst «plus bedrag rekenen» eindigt met «rekenen»: een uitdrukking eindigt met een waarde."]
+    # Twee waarden zonder woord ertussen; een lege uitkomst is geen vormfout (dat zegt uitkomst_ontbreekt).
+    assert termfouten({"gevallen": [{"uitkomst": [b("bedrag"), v("12")]}, {"uitkomst": []}]}, bg) == [
+        "Geval 1: in de uitkomst «bedrag 12» staan «bedrag» en «12» naast elkaar: tussen twee waarden staat precies "
+        "één woord."]
+
+
+def test_de_soort_van_de_uitkomsten():
+    """Bevinding 1: welke soorten de uitkomsten hebben, ook als de uitvoer geen waardebereik heeft."""
+    from app.regel_rekenen import uitkomstsoorten
+    inhoud = {"uitvoer_begrip_id": "vrij", "gevallen": [
+        {"uitkomst": [b("dag"), w("na"), b("termijn")]}, {"uitkomst": [v("2026-01-01")]}, {"uitkomst": []},
+        {"uitkomst": [b("vrij")]}]}
+    assert uitkomstsoorten(inhoud, SOORTEN) == ["datum"]
+    inhoud["gevallen"].append({"uitkomst": [b("bedrag")]})
+    assert uitkomstsoorten(inhoud, SOORTEN) == ["datum", "bedrag"]
+
+
+def test_gevallen_zonder_voorwaarden_rekenen_het_eerste():
+    """Bevinding 2: zonder voorwaarden geldt een geval altijd; de evaluator kiest dan het eerste (ADR-021 §5)."""
+    regel = _regel(gevallen=[{"label": "lid 5", "uitkomst": [v("12")]}, {"label": "lid 6", "uitkomst": [v("0")]}])
+    assert voorspel(regel, vb(), {})["geval"] == "lid 5"

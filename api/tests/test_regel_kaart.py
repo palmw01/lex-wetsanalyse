@@ -292,3 +292,51 @@ def test_het_contract_per_blok():
                                                        "toelichting": " een  twee "})
     # Ja/nee zet het contract niet om (review R5): dat doet de store bij het overnemen, alleen bij waar/onwaar.
     assert (v.voorbeeld.uitvoer, v.voorbeeld.waarden[0].waarde, v.voorbeeld.toelichting) == ("nee", "ja", "een twee")
+
+
+def _toetsinvoer() -> tuple[dict, dict]:
+    inhoud = {"soort": "rekenregel", "regelbegrip_id": "r", "uitvoer_begrip_id": "u", "gevallen": [{"uitkomst": []}]}
+    begrippen = {"r": {"id": "r", "naam": "bepalen vervaldag"}, "u": {"id": "u", "naam": "vervaldag"},
+                 "dag": {"id": "dag", "naam": "dagtekening", "waardebereik": {"soort": "datum"}},
+                 "t": {"id": "t", "naam": "betalingstermijn", "waardebereik": {"soort": "duur"}},
+                 "na": {"id": "na", "naam": "na", "klasse": "Operator"},
+                 "ok": {"id": "ok", "naam": "ontvankelijk", "waardebereik": {"soort": "waar_onwaar"}}}
+    invoer = {"actie": "regel", "regel": {"inhoud": inhoud},
+              "termen": {"begrippen": [{"begrip_id": i} for i in ("dag", "t", "na", "ok")]}}
+    return invoer, begrippen
+
+
+def test_een_voorstel_met_onaffe_termen_valt_weg():
+    """Bevinding 3: wat de regel structureel ongeldig maakt, weigert de api bij het voorstel van Lex, met een reden die
+    de jurist en Lex kunnen lezen. Een concept van de jurist mag het nog hebben (dan is het een poortreden)."""
+    from app.regel_kaart_store import _toets
+    invoer, begrippen = _toetsinvoer()
+    woord = {"soort": "woord", "woord": "na"}
+    fout = VoorstelInvoer(blok="gevallen", gevallen=[{
+        "uitkomst": [b_({"id": "t"}), woord, _w("6 weken"), b_({"id": "na"}), woord, b_({"id": "dag"})],
+        "voorwaarden": {"delen": [{"termen": [_w("waar")]}]}}])
+    waarde, reden = _toets(invoer, fout, begrippen)
+    assert waarde is None
+    assert reden == ("de termen kloppen niet: de voorwaarde «waar» noemt geen begrip; een voorwaarde zegt iets over "
+                     "een begrip; in de uitkomst «betalingstermijn na 6 weken na na dagtekening» staan «na» en «na» "
+                     "naast elkaar: tussen twee waarden staat precies één woord")
+    goed = VoorstelInvoer(blok="gevallen", gevallen=[{
+        "uitkomst": [b_({"id": "dag"}), woord, b_({"id": "t"})],
+        "voorwaarden": {"delen": [{"termen": [b_({"id": "ok"})]}]}}])
+    assert _toets(invoer, goed, begrippen)[0] is not None
+
+
+def test_een_voorbeeld_met_een_vreemd_begrip_noemt_de_naam():
+    """Bevinding 4: de reden noemt het begrip bij zijn naam, niet bij zijn id."""
+    from app.regel_kaart_store import _toets
+    invoer, begrippen = _toetsinvoer()
+    invoer["regel"]["inhoud"]["gevallen"] = [{"uitkomst": [b_({"id": "dag"}), {"soort": "woord", "woord": "na"},
+                                                           b_({"id": "t"})]}]
+    v = VoorstelInvoer(blok="voorbeelden", voorbeeld={"waarden": [{"begrip_id": "ok", "waarde": "waar"}],
+                                                      "uitvoer": "2026-01-01"})
+    waarde, reden = _toets({**invoer, "actie": "voorbeelden"}, v, begrippen)
+    assert waarde is None
+    assert reden == "het voorbeeld geeft een waarde voor een begrip dat geen invoer van de regel is: ontvankelijk"
+    vreemd = VoorstelInvoer(blok="gevallen", gevallen=[{"uitkomst": [b_({"id": "x-onbekend"})]}])
+    assert _toets(invoer, vreemd, begrippen)[1] == ("het noemt een begrip dat niet in de lijst van het werkgebied "
+                                                    "staat (id x-onbekend)")

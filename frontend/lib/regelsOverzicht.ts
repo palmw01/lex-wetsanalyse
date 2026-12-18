@@ -88,6 +88,14 @@ export function regelPast(r: Pick<Regel, "stand" | "naam" | "relaties" | "regelt
 }
 
 /** De lege toestand van de regels van een werkgebied: niets te doen, niets bij deze keuze, of nog geen regels. */
+/** De ene regel inhoud op een regelkaartje (zoals de definitie op de begripskaart): de hoofdzin, de eerste regel van de
+ *  regeltekst, zonder de voorwaarden eronder en hun opsommingstekens; ingekort als hij lang is. */
+export function regelKaartTekst(tekst: string, n = 220): string {
+  const eerste = (tekst ?? "").split("\n").map((r) => r.trim()).find(Boolean) ?? "";
+  const t = eerste.replace(/^[-*•]\s+/, "").replace(/\s+/g, " ");
+  return t.length <= n ? t : `${t.slice(0, n).trimEnd()}…`;
+}
+
 export function legeKetenTekst(filter: KetenFilter, term: string): string {
   const zoekt = term.trim() !== "";
   if (filter === ALLE && !zoekt) return "Nog geen afleidingsregels. Vraag Lex in het gesprek om ze voor te stellen.";

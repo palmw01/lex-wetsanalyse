@@ -30,6 +30,8 @@ async function forward(req: Request, { params }: Params) {
     // het werk van herbeoordelingen, dekking en werkvoorraad samen.
     ...(LANGE_ROUTES.includes(pad[1])
       || (pad[1] === "begrippen" && req.method === "POST")
+      // *Begrip maken* op een regelvoorstel toetst de passage tegen dezelfde inventaris.
+      || (pad[1] === "regels" && pad[4] === "uitvoerbegrip")
       ? { timeoutMs: 90_000 } : {}),
   });
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Regel } from "./regels";
 import { ALLE } from "./status";
 import {
-  KETEN_KEUZES, legeKetenTekst, overzichtRijVan, type KetenFilter, regelFiltersUitParams, regelParamsVan, regelPast,
+  KETEN_KEUZES, legeKetenTekst, overzichtRijVan, type KetenFilter, regelFiltersUitParams, regelKaartTekst, regelParamsVan, regelPast,
 } from "./regelsOverzicht";
 
 describe("regelsOverzicht", () => {
@@ -63,5 +63,14 @@ describe("legeKetenTekst", () => {
     expect(legeKetenTekst("te_doen" as KetenFilter, " ")).toBe("Niets te doen: elke regel is beoordeeld.");
     expect(legeKetenTekst("te_doen" as KetenFilter, "x")).toBe("Geen afleidingsregels bij deze keuze.");
     expect(legeKetenTekst(ALLE, "x")).toBe("Geen afleidingsregels bij deze keuze.");
+  });
+});
+
+describe("de regel inhoud op een regelkaartje", () => {
+  it("is de hoofdzin zonder voorwaarden en opsommingstekens", () => {
+    expect(regelKaartTekst("De vervaldag is de dagtekening plus één maand\n- als er een aanslag is\n  - en …")).toBe("De vervaldag is de dagtekening plus één maand");
+    expect(regelKaartTekst("\n- alleen een voorwaarde")).toBe("alleen een voorwaarde");
+    expect(regelKaartTekst("")).toBe("");
+    expect(regelKaartTekst("a ".repeat(200), 10)).toBe("a a a a a…");
   });
 });

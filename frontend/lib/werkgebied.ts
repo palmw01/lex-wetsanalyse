@@ -179,8 +179,8 @@ const bronselectieRoute: RouteRegel = (pad) => {
 const regelRoute: RouteRegel = (pad) => {
   const [, , , b, c, d] = pad;
   if (pad.length <= 3) return true;
-  // De voorstelkaartjes van Lex (ADR-021 §7): *Regel maken* en *Niet nu*.
-  if (pad[2] === "voorstellen") return pad.length === 5 && !!b && isEen(c, "overnemen", "afwijzen");
+  // De voorstelkaartjes van Lex (ADR-021 §7): *Regel maken*, *Niet nu* en *Begrip maken* (het uitvoerbegrip).
+  if (pad[2] === "voorstellen") return pad.length === 5 && !!b && isEen(c, "overnemen", "afwijzen", "uitvoerbegrip");
   if (pad.length === 4) return isEen(b, "accorderen", "heropenen", "afwijzen", "revisies", "passages", "poort", "voorbeelden",
     "nieuwe-versie", "kaart-voorstellen");
   // Lex werkt de regel uit (bijlage B): voorstellen per blok lezen en besluiten. Een kaartrun en zijn levensloop zijn van

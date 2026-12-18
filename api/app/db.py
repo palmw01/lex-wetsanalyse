@@ -710,7 +710,7 @@ regel_voorstellen = Table("regel_voorstellen", metadata,
     Column("ontbreekt", _JSON, nullable=False),
     Column("signalen", _JSON, nullable=False),
     Column("inhoud_hash", String(64), nullable=False),
-    Column("status", String(16), nullable=False, default="open"),   # open | niet_nu | overgenomen
+    Column("status", String(16), nullable=False, default="open"),   # open | niet_nu | overgenomen | vervallen
     Column("reden", Text, nullable=False, default=""),
     Column("regel_id", String(64), nullable=True),
     Column("door", _JSON, nullable=False),                 # {bron: "code", run_id}
@@ -718,6 +718,10 @@ regel_voorstellen = Table("regel_voorstellen", metadata,
     Column("besloten_op", _DT, nullable=True),
     Column("gemaakt", _DT, nullable=False),
     Column("gewijzigd", _DT, nullable=False),
+    # Het kaartje dat iets zegt (18 dec 2026); een rij van daarvoor heeft ze niet (NULL of leeg).
+    Column("bron", _JSON, nullable=True),                  # {element_id, label, citaat}
+    Column("uitvoer_vraag", _JSON, nullable=True),         # {naam, soort, waarom} zolang er geen uitvoerbegrip is
+    Column("grondslag", Text, nullable=False, default="", server_default=""),
     UniqueConstraint("werkgebied_id", "sleutel", name="uq_regel_voorstel_sleutel"))
 
 # --- Lex werkt een regel uit (ADR-021 bijlage B, PR 7) -------------------------

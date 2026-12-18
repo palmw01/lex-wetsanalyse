@@ -152,8 +152,9 @@ def _voer(taak: str, api: NepApi, **extra):
 
 def test_de_agent_staat_in_het_register_en_bij_de_overdracht():
     assert register.AGENTS["regels"] is regels and "regels" in TAAKAGENTS
-    # ADR-021 bijlage B: alleen `uitwerken` vraagt een model (per blok een kaartrun, `regel_kaart`); de rest is code.
-    assert regels.MODEL_TAKEN == frozenset({regels.Taak.UITWERKEN})
+    # ADR-021 bijlage B: `uitwerken` vraagt een model (per blok een kaartrun, `regel_kaart`); `voorstellen` één stap per
+    # run voor de naam van de uitvoer (`regel_uitvoernaam`, alleen met een model van de beurt); de rest is code.
+    assert regels.MODEL_TAKEN == frozenset({regels.Taak.VOORSTELLEN, regels.Taak.UITWERKEN})
 
 
 def test_voorstellen_legt_kaartjes_neer_en_schrijft_geen_regel():
@@ -168,7 +169,7 @@ def test_voorstellen_legt_kaartjes_neer_en_schrijft_geen_regel():
     assert all(t["soort"] in ("begrip", "woord", "waarde") for v in api.voorgesteld
                for g in v["concept"]["gevallen"] for t in g["uitkomst"]), "contract v2: geen tekst"
     assert ("b1", "starten") in api.stappen and all(a == "starten" for _, a in api.stappen), "nooit een besluit"
-    assert "Regel maken" in u.tekst and "ontbreekt nog" in u.tekst
+    assert "Regel maken" in u.tekst and "nog nodig" in u.tekst
     assert not u.tekst.startswith("*Dit is een proef"), "een voorstel schrijft niets; geen proef"
     assert "uitstel van betaling" not in u.tekst.split("ontbreekt")[0], "een uitvoer met een regel slaat hij over"
     assert u.meting["model"] is False and u.meting["voorgesteld"] == len(api.voorgesteld)
@@ -655,13 +656,17 @@ def test_een_begrip_zonder_waardebereik_staat_op_het_kaartje():
     for dragers in kern.per_uitvoer(kern.inventaris(d)).values():
         v = kern.voorstel(d, dragers)
         if v["uitvoer_begrip_id"] and v["soort"] != "specialisatie":
-            assert any(o.startswith("het waardebereik van") for o in v["ontbreekt"])
+            assert v["concept"] and v["ontbreekt"], "een begrip zonder waardebereik staat bij naam op het kaartje"
+            namen = {kern.naamsleutel(d.naam(b)) for b in kern._begrippen_in(v["concept"]["gevallen"], v["uitvoer_begrip_id"])
+                     if not d.waardebereik(b)}
+            assert namen <= {kern.naamsleutel(o) for o in v["ontbreekt"]}, (namen, v["ontbreekt"])
     # Met een waardebereik is de melding weg.
     d2 = kern.Dossier.uit(copy.deepcopy(SET["dossier"]))
     for b in d2.begrippen:
         b["waardebereik"] = {"soort": "bedrag"}
     for dragers in kern.per_uitvoer(kern.inventaris(d2)).values():
-        assert not any(o.startswith("het waardebereik van") for o in kern.voorstel(d2, dragers)["ontbreekt"])
+        v = kern.voorstel(d2, dragers)
+        assert not {kern.naamsleutel(b["naam"]) for b in d2.begrippen} & {kern.naamsleutel(o) for o in v["ontbreekt"]}
 
 
 # --- beoordeling Termijnen 18 dec 2026: de voorstelkaartjes ---------------------------------------------------------
@@ -679,16 +684,18 @@ def _termijnen() -> list[dict]:
 def test_de_uitvoer_is_een_begripsnaam_nooit_een_wetszin():
     for v in _termijnen():
         assert len(v["uitvoer"]) <= 80 and len(v["uitvoer"].split()) <= 12, v["uitvoer"]
-        assert not v["uitvoer"][:1].isupper() or v["uitvoer_begrip_id"], v["uitvoer"]
-    # Zonder uitvoerbegrip en zonder korte formulering: de plek, geen zin.
+        assert v["uitvoer"] != v["bron"]["citaat"], v["uitvoer"]
+    # Zonder uitvoerbegrip en zonder naam van het model: het label van de bepaling, geen zin.
     [w] = [v for v in _termijnen() if not v["uitvoer_begrip_id"]]
-    assert w["uitvoer"].startswith("uitvoer van ") and "Winstaandeel" not in w["uitvoer"]
+    assert w["uitvoer"] == "Mijnbouwwet, art. 65" and "Winstaandeel" not in w["uitvoer"]
 
 
 def test_een_kaartje_dat_niet_te_maken_is_zegt_wat_de_jurist_eerst_doet():
+    """Wat eerst moet, is de vraag om het uitvoerbegrip (`uitvoer_vraag`, met de naam van Lex); `ontbreekt` noemt alleen
+    namen (beoordeling 18 dec 2026, de voorstelkaartjes die iets zeggen)."""
     [w] = [v for v in _termijnen() if not v["uitvoer_begrip_id"]]
-    eerst = w["ontbreekt"][0]
-    assert eerst.startswith("Eerst ") and "Begrippen" in eerst and "Regel maken" in eerst
+    assert not any(o.startswith("Eerst ") or "“" in o for o in w["ontbreekt"]), w["ontbreekt"]
+    assert w["bron"]["citaat"].startswith("Winstaandeel wordt geheven") and w["uitvoer_vraag"] is None
 
 
 def _sleutel(o: str) -> str:

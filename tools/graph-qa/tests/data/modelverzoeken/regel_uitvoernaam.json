@@ -1,0 +1,76 @@
+[
+ {
+  "methode": "create",
+  "verzoek": {
+   "max_tokens": 1024,
+   "messages": [
+    {
+     "content": "Nummer 1: Invorderingswet 1990, art. 9 lid 5 (rekenregel)\nCitaat: “De eerste termijn vervalt één maand na de dagtekening van het aanslagbiljet en elk van de volgende termijnen telkens een maand later”\nInvoer: dagtekening van het aanslagbiljet\n\nNummer 2: Invorderingswet 1990, art. 24 lid 1 (rekenregel)\nCitaat: “In afwijking van artikel 4:93, derde lid, van de Algemene wet bestuursrecht geldt als tijdstip van verrekening de dagtekening van het aanslagbiljet waaruit van het te betalen bedrag blijkt.”\n\nGeef met de tool per nummer de naam van de uitvoer.",
+     "role": "user"
+    }
+   ],
+   "model": "m",
+   "system": "Je helpt een jurist bij een wetsanalyse volgens de methode Wetsanalyse. Een afleidingsregel leidt één waarde af: de uitvoer. Voor die uitvoer is een begrip nodig, met een korte naam zoals een jurist of gegevensspecialist het zou noemen: 'vervaldag van de eerste termijn', 'aantal termijnen', 'tijdstip van verrekening'. Je krijgt per nummer een bepaling met het letterlijke citaat en de soort regel. Geef per nummer de naam van wat de regel afleidt: een zelfstandig naamwoord met hoogstens acht woorden, kleine letters, zonder lidwoord vooraan, geen zin en geen werkwoord, en niet 'bepalen van …'. Geef ook de soort waarde (datum, duur, bedrag, aantal, waar_onwaar …) en in één korte zin waarom, met de woorden van het citaat. Kun je uit het citaat niet opmaken wat de regel afleidt, geef dan een lege naam.",
+   "tool_choice": {
+    "name": "geef_uitvoernamen",
+    "type": "tool"
+   },
+   "tools": [
+    {
+     "description": "Per nummer een korte begripsnaam voor de uitvoer van de regel.",
+     "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+       "namen": {
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "naam": {
+           "type": "string"
+          },
+          "nummer": {
+           "type": "integer"
+          },
+          "soort": {
+           "enum": [
+            "waar_onwaar",
+            "datum",
+            "tijdstip",
+            "bedrag",
+            "getal",
+            "aantal",
+            "percentage",
+            "duur",
+            "tekst",
+            "opsomming",
+            "onbekend"
+           ],
+           "type": "string"
+          },
+          "waarom": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "nummer",
+          "naam",
+          "soort",
+          "waarom"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "namen"
+      ],
+      "type": "object"
+     },
+     "name": "geef_uitvoernamen",
+     "strict": true
+    }
+   ]
+  }
+ }
+]

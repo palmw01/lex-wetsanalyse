@@ -3,7 +3,8 @@ Gedeeld zoals de regels; elke route vraagt een actieve gebruiker.
 
 `POST ""` is van graph-qa: alleen het agent-token legt een voorstel vast (de webapp krijgt 403), en dat token komt nooit
 bij `…/overnemen` of `…/afwijzen` (`agent_toegang.TOEGESTAAN`). De router staat in `main.py` vóór die van de regels,
-anders leest `GET /regels/{regel_id}` "voorstellen" als een regel-id."""
+anders leest `GET /regels/{regel_id}` "voorstellen" als een regel-id. `…/uitvoerbegrip` (*Begrip maken*) is van de
+jurist, net als overnemen en afwijzen."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -11,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from . import regel_voorstellen_store as store, werkgebied_store
 from .agent_toegang import AGENT_CLIENT
 from .auth import huidige_client, require_client
-from .regel_voorstellen_contracts import Afwijzing, Overname, VoorstelInvoer
+from .regel_voorstellen_contracts import Afwijzing, Overname, UitvoerBegripInvoer, VoorstelInvoer
 from .routers.auth import actieve_userid
 from .werkgebieden import resolve_bron
 
@@ -48,3 +49,11 @@ async def post_afwijzen(werkgebied_id: str, voorstel_id: str, req: Afwijzing | N
                         actor: str = Depends(actieve_userid)):
     """*Niet nu*."""
     return await store.afwijzen(werkgebied_id, voorstel_id, req or Afwijzing(), actor)
+
+
+@router.post("/{voorstel_id}/uitvoerbegrip")
+async def post_uitvoerbegrip(werkgebied_id: str, voorstel_id: str, req: UitvoerBegripInvoer,
+                             actor: str = Depends(actieve_userid)):
+    """*Begrip maken*: het begrip van de uitvoer op de passage van de bron; het kaartje rust er daarna op.
+    `{voorstel, begrip, begrip_nieuw}`."""
+    return await store.uitvoerbegrip(await werkgebied_store.haal(werkgebied_id), voorstel_id, req, actor, resolve_bron)

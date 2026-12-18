@@ -1,7 +1,9 @@
 // Client-side fetch-helpers. Praten UITSLUITEND met de eigen Next.js-origin (/api/**);
 // de BFF-laag injecteert het token server-side. Hier dus geen Authorization-header.
 
-import type { RegelVoorstel, RegelVoorstelOvername } from "@/lib/regelVoorstellen";
+import type {
+  RegelVoorstel, RegelVoorstelOvername, RegelVoorstelUitvoerbegrip,
+} from "@/lib/regelVoorstellen";
 import {
   parseOverzicht as parseModelOverzicht, parseStand as parseModelStand, type Overzicht as ModelOverzicht, type Stand as ModelStand,
 } from "@/lib/modelkeuzes";
@@ -67,6 +69,7 @@ import type {
   UserOut,
   VerbruikRegel,
   Verbruiksstand,
+  WaardeSoort,
 } from "./types";
 import type {
   ArtefactVersie,
@@ -2285,6 +2288,14 @@ export async function haalRegelVoorstellen(id: string): Promise<RegelVoorstel[]>
 export async function maakRegelUitVoorstel(id: string, voorstelId: string): Promise<RegelVoorstelOvername> {
   return json<RegelVoorstelOvername>(await bff(wg(id, "regels", "voorstellen", voorstelId, "overnemen"),
     jsonInit("POST", {})));
+}
+
+/** *Begrip maken* op een kaartje: de api maakt het begrip van de uitvoer op de passage van de bepaling (of koppelt een
+ * bestaand begrip met die naam), en het kaartje rust er daarna op. */
+export async function maakUitvoerbegripVoorVoorstel(id: string, voorstelId: string, naam: string,
+  soort?: WaardeSoort | null): Promise<RegelVoorstelUitvoerbegrip> {
+  return json<RegelVoorstelUitvoerbegrip>(await bff(wg(id, "regels", "voorstellen", voorstelId, "uitvoerbegrip"),
+    jsonInit("POST", { naam, ...(soort ? { soort } : {}) })));
 }
 
 /** *Niet nu*: het kaartje gaat weg tot Lex iets anders voorstelt. */

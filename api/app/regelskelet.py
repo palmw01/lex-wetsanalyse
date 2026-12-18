@@ -126,7 +126,11 @@ def omvattend_met_zelfde_uitvoer(e: dict, regels: Iterable[dict]) -> dict | None
 
 
 def dubbel_gat(e: dict, regels: Iterable[dict]) -> list[dict]:
-    """Het gat `dubbele_uitvoer`, als `e` binnen een afleidingsregel met dezelfde uitvoer ligt."""
+    """Het gat `afleidt_ontbreekt` als `e` niet zegt wat zij afleidt (meting 18 dec 2026: een afleidingsregel die het
+    model koos bleef zonder uitvoer), anders `dubbele_uitvoer` als `e` binnen een afleidingsregel met dezelfde uitvoer
+    ligt."""
+    if not (e.get("afleidt") or "").strip():
+        return [gat("afleidt_ontbreekt")]
     ouder = omvattend_met_zelfde_uitvoer(e, regels)
     if not ouder:
         return []

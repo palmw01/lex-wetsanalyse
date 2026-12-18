@@ -1095,7 +1095,11 @@ werkgebieden. Een verwijderd begrip of werkgebied is gewist en bestaat hier dus 
   elke begripkaart en elke regel draagt `stand: {status, reden}` uit `app/weergavestatus.py` (*te_doen · geaccordeerd ·
   gevalideerd · afgewezen · vervangen*; een concept is te doen, herbeoordelen ook, gevalideerd is de hoogste trede).
   `stand=<status>` filtert erop, en `per_stand` telt met dezelfde filters zonder het status- en standfilter: elk object
-  telt één keer, dus de tellers samen zijn alles. `per_status` blijft de opgeslagen status, voor Lex. Dezelfde module geeft
+  telt één keer, dus de tellers samen zijn alles. `per_status` blijft de opgeslagen status, voor Lex. Een begrip krijgt
+  zijn stand op de kaart, in de lijst van het werkgebied en in het overzicht uit één berekening, `begrip_store.stand_van`
+  (de poort, de dragende passages en wat daarnaast veranderde: relaties en een gebruikt generiek begrip); een signaal van
+  eenduidigheid is nooit een reden om te herbeoordelen. Het overzicht leest de koppelingen daarvoor één keer voor alle
+  begrippen en het herbeoordelen buiten de passages één keer per werkgebied (review dec 2026, AW2/AW8). Dezelfde module geeft
   een juridisch scenario (`van_scenario`: gevalideerd na een afgeronde naspeling op deze inhoud waarin elke stap klopte),
   een open punt (`van_open_punt`: *te doen* of *besloten*) en de bronselectie van een deelvraag (`van_bronselectie`:
   beoordeeld is *geaccordeerd*) hun `stand`; de samenvatting van de scenario's telt `per_stand`. Het contract is
@@ -1255,7 +1259,8 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   van de opvolger tot ze zijn omgehangen. **De opvolger wissen herstelt de voorganger** (`_herstel_voorgangers`).
 - **Open punten op de regel**: het object en zijn besluitroute zijn van `open_punt_store`. Elk open punt van elke soort
   houdt het accorderen tegen (`BLOKKERENDE_STANDEN`); een geaccordeerde regel die er een krijgt, is weer een concept
-  (`naar_concept_door_open_punt`, audit `regel-heropend-door-open-punt`).
+  (`naar_concept_door_open_punt`, audit `regel-heropend-door-open-punt`). **Een punt van Lex (herkomst `lex`) doet dat niet**: de AI stelt voor, de mens beoordeelt
+  (review dec 2026, AW4); het agent-token maakt alleen een punt met herkomst `lex` (anders 403 `herkomst`).
 - **Accorderen leest onder een leesslot** (`_leesslot`, `FOR SHARE`): de begrippen en de markeringen van de passages.
 - **De hiërarchie wordt afgeleid** (`GET …/regels/hierarchie`, `regel_store.keten`): pijlen van de regel die een begrip
   afleidt naar de regel die het als invoer gebruikt, de volgorde van onder naar boven, basisgegevens en signalen
@@ -1482,14 +1487,18 @@ open punt.
   leest de audit). Een stap heet S01.3 (`nr`, de plaats in de tijd) en houdt een eigen `id` (`st-…`): een stap met een
   bekend id blijft die stap, ook als er een stap tussen komt. Daarop hangt straks de koppeling stap ↔ deelvraag (2c).
 - **De inhoud**: naam, `praktijkvoorbeeld_id` (G7), `happy` (hoogstens één per werkgebied, 409 `al_een_happy`),
-  `variant_van` + `afwijking`, `rechtssubject {rol, naam}` en de stappen: gebeurtenis in de term van de wet, moment,
+  `variant_van` + `afwijking` (nooit van zichzelf en nooit in een kring, 422 `variant_van`: een kring is anders niet te
+  wissen), `rechtssubject {rol, naam}` en de stappen: gebeurtenis in de term van de wet, moment,
   soort (handeling, gebeurtenis, tijdsverloop), rechtsfeit (markering en/of begrip), toestand ervoor en erna
   (rechtsbetrekkingen: een verwijzing naar een begrip of markering, of vrije tekst; `stand` leidt de api af:
   `geanalyseerd` of `nog_niet_geanalyseerd`), rechtsgevolgen (`effect` ontstaat, wijzigt of eindigt, met als
   grondslag een relatie `R…` van het type creëert, wijzigt of beëindigt: 422 `grondslag_type` bij een ander type),
   bronnen (een bronselectie of markering) en `buiten_werkgebied {reden}` (het object is de markering, de reden optioneel). Een rechtsgevolg is dus geen eigen element.
 - **Verwijzingen bestaan** bij schrijven (422 `onbekend` met de lijst), en dragen bij lezen `bestaat`
-  (`markering_bestaat`, `begrip_bestaat` bij het rechtsfeit): een markering kan later verdwijnen. Een verwijzing naar een markering
+  (`markering_bestaat`, `begrip_bestaat` bij het rechtsfeit): een markering kan later verdwijnen. Een vervangen of verworpen
+  markering of relatie bestaat hier niet (`NIET_ACTUEEL`, `scenario_voorstel.actueel`/`geldt`): `bestaat: false`, geen
+  bron in de controle en 422 bij schrijven; een begrip bestaat alleen als het in beeld is bij het werkgebied
+  (`begrip_store.in_werkgebied`, review dec 2026, AW3). Een verwijzing naar een markering
   draagt ook `voorstel` (de lifecycle is nog `voorgesteld`): de stand blijft `geanalyseerd`, maar werkplek, Markdown en
   rapport noemen het voorbehoud *markering nog een voorstel* (fase 5c, bevinding 5). De client stuurt het niet terug.
 - **Eén schrijfpad** (`_gewijzigd_in`): werkgebiedslot, scenarioslot, `verwachte_revisie` → 412, revisie +1, kopie en
@@ -1538,7 +1547,10 @@ open punt.
   stap per naspeling. Afgerond zodra elke stap een oordeel heeft; klopte alles, dan legt `begrippen` de geaccordeerde
   begrippen van de stappen vast met hun revisie (V3; de status *gevalideerd* is G6, fase 3). Een naspeling hoort bij één
   revisie: verandert de **inhoud** daarna (accorderen telt niet), dan 409 `scenario_gewijzigd` op een oordeel en het
-  signaal *opnieuw naspelen*. Elk scenario draagt `naspeling` (de laatste, kort, met `opnieuw_naspelen`).
+  signaal *opnieuw naspelen*. Elk scenario draagt `naspeling` (de laatste, kort, met `opnieuw_naspelen`). Loopt er een
+  nieuwe naspeling op dezelfde inhoud als de laatste afgeronde, dan is `naspeling` de afgeronde met `lopend` (het id van
+  de nieuwe) tot de nieuwe af is: opnieuw naspelen haalt een gevalideerd scenario niet terug naar Geaccordeerd
+  (`laatste_in`, review dec 2026, AW5).
   `GET …/naspelen` geeft per stap de begrippen (via de verwijzingen, de markeringen van de stap en haar bronnen, en
   dragende passages binnen een bronselectie van de stap) en de regels (via hun dragers op diezelfde markeringen), elk met
   status. Een gewist scenario neemt naspelingen en besluiten mee (`wis_bij`); de open punten aan zijn stappen blijven.

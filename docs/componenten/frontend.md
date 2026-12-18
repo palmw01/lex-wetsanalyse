@@ -1549,7 +1549,8 @@ jurist maakt, wijzigt en accordeert.
   basisgegevens; handleiding §c, een afgeleid begrip is invoer van de volgende regel). `RegelKeten` krijgt `deel`;
   zonder `deel` (naast het gesprek) staat alles bij elkaar. *Markeringen* toont de akkoord bevonden afleidingsregel- en
   delegatiemarkeringen waarop geen geldende regel rust (`termenZonderRegel`: niet afgewezen of vervangen, niet onder *Geen
-  begrip*), per term met `MarkeringTermen`, in dezelfde vorm als Begrippen › Markeringen (vraag gebruiker 18 dec 2026):
+  begrip*), per term met `MarkeringTermen` – een afleidingsregel op wat zij afleidt (`uitvoerVan`: `afleidt`, zonder
+  uitvoer haar tekst; besluit gebruiker 18 dec 2026, één regel per uitvoer) –, in dezelfde vorm als Begrippen › Markeringen (vraag gebruiker 18 dec 2026):
   een vinkje per term, uitgeklapt de markeringen om aan te vinken (met *Open de markering*) en drie handelingen
   (`TermHandelingen`): *Regel maken*, *Koppelen aan regel* en *Geen regel*. *Regel maken* (ADR-021 bijlage A) vraagt
   de uitvoer (een begrip van het werkgebied, niet vervangen) en de soort: die volgt het waardebereik van de uitvoer

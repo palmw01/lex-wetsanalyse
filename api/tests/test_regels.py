@@ -339,6 +339,31 @@ async def test_een_open_punt_houdt_tegen_en_zet_een_geaccordeerde_regel_terug(cl
     assert (await client.get(_url(wg, regel["id"]))).json()["poort"]["mag"]
 
 
+async def test_een_open_punt_van_lex_laat_een_geaccordeerde_regel_staan(client, monkeypatch):
+    """De AI stelt voor, de mens beoordeelt: een punt van Lex (herkomst `lex`) zet een geaccordeerde regel niet terug
+    naar concept; het agent-token maakt geen punt met een andere herkomst (403). Een punt van de jurist doet het wel
+    (review dec 2026, AW4)."""
+    from app import agent_toegang, auth
+    wg, ids, b = await _opzet(client)
+    regel = await _accordeer(client, wg, await _klaar(client, wg, ids, b))
+    punten = f"/v1/werkgebieden/{wg['id']}/open-punten"
+    punt = {"inhoud": {"soort": "onderzoekspunt", "vraag": "Wat zegt de MvT?",
+                       "hangt_aan": [{"soort": "regel", "id": regel["id"]}]}}
+    with monkeypatch.context() as m:
+        m.setattr(auth, "authenticate", lambda *_a, **_k: agent_toegang.AGENT_CLIENT)
+        r = await client.post(punten, json=punt)
+        assert r.status_code == 403 and r.json()["detail"]["fout"] == "herkomst", r.text
+        r = await client.post(punten, json={**punt, "herkomst": "jurist"})
+        assert r.status_code == 403, r.text
+        r = await client.post(punten, json={**punt, "herkomst": "lex"})
+        assert r.status_code == 201 and r.json()["herkomst"] == "lex", r.text
+    assert (await client.get(_url(wg, regel["id"]))).json()["status"] == "geaccordeerd"
+    revs = (await client.get(_url(wg, regel["id"], "revisies"))).json()["revisies"]
+    assert all(rv["actie"] != "regel-heropend-door-open-punt" for rv in revs)
+    r = await client.post(punten, json=punt)
+    assert r.status_code == 201 and r.json()["herkomst"] == "jurist"
+    assert (await client.get(_url(wg, regel["id"]))).json()["status"] == "concept"
+
 async def test_de_compacte_vorm_en_de_smalle_routes(client):
     wg, ids, b = await _opzet(client)
     regel = await _maak(client, wg, _inhoud(b, voorbeelden=[{"waarden": [{"begrip_id": b["in"]["id"], "waarde": "4"}],

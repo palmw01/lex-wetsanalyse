@@ -315,6 +315,8 @@ async def test_dekking_telt_elk_element_een_keer(client):
     # Alleen een akkoord bevonden markering is beoordeeld; daarop maakt de werkplek een begrip (vraag gebruiker 17 dec 2026).
     beoordeeld = {e["element_id"]: e["beoordeeld"] for e in d["elementen"]}
     assert beoordeeld[ids["lid1"]] is True and beoordeeld[ids["lid2"]] is False
+    # Wat een afleidingsregel afleidt reist mee (de tab Markeringen groepeert erop); andere klassen dragen niets.
+    assert {e["afleidt"] for e in d["elementen"]} == {""}
 
     r = await client.post(url + "/buiten-behandeling", json={"element_ids": ["vreemd"], "reden": "x"})
     assert r.status_code == 422 and r.json()["detail"]["element_ids"] == ["vreemd"]

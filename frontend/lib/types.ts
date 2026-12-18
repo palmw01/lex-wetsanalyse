@@ -1494,6 +1494,8 @@ export interface DekkingElement {
   begrip_af?: boolean;
   /** De klasse mag als waarde bij een begrip landen (skill `ook_waarde`). */
   kan_waarde?: boolean;
+  /** Wat een afleidingsregel afleidt (`AnnotatieElement.afleidt`); leeg of afwezig = nog niet benoemd. */
+  afleidt?: string;
   /** Akkoord of aangepast door een jurist; alleen daarop maak je een begrip. Een oudere api stuurt het niet. */
   beoordeeld?: boolean;
   buiten_behandeling: { reden: string; door: string; op: string } | null;

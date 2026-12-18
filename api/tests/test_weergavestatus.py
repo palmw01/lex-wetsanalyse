@@ -17,9 +17,11 @@ def test_een_begrip_heeft_een_status_met_de_volgorde_van_het_plan():
 
 
 def test_een_open_contextkoppeling_maakt_een_begrip_niet_te_doen():
-    kaart = {"status": "geaccordeerd", "validatie": None, "accorderen": {"mag": True, "redenen": []},
-             "aandachtspunten": ["1 contextkoppeling is nog niet beoordeeld (dat houdt het accorderen niet tegen)."]}
-    assert w.begrip_kaart(kaart)["status"] == "geaccordeerd"
+    from app.begrip_store import stand_van
+    context = {"rol": "context", "beoordeling": "open", "actualiteit": "actueel", "annotatie_beoordeeld": True}
+    duiding = {**context, "rol": "duiding", "beoordeling": "akkoord"}
+    assert stand_van("geaccordeerd", gevalideerd=False, p={"mag": True, "redenen": []},
+                     koppelingen=[duiding, context])["status"] == "geaccordeerd"
 
 
 def test_een_regel_heeft_een_status():

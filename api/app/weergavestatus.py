@@ -86,15 +86,6 @@ def van_begrip(status: str, *, gevalideerd: bool = False, herbeoordelen: Iterabl
     return stand("gevalideerd" if gevalideerd else "geaccordeerd")
 
 
-def begrip_kaart(begrip: dict) -> dict:
-    """De weergavestatus van een begripkaart (`begrip_store._begrip`): de poort en de aandachtspunten staan erop. Een
-    contextkoppeling die nog open staat, houdt niets tegen en maakt het begrip dus niet te doen."""
-    aandacht = [a for a in begrip.get("aandachtspunten") or [] if "contextkoppeling" not in a]
-    return van_begrip(begrip["status"], gevalideerd=bool(begrip.get("validatie")),
-                      herbeoordelen=aandacht if begrip["status"] == "geaccordeerd" else (),
-                      poortredenen=(begrip.get("accorderen") or {}).get("redenen") or ())
-
-
 #: Een voorbeeld is getoetst als de jurist het juist vond of zei dat het zich niet kan voordoen.
 
 

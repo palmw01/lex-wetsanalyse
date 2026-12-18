@@ -363,15 +363,23 @@ async def samenhangen(snapshots: list[dict]) -> list[dict | Exception]:
         async with grens:
             return await _verwijzingen(sorted(plan["scope"]))
     # Bij een structuurdeel geen verwijzingen: die hangen aan de leden, en die staan niet in het overzicht.
-    rijen = await asyncio.gather(*(verwijzingen_van(p) for p in artikelen))
+    # Met `return_exceptions`: een fout bij één artikel hoort bij zijn doelen, niet bij het hele verzoek.
+    rijen = await asyncio.gather(*(verwijzingen_van(p) for p in artikelen), return_exceptions=True)
+    for r in rijen:
+        if isinstance(r, BaseException) and not isinstance(r, Exception):
+            raise r                                   # een annulering gaat door
     per_artikel = {id(p): (w, r) for p, w, r in zip(artikelen, weergaven, rijen, strict=True)}
 
     for sleutel, plan in plannen.items():
         weergave, verwijzing = per_artikel.get(id(plan), ({"elementen": []}, ([], [])))
-        try:
-            gebouwd: dict | Exception = _bouw(plan, weergave, verwijzing)
-        except HTTPException as exc:
-            gebouwd = exc
+        gebouwd: dict | Exception
+        if isinstance(verwijzing, Exception):
+            gebouwd = verwijzing
+        else:
+            try:
+                gebouwd = _bouw(plan, weergave, verwijzing)
+            except HTTPException as exc:
+                gebouwd = exc
         for i in per_plan[sleutel]:
             uit[i] = gebouwd if isinstance(gebouwd, Exception) else {**gebouwd, "doel": snapshots[i]["doel"]}
     return [u for u in uit if u is not None]

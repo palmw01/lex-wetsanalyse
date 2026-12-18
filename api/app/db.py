@@ -754,7 +754,7 @@ regel_kaartvoorstellen = Table("regel_kaartvoorstellen", metadata,
     Column("aandacht", String(8), nullable=False, default="geel"),
     Column("aandachtspunten", _JSON, nullable=False),
     Column("door", _JSON, nullable=False),                # {bron: model, model, promptversie}
-    Column("status", String(16), nullable=False, default="open"),   # open | overgenomen | aangepast | afgewezen
+    Column("status", String(16), nullable=False, default="open"),   # open | overgenomen | aangepast | afgewezen | vervallen
     Column("reden", Text, nullable=False, default=""),
     Column("besloten_door", String(64), nullable=True),
     Column("besloten_op", _DT, nullable=True),

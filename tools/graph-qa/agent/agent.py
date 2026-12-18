@@ -352,6 +352,7 @@ async def answer_stream(
     resultaat: dict[str, Any] | None = None,
     delegatie_id: str = "",
     documenten: Any = None,
+    budget: int | None = None,
 ) -> AsyncIterator[dict[str, Any]]:
     """
     Async generator die SSE-events yield:
@@ -426,6 +427,9 @@ async def answer_stream(
         "ankers": [],
         # Een subagent (ADR-016 §A3): de supervisor stuurt de beurt zonder model naar de agent met dit profiel.
         "opdracht": opdracht_dict,
+        # Het tokenplafond van een subagent uit het plafond van zijn opdracht (`ChatRequest.budget`); None = dat van zijn
+        # profiel. Per beurt gezet, net als de opdracht.
+        "budget": budget if opdracht_dict else None,
         "rapport": {},
         "subagenten": [],
         "rapporten": "",

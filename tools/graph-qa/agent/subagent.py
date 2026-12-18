@@ -770,7 +770,8 @@ async def _schrijf_doorgegeven(api: Any, gesprek_id: str, tekst: str, soort: str
 async def _draai_kind(afloop: Afloop, titel: str, profiel: str, opdracht: SubagentOpdracht, stuur, *, gesprek_id: str,
                       werkgebied_id: str, run_id: str, user_id: str, bronnen: Any, api: Any, kinderen: Kinderen,
                       gestopt: Callable[[], bool], vraag: str = "", index: int = 0,
-                      bij_start: Callable[[Any], None] | None = None, model: str = "") -> dict[str, Any]:
+                      bij_start: Callable[[Any], None] | None = None, model: str = "",
+                      budget: int | None = None) -> dict[str, Any]:
     """Eén beurt van het kind. Zonder `afloop.gesprek_id` eerst het deelgesprek; met (hervatten) dezelfde, met `vraag`
     als eerste bericht. `index` is zijn plek in het plan; `bij_start` krijgt de run zodra hij loopt."""
     begin = time.perf_counter()
@@ -787,7 +788,7 @@ async def _draai_kind(afloop: Afloop, titel: str, profiel: str, opdracht: Subage
                "gesprek_id": afloop.gesprek_id, "profiel": profiel, **({"gekozen_model": model} if model else {})})
         verzoek = ChatRequest(question=vraag or opdracht_tekst(opdracht), conversation_id=afloop.gesprek_id,
                               werkgebied_id=werkgebied_id or None, profiel=profiel, opdracht=opdracht,
-                              delegatie_id=delegatie_id,
+                              delegatie_id=delegatie_id, budget=budget,
                               bronnen=list(bronnen) if bronnen is not None else None)
         kind_run = await kinderen.start(verzoek, user_id, run_id)
         afloop.run_id = kind_run.run_id
@@ -1011,18 +1012,22 @@ def getal(n: int) -> str:
 
 
 def startkaart(delegatie_id: str, taken: list[dict[str, Any]], plafond: int | None, parallel: int,
-               schatting: list[str] | None = None, eigen_plafond: bool = False) -> dict[str, Any]:
+               schatting: list[str] | None = None, eigen_plafond: bool = False,
+               begroting: int | None = None) -> dict[str, Any]:
     """De bevestiging vóór de subagents, als vraagkaart (`sa_start`): het plan, de profielen, wat het kost en het
-    plafond. Een schatting geeft alleen een plan uit code (de leesronde, `schatting`): de begroting van de profielen;
-    zonder zegt de kaart dat er nog geen is."""
-    regels = [*_titels(taken), "", *(schatting or [
-        "Een schatting van de tokens kan ik nog niet geven: er zijn nog geen eerdere runs om op te baseren."])]
+    plafond. Een schatting geeft alleen een plan uit code (de leesronde, `schatting`); zonder zegt de kaart dat er nog
+    geen is. De kaart noemt **één getal** (meting 18 dec 2026: ~150k en ~600k naast elkaar): het plafond als dat er is,
+    want een kind stopt dan bij wat ervan over is (`voer_plan_uit`); anders de `begroting` uit de grenzen van de
+    profielen."""
+    regels = [*_titels(taken), "", *(schatting or ([] if begroting else [
+        "Een schatting van de tokens kan ik nog niet geven: er zijn nog geen eerdere runs om op te baseren."]))]
+    stop = "wie dan nog loopt, rondt af met wat hij las, en er start geen nieuwe meer."
     if plafond and eigen_plafond:
-        regels.append(f"Ze stoppen bij ~{getal(plafond)} tokens samen: daarna start er geen nieuwe meer, en wat loopt "
-                      "maakt af.")
+        regels.append(f"Ze stoppen bij ~{getal(plafond)} tokens samen: {stop}")
     elif plafond:
-        regels.append(f"Ze stoppen bij ~{getal(plafond)} tokens samen, een kwart van wat je deze week nog hebt: daarna "
-                      "start er geen nieuwe meer, en wat loopt maakt af.")
+        regels.append(f"Ze stoppen bij ~{getal(plafond)} tokens samen, een kwart van wat je deze week nog hebt: {stop}")
+    elif begroting:
+        regels.append(f"Elke subagent stopt bij de grens van zijn profiel: samen hoogstens ~{getal(begroting)} tokens.")
     if len(taken) > 1:
         regels.append(f"Er lopen er hoogstens {parallel} tegelijk. Laat dit venster open tot ze klaar zijn.")
     else:
@@ -1040,8 +1045,8 @@ def startkaart(delegatie_id: str, taken: list[dict[str, Any]], plafond: int | No
 
 async def plan_klaar(state: Mapping[str, Any], opdrachten: list[tuple[str, SubagentOpdracht]], *, settings: Any,
                      api: Any | None = None, parallel: int = REGIE_PARALLEL, leesronde: dict[str, Any] | None = None,
-                     schatting: list[str] | None = None,
-                     plafond_plan: int | None = None) -> tuple[str, dict[str, Any] | None]:
+                     schatting: list[str] | None = None, plafond_plan: int | None = None,
+                     begroting: int | None = None) -> tuple[str, dict[str, Any] | None]:
     """Meer subagents: het plan bij de api, als delegatie die wacht (geen slot), en de kaart voor de jurist. (de tekst
     voor het gesprek, de kaart; zonder kaart is de tekst een weigering). Een plan van de leesronde (5e) draagt
     `leesronde` (waar de uitkomst landt) en mag één taak hebben; na afloop legt de code het vast, geen bundel. Een plan
@@ -1070,7 +1075,7 @@ async def plan_klaar(state: Mapping[str, Any], opdrachten: list[tuple[str, Subag
         tekst = (f"Ik leg je het plan voor: **{len(taken)}** subagents, elk in een eigen deelgesprek. Ze beginnen pas als "
                  "je het bevestigt." if len(taken) > 1 else
                  "Ik leg je het plan voor: **1** subagent, in een eigen deelgesprek. Hij begint pas als je het bevestigt.")
-        return tekst, startkaart(str(delegatie["id"]), taken, plafond, parallel, schatting, eigen)
+        return tekst, startkaart(str(delegatie["id"]), taken, plafond, parallel, schatting, eigen, begroting)
     except WetsanalyseApiFout:
         logger.warning("subagents: het plan kon niet bewaard worden", extra={"categorie": "technisch"})
         return "Het plan kon ik niet bewaren: de wetsanalyse-api haperde. Vraag het zo opnieuw.", None
@@ -1080,7 +1085,15 @@ async def plan_klaar(state: Mapping[str, Any], opdrachten: list[tuple[str, Subag
 
 
 def verbruik_van(run: Any) -> int:
-    """Wat een kind-run kostte, uit zijn `meting`-events (het volle promptvolume, zoals het budget telt)."""
+    """Wat een kind-run kostte (het volle promptvolume, zoals het budget telt): uit zijn meter terwijl hij loopt, het
+    verbruik dat de meting op de run zette als hij klaar is (`beurtmeting.gemeten`), anders zijn `meting`-events. Op de
+    Postgres-store blijven de events in de database en is `run.events` leeg: daar telde het plafond 0, en startte de
+    tweede subagent van de leesronde altijd (meting 18 dec 2026: ~551k tegen een plafond van 150k)."""
+    meter = getattr(run, "meter", None)
+    if meter is not None and hasattr(meter, "totaal"):
+        return int(meter.totaal) + int(getattr(meter, "elders_totaal", 0) or 0)
+    if (gezet := getattr(run, "verbruik", 0)) and isinstance(gezet, int):
+        return gezet
     return sum(int(e.get(v) or 0) for e in getattr(run, "events", None) or [] if e.get("type") == "meting"
                for v in ("invoer", "uitvoer", "cache_lees", "cache_schrijf"))
 
@@ -1147,7 +1160,10 @@ async def voer_plan_uit(state: Mapping[str, Any], delegatie_id: str, stuur: Call
                 if gestopt():
                     aflopen[i].uitkomst = "gestopt"
                     return {}
-                if plafond and sum(verbruik_van(r) for r in runs) >= plafond:
+                # Het plafond is hard: bij het plafond start er niets nieuws, en een kind dat start, krijgt als grens
+                # wat ervan over is (`ChatRequest.budget`, `nodes/antwoord.max_tokens`).
+                rest = int(plafond) - sum(verbruik_van(r) for r in runs) if plafond else None
+                if rest is not None and rest <= 0:
                     aflopen[i].reden = "het plafond van de opdracht is bereikt"
                     return {}
 
@@ -1166,7 +1182,7 @@ async def voer_plan_uit(state: Mapping[str, Any], delegatie_id: str, stuur: Call
                     gesprek_id=state.get("gesprek_id", "") or "", werkgebied_id=delegatie.get("werkgebied_id", "") or "",
                     run_id=state.get("run_id", "") or "", user_id=user_id, bronnen=state.get("bronnen"), api=api,
                     kinderen=kinderen, gestopt=gestopt, index=i, bij_start=gestart,
-                    model=kindmodel(settings, taak["profiel"]))
+                    model=kindmodel(settings, taak["profiel"]), budget=rest)
 
         hart = asyncio.create_task(_hartslag(api, delegatie_id, hartslag_s))
         try:

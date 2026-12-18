@@ -124,6 +124,9 @@ class State(TypedDict, total=False):
     # Een subagent (ADR-016 §A3): de opdracht van de centrale agent (`SubagentOpdracht`). Leeg = een gewone beurt. Per
     # beurt gezet, net als de vraag.
     opdracht: dict[str, Any]
+    # Het tokenplafond van een subagent uit het plafond van zijn opdracht (`ChatRequest.budget`); None = dat van zijn
+    # profiel (`nodes/antwoord.max_tokens`). Per beurt gezet.
+    budget: int | None
     # Wat een subagent rapporteerde (`sjablonen/rapport.py`): status, gedaan en open. Per beurt gereset.
     rapport: dict[str, Any]
     # De subagents die de centrale agent deze beurt aan het werk zette (`agent/subagent.py`): per subagent het profiel,

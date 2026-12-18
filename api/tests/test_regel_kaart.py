@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 from pydantic import ValidationError
+from sqlalchemy import select
 
 from app import agent_toegang, auth, db
 from app.regel_kaart_contracts import KaartRunStart, VoorstelInvoer
@@ -170,7 +171,7 @@ async def test_uitleg_rust_op_gevallen_en_wacht_op_een_voorstel(client):
     assert (await _voorstellen(client, wg, regel, status="alle"))[0]["status"] == "aangepast"
 
 
-async def test_een_voorstel_op_een_afgewezen_voorstel_is_verouderd(client):
+async def test_een_voorstel_op_een_afgewezen_voorstel_vervalt(client):
     wg, ids, b = await _opzet(client)
     regel = await _maak(client, wg, _inhoud(b, gevallen=[{}]), [ids["ar"]])
     g = await _gevallenvoorstel(client, wg, regel, b)
@@ -182,14 +183,48 @@ async def test_een_voorstel_op_een_afgewezen_voorstel_is_verouderd(client):
     assert vb["voorspelling"] == {"uitvoer": "50", "kan": True, "reden": ""} and vb["wacht_op_regel"]
     r = await client.post(_url(wg, regel["id"], "kaart-voorstellen", g["id"], "afwijzen"), json={"reden": " nee "})
     assert r.status_code == 200
-    vb = next(v for v in r.json()["voorstellen"] if v["blok"] == "voorbeelden")
-    assert (vb["verouderd"], vb["wacht_op_regel"], vb["op_voorstel"]["status"]) == (True, False, "afgewezen")
+    # Wat op het afgewezen voorstel rust, vervalt: het is niet meer open en er valt niets meer over te beslissen.
+    assert r.json()["voorstellen"] == []
+    vb = next(v for v in await _voorstellen(client, wg, regel, status="alle") if v["blok"] == "voorbeelden")
+    assert (vb["status"], vb["verouderd"], vb["wacht_op_regel"], vb["besloten_door"]) == ("vervallen", False, False, None)
+    assert vb["reden"] == "Het voorstel voor de gevallen waarop dit rust, is afgewezen."
     # Op een afgewezen voorstel rust geen nieuwe run.
     r = await client.post(_url(wg, regel["id"], "kaart-runs"), json={"actie": "uitleg", "op_voorstel_id": g["id"]})
     assert r.status_code == 409 and r.json()["detail"]["fout"] == "basis_ongeldig"
     r = await client.post(_url(wg, regel["id"], "kaart-voorstellen", vb["id"], "overnemen"),
-                          json={"verwachte_revisie": regel["revisie"]})
-    assert r.status_code == 409 and r.json()["detail"]["fout"] == "voorstel_verouderd"
+                          json={"verwachte_revisie": regel["revisie"], "nu_gezien": True})
+    assert r.status_code == 409 and r.json()["detail"]["fout"] == "al_besloten"
+    a = db.werkgebied_audit
+    async with db.get_engine().connect() as conn:
+        details = (await conn.execute(select(a.c.detail).where(
+            a.c.werkgebied_id == wg["id"], a.c.actie == "regel-voorstel-vervallen"))).scalars().all()
+    assert [d["voorstel_id"] for d in details] == [vb["id"]] and details[0]["oorzaak"] == g["id"]
+
+
+async def test_een_voorstel_dat_de_huidige_toets_niet_haalt_houdt_geen_run_tegen(client, monkeypatch):
+    """Meting 18 dec 2026, bevinding 4: een klare run met een open voorstel wordt alleen hergebruikt als dat voorstel de
+    toets van nu nog haalt. Keurt de toets het intussen af (een strengere poort), dan vervalt het, met de reden, en
+    start er een nieuwe run."""
+    from app import regel_rekenen
+    wg, ids, b = await _opzet(client)
+    regel = await _maak(client, wg, _inhoud(b, gevallen=[{}]), [ids["ar"]])
+    g = await _gevallenvoorstel(client, wg, regel, b)
+    run = await _start(client, wg, regel, "voorbeelden", op_voorstel_id=g["id"])
+    await _uitkomst(client, wg, regel, run, [{"blok": "voorbeelden", "voorbeeld": {
+        "waarden": [{"begrip_id": b["in"]["id"], "waarde": "12"}], "uitvoer": "50", "toelichting": "twaalf"}}])
+    # Haalt het voorstel de toets nog, dan blijft de klare run staan.
+    assert (await _start(client, wg, regel, "regel", 200))["id"] == g["run_id"]
+    monkeypatch.setattr(regel_rekenen, "termfouten", lambda inhoud, begrippen: ["Een term heeft geen leesbare vorm."])
+    nieuw = await _start(client, wg, regel, "regel")
+    assert nieuw["id"] != g["run_id"] and nieuw["nieuw"] is True
+    alle = {v["id"]: v for v in await _voorstellen(client, wg, regel, status="alle")}
+    assert (alle[g["id"]]["status"], alle[g["id"]]["besloten_door"]) == ("vervallen", None)
+    assert alle[g["id"]]["reden"] == ("De toets van nu keurt dit af: de termen kloppen niet: een term heeft geen "
+                                      "leesbare vorm.")
+    # Wat erop rustte, vervalt mee.
+    vb = next(v for v in alle.values() if v["blok"] == "voorbeelden")
+    assert vb["status"] == "vervallen" and vb["reden"].startswith("Het voorstel voor de gevallen waarop dit rust")
+    assert await _voorstellen(client, wg, regel) == []
 
 
 async def test_een_voorbeeld_draagt_de_voorspelling_en_wordt_geel_als_die_afwijkt(client):
@@ -340,3 +375,32 @@ def test_een_voorbeeld_met_een_vreemd_begrip_noemt_de_naam():
     vreemd = VoorstelInvoer(blok="gevallen", gevallen=[{"uitkomst": [b_({"id": "x-onbekend"})]}])
     assert _toets(invoer, vreemd, begrippen)[1] == ("het noemt een begrip dat niet in de lijst van het werkgebied "
                                                     "staat (id x-onbekend)")
+
+
+def test_een_bewaard_voorstel_gaat_opnieuw_door_dezelfde_toets():
+    """De hertoets bij een start (bevinding 4) gebruikt `_toets` van de uitkomst, op het voorstel zoals het bewaard is,
+    voor elk blok. Past het bewaarde niet meer in het contract, dan is dat de reden."""
+    from types import SimpleNamespace
+
+    from app.regel_kaart_store import _toets_opnieuw
+    invoer, begrippen = _toetsinvoer()
+    goed = [b_({"id": "dag"}), {"soort": "woord", "woord": "na"}, b_({"id": "t"})]
+    inhoud = {**invoer["regel"]["inhoud"], "gevallen": [{"uitkomst": goed}]}
+
+    def rij(blok, waarde):
+        return SimpleNamespace(blok=blok, waarde=waarde, motivatie="", aandacht="geel")
+
+    def met(actie, ink=inhoud):
+        return {**invoer, "actie": actie, "regel": {"inhoud": ink}}
+
+    assert _toets_opnieuw(met("regel"), rij("gevallen", {"gevallen": [{"uitkomst": goed}]}), begrippen) == ""
+    assert _toets_opnieuw(met("uitleg"), rij("uitleg", {"tekst": "Zo werkt het."}), begrippen) == ""
+    bron = {"bron": {"soort": "beleid", "vindplaats": "Leidraad Invordering 2008, art. 9"}, "passage": "Letterlijk."}
+    assert _toets_opnieuw(met("interpretatie"), rij("interpretatie", bron), begrippen) == ""
+    vb = {"voorbeeld": {"waarden": [{"begrip_id": "dag", "waarde": "2026-01-01"}], "uitvoer": "x", "toelichting": ""}}
+    assert _toets_opnieuw(met("voorbeelden"), rij("voorbeelden", vb), begrippen) == ""
+    assert _toets_opnieuw(met("voorbeelden"), rij("voorbeelden", {"voorbeeld": {**vb["voorbeeld"], "waarden": [
+        {"begrip_id": "ok", "waarde": "waar"}]}}), begrippen).startswith(
+        "De toets van nu keurt dit af: het voorbeeld geeft een waarde voor een begrip dat geen invoer")
+    reden = _toets_opnieuw(met("regel"), rij("gevallen", {"gevallen": []}), begrippen)
+    assert reden.startswith("De toets van nu keurt dit af: het past niet meer in het contract: ")

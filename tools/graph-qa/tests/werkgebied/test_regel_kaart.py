@@ -778,27 +778,24 @@ def test_de_leesronde_bij_een_regel_is_afgeremd():
     start niet meer als de eerste het plafond al opmaakte."""
     plan = leesronde.plan_regel(_regel(), "w1")
     assert plan.parallel == 1 and plan.plafond and plan.plafond < 2 * 300_000
-    assert any("hoogstens" in r for r in leesronde.toelichting(plan, {t.profiel: 300_000 for t in plan.taken}))
+    assert any("na elkaar" in r for r in leesronde.toelichting(plan))
     assert "niets" in plan.taken[0].opdracht.oplevering and "citeer" in plan.taken[0].opdracht.oplevering
 
 
-def _kind(bevindingen: str) -> dict:
+def _kind(bevindingen: str, niet_relevant: list[str] | None = None) -> dict:
     blok = {"soort": "extern", "id": "kst-1-2", "label": "MvT", "passages": [{"nr": 1, "tekst": "De termijnen vervallen telkens een maand na de dagtekening van het aanslagbiljet, zo licht de regering toe."}]}
-    return {"rapport": {"bevindingen": bevindingen}, "antwoord": {"blokken": [blok]},
+    return {"rapport": {"bevindingen": bevindingen, "niet_relevant": niet_relevant or []},
+            "antwoord": {"blokken": [blok]},
             "source_trace": [{"tool": "lees_kamerstuk", "result": {"bron": {"id": "kst-1-2"}}}]}
 
 
-@pytest.mark.parametrize("bevindingen", [
-    "kst-1-2: zegt niets over de vervaldag van de termijnen.",
-    "kst-1-2: niet relevant voor deze regel.",
-    "Ik vond niets relevants over deze regel. kst-1-2 gaat over iets anders.",
-])
-def test_vond_de_leesronde_niets_relevants_dan_geen_voorstel(bevindingen, monkeypatch):
+def test_zet_de_subagent_een_stuk_buiten_de_opdracht_dan_geen_voorstel(monkeypatch):
+    """Het veld `niet_relevant` van het rapport beslist, niet de tekst (meting 18 dec 2026)."""
     monkeypatch.setattr("agent.gelezen.gelezen_en_gevonden", lambda trace: ([("kst-1-2", {})], []))
     api = TaakApi()
     tekst = asyncio.run(leesronde.leg_vast(api, {"soort": "regel", "werkgebied_id": "w1", "regel_id": "r1",
-                                                 "naam": "x"}, [_kind(bevindingen)]))
-    assert api.gestart == [] and "niets" in tekst
+                                                 "naam": "x"}, [_kind("kst-1-2: over iets anders.", ["KST-1-2"])]))
+    assert api.gestart == [] and "niets" in tekst and "niet over de opdracht" in tekst
 
 
 def test_een_relevante_vondst_blijft_een_voorstel(monkeypatch):

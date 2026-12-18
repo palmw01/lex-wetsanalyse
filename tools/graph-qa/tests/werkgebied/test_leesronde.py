@@ -51,8 +51,10 @@ def test_hoogstens_drie_per_open_punt_en_het_plan_zegt_wat_erbuiten_valt():
     plan = lr.plan_open_punt(_punt([_toets("jurisprudentie")] * 4 + [_toets("wetsgeschiedenis", getoetst=True)]), "w1")
     assert len(plan.taken) == lr.MAX_PER_PUNT == 3
     assert any("boven de grens van 3" in b for b in plan.buiten)
-    regels = lr.toelichting(plan, {"rechtspraak_lezen": 300_000})
-    assert "~900.000 tokens" in regels[0] and any(r.startswith("Buiten dit plan:") for r in regels)
+    regels = lr.toelichting(plan)
+    assert lr.begroting(plan, {"rechtspraak_lezen": 300_000}) == 900_000
+    assert not any("tokens" in r for r in regels), "het ene getal zet de startkaart (meting 18 dec 2026)"
+    assert any(r.startswith("Buiten dit plan:") for r in regels)
     assert "ik kies geen lezing en vink niets af" in regels[-1]
 
 
@@ -298,9 +300,11 @@ def test_een_leesplan_met_een_taak_draagt_waar_het_landt_en_mag_starten():
     api = _PlanApi()
     tekst, kaart = asyncio.run(sub.plan_klaar({"user_id": "u"}, [(t.profiel, t.opdracht) for t in plan.taken],
                                               settings=None, api=api, leesronde=plan.meta,
-                                              schatting=lr.toelichting(plan, {"rechtspraak_lezen": 300_000})))
+                                              schatting=lr.toelichting(plan),
+                                              begroting=lr.begroting(plan, {"rechtspraak_lezen": 300_000})))
     assert api.delegatie["plan"]["leesronde"] == plan.meta
-    assert kaart["vraag"] == "Zal ik deze subagent aan het werk zetten?" and "~300.000 tokens" in kaart["toelichting"]
+    assert kaart["vraag"] == "Zal ik deze subagent aan het werk zetten?"
+    assert kaart["toelichting"].count("tokens") == 1, "de kaart noemt één getal (meting 18 dec 2026)"
     assert "schatting" not in kaart["toelichting"] and "**1** subagent" in tekst
     # Eén taak start alleen met een leesronde: zonder valt het plan af (zoals altijd bij meer subagents).
     with pytest.raises(RuntimeError, match="stop hier"):

@@ -2362,7 +2362,9 @@ reeks) en `doelen`.
     (`vormfout`): waarden en bewerkingen wisselen elkaar af, een uitkomst of voorwaarde begint en eindigt niet met een
     bewerking, een voorwaarde noemt een begrip; zo'n geval valt weg met een aandachtspunt. Hoogstens één geval zonder
     voorwaarden, als laatste (`onderscheid`: code zet het achteraan en zegt dat); twee gevallen zonder of met dezelfde
-    voorwaarden worden een aandachtspunt, nooit een stille keuze. Een melding noemt een begrip bij naam, nooit bij uuid
+    voorwaarden worden een aandachtspunt, nooit een stille keuze. Bij het woord *na* staat de duur links en het tijdstip
+    rechts; `regel_kaartacties.duur_voor_tijdstip` zet een omgedraaide volgorde terug als de soorten vastliggen (meting
+    18 dec 2026). Een aandachtspunt knipt pas boven `MAX_PUNT` tekens, op een zinsgrens. Een melding noemt een begrip bij naam, nooit bij uuid
     (`met_namen`, in `_slot` en `regel_beurt.samenvatting`).
   - **`uitleg`** en **`toelichting`**: een tekst op de gevallen (de B1-toets van de begrippen loopt over de uitleg);
     **`voorbeelden`**: hoogstens vier, alleen met invoerbegrippen uit de gevallen (zonder operatorbegrippen, zoals de api
@@ -2370,7 +2372,10 @@ reeks) en `doelen`.
     Zonder gevallen met een term vraagt de code geen model (`GEEN_GEVALLEN`), en weigert de api zelf met 409
     `geen_regel`, tenzij de run rust op een open voorstel `gevallen` (`op_voorstel_id`).
   - **`alles`**: eerst `regel`; staat er daarna een open, niet verouderd voorstel `gevallen` (`GET …/kaart-voorstellen`),
-    dan `uitleg` en `voorbeelden` op dat voorstel; anders op de regel zelf (uitleg alleen als die leeg is). Stopt de
+    dan `uitleg` en `voorbeelden` op dat voorstel; anders op de regel zelf (uitleg alleen als die leeg is). De
+    toelichting hoort er niet bij (ADR-021 bijlage B): Lex zegt in de slotzin dat hij haar apart schrijft
+    (`regel_beurt.TOELICHTING_APART`). Een kaartrun geeft zijn verbruik mee op `opgeslagen` (`verbruik`); de regelbeurt
+    telt het in haar `meting`-event mee, apart onder `elders` (`Verbruiksmeter.tel_elders`), en boekt het niet dubbel. Stopt de
     jurist de beurt, dan zegt Lex dat de beurt gestopt is en noemt hij alleen de stappen die al voorstellen opleverden
     (`regel_beurt.GESTOPT`, review dec 2026, L5).
   - **Loopt dezelfde actie al** (een andere klik, `nieuw: false`), dan wacht Lex op die run; geeft de api een klare run
@@ -2379,14 +2384,23 @@ reeks) en `doelen`.
     als er geen zijn (review dec 2026, L4).
   - **`interpretatie`** is geen kaartrun van het model maar de **leesronde** (`leesronde.plan_regel`: de passages van
     de regel als vertrekpunt, één subagent voor wetsgeschiedenis en één voor rechtspraak), met de bevestiging
-    `sa_start`; ook via de klik `interpretatie_zoeken` met een regel als onderwerp. Na het lezen maakt
+    `sa_start`; ook via de klik `interpretatie_zoeken` met een regel als onderwerp, die langs dezelfde weg gaat
+    (`supervisie._leesronde` → regels-agent, actie `interpretatie`; de node `leesronde_plan` kent geen regel, en beide
+    leggen het plan voor met `leesronde.leg_voor`). Na het lezen maakt
     `leesronde._als_regelvoorstel` een kaartrun `interpretatie` en zet per geciteerde bron een voorstel
     `interpretatie` terug (promptversie `leesronde-1`, zonder model). **De ronde is afgeremd** (beoordeling Termijnen:
     466k tokens en niets relevants): de twee subagents lopen na elkaar (`Leesplan.parallel` = 1, bewaard in het plan van
     de delegatie) onder een eigen plafond (`PLAFOND_REGEL`, 150k samen; het laagste van dit en een kwart van het
     weekbudget geldt, `subagent.plan_klaar(plafond_plan=)`), en de opdracht zegt: citeer geen stuk dat niets over de regel
-    zegt, en zoek niet breder als er niets is. Zegt de subagent zelf dat een stuk niets over het onderwerp zegt
-    (`leesronde.niets_relevants`), dan is het geen vondst en geen voorstel.
+    zegt, en zoek niet breder als er niets is. **Het plafond is hard** (meting 18 dec 2026: ~551k): `voer_plan_uit` leest
+    het verbruik van een kind van de run zelf (`Run.meter`/`Run.verbruik`, gezet door `beurtmeting.gemeten`; op Azure
+    zijn `run.events` leeg), geeft het volgende kind als grens wat er over is (`ChatRequest.budget` → `State.budget` →
+    `max_tokens`, het laagste van dit en de profielgrens; `POST /v1/runs` weigert het veld), en start bij het plafond
+    niets. De kaart noemt één getal (`subagent.startkaart`: het plafond, anders de `begroting` uit de profielgrenzen).
+    Zet de subagent een stuk in het veld `niet_relevant` van zijn rapport (`sjablonen/rapport.py`, naar de ouder via
+    `sjabloon.rapport_voor_ouder`), dan is het geen vondst en geen voorstel; code leest het veld, niet de tekst. De
+    duiding van een stuk begint waar zijn id het stuk opent (vooraan een regel of na een zinseinde, `leesronde._plek`),
+    ook als de bevindingen op één regel staan, en het voorstel draagt het model van de subagent (`door.model`).
   - Een 404/409/422 van de api is een zin (`regel_beurt.WEIGERING`), geen fout. **Lex neemt niets over**: overnemen
     en afwijzen zijn van de jurist en staan niet in `agent_toegang.TOEGESTAAN`. Het artefact is de regel (`soort`
     `regel`, met `kaart_run_id` en `actie` in de ref). Een rol `Rol.REGEL_KAART` (`stap:regel_kaart`); de herkomst van

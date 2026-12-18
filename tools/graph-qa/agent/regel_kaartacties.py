@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .begrippen_pipeline.kaartacties import TEKST as BEGRIP_TEKST
+from .jas_operatoren import WOORDEN as WOORDREGISTER
 from .jas_operatoren import herken as herken_operator
 from .llm_stap import Rol, vraag_tool
 
@@ -265,8 +266,21 @@ def _motivatie(item: dict[str, Any]) -> str:
     return _kort(item.get("motivatie"), MAX_MOTIVATIE)
 
 
+#: Boven deze lengte knipt een aandachtspunt, op een zinsgrens (meting 18 dec 2026: "…zonder vo…" bij 300 tekens).
+MAX_PUNT = 1000
+
+
+def _punt(tekst: Any) -> str:
+    """Een aandachtspunt heel; alleen een uitzonderlijk lang punt eindigt bij de laatste zin die past."""
+    t = " ".join(str(tekst).split())
+    if len(t) <= MAX_PUNT:
+        return t
+    grens = max(t.rfind(". ", 0, MAX_PUNT), t.rfind("; ", 0, MAX_PUNT))
+    return t[:grens + 1] + " …" if grens > 0 else t[:t.rfind(" ", 0, MAX_PUNT)] + " …"
+
+
 def _punten(item: dict[str, Any], eerst: list[str]) -> list[str]:
-    eigen = [_kort(x, 300) for x in item.get("twijfel") or [] if str(x).strip()]
+    eigen = [_punt(x) for x in item.get("twijfel") or [] if str(x).strip()]
     return [*eerst, *eigen][:MAX_PUNTEN]
 
 
@@ -289,8 +303,8 @@ SYSTEEM_REGEL = (
     "- een uitdrukking wisselt af: waarde, bewerking, waarde (een begrip of losse waarde, dan een woord of een "
     "operatorbegrip uit BEWERKINGEN, dan weer een waarde); nooit twee bewerkingen of twee waarden naast elkaar, en "
     "nooit beginnen of eindigen met een bewerking. Een operatorbegrip is een bewerking, geen invoer;\n"
-    "- een duur na een tijdstip schrijf je met het woord na: het tijdstip, het woord na, en de duur als waarde ('6 "
-    "weken') of als begrip voor die duur. Schrijf na één keer;\n"
+    "- een duur na een tijdstip schrijf je met het woord na, in deze volgorde: de duur, het woord na, en het tijdstip "
+    "('6 weken' na de dagtekening). De duur is een waarde ('6 weken') of een begrip voor die duur. Schrijf na één keer;\n"
     "- een voorwaarde zegt iets over een begrip; 'waar' alleen is geen voorwaarde. Geldt een geval altijd, laat de "
     "voorwaarden dan leeg;\n"
     "- elke voorwaarde en elke uitkomst moet volgen uit de passages; verzin geen voorwaarde die er niet staat;\n"
@@ -391,17 +405,59 @@ def vormfout(termen: list[dict[str, Any]], inv: RegelInvoer, wat: str) -> str:
     return ""
 
 
+#: Een duur als losse waarde: een getal en een eenheid ("6 weken", "14 dagen"); de eenheden van de evaluator
+#: (`api/app/regel_rekenen.EENHEDEN`).
+_DUUR = re.compile(r"\d+(?:[.,]\d+)?\s*(?:dag|dagen|werkdag|werkdagen|week|weken|maand|maanden|jaar|jaren)", re.IGNORECASE)
+_DATUM = re.compile(r"\d{4}-\d{2}-\d{2}")
+#: De bewerkingen die het tijdstip en de duur van *na* niet van een buur losmaken: een vergelijking of niets.
+_VERGELIJKING = frozenset({"groter_dan", "ten_minste", "kleiner_dan", "ten_hoogste", "gelijk", "ongelijk"})
+
+
+def _soort(t: dict[str, Any], inv: RegelInvoer) -> str:
+    """De soort van een operand als die vastligt: het waardebereik van een begrip, of de vorm van een losse waarde
+    (een duur, een datum). Anders leeg."""
+    if t["soort"] == "begrip":
+        alle = {**{str(i): b or {} for i, b in (inv.regel.get("begrippen") or {}).items()},
+                **{b["begrip_id"]: b for b in inv.begrippen if b.get("begrip_id")}}
+        return str(((alle.get(t["begrip_id"]) or {}).get("waardebereik") or {}).get("soort") or "")
+    if t["soort"] == "waarde":
+        w = str(t.get("waarde") or "").strip()
+        return "duur" if _DUUR.fullmatch(w) else "datum" if _DATUM.fullmatch(w) else ""
+    return ""
+
+
+def _bewerking(t: dict[str, Any]) -> str:
+    return str((WOORDREGISTER.get(str(t.get("woord") or "")) or {}).get("bewerking") or "") if t["soort"] == "woord" \
+        else ""
+
+
+def duur_voor_tijdstip(termen: list[dict[str, Any]], inv: RegelInvoer) -> list[dict[str, Any]]:
+    """Bij het woord *na* staat de duur links en het tijdstip rechts ("‹duur› **na** ‹tijdstip›", de skill,
+    *Tijdsaanduiding*). Code zet die volgorde vast als de soorten vastliggen (meting 18 dec 2026: "dagtekening van het
+    aanslagbiljet na 6 weken"); bij een onbekende soort, of als een buur met plus of min aan een operand hangt, blijft
+    de volgorde staan. De evaluator rekent beide volgordes; de zin en de jurist lezen de goede."""
+    uit = list(termen)
+    for i in range(1, len(uit) - 1):
+        if _bewerking(uit[i]) != "termijn_na":
+            continue
+        links, rechts = uit[i - 1], uit[i + 1]
+        los = all(j < 0 or j >= len(uit) or _bewerking(uit[j]) in _VERGELIJKING for j in (i - 2, i + 2))
+        if los and _soort(links, inv) in ("datum", "tijdstip") and _soort(rechts, inv) == "duur":
+            uit[i - 1], uit[i + 1] = rechts, links
+    return uit
+
+
 def bouw_geval(g: dict[str, Any], inv: RegelInvoer) -> dict[str, Any]:
     """Een geval van het model als `Geval`: een deel met één voorwaarde is een `Voorwaarde`, met meer een `Groep`. De vorm
     van elke uitdrukking toetst code (`vormfout`); een fout maakt het geval ongeldig."""
-    uitkomst = _bouw_termen(g.get("uitkomst") or [], inv)
+    uitkomst = duur_voor_tijdstip(_bouw_termen(g.get("uitkomst") or [], inv), inv)
     if not uitkomst:
         raise Ongeldig("een geval zonder uitkomst")
     if fout := vormfout(uitkomst, inv, "de uitkomst"):
         raise Ongeldig(fout)
     delen: list[dict[str, Any]] = []
     for d in g.get("delen") or []:
-        vws = [{"termen": _bouw_termen(v.get("termen") or [], inv), "niet": bool(v.get("niet"))}
+        vws = [{"termen": duur_voor_tijdstip(_bouw_termen(v.get("termen") or [], inv), inv), "niet": bool(v.get("niet"))}
                for v in d.get("voorwaarden") or []]
         # Een lege of loze voorwaarde (zonder begrip, zoals een losse waarde "waar") toetst niets: geen voorwaarde
         # (meting en beoordeling 18 dec 2026).

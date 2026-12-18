@@ -61,18 +61,20 @@ const KAART = { werkgebied_id: "wg1", werkgebied_naam: "Termijnen", regel: { id:
   punten: [{ id: "op1", soort: "interpretatiekeuze", soort_naam: "interpretatiekeuze", vraag: punt.inhoud.vraag }], open: 1, melding: "" };
 const ZIN = "Bij regel *R4 Termijnbedrag* staat 1 keuze open. Kies per punt een lezing, de methode en je reden; ik kies niet voor je. Je besluit geldt meteen voor de regel.";
 
+/** De regel zoals `regel_store` hem geeft (ADR-021): inhoud v2, passages, relaties, de smalle poort. */
 const regel = {
-  id: "r4", werkgebied_id: "wg1", status: "concept", revisie: 1, herkomst: "import", opvolger_van: null,
-  inhoud: { soort: "rekenregel", regelbegrip_id: "rb4", uitvoer_begrip_id: "tb", onderwerp_begrip_id: "", invoer: [],
-    gevallen: [{ label: "1", voorwaarden: null, uitkomst: [{ soort: "tekst", tekst: "twaalf" }], voorrang: 0 }],
-    voorbeelden: [], toelichting: "", brontype: "wet", lidwoord: "het" },
-  naam: "R4 Termijnbedrag", uitvoer: "termijnbedrag",
-  regeltekst: { tekst: "Het termijnbedrag moet berekend worden als twaalf.", markdown: "_Het termijnbedrag_ moet berekend worden als twaalf.",
-    gevallen: [{ label: "1", tekst: "…" }] },
-  begrippen: { rb4: { id: "rb4", naam: "R4 Termijnbedrag", status: "geaccordeerd" }, tb: { id: "tb", naam: "termijnbedrag", status: "geaccordeerd" } },
-  dragers: [], signalen: [], aangemaakt_door: "import", aangemaakt: nu, gewijzigd: nu,
-  geaccordeerd_door: null, geaccordeerd_op: null, geaccordeerd_revisie: null,
-  accorderen: { mag: false, redenen: ["De grondslag is nog niet beoordeeld."] },
+  id: "r4", werkgebied_id: "wg1", status: "concept", revisie: 1, herkomst: "import", opvolger_van: null, vervangen_door: null,
+  naam: "R4 Termijnbedrag", stand: { status: "te_doen", reden: "Beoordelen en accorderen." },
+  inhoud: { soort: "rekenregel", regelbegrip_id: "rb4", uitvoer_begrip_id: "tb", onderwerp_begrip_id: "", tijd_begrip_id: "",
+    lidwoord: "het", gevallen: [{ label: "", voorwaarden: null, uitkomst: [{ soort: "waarde", waarde: "twaalf" }] }],
+    voorbeelden: [], uitleg: "", toelichting: "", eigenaar: "", geldig_vanaf: "", geldig_tot: "", interpretatiebronnen: [] },
+  regeltekst: { tekst: "Het termijnbedrag moet berekend worden als twaalf.", markdown: "Het _termijnbedrag_ moet berekend worden als twaalf.",
+    gevallen: [] },
+  passages: [],
+  relaties: { uitvoer: { id: "tb", naam: "termijnbedrag", status: "geaccordeerd" }, invoer: [], parameters: [], afgeleid_door: [],
+    invoer_van: [] },
+  voorspellingen: [], poort: { mag: false, redenen: [{ code: "grondslag", melding: "De regel rust nog op geen beoordeelde passage." }] },
+  signalen: [], aangemaakt_door: "import", aangemaakt: nu, gewijzigd: nu, geaccordeerd_door: null, geaccordeerd_op: null,
 };
 
 await page.route("**/api/**", async (route) => {

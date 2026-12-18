@@ -190,6 +190,26 @@ describe("bewerken ter plekke", () => {
   });
 });
 
+describe("een geval zonder label (review F1)", () => {
+  it("is niet te kiezen, en de tabel zegt dat het eerst een label vraagt", () => {
+    toon({ regel: regel({}, { gevallen: [{ label: "lid 1" }, { label: "" }], voorbeelden: [vb({ uitvoer: "1" })] }) });
+    fireEvent.click(screen.getByLabelText("Voorbeelden bewerken"));
+    const opties = [...(screen.getByLabelText("Geval, voorbeeld 1") as HTMLSelectElement).options];
+    expect(opties.map((o) => [o.value, o.textContent, o.disabled])).toEqual([
+      ["", "–", false], ["lid 1", "lid 1", false], ["", "geval 2 (nog zonder label)", true],
+    ]);
+    expect(document.querySelector("[data-geval-zonder-label]")?.textContent).toContain("geval 2");
+  });
+
+  it("meldt onbewaarde wijzigingen bij de bewaker (review F5)", async () => {
+    const onOnbewaard = vi.fn();
+    toon({ onOnbewaard, regel: regel({}, { voorbeelden: [vb({ uitvoer: "1" })] }) });
+    fireEvent.click(screen.getByLabelText("Voorbeelden bewerken"));
+    fireEvent.click(screen.getByText("Voorbeeld toevoegen"));
+    await waitFor(() => expect(onOnbewaard).toHaveBeenLastCalledWith(true));
+  });
+});
+
 describe("invoervelden per soort van het waardebereik", () => {
   const metBereik = (over: Partial<VoorbeeldRegel> = {}) => regel({
     relaties: {

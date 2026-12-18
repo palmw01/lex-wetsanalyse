@@ -124,3 +124,51 @@ export const REGEL_WOORDEN: readonly RegelWoord[] = [
 export const WOORD_LABEL: Record<WoordCode, string> = Object.fromEntries(
   REGEL_WOORDEN.map((w) => [w.code, w.label]),
 ) as Record<WoordCode, string>;
+
+// De operatoren (operatorbegrippen): een begrip waarvan de naam of een alternatieve term precies een patroon is
+// (zonder hoofdletters en dubbele spaties), of de code met spaties, rekent met deze bewerking (api
+// `jas_operatoren.herken`). De terminvoer behandelt het als een woord met dezelfde bewerking.
+
+export type RegelOperator = {
+  code: string;
+  bewerking: string;
+  patronen: readonly string[];
+};
+
+export const REGEL_OPERATOREN: readonly RegelOperator[] = [
+  {
+    code: "som",
+    bewerking: "som",
+    patronen: ["vermeerderd met", "verhoogd met", "het gezamenlijke bedrag van", "opgeteld bij", "plus"],
+  },
+  {
+    code: "verschil",
+    bewerking: "verschil",
+    patronen: ["verminderd met", "na aftrek van", "min"],
+  },
+  {
+    code: "meer_dan",
+    bewerking: "groter_dan",
+    patronen: ["meer bedraagt dan", "groter is dan", "hoger is dan", "meer dan", "groter dan", "hoger dan"],
+  },
+  {
+    code: "ten_minste",
+    bewerking: "ten_minste",
+    patronen: ["ten minste bedraagt", "ten minste", "tenminste", "minimaal", "niet minder dan"],
+  },
+  {
+    code: "minder_dan",
+    bewerking: "kleiner_dan",
+    patronen: ["minder bedraagt dan", "kleiner is dan", "lager is dan", "minder dan", "kleiner dan", "lager dan"],
+  },
+  {
+    code: "ten_hoogste",
+    bewerking: "ten_hoogste",
+    patronen: ["ten hoogste bedraagt", "ten hoogste", "maximaal", "niet meer dan"],
+  },
+  {
+    code: "termijn_na",
+    bewerking: "termijn_na",
+    patronen: ["na", "later"],
+  },
+];

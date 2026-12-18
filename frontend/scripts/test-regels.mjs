@@ -250,7 +250,11 @@ await page.route("**/api/**", async (route) => {
     }
     if (body.verwachte_revisie !== r.revisie) return route.fulfill({ status: 412, json: { detail: { fout: "revisie_conflict" } } });
     const vb = rest.match(/^voorbeelden\/(\d+)\/oordeel$/);
-    if (rest === "passages/beoordelen" && m === "POST") {
+    if (m === "PATCH" && !rest) {
+      // Eén blok bewaren: alleen de meegestuurde delen van de inhoud (review F4).
+      Object.assign(r.inhoud, body.inhoud ?? {});
+      if (body.naam) r.naam = body.naam;
+    } else if (rest === "passages/beoordelen" && m === "POST") {
       for (const x of r.passages) if (body.koppeling_ids.includes(x.koppeling_id)) x.beoordeling = body.beoordeling;
     } else if (vb && m === "POST") r.inhoud.voorbeelden[Number(vb[1]) - 1].oordeel = body.oordeel;
     else if (rest === "accorderen") {
@@ -429,6 +433,25 @@ try {
   await r4.getByRole("button", { name: "Heropenen", exact: true }).click();
   await page.locator('[data-regel-inhoud=r4][data-regel-status="concept"]').waitFor();
 
+  // Nooit stil overschrijven (review F4): wijzigt een ander het blok terwijl het openstaat, dan geeft opslaan een 412, laadt
+  // de nieuwste stand, en zet het blok beide standen naast elkaar. Opslaan staat uit tot de jurist kiest.
+  await r4.getByRole("button", { name: "Regel bewerken" }).click();
+  const regelVorm = r4.getByRole("group", { name: "Regel bewerken" });
+  await regelVorm.getByLabel("Uitleg").fill("Mijn uitleg.");
+  regels.r4.inhoud.uitleg = "Uitleg van een collega.";
+  regels.r4.revisie += 1;
+  await regelVorm.getByRole("button", { name: "Opslaan" }).click();
+  const conflict = regelVorm.locator("[data-bewerk-conflict]");
+  await conflict.getByText("Nu bewaard: Uitleg van een collega.").waitFor();
+  await conflict.getByText("Jouw stand: Mijn uitleg.").waitFor();
+  assert.equal(await regelVorm.getByRole("button", { name: "Opslaan" }).isDisabled(), true, "opslaan staat uit bij een conflict");
+  await conflict.getByRole("button", { name: "Mijn stand houden" }).click();
+  await regelVorm.getByRole("button", { name: "Opslaan" }).click();
+  await regelVorm.waitFor({ state: "detached" });
+  assert.equal(mutaties.at(-1).m, "PATCH");
+  assert.equal(mutaties.at(-1).body.inhoud.uitleg, "Mijn uitleg.");
+  assert.equal(mutaties.at(-1).body.verwachte_revisie, regels.r4.revisie - 1, "de tweede poging draagt de nieuwste revisie");
+
   // Smal scherm.
   // Dezelfde indeling op elke plek (`SplitDetail`): breed de beoordeling in een zijkolom, smal eronder.
   const kolommen = () => page.locator("[data-regel-inhoud=r4] [data-split-detail]").first().evaluate((el) => {
@@ -506,7 +529,7 @@ try {
 
   assert.deepEqual(errors, []);
   controleerOnbekend();
-  console.log("Browser OK: open punt op een geval houdt de poort tegen, besluit op de kaart via de ene route; Afleidingsregels in de zijbalk en het overzicht met tellers, filter in de URL en doorklikken; kaart Afleidingsregels, de keten van onder naar boven met basisgegevens en signaal, de regelpagina met regeltekst, voorbeeldtabel, passages, poort en relaties; voorstellen van Lex onder hun blok, overnemen en afwijzen; voorbeeld beoordeeld in de tabel; passage akkoord, accorderen met reden, omhangen, 412 en heropenen; smal scherm; verwijderen via ⋯.");
+  console.log("Browser OK: open punt op een geval houdt de poort tegen, besluit op de kaart via de ene route; Afleidingsregels in de zijbalk en het overzicht met tellers, filter in de URL en doorklikken; kaart Afleidingsregels, de keten van onder naar boven met basisgegevens en signaal, de regelpagina met regeltekst, voorbeeldtabel, passages, poort en relaties; voorstellen van Lex onder hun blok, overnemen en afwijzen; voorbeeld beoordeeld in de tabel; passage akkoord, accorderen met reden, omhangen, 412 en heropenen; een wijziging van een ander naast de eigen stand bij een open blok; smal scherm; verwijderen via ⋯.");
 } finally {
   await browser.close();
 }

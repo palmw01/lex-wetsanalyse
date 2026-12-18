@@ -164,6 +164,20 @@ describe("ter plekke bewerken", () => {
     expect(inhoud.gevallen).toEqual([{ label: "lid 1", uitkomst: [b("bedrag")], voorwaarden: null }]);
   });
 
+  it("een hernoemd label gaat mee naar de voorbeelden die het noemen (review F1)", async () => {
+    const r = regel();
+    const s = stand({ regel: { ...r, inhoud: { ...r.inhoud,
+      gevallen: [{ label: "lid 1", uitkomst: [b("bedrag")], voorwaarden: null }, { label: "lid 2", uitkomst: [b("bedrag")], voorwaarden: null }],
+      voorbeelden: [{ waarden: [], uitvoer: "1", oordeel: "ja", toelichting: "", geval: "lid 1" }] } } as Regel });
+    render(h(RegelInhoud, { stand: s, weergave: "pagina" }));
+    fireEvent.click(screen.getByLabelText("Regel bewerken"));
+    fireEvent.change(screen.getByDisplayValue("lid 1"), { target: { value: "eerste lid" } });
+    fireEvent.click(screen.getByText("Opslaan"));
+    await waitFor(() => expect(s.wijzig).toHaveBeenCalled());
+    const [inhoud] = s.wijzig.mock.calls[0] as unknown as [Regel["inhoud"]];
+    expect(inhoud.voorbeelden.map((v) => v.geval)).toEqual(["eerste lid"]);
+  });
+
   it("Escape annuleert", async () => {
     render(h(RegelInhoud, { stand: stand(), weergave: "pagina" }));
     fireEvent.click(screen.getByLabelText("Regel bewerken"));
@@ -237,6 +251,7 @@ describe("het waardebereik (bijlage A, 18 dec 2026)", () => {
     { id: "tb", status: "concept", inhoud: { naam: "termijnbedrag", waardebereik: { soort: "bedrag", eenheid: "euro" } } },
     { id: "recht", status: "concept", inhoud: { naam: "recht op uitstel", waardebereik: { soort: "waar_onwaar" } } },
     { id: "persoon", status: "concept", klasse: { klasse: "Rechtssubject" }, inhoud: { naam: "belastingschuldige" } },
+    { id: "rente", status: "concept", inhoud: { naam: "rentebedrag", waardebereik: { soort: "bedrag", eenheid: "euro" } } },
   ];
 
   it("de soort volgt de uitvoer; een andere soort zegt het en neemt over", async () => {
@@ -262,13 +277,15 @@ describe("het waardebereik (bijlage A, 18 dec 2026)", () => {
     // begrip waar/onwaar.
     expect(opties("Uitkomst")).toHaveLength(13);
     haalLaatsteWeg("Uitkomst");
-    // `bedrag` noemt de regel zelf; zonder waardebereik valt het niet weg.
-    expect(opties("Uitkomst")).toEqual(["termijnbedrag", "belastingschuldige", "bedrag"]);
+    // `bedrag` noemt de regel zelf; zonder waardebereik valt het niet weg. De uitvoer (termijnbedrag) staat er nooit bij:
+    // de api weigert haar als invoer van haar eigen regel (review F6).
+    expect(opties("Uitkomst")).toEqual(["belastingschuldige", "rentebedrag", "bedrag"]);
     fireEvent.click(screen.getByText("Voorwaarde toevoegen"));
     kies("Voorwaarde 1", "recht op");
     expect(opties("Voorwaarde 1")).toEqual([]);
     haalLaatsteWeg("Voorwaarde 1");
-    kies("Voorwaarde 1", "termijnbedrag");
+    expect(opties("Voorwaarde 1")).not.toContain("termijnbedrag");
+    kies("Voorwaarde 1", "rentebedrag");
     expect(opties("Voorwaarde 1")).toContain("kleiner dan");
     expect(opties("Voorwaarde 1")).not.toContain("eerder dan");
   });

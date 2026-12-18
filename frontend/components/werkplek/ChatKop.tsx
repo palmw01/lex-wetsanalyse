@@ -62,7 +62,7 @@ export function ChatKop({
             <input ref={focusBijOpenen} aria-label="Naam van het gesprek" value={bw.concept} onChange={(e) => bw.zet(e.target.value)}
               onKeyDown={bw.toetsen(true)}
               className="w-full rounded-field border border-lint bg-paper px-2 py-1 text-sm text-ink focus:outline-none" />
-            <BewerkVoet onAnnuleer={bw.annuleer} onOpslaan={() => void bw.slaOp()} bezig={bw.bezig}
+            <BewerkVoet conflict={bw.conflict} onAnnuleer={bw.annuleer} onOpslaan={() => void bw.slaOp()} bezig={bw.bezig}
               gewijzigd={bw.magOpslaan} fout={bw.fout} />
           </div>
         ) : (

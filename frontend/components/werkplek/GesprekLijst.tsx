@@ -267,7 +267,7 @@ function Rij({ gesprek, actief, acties, toonPlek = false, status, delegatie }: {
           onKeyDown={bw.toetsen(true)}
           className="w-full rounded-field border border-lint bg-paper px-2 py-1.5 text-sm text-ink focus:outline-none"
         />
-        <BewerkVoet onAnnuleer={bw.annuleer} onOpslaan={() => void bw.slaOp()} bezig={bw.bezig}
+        <BewerkVoet conflict={bw.conflict} onAnnuleer={bw.annuleer} onOpslaan={() => void bw.slaOp()} bezig={bw.bezig}
           gewijzigd={bw.magOpslaan} />      </li>
     );
   }

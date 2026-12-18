@@ -168,7 +168,7 @@ function Kenmerken({ scenario, wg, scenarios, kan, bewaar }: {
           <Field label="Toelichting">
             <AutoTextarea value={c.toelichting} rows={2} maxLength={4000} onChange={(e) => b.zet({ ...c, toelichting: e.target.value })} />
           </Field>
-          <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan} fout={b.fout} />
+          <BewerkVoet conflict={b.conflict} onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan} fout={b.fout} />
         </div>
       ) : (
         <Regels className="text-sm">
@@ -489,7 +489,7 @@ function StapFormulier({ stap, werkgebiedId, nieuw = false, onSluit, bewaar }: {
       <Field label="Toelichting">
         <AutoTextarea value={c.toelichting} rows={2} maxLength={4000} onChange={(e) => b.zet({ ...c, toelichting: e.target.value })} />
       </Field>
-      <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig}
+      <BewerkVoet conflict={b.conflict} onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig}
         gewijzigd={b.magOpslaan}
         opslaanTekst={nieuw ? "Toevoegen" : "Opslaan"} fout={b.fout} />
     </div>

@@ -206,6 +206,27 @@ describe("één bedieningsstijl", () => {
     expect(dv).toContain('wat="Deelvragen"');
     expect(dv).not.toMatch(/id="nieuwe-deelvraag"/);
   });
+
+  // Review F4 (18 dec 2026): een open blok overschrijft nooit stil de wijziging van een ander. `useBewerken` geeft dan een
+  // `conflict`; elke voet van een `useBewerken` toont hem. Een voet met `onAnnuleer={x.annuleer}` hoort bij hook `x`.
+  // Review F5 (18 dec 2026): elk blok van een regel of begrip meldt onbewaarde wijzigingen bij de bewaker
+  // (`useOnbewaardPerBlok`), ook de voorbeeldtabel; anders verdwijnt een half ingevulde tabel zonder waarschuwing.
+  it("elk bewerkblok van een regel of begrip meldt onbewaarde wijzigingen", () => {
+    for (const f of ["RegelInhoud", "RegelVoorbeelden", "BegripInhoud", "BegripKenmerken", "ObjectKenmerken"]) {
+      const hooks = [...bron(`components/werkgebieden/${f}.tsx`).matchAll(/useBewerken(?:<[^>]*>)?\(\{[\s\S]*?\}\);/g)];
+      expect(hooks.length, f).toBeGreaterThan(0);
+      for (const h of hooks) expect(h[0], f).toContain("onOnbewaard");
+    }
+    expect(bron("components/werkgebieden/RegelInhoud.tsx")).toMatch(/<RegelVoorbeelden[\s\S]*?onOnbewaard=\{meldVoorbeelden\}/);
+  });
+
+  it("elke voet van useBewerken toont een conflict met een ander", () => {
+    const zonder = alleBronnen().filter(([f]) => !f.endsWith("Bewerkbaar.tsx")).flatMap(([f, inhoud]) =>
+      [...inhoud.matchAll(/<BewerkVoet\b[\s\S]*?\/>/g)]
+        .map((m) => [m[0], /onAnnuleer=\{(\w+)\.annuleer\}/.exec(m[0])?.[1]] as const)
+        .filter(([voet, hook]) => hook && !voet.includes(`conflict={${hook}.conflict}`)).map(() => f));
+    expect(zonder).toEqual([]);
+  });
 });
 
 // Het ene ⋯-menu (5 nov 2026, besluit gebruiker): bij een werkgebied, een deelvraag, een bron en een gesprek dezelfde

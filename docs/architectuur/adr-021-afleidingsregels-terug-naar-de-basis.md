@@ -218,6 +218,7 @@ Regel = {id, werkgebied_id, revisie, status, stand, naam,            # naam = na
 | `POST /{r}/voorbeelden/{nr}/oordeel` | `{verwachte_revisie, oordeel: open/ja/nee, toelichting?}` | het oordeel |
 | `POST /{r}/accorderen`, `/heropenen`, `/afwijzen` | zoals nu | levensloop |
 | `GET /voorstellen`, `POST /voorstellen/{v}/overnemen`, `POST /voorstellen/{v}/afwijzen` | | de voorstelkaartjes van Lex (PR 6) |
+| `POST /voorstellen` | `{sleutel, uitvoer_begrip_id, soort, element_ids[], concept: RegelInhoudDeel, invoer: [begrip_id], ontbreekt: [...]}` | alleen het agent-token: Lex legt een kaartje neer (upsert op `sleutel`); `invoer` zijn de invoerbegrippen uit het skelet, ter informatie op het kaartje, want een concept kan nog zonder termen zijn |
 
 Het agent-token mag geen regel schrijven; alleen voorstellen (PR 6).
 

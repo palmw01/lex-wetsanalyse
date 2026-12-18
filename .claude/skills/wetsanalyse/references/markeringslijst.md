@@ -68,7 +68,8 @@ extern onderzoek en je maakt geen volledigheidsclaim over de regeling. Wil ieman
   Tijdsaanduiding zonder aparte duur ([fragmentgrenzen](markeren-fragmentgrenzen.md), *Overlap en alternatieven*).
 - **Een recht met voorwaarden blijft een Rechtsbetrekking.** Draagt dezelfde zin daarnaast een afleiding (een aantal,
   een bedrag of een keuze, zoals "zoveel … als …" of "in gelijke termijnen"), dan markeer je die ook, als
-  Afleidingsregel. Levert één stuk tekst twee waarden op, dan zijn het twee afleidingsregels, die mogen overlappen. Of
+  Afleidingsregel. Levert één stuk tekst twee waarden op, dan zijn het twee afleidingsregels, die mogen overlappen; noem
+  bij elk wat zij afleidt, want een geneste markering met dezelfde uitvoer is een dubbeling. Of
   een recht in een geval bestaat, beslis je in activiteit 3b met een regel op de formulering van dat recht. Daarvoor is
   geen extra markering nodig (zie [afleidingsregels](afleidingsregels.md)).
 - **Een voorwaardelijke bijzin draagt meer dan de voorwaarde.** Markeer de bijzin als Voorwaarde, de propositie erin

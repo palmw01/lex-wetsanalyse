@@ -172,6 +172,7 @@ TABEL: dict[str, tuple[str, ...]] = {
     "GET /v1/werkgebieden/{werkgebied_id}/scenarios/{scenario_id}/revisies": ('require_client', 'actieve_userid'),
     "GET /v1/werkgebieden/{werkgebied_id}/parameterwaarden": ('require_client', 'actieve_userid'),
     "GET /v1/werkgebieden/{werkgebied_id}/regels": ('require_client', 'actieve_userid'),
+    "GET /v1/werkgebieden/{werkgebied_id}/regels/voorstellen": ('require_client', 'actieve_userid'),
     "GET /v1/werkgebieden/{werkgebied_id}/regels/hierarchie": ('require_client', 'actieve_userid'),
     "GET /v1/werkgebieden/{werkgebied_id}/regels/{regel_id}": ('require_client', 'actieve_userid'),
     "GET /v1/werkgebieden/{werkgebied_id}/regels/{regel_id}/revisies": ('require_client', 'actieve_userid'),
@@ -311,6 +312,10 @@ TABEL: dict[str, tuple[str, ...]] = {
     "POST /v1/werkgebieden/{werkgebied_id}/open-punten/{punt_id}/onderbouwing": ('require_client', 'actieve_userid'),
     "POST /v1/werkgebieden/{werkgebied_id}/parameterwaarden": ('require_client', 'actieve_userid'),
     "POST /v1/werkgebieden/{werkgebied_id}/regels": ('require_client', 'actieve_userid'),
+    # ADR-021 §7: vastleggen alleen door Lex (de route toetst de client zelf, 403 `alleen_lex`); de besluiten door de jurist.
+    "POST /v1/werkgebieden/{werkgebied_id}/regels/voorstellen": ('require_client', 'actieve_userid'),
+    "POST /v1/werkgebieden/{werkgebied_id}/regels/voorstellen/{voorstel_id}/afwijzen": ('require_client', 'actieve_userid'),
+    "POST /v1/werkgebieden/{werkgebied_id}/regels/voorstellen/{voorstel_id}/overnemen": ('require_client', 'actieve_userid'),
     "POST /v1/werkgebieden/{werkgebied_id}/regels/{regel_id}/accorderen": ('require_client', 'actieve_userid'),
     "POST /v1/werkgebieden/{werkgebied_id}/regels/{regel_id}/afwijzen": ('require_client', 'actieve_userid'),
     "POST /v1/werkgebieden/{werkgebied_id}/regels/{regel_id}/nieuwe-versie": ('require_client', 'actieve_userid'),

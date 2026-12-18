@@ -692,6 +692,34 @@ begrip_voorstellen = Table("begrip_voorstellen", metadata,
     Column("begrip_revisie", Integer, nullable=True),     # de revisie die het overnemen opleverde
     Column("gemaakt", _DT, nullable=False))
 
+# --- Voorstellen van Lex voor een afleidingsregel (ADR-021 §7, PR 6) -------------
+# Een kaartje op de tab Regels: per uitvoer zonder regel wat Lex voorstelt (uitvoer, soort, markeringen en een concept in
+# contract v2). Geen regel: pas *Regel maken* door de jurist maakt er een (`regel_voorstellen.overnemen`). Eén rij per
+# (werkgebied, sleutel); een nieuwe ronde van Lex werkt een open voorstel bij.
+regel_voorstellen = Table("regel_voorstellen", metadata,
+    Column("id", String(64), primary_key=True),
+    Column("werkgebied_id", String(64), nullable=False, index=True),
+    Column("sleutel", String(200), nullable=False),        # de uitvoer (`regels_kern.Drager.sleutel`)
+    Column("uitvoer", String(200), nullable=False),        # de naam van de uitvoer
+    Column("uitvoer_begrip_id", String(64), nullable=False, default=""),
+    Column("soort", String(16), nullable=False),
+    Column("waarom", Text, nullable=False, default=""),
+    Column("element_ids", _JSON, nullable=False),
+    Column("concept", _JSON, nullable=False),              # RegelInhoudDeel (v2): soort, uitvoer, lidwoord, gevallen
+    Column("invoer", _JSON, nullable=False, default=list),  # [{begrip_id, naam}] uit het regelskelet
+    Column("ontbreekt", _JSON, nullable=False),
+    Column("signalen", _JSON, nullable=False),
+    Column("inhoud_hash", String(64), nullable=False),
+    Column("status", String(16), nullable=False, default="open"),   # open | niet_nu | overgenomen
+    Column("reden", Text, nullable=False, default=""),
+    Column("regel_id", String(64), nullable=True),
+    Column("door", _JSON, nullable=False),                 # {bron: "code", run_id}
+    Column("besloten_door", String(64), nullable=True),
+    Column("besloten_op", _DT, nullable=True),
+    Column("gemaakt", _DT, nullable=False),
+    Column("gewijzigd", _DT, nullable=False),
+    UniqueConstraint("werkgebied_id", "sleutel", name="uq_regel_voorstel_sleutel"))
+
 # --- Afleidingsregels (activiteit 3b, ADR-018, ADR-021) ----------------------
 # Een regel hoort bij één werkgebied en volgt het patroon van een begrip: de inhoud als JSON (`RegelInhoud` v2: soort,
 # regelbegrip, uitvoer, gevallen met termen, voorbeelden), een volledige kopie per revisie in `regel_revisies`, en de

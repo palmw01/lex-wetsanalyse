@@ -23,14 +23,17 @@ REGEL = {
                "voorbeelden": [{"geval": "lid 1", "invoer": "dagtekening 10-05-2026", "uitkomst": "21-06-2026",
                                 "oordeel": "juist", "waarden": [{"begrip_id": "d", "waarde": "10-05-2026"}]}]},
     "regeltekst": {"tekst": "De vervaldag …", "gevallen": [{"label": "lid 1", "tekst": "zes weken na …"}]},
-    "dragers": [{"rol": "grondslag", "geval": "lid 1", "beoordeling": "akkoord", "actualiteit": "actueel",
-                 "bewijs": {"tekst": "invorderbaar zes weken na de dagtekening van het aanslagbiljet",
-                            "klasse": "Afleidingsregel", "eigenaar_iri": "urn:bwb:BWBR0004770:artikel:9:lid:1",
-                            "vindplaats": "Invorderingswet 1990 – Artikel 9, Lid 1"},
-                 "bron": {"bron_iri": "urn:bwb:BWBR0004770:artikel:9:lid:1", "soort": "jci",
-                          "jci": "jci1.3:c:BWBR0004770&artikel=9&lid=1"}},
-                {"rol": "context", "geval": "lid 5", "beoordeling": "akkoord", "bewijs": {"tekst": "x"},
-                 "bron": {"bron_iri": "urn:bwb:BWBR0024096:id:x", "soort": "anker", "bron_url": "https://wetten.example/x"}}],
+    # De passages zoals de api ze toont (ADR-021 bijlage A, `regel_store._passage`).
+    "passages": [{"koppeling_id": "k1", "element_id": "e1", "klasse": "Afleidingsregel", "beoordeling": "akkoord",
+                  "tekst": "invorderbaar zes weken na de dagtekening van het aanslagbiljet", "actueel": True,
+                  "vindplaats": "Invorderingswet 1990 – Artikel 9, Lid 1",
+                  "bronreferentie": "jci1.3:c:BWBR0004770&artikel=9&lid=1",
+                  "bron": {"bron_iri": "urn:bwb:BWBR0004770:artikel:9:lid:1", "soort": "jci",
+                           "jci": "jci1.3:c:BWBR0004770&artikel=9&lid=1"}},
+                 {"koppeling_id": "k2", "element_id": "e2", "klasse": "Voorwaarde", "beoordeling": "akkoord",
+                  "tekst": "x", "actueel": False, "vindplaats": "", "bronreferentie": "https://wetten.example/x",
+                  "bron": {"bron_iri": "urn:bwb:BWBR0024096:id:x", "soort": "anker",
+                           "bron_url": "https://wetten.example/x"}}],
     "accorderen": {"mag": False, "redenen": ["…"]}, "signalen": [], "gaten": [{"code": "x", "tekst": "Een gat."}],
 }
 
@@ -42,9 +45,12 @@ def test_de_regeltools_zijn_afgeleide_duiding_en_staan_in_de_toollaag():
 
 def test_get_regel_noemt_per_drager_de_weg_naar_de_wettekst():
     uit = compact_regel({**REGEL, "status": "concept"})
-    [grond, ctx] = uit["dragers"]
+    [grond, ctx] = uit["passages"]
     assert grond["jci"] == "jci1.3:c:BWBR0004770&artikel=9&lid=1" and grond["vindplaats"].endswith("Lid 1")
-    assert ctx["anker"] == "https://wetten.example/x" and "jci" not in ctx
+    assert (grond["bron_iri"], grond["klasse"], grond["actualiteit"]) == (
+        "urn:bwb:BWBR0004770:artikel:9:lid:1", "Afleidingsregel", "actueel")
+    assert grond["passage"].startswith("invorderbaar zes weken")
+    assert ctx["anker"] == "https://wetten.example/x" and "jci" not in ctx and ctx["actualiteit"] == "niet_actueel"
     assert uit["voorbeelden"][0]["waarden"] == [{"begrip": "dagtekening van het aanslagbiljet", "waarde": "10-05-2026"}]
     assert uit["regel_status"] == "te_doen" and uit["gaten"] == ["Een gat."]
 

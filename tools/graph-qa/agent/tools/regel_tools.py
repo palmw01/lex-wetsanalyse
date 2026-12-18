@@ -99,14 +99,17 @@ def zoek(args: dict[str, Any], port) -> dict[str, Any]:
             **({"werkgebied_id": wg} if wg else {}), "toelichting": TOELICHTING}
 
 
-def _drager(d: dict[str, Any]) -> dict[str, Any]:
-    b, bron = d.get("bewijs") or {}, d.get("bron") or {}
-    uit = {"element_id": d.get("element_id", ""), "rol": d.get("rol", ""), "geval": d.get("geval", ""),
-           "beoordeling": d.get("beoordeling", ""),
-           "actualiteit": d.get("actualiteit", ""), "klasse": b.get("klasse", ""), "passage": _kort(b.get("tekst", ""), 300),
-           "vindplaats": b.get("vindplaats") or bron.get("vindplaats") or bron.get("label", "")}
-    if bron.get("bron_iri") or b.get("eigenaar_iri"):
-        uit["bron_iri"] = bron.get("bron_iri") or b.get("eigenaar_iri")
+def _passage(d: dict[str, Any]) -> dict[str, Any]:
+    """Een passage van de regel (ADR-021 bijlage A: `{koppeling_id, element_id, klasse, tekst, vindplaats,
+    bronreferentie, bron, beoordeling, actueel}`), kort, met de weg naar de wettekst: `bron_iri` en de jci of het
+    anker."""
+    bron = d.get("bron") or {}
+    uit = {"element_id": d.get("element_id", ""), "beoordeling": d.get("beoordeling", ""),
+           "actualiteit": d.get("actualiteit") or ("actueel" if d.get("actueel", True) else "niet_actueel"),
+           "klasse": d.get("klasse", ""), "passage": _kort(d.get("tekst", ""), 300),
+           "vindplaats": d.get("vindplaats") or bron.get("vindplaats") or bron.get("label", "")}
+    if bron.get("bron_iri"):
+        uit["bron_iri"] = bron["bron_iri"]
     if bron.get("jci"):
         uit["jci"] = bron["jci"]
     elif bron.get("bron_url") or bron.get("url"):
@@ -125,7 +128,7 @@ def compact_regel(r: dict[str, Any]) -> dict[str, Any]:
                       or (r.get("regeltekst") or {}).get("tekst", ""),
         "invoer": [{"begrip": namen.get(x["begrip_id"], x["begrip_id"]), "rol": x.get("rol", "invoer")}
                    for x in i.get("invoer") or []],
-        "dragers": [_drager(d) for d in (r.get("dragers") or [])[:40]],
+        "passages": [_passage(d) for d in (r.get("passages") or [])[:40]],
         "voorbeelden": [{"nr": n, "geval": v.get("geval", ""), "invoer": _kort(v.get("invoer", ""), 300),
                          "uitkomst": _kort(v.get("uitkomst", ""), 300), "oordeel": v.get("oordeel", "open"),
                          **({"waarden": [{"begrip": namen.get(w["begrip_id"], w["begrip_id"]), "waarde": w["waarde"]}

@@ -52,7 +52,7 @@ REGEL = {"id": "r1", "naam": "Betaaltermijn", "uitvoer": "uiterste betaaldatum",
          "inhoud": {"invoer": [{"begrip_id": "b1", "rol": "invoer"}], "voorbeelden": [{"geval": "g1"}]},
          "begrippen": {"b1": {"naam": "dagtekening"}},
          "regeltekst": {"tekst": "De uiterste betaaldatum is de dagtekening plus een maand."},
-         "dragers": [{"rol": "grondslag", "bewijs": {"klasse": "Tijdsaanduiding", "vindplaats": "art. 9 lid 1"}}],
+         "passages": [{"element_id": "e1", "klasse": "Tijdsaanduiding", "vindplaats": "art. 9 lid 1", "tekst": "x"}],
          "gaten": [{"tekst": "Geen geval voor uitstel."}]}
 
 
@@ -350,11 +350,11 @@ def test_een_scenario_noemt_zijn_stappen_met_rechtsgevolgen():
     assert "creëert" in blok and "invorderbaarheid" in blok and "scenario" in api.calls
 
 
-def test_een_regel_noemt_invoer_dragers_en_gaten():
+def test_een_regel_noemt_invoer_passages_en_gaten():
     blok = _blok({"soort": "regel", "werkgebied_id": "wg1", "id": "r1", "label": "Betaaltermijn"})
     assert "Afleidingsregel: Betaaltermijn (uitvoer uiterste betaaldatum, status te doen, id r1)" in blok
     assert "dagtekening plus een maand" in blok and "dagtekening (invoer)" in blok
-    assert "art. 9 lid 1 · Tijdsaanduiding · grondslag" in blok and "Voorbeelden: 1" in blok
+    assert "Passages (vindplaats, klasse)" in blok and "art. 9 lid 1 · Tijdsaanduiding" in blok and "Voorbeelden: 1" in blok
     assert "Geen geval voor uitstel." in blok
 
 
@@ -376,7 +376,7 @@ def test_een_artefact_is_het_werkgebied_met_dat_artefact_in_beeld_zonder_api():
     with pytest.raises(ValidationError, match="onbekend artefact"):
         Onderwerp(soort="artefact", werkgebied_id="wg1", id="iets")
     # Een actie op een artefact werkt in zijn werkgebied, als op het werkgebied zelf.
-    r = ChatRequest(question="Stel regels op", actie="regels_opstellen",
+    r = ChatRequest(question="Stel regels voor", actie="regels_voorstellen",
                     onderwerp=Onderwerp(soort="artefact", werkgebied_id="wg1", id="regels"))
     assert r.werkgebied_id == "wg1"
 

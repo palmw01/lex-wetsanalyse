@@ -1,6 +1,7 @@
 // Client-side fetch-helpers. Praten UITSLUITEND met de eigen Next.js-origin (/api/**);
 // de BFF-laag injecteert het token server-side. Hier dus geen Authorization-header.
 
+import type { RegelVoorstel, RegelVoorstelOvername } from "@/lib/regelVoorstellen";
 import {
   parseOverzicht as parseModelOverzicht, parseStand as parseModelStand, type Overzicht as ModelOverzicht, type Stand as ModelStand,
 } from "@/lib/modelkeuzes";
@@ -2212,6 +2213,27 @@ export async function beoordeelVoorbeeld(id: string, regelId: string, nr: number
 export async function verwijderRegel(id: string, regelId: string, verwachteRevisie: number): Promise<void> {
   const qs = new URLSearchParams({ verwachte_revisie: String(verwachteRevisie) });
   await json<unknown>(await bff(`${wg(id, "regels", regelId)}?${qs}`, { method: "DELETE" }));
+}
+
+// De voorstelkaartjes van Lex op de tab Regels (ADR-021 §7, PR 6). Lex legt ze neer; de jurist maakt de regel of zegt
+// *Niet nu*.
+
+/** De open voorstellen van Lex voor een afleidingsregel. */
+export async function haalRegelVoorstellen(id: string): Promise<RegelVoorstel[]> {
+  const uit = await json<{ voorstellen: RegelVoorstel[] }>(await bff(wg(id, "regels", "voorstellen"), { cache: "no-store" }));
+  if (!Array.isArray(uit?.voorstellen)) throw new Error("Onverwacht antwoord van de regelvoorstellen.");
+  return uit.voorstellen;
+}
+
+/** *Regel maken* met het voorstel: de api maakt de regel en vult het concept als inhoud. */
+export async function maakRegelUitVoorstel(id: string, voorstelId: string): Promise<RegelVoorstelOvername> {
+  return json<RegelVoorstelOvername>(await bff(wg(id, "regels", "voorstellen", voorstelId, "overnemen"),
+    jsonInit("POST", {})));
+}
+
+/** *Niet nu*: het kaartje gaat weg tot Lex iets anders voorstelt. */
+export async function legRegelVoorstelWeg(id: string, voorstelId: string): Promise<RegelVoorstel> {
+  return json<RegelVoorstel>(await bff(wg(id, "regels", "voorstellen", voorstelId, "afwijzen"), jsonInit("POST", {})));
 }
 
 /** De afleidingsregels over werkgebieden heen (de zijbalk, `GET /v1/regels`). */

@@ -138,11 +138,11 @@ class NepApi:
         self.stappen.append((onderwerp, actie))
         return {"onderwerp": onderwerp, "stand": "in_behandeling", "revisie": 1}
 
-    async def stel_regel_voor(self, wg, aanmaak):
+    async def leg_regelvoorstel_vast(self, wg, voorstel):
         if self.conflict:
             raise WetsanalyseApiFout("al een regel", status=409, reden="uitvoer_heeft_regel")
-        self.voorgesteld.append(aanmaak)
-        return {"id": f"r-nieuw-{len(self.voorgesteld)}", "status": "concept"}
+        self.voorgesteld.append(voorstel)
+        return {"id": f"v-{len(self.voorgesteld)}", "status": "open"}
 
 
 def _voer(taak: str, api: NepApi, **extra):
@@ -155,20 +155,26 @@ def test_de_agent_staat_in_het_register_en_bij_de_overdracht():
     assert regels.MODEL_TAKEN == frozenset(), "alles in code (K2 is een latere keuze)"
 
 
-def test_opstellen_stelt_alleen_voor_wat_kan_en_zet_de_stand():
+def test_voorstellen_legt_kaartjes_neer_en_schrijft_geen_regel():
+    """ADR-021 §7: Lex stelt alleen voor. Per uitvoer zonder regel een kaartje, ook als er een begrip ontbreekt (dat
+    staat op het kaartje); de jurist maakt de regel."""
     api = NepApi()
-    u = _voer("opstellen", api)
-    assert u.status == "ok" and u.voorstellen == ["r-nieuw-1"]
-    [a] = api.voorgesteld
-    assert a["herkomst"] == "lex" and a["inhoud"]["uitvoer_begrip_id"] == "b1"
-    assert api.stappen == [("b1", "starten"), ("b1", "afronden")], "alleen de stap-route, nooit een besluit"
-    assert "accorderen doe jij" in u.tekst and "ontbreekt" in u.tekst
+    u = _voer("voorstellen", api)
+    assert u.status == "ok" and u.voorstellen == [f"v-{n}" for n in range(1, len(api.voorgesteld) + 1)]
+    eerste = next(v for v in api.voorgesteld if v["uitvoer_begrip_id"] == "b1")
+    assert eerste["sleutel"] == "b1" and eerste["concept"]["uitvoer_begrip_id"] == "b1"
+    assert "herkomst" not in eerste and "inhoud" not in eerste, "geen regel, een voorstel"
+    assert all(t["soort"] in ("begrip", "woord", "waarde") for v in api.voorgesteld
+               for g in v["concept"]["gevallen"] for t in g["uitkomst"]), "contract v2: geen tekst"
+    assert ("b1", "starten") in api.stappen and all(a == "starten" for _, a in api.stappen), "nooit een besluit"
+    assert "Regel maken" in u.tekst and "ontbreekt nog" in u.tekst
+    assert not u.tekst.startswith("*Dit is een proef"), "een voorstel schrijft niets; geen proef"
     assert "uitstel van betaling" not in u.tekst.split("ontbreekt")[0], "een uitvoer met een regel slaat hij over"
-    assert u.meting["model"] is False
+    assert u.meting["model"] is False and u.meting["voorgesteld"] == len(api.voorgesteld)
 
 
 def test_een_conflict_bij_de_api_is_geen_dubbele_regel():
-    u = _voer("opstellen", NepApi(conflict=True))
+    u = _voer("voorstellen", NepApi(conflict=True))
     assert u.status == "ok" and u.voorstellen == []
 
 
@@ -322,10 +328,11 @@ def test_een_toepassing_van_een_andere_bepaling_is_grondslag_van_dat_geval():
     assert any("van toepassing" in s for s in c.signalen)
 
 
-def test_opstellen_zegt_dat_het_een_proef_is():
-    u = _voer("opstellen", NepApi())
-    assert u.tekst.startswith("*Dit is een proef:*") and u.meting["proef"] is True
-    assert "proef" not in _voer("inventariseren", NepApi()).tekst
+def test_geen_taak_is_nog_een_proef():
+    """Sinds ADR-021 §7 schrijft geen taak een regel; de proefmarkering blijft voor een latere taak."""
+    assert regels.PROEF == {}
+    u = regels._als_proef(regels.Taak.VOORSTELLEN, regels.Uitkomst(taak="voorstellen", tekst="x"))
+    assert u.tekst == "x"
 
 
 # --- review 8 dec 2026 (methode-gaten fase 1–5) ---------------------------------------------------------------------
@@ -424,15 +431,15 @@ def test_een_voorwaarde_neemt_de_invoer_die_de_catalogus_vastlegt():
 
 
 class NepApi422(NepApi):
-    async def stel_regel_voor(self, wg, aanmaak):
+    async def leg_regelvoorstel_vast(self, wg, voorstel):
         raise WetsanalyseApiFout("ongeldig", status=422, reden="geen_grondslag")
 
 
 @pytest.mark.parametrize("api", [NepApi(conflict=True), NepApi422()])
 def test_een_geweigerd_voorstel_laat_de_stand_staan(api):
     """Bevinding 11: de stand ging naar "in behandeling" vóór de POST, en bleef daar zonder regel."""
-    _voer("opstellen", api)
-    assert api.stappen == []
+    u = _voer("voorstellen", api)
+    assert api.stappen == [] and u.voorstellen == []
 
 
 def test_het_kringsignaal_van_de_api_zonder_code_is_een_gat():
@@ -530,3 +537,125 @@ def test_het_dossier_leest_de_weergaven_tegelijk_begrensd_en_in_volgorde():
     assert afgekapt == 0 and [b["bron_iri"] for b in d.bepalingen] == api.iris
     assert [b["lijst"]["elementen"][0]["id"] for b in d.bepalingen] == api.iris
     assert 1 < api.hoogst <= regels.PARALLEL_LEZEN
+
+
+# --- voorstellen in contract v2 (ADR-021 §7, bijlage A) ------------------------------------------------------------
+
+def test_een_term_wordt_begrip_woord_of_waarde_en_anders_een_melding():
+    ontbreekt: list[str] = []
+    assert kern.term_v2({"soort": "operator", "begrip_id": "b9"}, ontbreekt) == {"soort": "begrip", "begrip_id": "b9"}
+    assert kern.term_v2({"soort": "tekst", "tekst": "verminderd met"}, ontbreekt) == {"soort": "woord", "woord": "min"}
+    assert kern.term_v2({"soort": "tekst", "tekst": "na"}, ontbreekt) == {"soort": "woord", "woord": "na"}
+    assert kern.term_v2({"soort": "tekst", "tekst": "12 maanden"}, ontbreekt) == {"soort": "waarde",
+                                                                                 "waarde": "12 maanden"}
+    assert kern.term_v2({"soort": "tekst", "tekst": "onbekend"}, ontbreekt)["soort"] == "waarde"
+    assert kern.term_v2({"soort": "tekst", "tekst": "maandelijks"}, ontbreekt, keuze=True) == {
+        "soort": "waarde", "waarde": "maandelijks"}
+    assert kern.term_v2({"soort": "tekst", "tekst": "van toepassing"}, ontbreekt) is None and ontbreekt == []
+    assert kern.term_v2({"soort": "tekst", "tekst": "de verschuldigde rente"}, ontbreekt) is None
+    assert kern.term_v2({"soort": "tekst", "tekst": "de verschuldigde rente"}, ontbreekt) is None
+    assert ontbreekt == ["een begrip voor “de verschuldigde rente”"], "één melding, niet dubbel"
+
+
+def test_een_geval_in_v2_houdt_alleen_bestaande_begrippen():
+    d = _dossier()
+    d.primair["v1"] = {"begrip_id": "b2", "naam": "termijnbedrag"}
+    ontbreekt: list[str] = []
+    g = kern.geval_v2(d, {"label": "lid 2", "uitkomst": [{"soort": "tekst", "tekst": "zomaar tekst"}],
+                          "voorwaarden": {"verband": "alle", "delen": [
+                              {"tekst": "het termijnbedrag", "element_ids": ["v1"]},
+                              {"tekst": "een voorwaarde zonder begrip", "element_ids": ["v2"]}]}},
+                      "rekenregel", ontbreekt)
+    assert g == {"label": "lid 2", "uitkomst": [], "voorwaarden": {"verband": "alle", "delen": [
+        {"termen": [{"soort": "begrip", "begrip_id": "b2"}], "niet": False}]}}
+    assert ontbreekt == ["een begrip voor “zomaar tekst”", "de berekening: geen operator of begrip in de tekst",
+                         "een begrip voor de voorwaarde “een voorwaarde zonder begrip”"]
+    assert kern.geval_v2(d, {"uitkomst": [{"soort": "tekst", "tekst": "van toepassing"}]}, "beslisregel", []) == {
+        "label": "", "uitkomst": [], "voorwaarden": None}
+
+
+def test_het_voorstel_van_de_set_klein():
+    d = kern.Dossier.uit(SET["dossier"])
+    for dragers in kern.per_uitvoer(kern.inventaris(d)).values():
+        v = kern.voorstel(d, dragers)
+        assert v["concept"]["soort"] == v["soort"] and v["concept"]["uitvoer_begrip_id"] == v["uitvoer_begrip_id"]
+        assert v["element_ids"] and len(v["element_ids"]) == len(set(v["element_ids"]))
+        assert not any(o.startswith("het regelbegrip") for o in v["ontbreekt"]), "het regelbegrip maakt de api"
+        assert 1 <= len(v["concept"]["gevallen"]) <= 20
+    assert all(i["begrip_id"] for i in v["invoer"]) and len({i["begrip_id"] for i in v["invoer"]}) == len(v["invoer"])
+
+
+def test_een_berekening_in_vrije_tekst_krijgt_de_invoer_die_de_tekst_noemt():
+    d = _dossier()
+    invoer = [{"begrip_id": "b-dag", "naam": "Dagtekening van het aanslagbiljet"}, {"begrip_id": "b-jaar", "naam": "jaar"},
+              {"begrip_id": "b-elders", "naam": "drempel"}, {"begrip_id": "", "naam": "maand"}]
+    ontbreekt: list[str] = []
+    g = kern.geval_v2(d, {"uitkomst": [{"soort": "tekst", "tekst": "zoveel termijnen als er na de dagtekening van het "
+                                        "aanslagbiljet nog maanden van het jaar overblijven"}]}, "rekenregel", ontbreekt,
+                      invoer)
+    # In de volgorde van de tekst, alleen wat de tekst letterlijk noemt en wat een begrip heeft.
+    assert g["uitkomst"] == [{"soort": "begrip", "begrip_id": "b-dag"}, {"soort": "begrip", "begrip_id": "b-jaar"}]
+    assert "de berekening: geen operator of begrip in de tekst" not in ontbreekt
+    # Een beslisregel krijgt zo geen begrippen in zijn uitkomst: daar is de uitkomst een keuze.
+    b = kern.geval_v2(d, {"uitkomst": [{"soort": "tekst", "tekst": "het jaar"}]}, "beslisregel", [], invoer)
+    assert b["uitkomst"] == [{"soort": "waarde", "waarde": "het jaar"}]
+
+
+def _met_bereik(d, begrip_id, soort, **extra):
+    d.begrippen = [*[b for b in d.begrippen if b.get("id") != begrip_id],
+                   {"id": begrip_id, "naam": begrip_id, "waardebereik": {"soort": soort, **extra}}]
+    return d
+
+
+@pytest.mark.parametrize("bereik,soort", [("waar_onwaar", "beslisregel"), ("ja_nee", "beslisregel"),
+                                          ("opsomming", "beslisregel"), ("bedrag", "rekenregel"),
+                                          ("getal", "rekenregel"), ("tijdstip", "rekenregel"), ("duur", "rekenregel")])
+def test_de_soort_volgt_uit_het_waardebereik_van_de_uitvoer(bereik, soort):
+    d = _met_bereik(kern.Dossier(), "b-uit", bereik)
+    x = kern.Drager(soort="rechtsbetrekking", element_id="e", tekst="", bron_iri="", label="", uitvoer_element="",
+                    uitvoer_tekst="", begrip_id="b-uit")
+    assert kern.regelsoort(d, x)[0] == soort
+    # Zonder waardebereik beslissen de dragers, zoals voorheen.
+    assert kern.regelsoort(kern.Dossier(), x)[0] == "beslisregel"
+
+
+def test_een_waarde_buiten_het_bereik_valt_weg():
+    ontbreekt: list[str] = []
+    opsomming = {"soort": "opsomming", "waarden": ["Maandelijks", "In één keer"]}
+    assert kern._binnen_bereik({"soort": "waarde", "waarde": "maandelijks"}, opsomming, ontbreekt) == {
+        "soort": "waarde", "waarde": "Maandelijks"}
+    assert kern._binnen_bereik({"soort": "waarde", "waarde": "per kwartaal"}, opsomming, ontbreekt) is None
+    assert ontbreekt == ["een waarde binnen het bereik van de uitvoer in plaats van “per kwartaal”"]
+    wo = {"soort": "waar_onwaar"}
+    assert kern._binnen_bereik({"soort": "waarde", "waarde": "WAAR"}, wo, []) == {"soort": "waarde", "waarde": "waar"}
+    assert kern._binnen_bereik({"soort": "waarde", "waarde": "van toepassing"}, wo, []) is None
+    assert kern._binnen_bereik({"soort": "waarde", "waarde": "3"}, None, []) == {"soort": "waarde", "waarde": "3"}
+    assert kern._binnen_bereik({"soort": "begrip", "begrip_id": "b"}, wo, []) == {"soort": "begrip", "begrip_id": "b"}
+
+
+def test_een_woord_moet_passen_bij_de_soorten():
+    """`soorten_in` uit de gegenereerde tabel (`operatoren.json`, ADR-021 bijlage A): maal past niet bij datums."""
+    d = _met_bereik(_met_bereik(kern.Dossier(), "a", "datum"), "b", "datum")
+    termen = [{"soort": "begrip", "begrip_id": "a"}, {"soort": "woord", "woord": "maal"},
+              {"soort": "begrip", "begrip_id": "b"}]
+    # Zonder waardebereik weet de code niet welke soorten ernaast staan: dan blijft het woord.
+    assert kern._woord_past(kern.Dossier(), termen, []) == termen
+    ontbreekt: list[str] = []
+    assert kern._woord_past(d, termen, ontbreekt) == [termen[0], termen[2]]
+    assert ontbreekt == ["een woord dat past bij datum in plaats van “maal”"]
+    goed = [termen[0], {"soort": "woord", "woord": "eerder_dan"}, termen[2]]
+    assert kern._woord_past(d, goed, []) == goed
+
+
+def test_een_begrip_zonder_waardebereik_staat_op_het_kaartje():
+    d = kern.Dossier.uit(SET["dossier"])
+    for dragers in kern.per_uitvoer(kern.inventaris(d)).values():
+        v = kern.voorstel(d, dragers)
+        if v["uitvoer_begrip_id"] and v["soort"] != "specialisatie":
+            assert any(o.startswith("het waardebereik van") for o in v["ontbreekt"])
+    # Met een waardebereik is de melding weg.
+    d2 = kern.Dossier.uit(SET["dossier"])
+    for b in d2.begrippen:
+        b["waardebereik"] = {"soort": "bedrag"}
+    for dragers in kern.per_uitvoer(kern.inventaris(d2)).values():
+        assert not any(o.startswith("het waardebereik van") for o in kern.voorstel(d2, dragers)["ontbreekt"])

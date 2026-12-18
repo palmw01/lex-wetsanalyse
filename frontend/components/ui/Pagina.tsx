@@ -329,7 +329,7 @@ export function KnopHelften({ children, className = "", ...rest }: React.HTMLAtt
  *  knoppen onbereikbaar maken voor het toetsenbord) en kapt af, met de volle naam in de tooltip; rechtsboven de status,
  *  eronder `sub`, dan de inhoud, en onderaan de reden van *Te doen* met `KaartActies` met *Openen* en (als die er is) *Verwijderen*.
  *  `app/uitlijning.test.ts` bewaakt dat een overzichtskaart geen eigen vorm heeft. */
-export function OverzichtKaart({ titel, href, stand, fase, sub, verwijder, children, ...data }: {
+export function OverzichtKaart({ titel, href, stand, fase, sub, verwijder, acties, children, ...data }: {
   titel: string;
   /** Wat *Openen* en de titel openen. Zonder `href` beslis je op het kaartje zelf (een twijfelvraag van Lex): dan is de
    *  titel geen link en staat er geen *Openen*. */
@@ -342,6 +342,9 @@ export function OverzichtKaart({ titel, href, stand, fase, sub, verwijder, child
   sub?: React.ReactNode;
   /** De `VerwijderKnop maat="sm"`, of niets. */
   verwijder?: React.ReactNode;
+  /** Beslissen op het kaartje zelf (een voorstel van Lex, `VoorstelKaart`): de knoppen van de actierij, in plaats van
+   *  *Openen* en *Verwijderen*. */
+  acties?: React.ReactNode;
   children?: React.ReactNode;
 } & Record<`data-${string}`, string | number | undefined>) {
   return (
@@ -360,10 +363,10 @@ export function OverzichtKaart({ titel, href, stand, fase, sub, verwijder, child
       {children}
       {/* De reden van *Te doen* staat onderaan, vlak boven de knoppen, op elk kaartje van de rij even hoog (vraag
           gebruiker 17 dec 2026). */}
-      {(stand?.reden || href || verwijder) && (
+      {(stand?.reden || href || verwijder || acties) && (
         <div className="mt-auto flex flex-col gap-3" data-kaart-voet>
           {stand?.reden && <p className="text-xs text-aandacht-geel-tekst" data-te-doen>{stand.reden}</p>}
-          {(href || verwijder) && (
+          {acties ? <KaartActies>{acties}</KaartActies> : (href || verwijder) && (
             <KaartActies>
               {href && <Link href={href} className={`focus-ring ${knopKlasse("secondary", "sm")}`}>Openen</Link>}
               {verwijder}

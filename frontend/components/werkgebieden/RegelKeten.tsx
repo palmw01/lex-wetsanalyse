@@ -7,6 +7,7 @@ import { Uitklap } from "@/components/ui/Uitklap";
 import { Melding } from "@/components/ui/Melding";
 import { Kaart, ObjectRij, ObjectRijen, OverzichtRaster } from "@/components/ui/Pagina";
 import { RegelOverzichtKaart } from "@/components/regels/RegelOverzichtKaart";
+import { RegelVoorstelKaart, useRegelVoorstellen } from "@/components/regels/RegelVoorstellen";
 import { foutTekst, verwijderRegel } from "@/lib/api";
 import { KETEN_KEUZES, legeKetenTekst, overzichtRijVan, regelPast, type KetenFilter } from "@/lib/regelsOverzicht";
 import { OverzichtBalk } from "@/components/ui/OverzichtBalk";
@@ -42,6 +43,8 @@ export function RegelKeten({ werkgebiedId, onOpen, opname, deel }: {
   const [term, setTerm] = useState("");
   const alsKaarten = !onOpen && !opname && deel !== "samenhang";
   const metKeten = deel !== "lijst";
+  // De voorstellen van Lex staan als kaartjes vóór de regels, zoals de termen op Begrippen (ADR-021 §7).
+  const lex = useRegelVoorstellen(werkgebiedId, alsKaarten);
   if (!regels) return <LaadStand wat="De afleidingsregels" fout={fout} onOpnieuw={laad} skelet={alsKaarten ? "kaart" : "rijen"} />;
 
   // Op de pagina dezelfde balk als elk overzicht (`lib/status.ts`): *Alle · Te doen · …* en zoeken. In het smalle paneel
@@ -50,6 +53,11 @@ export function RegelKeten({ werkgebiedId, onOpen, opname, deel }: {
   const tellers = statusTellers(KETEN_KEUZES, regels, (r) => parseStand(r.stand));
   const actief = getoond.filter((r) => r.status !== "afgewezen" && r.status !== "vervangen");
   const weg = getoond.filter((r) => !actief.includes(r));
+  // Een voorstel is *Te doen*: het staat bij *Alle* en *Te doen*, en de zoekterm geldt ook voor zijn uitvoer.
+  const woorden = term.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const voorstellen = alsKaarten && (filter === ALLE || filter === "te_doen")
+    ? lex.voorstellen.filter((v) => woorden.every((w) => v.uitvoer.toLowerCase().includes(w))) : [];
+  const naBesluit = async () => { await lex.laad(); await laad(); };
 
   async function verwijder(r: Regel) {
     setVerwijderFout(null);
@@ -71,7 +79,6 @@ export function RegelKeten({ werkgebiedId, onOpen, opname, deel }: {
     const b = keten ? buren(keten, r.id) : null;
     const sub = [REGEL_SOORT_LABEL[r.inhoud.soort], aantal(r.inhoud.gevallen.length, "geval", "gevallen"),
       b?.volgtOp.length ? `volgt op ${aantal(b.volgtOp.length, "regel", "regels")}` : "",
-      r.inhoud.brontype === "beleid" ? "beleidsregel" : "",
       r.vervangen_door ? `vervangen door ${regels.find((x) => x.id === r.vervangen_door)?.naam || r.vervangen_door}` : "",
     ].filter(Boolean).join(" · ");
     const stand = parseStand(r.stand);
@@ -91,7 +98,8 @@ export function RegelKeten({ werkgebiedId, onOpen, opname, deel }: {
     <div className={alsKaarten ? "space-y-5" : "space-y-4"} data-regel-keten-lijst>
       {alsKaarten && (
         <OverzichtBalk<KetenFilter>
-          filters={KETEN_KEUZES.map((f) => ({ ...f, aantal: tellers[f.waarde] }))}
+          filters={KETEN_KEUZES.map((f) => ({ ...f, aantal: tellers[f.waarde]
+            + (f.waarde === ALLE || f.waarde === "te_doen" ? lex.voorstellen.length : 0) }))}
           gekozen={filter}
           onKies={setFilter}
           filterLabel="Status"
@@ -102,10 +110,15 @@ export function RegelKeten({ werkgebiedId, onOpen, opname, deel }: {
         />
       )}
       {verwijderFout && <Melding type="fout">{verwijderFout}</Melding>}
+      {lex.fout && <Melding type="fout">{lex.fout}</Melding>}
       {metKeten && keten?.signalen.map((s, i) => <Melding key={i} type="waarschuwing" data-keten-signaal={s.soort}>{s.melding}</Melding>)}
       {alsKaarten ? (
-        actief.length
-          ? <OverzichtRaster data-regel-kaarten>{inKetenVolgorde(actief, keten).map((r, i) => kaart(r, i))}</OverzichtRaster>
+        actief.length || voorstellen.length
+          ? <OverzichtRaster data-regel-kaarten>
+            {voorstellen.map((v) => <RegelVoorstelKaart key={v.id} werkgebiedId={werkgebiedId} v={v} onBesloten={naBesluit}
+              onFout={lex.setFout} />)}
+            {inKetenVolgorde(actief, keten).map((r, i) => kaart(r, i))}
+          </OverzichtRaster>
           : leeg
       ) : (
         <Kaart titel="Regels in de volgorde van de keten" telling={actief.length}

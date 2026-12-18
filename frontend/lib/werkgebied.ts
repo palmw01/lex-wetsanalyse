@@ -179,6 +179,8 @@ const bronselectieRoute: RouteRegel = (pad) => {
 const regelRoute: RouteRegel = (pad) => {
   const [, , , b, c, d] = pad;
   if (pad.length <= 3) return true;
+  // De voorstelkaartjes van Lex (ADR-021 §7): *Regel maken* en *Niet nu*.
+  if (pad[2] === "voorstellen") return pad.length === 5 && !!b && isEen(c, "overnemen", "afwijzen");
   if (pad.length === 4) return isEen(b, "accorderen", "heropenen", "afwijzen", "revisies", "dragers", "poort", "voorbeelden");
   if (pad.length === 6) return (b === "voorbeelden" && !!c && d === "oordeel") || (b === "dragers" && !!c && d === "verversen");
   return pad.length === 5 && b === "dragers" && !!c;

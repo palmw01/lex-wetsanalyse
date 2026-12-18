@@ -85,7 +85,7 @@ def test_na_de_begrippen_de_regels():
     herleiding = {"werkgebied_id": "wg1", "groepen": [
         {"soort": "begrip", "rijen": [_rij("begrip", "b2", "x", "concept", ["e1", "e2", "e4"])]}]}
     kaart = du.bouw(WEERGAVE, herleiding, [], bron_iri=BRON)
-    assert kaart["volgende"]["actie"] == "regels_opstellen" and kaart["volgende"]["aantal"] == 1
+    assert kaart["volgende"]["actie"] == "regels_voorstellen" and kaart["volgende"]["aantal"] == 1
 
 
 def _el(i, klasse, tekst, start):
@@ -101,7 +101,7 @@ def _rel(i, soort, van, naar, volgorde=None):
 def test_een_regel_alleen_waar_de_regels_agent_een_drager_ziet():
     """Review 8 dec 2026, bevinding 9: dezelfde telling als `regels_kern.inventaris`. Een termijn die alleen kwalificeert
     en een Rechtsbetrekking zonder voorwaarde dragen geen regel; een termijn met een Operator erin en een Rechtsbetrekking
-    met een voorwaarde wel. Anders bleef *Stel regels op* de volgende stap terwijl de agent niets vond."""
+    met een voorwaarde wel. Anders bleef *Stel regels voor* de volgende stap terwijl de agent niets vond."""
     tekst = "zes weken na de dagtekening"
     w = {"elementen": [
         _el("t1", "Tijdsaanduiding", "jaarlijks", 0),
@@ -151,7 +151,7 @@ def test_zonder_markeringen_eerst_annoteren():
 def test_de_suggesties_starten_een_bestaande_agent_of_de_keuzekaart():
     for _stap, actie, _tekst in du.STAPPEN:
         assert not actie or actie in ACTIE_TAAK or actie in KEUZE_ACTIES, actie
-    assert ACTIE_TAAK["begrippen_voorstellen"][0] == "begrippen" and ACTIE_TAAK["regels_opstellen"][0] == "regels"
+    assert ACTIE_TAAK["begrippen_voorstellen"][0] == "begrippen" and ACTIE_TAAK["regels_voorstellen"][0] == "regels"
 
 
 def test_de_klassen_zonder_eigen_begrip_volgen_de_skill():

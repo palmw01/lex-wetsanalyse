@@ -1476,7 +1476,17 @@ bestaat los van de gesprekken.
 ## Afleidingsregels (ADR-018, R2)
 
 De regel als object staat in de api (`../api/CLAUDE.md` §*Afleidingsregels*); hier de regelkaart en de keten. Lex stelt
-regels op als concept (de regels-agent, R5: *Stel regels op*, actie `regels_opstellen`); je leest, beoordeelt en accordeert.
+regels voor als kaartje (de regels-agent, ADR-021 §7: *Stel regels voor*, actie `regels_voorstellen`); de jurist maakt,
+leest, beoordeelt en accordeert.
+
+- **De voorstellen van Lex** (ADR-021 §7; `components/regels/RegelVoorstellen.tsx`, rekenkern `lib/regelVoorstellen.ts`)
+  staan op de tab Regels vóór de regels in hetzelfde raster, als `VoorstelKaart` (`components/ui/VoorstelKaart.tsx`): het
+  ene kaartje voor elk voorstel van Lex in een overzicht, ook voor de termen op Begrippen (`TermVoorstelKaart`). Status
+  *Te doen*, de gele regel zegt wat eerst moet (het begrip van de uitvoer, ontbrekende begrippen), de actierij
+  (`OverzichtKaart acties`) is *Regel maken* · *Niet nu*. *Regel maken* (`POST …/regels/voorstellen/{v}/overnemen`) maakt
+  de regel met het concept van Lex als inhoud en opent hem; lukt het concept niet, dan is de regel er leeg en staat de
+  melding boven het raster. *Niet nu* legt het kaartje weg tot Lex iets anders voorstelt. Een voorstel telt in *Alle* en
+  *Te doen*.
 
 - **De rekenkern** is `lib/regels.ts`: de vorm uit de api, de namen (`REGEL_STATUS_LABEL`, `DRAGER_ROL_LABEL`, …, met een
   drifttest op de enums van `regel_contracts.py`), `regelsBijBegrip`, `inKetenVolgorde` en `buren` (de Markdown-export
@@ -1516,8 +1526,8 @@ regels op als concept (de regels-agent, R5: *Stel regels op*, actie `regels_opst
   die als afleidingsregel is geclassificeerd, krijgt eerst een begrip dat aard en functie aangeeft, "bepalen <uitvoer>",
   en dan de regel met de begrippen als invoer en uitvoer. *Regel maken* maakt dat regelbegrip als duiding op de gekozen
   markeringen (`isRegelbegripNaam`: "bepalen <uitvoer>", niet "bepalen van de …"; voorstel `regelbegripVoorstel`), en
-  biedt daarna *Laat Lex de regel opstellen* (*Stel regels op*: de regels-agent herkent het regelbegrip dat de markering
-  aanduidt); de jurist accordeert. *Koppelen aan regel* voegt de markeringen als grondslag toe aan een geldende regel
+  biedt daarna *Laat Lex de regel voorstellen* (*Stel regels voor*: de regels-agent herkent het regelbegrip dat de
+  markering aanduidt en legt een voorstelkaartje neer); de jurist maakt en accordeert. *Koppelen aan regel* voegt de markeringen als grondslag toe aan een geldende regel
   (`voegRegelDragersToe`, `POST …/regels/{id}/dragers`; één regel per uitvoer), *Geen regel* zet ze buiten behandeling
   (terughalen bij Begrippen › Markeringen, onder *Geen begrip*). Meer termen aangevinkt: *Eén regel maken*
   (`SamenMaken`). Begrippen › Markeringen toont het blok *Regels* niet, maar verwijst met één regel naar deze tab
@@ -1550,7 +1560,7 @@ regels op als concept (de regels-agent, R5: *Stel regels op*, actie `regels_opst
   (`/diagram`, actie `diagram_uitwerken`, alleen op een annotatie in een werkgebied). Een actie op een bepaling neemt de
   bepaling mee als onderwerp (`actieRoute` in `lib/beurtVerzoek.ts`). graph-qa zet zonder model per formulering de stand
   van begrip, regel, voorbeelden en open punten op een rij, met de volgende stap als tekst; de bestaande suggesties
-  (*Stel begrippen voor*, *Stel regels op*, *Kies een lezing*) starten die stap. *Werk dit werkgebied uit* (`/uitwerken`,
+  (*Stel begrippen voor*, *Stel regels voor*, *Kies een lezing*) starten die stap. *Werk dit werkgebied uit* (`/uitwerken`,
   actie `regie_uitwerken`) is de regie langs het scenario: de bevestiging draagt `volgorde: true` en een opdracht uit
   `RegieOpdracht` (ook `begrippen` en `regels`), en de knop start dan weer `regie_uitwerken` (`regieRoute`).
 - **Voorbeelden beoordeel je apart** (B4): een open voorbeeld heeft *Juist* · *Niet juist* · *Kan niet*, een beoordeeld

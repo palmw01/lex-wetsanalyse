@@ -79,7 +79,7 @@ def regels_in_trace(trace: Trace) -> dict[str, VastgelegdeRegel]:
                 beleidsregel=bool(r.get("beleidsregel")), soort=r.get("soort", ""),
                 gevallen=[{"label": g.get("geval", ""), "tekst": g.get("tekst", "")} for g in tekst_]
                 if isinstance(tekst_, list) else ([{"label": "", "tekst": tekst_}] if tekst_ else []),
-                dragers=_ontdubbeld(r.get("dragers") or []),
+                dragers=_ontdubbeld(r.get("passages") or []),
                 open_punten=int((r.get("open_punten") or {}).get("open") or 0), gelezen=True, **_opvolging_van(r))
     return uit
 
@@ -91,7 +91,8 @@ def _opvolging_van(r: dict[str, Any]) -> dict[str, Any]:
 
 
 def _ontdubbeld(dragers: list[dict[str, Any]]) -> list[RegelDrager]:
-    """De dragers, per geval één keer per element en rol (slotmeting na #1798: een dubbele drager in lid 5)."""
+    """De passages van `get_regel` (ADR-021 bijlage A), één keer per element (slotmeting na #1798: een dubbele drager in
+    lid 5). Rol en geval kent contract v2 niet meer; ze blijven leeg."""
     gezien, uit = set(), []
     for d in dragers:
         sleutel = (d.get("geval", ""), d.get("element_id") or d.get("passage", ""), d.get("rol", ""))

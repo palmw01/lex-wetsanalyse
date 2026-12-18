@@ -1,17 +1,18 @@
-"""De regels-agent (R5, ADR-018 bijlage A §2.2): afleidingsregels (activiteit 3b) inventariseren, opstellen en toetsen.
+"""De regels-agent (R5, ADR-018 bijlage A §2.2): afleidingsregels (activiteit 3b) inventariseren, voorstellen en toetsen.
 
 | Taak | Keten | Model |
 |---|---|---|
 | `inventariseren` | dossier → `regels_kern.inventaris` → per uitvoer de dragers en de stand | nee |
-| `opstellen` | per uitvoer zonder regel: stand starten → `concept` → `POST …/regels` (herkomst `lex`) → afronden | nee |
+| `voorstellen` | per uitvoer zonder regel: `voorstel` (het concept in contract v2) → `POST …/regels/voorstellen` → stand starten | nee |
 | `volledigheidstoets` | de gaten van skelet, regel en keten, zoals de api ze rekent | nee |
 | `uitsluiting_toetsen` | per uitvoer met meer gevallen: sluiten ze elkaar uit; en de kringen in de keten | nee |
 | `voorbeelden` | één regel → een voorbeeldtabel per geval (normaal, niet vervuld, grens, nul/negatief/onbekend) | nee |
 
-Alles in code, op `agent/regels_kern.py`; het dossier komt uit de api (`lees_dossier`). Een conceptregel is een
-voorstel: de jurist accordeert, heropent of wijst af, en *beoordeeld* volgt in de stand uit het accorderen. Ontbreekt
-een begrip, dan maakt deze agent het niet: hij zegt welk, en de begrippen-agent stelt het voor. Open punten en
-voorbeelden schrijft hij niet weg (bouwplan fase 4b): hij noemt ze in het gesprek.
+Alles in code, op `agent/regels_kern.py`; het dossier komt uit de api (`lees_dossier`). Lex schrijft geen regel
+(ADR-021 §7): hij legt per uitvoer een voorstelkaartje neer op de tab Regels, en de jurist maakt de regel (*Regel
+maken*) of zegt *Niet nu*. Ontbreekt een begrip, dan maakt deze agent het niet: het kaartje en het gesprek zeggen welk,
+en de jurist maakt het op Begrippen. Open punten en voorbeelden schrijft hij niet weg (bouwplan fase 4b): hij noemt ze
+in het gesprek.
 """
 from __future__ import annotations
 
@@ -25,13 +26,13 @@ from .. import regels_kern as kern
 from ..wetsanalyse_api import WetsanalyseApiFout
 from . import Context, Uitkomst, fout, geweigerd
 
-DOEL = ("Inventariseert welke afleidingsregels een werkgebied nodig heeft, stelt ze als concept op uit het regelskelet, "
-        "en toetst volledigheid, uitsluiting en voorbeelden; accorderen doet de jurist.")
+DOEL = ("Inventariseert welke afleidingsregels een werkgebied nodig heeft, stelt ze voor als kaartje op de tab Regels, "
+        "en toetst volledigheid, uitsluiting en voorbeelden; de regel maken en accorderen doet de jurist.")
 
 
 class Taak(StrEnum):
     INVENTARISEREN = "inventariseren"
-    OPSTELLEN = "opstellen"
+    VOORSTELLEN = "voorstellen"
     VOLLEDIGHEIDSTOETS = "volledigheidstoets"
     UITSLUITING_TOETSEN = "uitsluiting_toetsen"
     VOORBEELDEN = "voorbeelden"
@@ -41,12 +42,10 @@ class Taak(StrEnum):
 MODEL_TAKEN: frozenset[Taak] = frozenset()
 
 #: De taken die de drempel van ADR-018 bijlage A §7.4 op de ontwikkelset (Termijnen) nog niet halen, met wat er
-#: ontbreekt. Zo'n taak blijft aangeboden, maar zegt bij elke uitkomst dat het een proef is (§7.4: "haalt een stap het
-#: niet, dan blijft hij uit"; de regel van de jurist werkt zonder). Haalt een meting de drempel, dan gaat de taak eruit.
-#: Meting: `docs/architectuur/metingen/r5-regels-agent-2026-12-08/` en de PR die dit zette.
-PROEF: dict[Taak, str] = {
-    Taak.OPSTELLEN: "de invoer van een conceptregel klopt nog niet vaak genoeg (een op de drie regels in de meting)",
-}
+#: ontbreekt. Zo'n taak blijft aangeboden, maar zegt bij elke uitkomst dat het een proef is. Sinds ADR-021 §7 schrijft
+#: geen taak meer een regel: een voorstel is een kaartje dat de jurist overneemt of weglegt, dus er staat geen proef meer.
+#: Metingen: `docs/architectuur/metingen/r5-regels-agent-2026-12-08/` en `…/regels-voorstellen-2026-12-18/`.
+PROEF: dict[Taak, str] = {}
 
 
 def _als_proef(taak: Taak, u: Uitkomst) -> Uitkomst:
@@ -62,8 +61,8 @@ SOORT = "regels"
 MAX_BEPALINGEN = 60
 #: Zoveel weergaven leest het dossier tegelijk bij de api (twee per bepaling).
 PARALLEL_LEZEN = 8
-#: Zoveel conceptregels per beurt: van onder naar boven, de rest bij de volgende beurt.
-MAX_OPSTELLEN = 8
+#: Zoveel voorstelkaartjes per beurt: van onder naar boven, de rest bij de volgende beurt.
+MAX_VOORSTELLEN = 12
 #: Zoveel regels in een lijst in het gesprek.
 MAX_REGELS_TEKST = 25
 
@@ -93,8 +92,8 @@ async def voer_uit(invoer: Invoer, ctx: Context) -> Uitkomst:
         return fout(taak, "Ik kon het werkgebied niet lezen. Probeer het zo opnieuw.")
     if taak is Taak.INVENTARISEREN:
         u = inventariseren(d)
-    elif taak is Taak.OPSTELLEN:
-        u = await opstellen(d, ctx)
+    elif taak is Taak.VOORSTELLEN:
+        u = await voorstellen(d, ctx)
     elif taak is Taak.VOLLEDIGHEIDSTOETS:
         u = volledigheidstoets(d)
     elif taak is Taak.UITSLUITING_TOETSEN:
@@ -136,7 +135,9 @@ async def lees_dossier(api: Any, werkgebied_id: str) -> tuple[kern.Dossier, int]
     # Tegelijk, hoogstens `PARALLEL_LEZEN` aanroepen; `gather` houdt de volgorde van de bronnen (review dec 2026, GK7).
     bepalingen = list(await asyncio.gather(*(bepaling(s) for s in bronnen[:MAX_BEPALINGEN])))
     b = await api.lijst_begrippen(werkgebied_id)
-    begrippen = [{"id": x["id"], "naam": (x.get("inhoud") or {}).get("naam", ""), "status": x.get("status", "")}
+    # Het waardebereik gaat mee (ADR-021 bijlage A): daaruit volgt de soort van een voorgestelde regel.
+    begrippen = [{"id": x["id"], "naam": (x.get("inhoud") or {}).get("naam", ""), "status": x.get("status", ""),
+                  "waardebereik": (x.get("inhoud") or {}).get("waardebereik") or None}
                  for x in b.get("begrippen") or []]
     d = kern.Dossier(werkgebied_id=werkgebied_id, bepalingen=bepalingen, begrippen=begrippen,
                      primair=b.get("primair") or {}, regels=await api.lijst_regels(werkgebied_id),
@@ -180,45 +181,42 @@ def inventariseren(d: kern.Dossier) -> Uitkomst:
                     meting={"uitvoeren": len(groepen), "dragers": telling})
 
 
-# --- opstellen ------------------------------------------------------------------------------------------------------
+# --- voorstellen ----------------------------------------------------------------------------------------------------
 
-async def opstellen(d: kern.Dossier, ctx: Context) -> Uitkomst:
-    """Van onder naar boven een conceptregel per uitvoer zonder regel. Per uitvoer de stand: starten, voorstellen,
-    voorlopig afronden. Ontbreekt een begrip, dan zegt Lex welk en start hij niets."""
+async def voorstellen(d: kern.Dossier, ctx: Context) -> Uitkomst:
+    """Van onder naar boven een voorstelkaartje per uitvoer zonder regel (ADR-021 §7): de uitvoer, de soort, de
+    markeringen en het concept in contract v2 (`kern.voorstel`). Lex schrijft geen regel; ontbreekt een begrip, dan staat
+    dat op het kaartje en in het gesprek."""
     groepen = kern.per_uitvoer(kern.inventaris(d))
-    voorgesteld: list[tuple[str, str]] = []
-    wacht: list[tuple[str, list[str]]] = []
+    gelegd: list[dict[str, Any]] = []
     al: list[str] = []
     for sleutel, dragers in groepen.items():
-        if len(voorgesteld) >= MAX_OPSTELLEN:
+        if len(gelegd) >= MAX_VOORSTELLEN:
             break
         if kern.regel_bij(d, dragers) or d.stand(sleutel) == "beoordeeld":
             al.append(dragers[0].uitvoer_naam)
             continue
-        c = kern.concept(d, dragers)
-        aanmaak = c.aanmaak
-        if aanmaak is None:
-            wacht.append((c.uitvoer, c.ontbreekt))
-            continue
-        ctx.melding(f"stelt de regel voor “{c.uitvoer}” op")
-        # De stand gaat pas na een geslaagde POST naar "in behandeling": een 409 of 422 laat haar zoals ze was, en de
-        # api kent geen weg terug van "in behandeling" naar "niet gestart".
+        v = kern.voorstel(d, dragers)
+        ctx.melding(f"stelt de regel voor “{v['uitvoer']}” voor")
         try:
-            regel = await ctx.api.stel_regel_voor(d.werkgebied_id, aanmaak)
+            kaart = await ctx.api.leg_regelvoorstel_vast(d.werkgebied_id, {**v, "run_id": ctx.run_id[:64]})
         except WetsanalyseApiFout as f:
             if f.status == 409:                    # intussen een regel met die uitvoer: niets dubbel
-                al.append(c.uitvoer)
+                al.append(v["uitvoer"])
                 continue
             if f.status == 422:
-                wacht.append((c.uitvoer, [f"de api nam het voorstel niet aan ({f.reden or 'ongeldig'})"]))
+                v["ontbreekt"] = [*v["ontbreekt"], f"de api nam het voorstel niet aan ({f.reden or 'ongeldig'})"]
+                gelegd.append({**v, "id": ""})
                 continue
             raise
-        stand = await _stap(ctx, d, sleutel, "starten", c.uitvoer)
-        await _stap(ctx, d, sleutel, "afronden", c.uitvoer, (stand or {}).get("revisie"))
-        voorgesteld.append((regel.get("id", ""), c.uitvoer))
-    tekst = _opstellen_tekst(voorgesteld, wacht, al, len(groepen))
-    return Uitkomst(taak=Taak.OPSTELLEN, artefact=_artefact(d), tekst=tekst, voorstellen=[i for i, _ in voorgesteld],
-                    meting={"voorgesteld": len(voorgesteld), "wacht": len(wacht), "al": len(al)})
+        await _stap(ctx, d, sleutel, "starten", v["uitvoer"])
+        gelegd.append({**v, "id": kaart.get("id", "")})
+    tekst = _voorstellen_tekst(gelegd, al, len(groepen))
+    return Uitkomst(taak=Taak.VOORSTELLEN, artefact=_artefact(d), tekst=tekst,
+                    voorstellen=[v["id"] for v in gelegd if v["id"]],
+                    meting={"voorgesteld": sum(1 for v in gelegd if v["id"]),
+                            "kan_maken": sum(1 for v in gelegd if v["id"] and v["uitvoer_begrip_id"]),
+                            "ontbreekt": sum(1 for v in gelegd if v["ontbreekt"]), "al": len(al)})
 
 
 async def _stap(ctx: Context, d: kern.Dossier, sleutel: str, actie: str, label: str,
@@ -235,22 +233,26 @@ async def _stap(ctx: Context, d: kern.Dossier, sleutel: str, actie: str, label: 
         raise
 
 
-def _opstellen_tekst(voorgesteld: list[tuple[str, str]], wacht: list[tuple[str, list[str]]], al: list[str],
-                     totaal: int) -> str:
+def _voorstellen_tekst(gelegd: list[dict[str, Any]], al: list[str], totaal: int) -> str:
     if not totaal:
         return "Ik vond geen formulering waarop een regel rust. Annoteer eerst de bepalingen."
     regels: list[str] = []
-    if voorgesteld:
-        regels += ["Ik stelde deze regels voor, als concept:", ""]
-        regels += [f"- {naam}" for _, naam in voorgesteld]
-        regels += ["", "Beoordeel ze op de regelkaart; accorderen doe jij."]
-    if wacht:
-        regels += ["", "Deze regels kan ik nog niet opstellen, want er ontbreekt iets:", ""]
-        regels += [f"- {naam}: {'; '.join(ontbreekt)}" for naam, ontbreekt in wacht[:MAX_REGELS_TEKST]]
-        regels += ["", "Laat de begrippen-agent de ontbrekende begrippen voorstellen, en vraag het daarna opnieuw."]
-    if al and not voorgesteld and not wacht:
+    kaartjes = [v for v in gelegd if v["id"]]
+    geweigerd = [v for v in gelegd if not v["id"]]
+    if kaartjes:
+        regels += [f"Ik legde {len(kaartjes)} {'voorstel' if len(kaartjes) == 1 else 'voorstellen'} op de tab Regels:", ""]
+        regels += [f"- **{v['uitvoer']}** ({v['soort']})"
+                   + (f"; ontbreekt nog: {'; '.join(v['ontbreekt'][:4])}" if v["ontbreekt"] else "")
+                   for v in kaartjes[:MAX_REGELS_TEKST]]
+        regels += ["", "Kies *Regel maken* op een kaartje om de regel te maken, of *Niet nu*."]
+        if any(v["ontbreekt"] for v in kaartjes):
+            regels.append("Een regel noemt alleen bestaande begrippen: maak wat ontbreekt eerst op Begrippen.")
+    if geweigerd:
+        regels += ["", "Deze voorstellen kon ik niet neerleggen:", ""]
+        regels += [f"- {v['uitvoer']}: {v['ontbreekt'][-1]}" for v in geweigerd[:MAX_REGELS_TEKST]]
+    if al and not gelegd:
         regels.append(f"Elke uitvoer heeft al een regel ({len(al)}).")
-    rest = totaal - len(voorgesteld) - len(wacht) - len(al)
+    rest = totaal - len(gelegd) - len(al)
     if rest > 0:
         regels += ["", f"Er staan nog {rest} uitvoeren open; vraag het opnieuw voor de volgende."]
     return "\n".join(regels).strip()

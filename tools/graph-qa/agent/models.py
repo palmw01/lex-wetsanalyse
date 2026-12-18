@@ -194,7 +194,7 @@ ACTIE_TAAK: dict[str, tuple[str, str]] = {
     "relaties": ("begrippen", "relaties"),
     # De regels-agent (R5, ADR-018 bijlage A §3): alles in code, zonder model.
     "regels_inventariseren": ("regels", "inventariseren"),
-    "regels_opstellen": ("regels", "opstellen"),
+    "regels_voorstellen": ("regels", "voorstellen"),
     "regels_toetsen": ("regels", "volledigheidstoets"),
     "regels_uitsluiting": ("regels", "uitsluiting_toetsen"),
     "regels_voorbeelden": ("regels", "voorbeelden"),
@@ -215,7 +215,7 @@ Actie = Literal["werkgebied_annoteren", "deelvragen_annoteren", "deelvragen_voor
                 "bronnen_zoeken", "dekking", "begrippen_voorstellen", "begrippen_meedenken", "brondefinitie",
                 "scherper", "uitleg", "voorbeelden", "betekenisverschil", "begrip_uitwerken", "relaties", "dossier_aanvullen",
                 "bronselectie", "bepaling_toevoegen", "regie_bronnen", "regie_annoteren", "regie_uitwerken", "regie_begrippen", "contenttoets",
-                "regels_inventariseren", "regels_opstellen", "regels_toetsen", "regels_uitsluiting",
+                "regels_inventariseren", "regels_voorstellen", "regels_toetsen", "regels_uitsluiting",
                 "regels_voorbeelden",
                 "regelingen", "klassen", "werkgebieden", "connectors", "graaf", "documenten", "regels", "kies_lezing",
                 "diagram_uitwerken", "lezingen_onderbouwen", "interpretatie_zoeken", "scenario_aanvullen"]

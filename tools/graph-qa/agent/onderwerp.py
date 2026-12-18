@@ -182,8 +182,8 @@ def regel_regels(regel: dict[str, Any]) -> list[str]:
     elif tekst:
         regels.append(f"Regeltekst: {truncate(tekst, 600)}")
     _lijst(regels, "Invoer", [f"{x['begrip']} ({x['rol']})" for x in c.get("invoer") or []])
-    _lijst(regels, "Dragers (vindplaats, klasse)", [f"{d.get('vindplaats', '')} · {d.get('klasse', '')} · {d.get('rol', '')}"
-                                                     for d in c.get("dragers") or []])
+    _lijst(regels, "Passages (vindplaats, klasse)", [f"{d.get('vindplaats', '')} · {d.get('klasse', '')}"
+                                                      for d in c.get("passages") or []])
     regels.append(f"Voorbeelden: {len(c.get('voorbeelden') or [])}")
     _lijst(regels, "Gaten", c.get("gaten") or [])
     return regels

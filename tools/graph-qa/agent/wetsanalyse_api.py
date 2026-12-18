@@ -236,9 +236,10 @@ class WetsanalyseApi:
         """De keten van de regels: volgorde, pijlen, basisgegevens en signalen (`regel_store.keten`)."""
         return await self._haal(f"{self._werkgebied_pad(werkgebied_id)}/regels/hierarchie")
 
-    async def stel_regel_voor(self, werkgebied_id: str, aanmaak: dict[str, Any]) -> dict[str, Any]:
-        """Een conceptregel van Lex (herkomst `lex`). 409 `uitvoer_heeft_regel`: er is al een regel met die uitvoer."""
-        return await self._verstuur("POST", f"{self._werkgebied_pad(werkgebied_id)}/regels", aanmaak,
+    async def leg_regelvoorstel_vast(self, werkgebied_id: str, voorstel: dict[str, Any]) -> dict[str, Any]:
+        """Een voorstelkaartje op de tab Regels (ADR-021 §7, `POST …/regels/voorstellen`); Lex schrijft geen regel.
+        409 `uitvoer_heeft_regel`: er is al een regel met die uitvoer."""
+        return await self._verstuur("POST", f"{self._werkgebied_pad(werkgebied_id)}/regels/voorstellen", voorstel,
                                     verwacht=frozenset({409, 422}))
 
     async def haal_herleiding(self, werkgebied_id: str, ingang: str = "soort") -> dict[str, Any]:

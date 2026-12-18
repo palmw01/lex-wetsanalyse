@@ -39,6 +39,10 @@ BESLISSINGEN = {
     ("POST", "/v1/werkgebieden/{}/regels/{}/passages/beoordelen"),
     # Een regel accorderen, heropenen, afwijzen of wissen, en passages beoordelen (ADR-018 bijlage A §3.2): Lex stelt
     # een conceptregel voor, de jurist beslist. En het besluit over de stand van het werk (bijlage A §5.4).
+    # Lex schrijft geen regel (ADR-021 §7): de jurist maakt hem, ook uit een voorstelkaartje, of zegt *Niet nu*.
+    ("POST", "/v1/werkgebieden/{}/regels"),
+    ("POST", "/v1/werkgebieden/{}/regels/voorstellen/{}/overnemen"),
+    ("POST", "/v1/werkgebieden/{}/regels/voorstellen/{}/afwijzen"),
     ("POST", "/v1/werkgebieden/{}/regels/{}/accorderen"),
     ("POST", "/v1/werkgebieden/{}/regels/{}/heropenen"),
     ("POST", "/v1/werkgebieden/{}/regels/{}/afwijzen"),

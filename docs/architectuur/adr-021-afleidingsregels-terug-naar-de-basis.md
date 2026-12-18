@@ -304,8 +304,9 @@ dit contract afwijkt, past eerst deze bijlage aan.
 Alle acties gebruiken het model (budgetpoort; verbruik op `regelkaart-<run>`). `uitleg`, `toelichting` en
 `voorbeelden` rusten op gevallen: zonder één term in een uitkomst of voorwaarde weigert de api met 409 `geen_regel`,
 tenzij de run rust op een open voorstel `gevallen` van dezelfde regel (`op_voorstel_id`, als B-6 bij een begrip). Zo'n
-voorstel wacht tot dat voorstel is overgenomen (`wacht_op_regel`) en veroudert als de jurist het afwijst of anders
-overneemt.
+voorstel wacht tot dat voorstel is overgenomen (`wacht_op_regel`). Wijst de jurist het af, dan **vervalt** het
+(aanvulling 18 dec 2026, meting `regels-poort-lex-2026-12-18`): het is niet meer open en er valt niets meer over te
+beslissen. Neemt de jurist de gevallen anders over, dan is het verouderd en gaat het alleen bewust de regel in.
 
 **Code beslist, het model formuleert.** Bij `regel` kiest het model termen uit een gesloten lijst (de schema-enum: de
 begrip-id's en woordcodes uit de invoer; een waarde als tekst); code bouwt de `Geval`-objecten en de api maakt de zin.
@@ -326,7 +327,7 @@ VoorstelInvoer  = {blok, gevallen?: Geval[1..20], tekst?: str (≤4000), interpr
                    # precies het veld dat bij het blok hoort; tekst bij uitleg/toelichting
 KaartUitkomst   = {invoer_id, voorstellen: VoorstelInvoer[0..20], melding, model, promptversie, tokens, meting}
 Voorstel (GET)  = {id, regel_id, run_id, actie, blok, volgorde, basis, waarde, motivatie, aandacht, aandachtspunten,
-                   status: "open" | "overgenomen" | "aangepast" | "afgewezen", verouderd, wacht_op_regel,
+                   status: "open" | "overgenomen" | "aangepast" | "afgewezen" | "vervallen", verouderd, wacht_op_regel,
                    regeltekst?: {tekst, markdown, gevallen},      # bij gevallen: de zin zoals de api hem maakt, met zinnen
                    poort?: {mag, redenen},                        # bij gevallen: de poort als het voorstel overgenomen was
                    voorspelling?: {uitvoer, kan, reden},          # bij een voorbeeld: wat code rekent
@@ -340,7 +341,15 @@ valideert als `RegelInhoud`, de termen hebben een leesbare vorm (`termen_vorm`, 
 noemt alleen begrippen die in de regel staan. Een voorstel dat dat niet haalt, valt weg met een regel in `melding`, die
 begrippen bij hun naam noemt; de rest blijft. Een voorstel met poortredenen mag (het kaartje toont ze).
 Een vervangend voorstel met een andere huidige waarde dan zijn `basis` geeft bij overnemen 409 `voorstel_verouderd`
-met `{toen, nu, voorstel}`, tenzij `nu_gezien`. Dezelfde actie op dezelfde revisie geeft de lopende of klare run terug.
+met `{toen, nu, voorstel}`, tenzij `nu_gezien`. Dezelfde actie op dezelfde revisie geeft de lopende of klare run terug;
+de klare alleen zolang er open voorstellen aan hangen die de toets van nu nog halen.
+
+**Vervallen** (aanvulling 18 dec 2026). Een open voorstel vervalt zonder besluit van de jurist in twee gevallen: het
+voorstel `gevallen` waarop het rust, wordt afgewezen of vervalt zelf; of het haalt de toets hierboven niet meer bij een
+nieuwe start van dezelfde invoer (de poort werd strenger nadat Lex het voorstelde). Anders hield zo'n voorstel de run
+tegen: hergebruik zolang er een open voorstel is, terwijl de jurist het niet meer kon overnemen. Een vervallen voorstel
+blijft bewaard met de reden, zonder `besloten_door`, en is niet over te nemen (409 `al_besloten`); audit
+`regel-voorstel-vervallen`. Bij een begrip bestaat dezelfde hergebruikregel; daar is dit nog niet doorgevoerd.
 
 **Invulling door 7a (api).** De `waarde` van een voorstel per blok: `{gevallen}` (compact, zoals bewaard), `{tekst}`,
 `{bron, passage}` (de bron zonder passage, zoals ze `interpretatiebronnen` in gaat) of `{voorbeeld}`. Een voorstel draagt

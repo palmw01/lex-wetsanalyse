@@ -12,8 +12,8 @@ rekent (`agent/regel_kaart.py`), de api legt de invoer vast, toetst en bewaart:
   toegevoegd.
 - **Op voorgestelde gevallen.** Uitleg, toelichting en voorbeelden rusten op gevallen: zonder één term weigert `start`
   met 409 `geen_regel`, tenzij de run rust op een open voorstel `gevallen` (`op_voorstel_id`). Zolang dat open is,
-  wacht het voorstel (`wacht_op_regel`; overnemen: 409 `wacht_op_regel`); wordt het afgewezen of anders overgenomen,
-  dan is het `verouderd`.
+  wacht het voorstel (`wacht_op_regel`; overnemen: 409 `wacht_op_regel`); wordt het afgewezen of vervalt het, dan
+  vervalt wat erop rust mee (`vervallen`, met de reden); wordt het anders overgenomen, dan is het `verouderd`.
 - **Code beslist, het model formuleert.** De zin bij voorgestelde gevallen maakt de api (`regeltekst`), de poort ook;
   bij een voorbeeld rekent de api de voorspelling (`regel_rekenen`). Wijkt die af van wat Lex verwacht, dan is het
   voorstel geel met een aandachtspunt.
@@ -22,7 +22,10 @@ rekent (`agent/regel_kaart.py`), de api legt de invoer vast, toetst en bewaart:
   geen invoer is), valt weg met een regel in `melding` die begrippen bij hun naam noemt; de rest blijft. Nooit stil
   weg. Een concept van de jurist mag een onaffe vorm nog hebben: daar is het een poortreden (`termen_vorm`).
 - **Idempotent op de invoer.** Dezelfde actie op dezelfde revisie (en dezelfde termen) geeft de lopende run terug, of
-  de klare zolang er open voorstellen aan hangen.
+  de klare zolang er open voorstellen aan hangen die de toets van nu nog halen. Een open voorstel dat de toets intussen
+  niet meer haalt (een strengere poort), vervalt bij die start met de reden; het houdt geen nieuwe run tegen.
+- **Vervallen is geen besluit.** Een voorstel dat vervalt, is niet meer open en niet over te nemen; het blijft bewaard
+  met de reden, zonder `besloten_door`, en de audit krijgt `regel-voorstel-vervallen`.
 """
 from __future__ import annotations
 
@@ -113,7 +116,7 @@ async def start(werkgebied: dict, regel_id: str, s: KaartRunStart, actor: str) -
     regel = await regel_store.haal(wid, regel_id)
     if regel["status"] == "vervangen":
         raise HTTPException(409, {"fout": "vervangen", "melding": "Deze regel is vervangen en alleen nog te lezen."})
-    r, v = db.regel_kaartruns, db.regel_kaartvoorstellen
+    r = db.regel_kaartruns
     async with db.get_engine().begin() as conn:
         await werkgebied_rij(conn, wid, slot=True)
         op_voorstel = await _basisvoorstel(conn, wid, regel, s.op_voorstel_id) if s.op_voorstel_id else None
@@ -131,9 +134,7 @@ async def start(werkgebied: dict, regel_id: str, s: KaartRunStart, actor: str) -
                                                        r.c.invoer_id == iid).order_by(r.c.gestart.desc()).limit(1))).first()
         if bestaand is not None:
             stand = runs.status(bestaand)
-            open_ = (await conn.execute(select(v.c.id).where(v.c.run_id == bestaand.id, v.c.status == "open")
-                                        .limit(1))).first() is not None
-            if stand in runs.LOPEND or (stand == "klaar" and open_):
+            if stand in runs.LOPEND or (stand == "klaar" and await _houdt_stand(conn, wid, regel_id, bestaand, actor)):
                 return _run(bestaand), False
         nu, rid = db.utcnow(), str(uuid.uuid4())
         await conn.execute(insert(r).values(
@@ -145,6 +146,72 @@ async def start(werkgebied: dict, regel_id: str, s: KaartRunStart, actor: str) -
                                 **({"op_voorstel_id": op_voorstel["id"]} if op_voorstel else {})})
         row = (await conn.execute(select(r).where(r.c.id == rid))).first()
     return _run(row), True
+
+
+async def _houdt_stand(conn, werkgebied_id: str, regel_id: str, run, actor: str) -> bool:
+    """Hangen er aan deze klare run nog open voorstellen die de toets van nu halen? Wat de toets niet meer haalt (dezelfde
+    `_toets` als bij de uitkomst van graph-qa), vervalt hier met de reden; anders zou het een nieuwe run tegenhouden
+    terwijl niemand het nog kan overnemen."""
+    t = db.regel_kaartvoorstellen
+    rows = (await conn.execute(select(t).where(t.c.run_id == run.id, t.c.status == "open"))).all()
+    if not rows:
+        return False
+    begrippen = await _invoer_begrippen(conn, werkgebied_id, run.invoer)
+    weg = {row.id: reden for row in rows if (reden := _toets_opnieuw(run.invoer, row, begrippen))}
+    if weg:
+        await _laat_vervallen(conn, werkgebied_id, regel_id, weg, actor, "toets")
+    return len(weg) < len(rows)
+
+
+def _toets_opnieuw(invoer: dict, row, begrippen: dict[str, dict]) -> str:
+    """Een bewaard open voorstel opnieuw door `_toets`: "" als het die nog haalt, anders de reden waarom het vervalt."""
+    try:
+        waarde, reden = _toets(invoer, _als_invoer(row), begrippen)
+    except ValidationError as e:
+        waarde, reden = None, "het past niet meer in het contract: " + _fout(e)
+    return "" if waarde is not None else f"De toets van nu keurt dit af: {reden}."
+
+
+def _als_invoer(row) -> VoorstelInvoer:
+    """Een bewaard voorstel terug in de vorm waarin graph-qa het aanleverde, om het opnieuw te toetsen."""
+    w, veld = row.waarde, {"blok": row.blok, "motivatie": row.motivatie, "aandacht": row.aandacht}
+    if "gevallen" in w:
+        return VoorstelInvoer(**veld, gevallen=w["gevallen"])
+    if "voorbeeld" in w:
+        return VoorstelInvoer(**veld, voorbeeld=w["voorbeeld"])
+    if "bron" in w:
+        return VoorstelInvoer(**veld, interpretatiebron={**w["bron"], "passage": w["passage"]})
+    return VoorstelInvoer(**veld, tekst=w["tekst"])
+
+
+async def _laat_vervallen(conn, werkgebied_id: str, regel_id: str, redenen: dict[str, str], actor: str,
+                          oorzaak: str) -> None:
+    """Deze open voorstellen vervallen (ADR-021 bijlage B): niet meer open, niet over te nemen, bewaard met de reden en
+    zonder `besloten_door`, want de jurist besliste er niet over. Wat op een vervallen voorstel `gevallen` rust,
+    vervalt mee. `oorzaak`: `toets`, of het id van het voorstel waarop het rustte."""
+    t = db.regel_kaartvoorstellen
+    nu = db.utcnow()
+    for vid, reden in redenen.items():
+        row = (await conn.execute(update(t).where(t.c.id == vid, t.c.status == "open").values(
+            status="vervallen", reden=reden, besloten_door=None, besloten_op=nu).returning(t.c.blok))).first()
+        if row is None:
+            continue
+        await werkgebied_audit(conn, werkgebied_id, actor, "regel-voorstel-vervallen",
+                               {"voorstel_id": vid, "regel_id": regel_id, "blok": row.blok, "reden": reden,
+                                "oorzaak": oorzaak})
+        if row.blok == "gevallen":
+            await _laat_rustende_vervallen(conn, werkgebied_id, regel_id, vid, "vervallen", actor)
+
+
+async def _laat_rustende_vervallen(conn, werkgebied_id: str, regel_id: str, voorstel_id: str, hoe: str,
+                                   actor: str) -> None:
+    """Wat op het voorstel `gevallen` rust dat nu `hoe` (afgewezen of vervallen) is, vervalt mee."""
+    t = db.regel_kaartvoorstellen
+    rows = (await conn.execute(select(t.c.id, t.c.basis).where(t.c.regel_id == regel_id, t.c.status == "open"))).all()
+    rustend = [x.id for x in rows if (x.basis or {}).get("voorstel_id") == voorstel_id]
+    if rustend:
+        reden = f"Het voorstel voor de gevallen waarop dit rust, is {hoe}."
+        await _laat_vervallen(conn, werkgebied_id, regel_id, dict.fromkeys(rustend, reden), actor, voorstel_id)
 
 
 async def _run_rij(conn, werkgebied_id: str, regel_id: str, run_id: str, slot: bool = False):
@@ -226,6 +293,12 @@ def _toets(invoer: dict, v: VoorstelInvoer, begrippen: dict[str, dict]) -> tuple
     return {"tekst": v.tekst}, ""
 
 
+async def _invoer_begrippen(conn, werkgebied_id: str, invoer: dict) -> dict[str, dict]:
+    """De begrippen die de invoer van een run kent (termen en regel), met klasse en waardebereik: waarmee `_toets` werkt."""
+    ids = {x["begrip_id"] for x in invoer["termen"]["begrippen"]} | set(genoemde_begrippen(invoer["regel"]["inhoud"]))
+    return await regel_store._begrippen(conn, werkgebied_id, ids)
+
+
 def _voorspelling(inhoud: dict, gevallen: list[dict], voorbeeld: dict, begrippen: dict[str, dict]) -> dict:
     b = regel_rekenen.voorspel({**inhoud, "gevallen": gevallen}, voorbeeld, begrippen)
     return {"uitvoer": b["uitvoer"], "kan": b["kan"], "reden": b["reden"],
@@ -258,8 +331,7 @@ async def zet_uitkomst(werkgebied_id: str, regel_id: str, run_id: str, u: KaartU
                 return await _voorstellen_in(conn, werkgebied_id, regel_id, "alle")
             raise HTTPException(409, "Deze run is al klaar, met een andere uitkomst.")
         invoer = row.invoer
-        ids = {x["begrip_id"] for x in invoer["termen"]["begrippen"]} | set(genoemde_begrippen(invoer["regel"]["inhoud"]))
-        begrippen = await regel_store._begrippen(conn, werkgebied_id, ids)
+        begrippen = await _invoer_begrippen(conn, werkgebied_id, invoer)
         door = {"bron": "model", "model": u.model, "promptversie": u.promptversie}
         nu, weg, n = db.utcnow(), [], 0
         for i, v in enumerate(u.voorstellen, start=1):
@@ -482,7 +554,8 @@ async def overnemen(werkgebied: dict, regel_id: str, voorstel_id: str, o: Voorst
 
 
 async def afwijzen(werkgebied_id: str, regel_id: str, voorstel_id: str, reden: str, actor: str) -> dict:
-    """Het voorstel blijft bewaard, met wie het afwees en waarom; de regel verandert niet."""
+    """Het voorstel blijft bewaard, met wie het afwees en waarom; de regel verandert niet. Wat op een afgewezen voorstel
+    `gevallen` rust, vervalt mee."""
     t = db.regel_kaartvoorstellen
     async with db.get_engine().begin() as conn:
         await werkgebied_rij(conn, werkgebied_id, slot=True)
@@ -492,4 +565,6 @@ async def afwijzen(werkgebied_id: str, regel_id: str, voorstel_id: str, reden: s
         await werkgebied_audit(conn, werkgebied_id, actor, "regel-voorstel-afgewezen",
                                {"voorstel_id": voorstel_id, "regel_id": regel_id, "actie": row.actie, "blok": row.blok,
                                 "reden": reden.strip()})
+        if row.blok == "gevallen":
+            await _laat_rustende_vervallen(conn, werkgebied_id, regel_id, voorstel_id, "afgewezen", actor)
         return await _voorstellen_in(conn, werkgebied_id, regel_id)

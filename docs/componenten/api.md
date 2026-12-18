@@ -1365,7 +1365,9 @@ ADR-021 bijlage B, PR 7 (`regel_kaart.py`, `regel_kaart_store.py`, `regel_kaart_
 | `voorbeelden` | `voorbeelden` | `{voorbeeld: {waarden, uitvoer, toelichting}}` | voegt de rij toe, oordeel `open`, `door: lex` |
 
 - `POST …/kaart-runs` `{actie, op_voorstel_id?}` – legt de invoer vast (201) of geeft de lopende run terug, of de klare
-  zolang er open voorstellen aan hangen (200; `nieuw`). Idempotent op de invoer: actie, regel-id en revisie, de termen
+  zolang er open voorstellen aan hangen die de toets van nu nog halen (200; `nieuw`). Die voorstellen gaan bij de start
+  opnieuw door dezelfde toets als de uitkomst (`_toets`); wat hem niet meer haalt, bijvoorbeeld na een strengere poort,
+  **vervalt** ("De toets van nu keurt dit af: …") en houdt geen nieuwe run tegen. Idempotent op de invoer: actie, regel-id en revisie, de termen
   (als hash) en het voorstel waarop de run rust. De invoer (`GET …/kaart-runs/{run}?invoer=true`) is `{actie, werkgebied,
   regel, termen, op_voorstel?}`: de regel zoals `GET …/regels/{r}` (regeltekst, passages, relaties), en de gesloten lijst
   waaruit het model kiest – de begrippen van het werkgebied die niet afgewezen of vervangen zijn, zonder regelbegrip en
@@ -1391,11 +1393,15 @@ ADR-021 bijlage B, PR 7 (`regel_kaart.py`, `regel_kaart_store.py`, `regel_kaart_
   `regel_store._gewijzigd_in` (revisie, revisiekopie en audit `regel-voorstel-overgenomen`; een geaccordeerde regel
   wordt weer een concept), met dezelfde toetsen als een wijziging (`RegelInhoud`, `_toets_begrippen`, `voorbeelden_na`,
   `heropen_oordelen`), in één transactie met het besluit. Rust het voorstel op een open voorstel `gevallen`: 409
-  `wacht_op_regel`. Verouderd (gevallen of tekst anders dan `basis`, of de gevallen waarop het rustte afgewezen of anders
+  `wacht_op_regel`. Verouderd (gevallen of tekst anders dan `basis`, of de gevallen waarop het rustte anders
   overgenomen): 409 `voorstel_verouderd` met `{toen, nu, voorstel}`, tenzij `nu_gezien: true`. `aanpassing` buiten
   uitleg en toelichting: 422 `aanpassing`. Draagt de regel het al, dan geen revisie maar wel het besluit. Geeft de regel.
 - `POST …/kaart-voorstellen/{v}/afwijzen` `{reden?}` – het voorstel blijft bewaard (audit `regel-voorstel-afgewezen`).
-  Een tweede besluit: 409 `al_besloten`.
+  Wat op een afgewezen voorstel `gevallen` rust, **vervalt** mee. Een tweede besluit: 409 `al_besloten`.
+- **Vervallen** (status `vervallen`) is geen besluit van de jurist: het voorstel is niet meer open en niet over te nemen
+  (409 `al_besloten`), blijft bewaard met de reden en zonder `besloten_door`, en de audit krijgt
+  `regel-voorstel-vervallen` (`{voorstel_id, blok, reden, oorzaak}`; `oorzaak` is `toets` of het voorstel waarop het
+  rustte). Vervalt een voorstel `gevallen`, dan vervalt wat erop rust mee. De werkplek toont alleen open voorstellen.
 - **Het agent-token** mag wat graph-qa aanroept (starten, de run lezen, `loopt`, `mislukt`, `uitkomst` en de lijst
   lezen; `agent_toegang.TOEGESTAAN`, samen met de aanroepen in `wetsanalyse_api.py`). Overnemen en afwijzen zijn van de
   jurist: 403, en ze staan in `BESLISSINGEN` van `tests/poort/test_agent_toegang.py`. Een regel wissen wist zijn runs en voorstellen; een werkgebied wissen ook

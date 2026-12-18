@@ -2006,7 +2006,8 @@ export interface RegelKaartVoorstel {
   motivatie: string;
   aandacht: "groen" | "geel";
   aandachtspunten: string[];
-  status: "open" | "overgenomen" | "aangepast" | "afgewezen";
+  /** `vervallen`: niet meer open, zonder besluit van de jurist (ADR-021 bijlage B); de werkplek toont alleen `open`. */
+  status: "open" | "overgenomen" | "aangepast" | "afgewezen" | "vervallen";
   verouderd?: boolean;
   wacht_op_regel?: boolean;
   /** Bij een voorstel op voorgestelde gevallen: dat voorstel en zijn status. */

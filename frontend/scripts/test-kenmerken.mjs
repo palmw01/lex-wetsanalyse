@@ -86,33 +86,33 @@ const validaties = [];
 const samenvatting = (b) => { const { koppelingen, ...rest } = b;
   return { ...rest, aantal_koppelingen: koppelingen.length, regelbegrip: b.id === "b3", element_ids: koppelingen.map((k) => k.element_id) }; };
 
+/** De regel zoals `regel_store` hem geeft (ADR-021): inhoud v2, passages, relaties, de smalle poort. */
+const kort = (i) => ({ id: i, naam: begrippen[i].inhoud.naam, status: "concept", waardebereik: begrippen[i].inhoud.waardebereik ?? null });
 const regel = {
   id: "r1", werkgebied_id: "wg1", status: "concept", revisie: 1, herkomst: "import", opvolger_van: null, vervangen_door: null,
-  opvolging: { vervangen_door: null, vervangt: [] },
-  inhoud: { soort: "rekenregel", regelbegrip_id: "b3", uitvoer_begrip_id: "b1", onderwerp_begrip_id: "", lidwoord: "het",
-    invoer: [{ begrip_id: "b4", rol: "invoer" }, { begrip_id: "b2", rol: "invoer" }],
-    gevallen: [{ label: "", voorwaarden: null, voorrang: 0, uitkomst: [{ soort: "tekst", tekst: "twaalf min de maand" }] }],
+  naam: "bepalen van het aantal termijnen", stand: { status: "te_doen", reden: "Voorbeeld 2 en 3 zijn nog niet beoordeeld." },
+  inhoud: { soort: "rekenregel", regelbegrip_id: "b3", uitvoer_begrip_id: "b1", onderwerp_begrip_id: "", tijd_begrip_id: "",
+    lidwoord: "het",
+    gevallen: [{ label: "", voorwaarden: null,
+      uitkomst: [{ soort: "waarde", waarde: "twaalf" }, { soort: "woord", woord: "min" }, { soort: "begrip", begrip_id: "b4" }] }],
     voorbeelden: [
-      { geval: "", invoer: "april, IB", uitkomst: "8", oordeel: "juist", toelichting: "", door: "t", beoordeeld_door: "j",
-        waarden: [{ begrip_id: "b4", waarde: "april" }, { begrip_id: "b2", waarde: "ja" }] },
-      { geval: "", invoer: "december, IB", uitkomst: "1", oordeel: "open", toelichting: "", door: "t",
-        waarden: [{ begrip_id: "b4", waarde: "december" }, { begrip_id: "b2", waarde: "ja" }] },
-      { geval: "", invoer: "maand 13", uitkomst: "–", oordeel: "open", toelichting: "", door: "t",
-        waarden: [{ begrip_id: "b4", waarde: "dertien" }, { begrip_id: "b2", waarde: "ja" }] },
+      { geval: "", uitvoer: "8", oordeel: "ja", toelichting: "", beoordeeld_door: "j",
+        waarden: [{ begrip_id: "b4", waarde: "april" }, { begrip_id: "b2", waarde: "waar" }] },
+      { geval: "", uitvoer: "1", oordeel: "open", toelichting: "",
+        waarden: [{ begrip_id: "b4", waarde: "december" }, { begrip_id: "b2", waarde: "waar" }] },
+      { geval: "", uitvoer: "", oordeel: "open", toelichting: "",
+        waarden: [{ begrip_id: "b4", waarde: "dertien" }, { begrip_id: "b2", waarde: "waar" }] },
     ],
-    toelichting: "", brontype: "wet", eigenaar: "Inning" },
-  naam: "bepalen van het aantal termijnen", uitvoer: "aantal termijnen",
+    uitleg: "", toelichting: "", eigenaar: "Inning", geldig_vanaf: "", geldig_tot: "", interpretatiebronnen: [] },
   regeltekst: { tekst: "Het aantal termijnen moet berekend worden als twaalf min de maand van de dagtekening.",
-    markdown: "Het _aantal termijnen_ moet berekend worden als twaalf min de _maand van de dagtekening_.",
-    gevallen: [{ label: "", tekst: "…" }] },
-  begrippen: Object.fromEntries(["b1", "b2", "b3", "b4"].map((i) => [i, { id: i, naam: begrippen[i].inhoud.naam,
-    status: "concept", definitie: begrippen[i].inhoud.definitie }])),
-  dragers: [{ id: "d1", element_id: "e3", rol: "grondslag", geval: "", bewijs: null, beoordeling: "akkoord", beoordeeld_door: "j",
-    actualiteit: "actueel" }],
-  accorderen: { mag: false, redenen: ["Voorbeeld 2 en 3 zijn nog niet beoordeeld."] },
-  signalen: ['Voorbeeld 3 noemt voor maand van de dagtekening de waarde "dertien", maar dat begrip is een keuze uit een lijst (januari, februari, maart, april, mei, juni, juli, augustus, september, oktober, november, december).'],
-  gaten: [], open_punten: { open: 0, totaal: 0, bij_voorganger: 0 },
-  aangemaakt_door: "import", aangemaakt: nu, gewijzigd: nu, geaccordeerd_door: null, geaccordeerd_op: null, geaccordeerd_revisie: null,
+    markdown: "Het _aantal termijnen_ moet berekend worden als twaalf **min** de _maand van de dagtekening_.", gevallen: [] },
+  passages: [{ koppeling_id: "k1", element_id: "e3", klasse: "Afleidingsregel", tekst: "twaalf min de maand", vindplaats: "art. 9 lid 1",
+    bronreferentie: "", beoordeling: "akkoord", actueel: true }],
+  relaties: { uitvoer: kort("b1"), invoer: [kort("b4"), kort("b2")], parameters: [], afgeleid_door: [], invoer_van: [] },
+  voorspellingen: [],
+  poort: { mag: true, redenen: [] },
+  signalen: [{ code: "waarde_buiten_bereik", melding: 'Voorbeeld 3 noemt voor maand van de dagtekening de waarde "dertien", maar dat begrip is een keuze uit een lijst (januari, februari, maart, april, mei, juni, juli, augustus, september, oktober, november, december).' }],
+  aangemaakt_door: "import", aangemaakt: nu, gewijzigd: nu, geaccordeerd_door: null, geaccordeerd_op: null,
 };
 
 const gesprek = { id: "g1", titel: "Termijnen", werkgebied_id: "wg1", berichten: [
@@ -188,7 +188,7 @@ try {
     await lees.getByText(VAR).first().waitFor();
     // Geen telling van de passages achter de klasse: die staan op de kaart zelf (melding gebruiker 17 dec 2026).
     assert.equal(await lees.getByText(/uit \d+ passages?/).count(), 0);
-    await lees.getByText("aantal, 0 decimalen, van 1 tot en met 12").waitFor();
+    await lees.getByText("aantal (geheel getal), 0 decimalen, van 1 tot en met 12").waitFor();
     await lees.getByText("Inning").waitFor();
     await blok.scrollIntoViewIfNeeded();
     blokNu = blok;
@@ -228,7 +228,7 @@ try {
     const paneel = page.locator("[data-begrip-paneel=b1]");
     await paneel.waitFor();
     const lees = paneel.locator('[data-blok="kenmerken"] [data-begrip-kenmerken]');
-    await lees.getByText("aantal, 0 decimalen, van 1 tot en met 12").waitFor();
+    await lees.getByText("aantal (geheel getal), 0 decimalen, van 1 tot en met 12").waitFor();
     blokNu = paneel.locator('[data-blok="kenmerken"]');
     await blokNu.scrollIntoViewIfNeeded();
   });
@@ -239,12 +239,12 @@ try {
     const tabel = page.locator("[data-voorbeeld-tabel]");
     await tabel.waitFor();
     const kop = await tabel.locator("thead th").allInnerTexts();
-    assert.deepEqual(kop.map((t) => t.trim()), ["Voorbeeld", "1", "2", "3"]);
+    assert.deepEqual(kop.map((t) => t.trim()), ["Variabele", "Voorbeeld 1", "Voorbeeld 2", "Voorbeeld 3"]);
     await tabel.getByRole("rowheader", { name: "maand van de dagtekening" }).waitFor();
     await tabel.getByRole("cell", { name: "dertien" }).waitFor();
-    await page.locator("[data-regel-signalen]").getByText('de waarde "dertien"', { exact: false }).waitFor();
-    await page.getByText("eigenaar Inning", { exact: false }).waitFor();
-    blokNu = page.locator("[data-regel-geval]").first();
+    await page.locator("[data-regel-voorbeelden] [data-signaal]").getByText('de waarde "dertien"', { exact: false }).waitFor();
+    await page.locator('[data-blok="kenmerken"]').getByText("Inning", { exact: true }).waitFor();
+    blokNu = page.locator("[data-regel-voorbeelden]");
     await blokNu.scrollIntoViewIfNeeded();
   });
 

@@ -429,9 +429,10 @@ async def _punt(api, wid: str, ov: dict, did: str, tekst: str) -> tuple[dict, bo
         return ov, True
     # Een onderzoekspunt is een open punt van het werkgebied (lessenbundel 4): aan de deelvraag, of bij een werkgebied
     # zonder deelvragen aan het werkgebied zelf. De tekst is van de analist; de poort van de bronselectie leest het daar.
+    # Het agent-token legt het vast, dus met herkomst `lex`: een andere herkomst weigert de api (403, review dec 2026).
     hangt_aan = {"soort": "werkgebied", "id": wid} if did == ANALYSEVRAAG else {"soort": "deelvraag", "id": did}
     await api.maak_open_punt(wid, {"inhoud": {"soort": "onderzoekspunt", "vraag": tekst, "hangt_aan": [hangt_aan]},
-                                   "herkomst": "jurist"})
+                                   "herkomst": "lex"})
     return await api.haal_bronselectie(wid), True
 
 

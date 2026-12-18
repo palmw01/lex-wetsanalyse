@@ -6,7 +6,6 @@ een geaccordeerde regel die een blokkerend punt krijgt, is weer een concept (bev
 alleen een voorbeeld met het oordeel `juist` (bevinding 7)."""
 from __future__ import annotations
 
-import pytest
 from sqlalchemy import select
 
 from app import db, regel_contracts, regel_projectie, regel_store
@@ -298,3 +297,28 @@ def test_13_een_kan_niet_voorbeeld_dat_niet_bij_zijn_geval_past_houdt_niet_tegen
     assert any("Voorbeeld 2 past niet bij zijn geval" in r for r in redenen(juist, {**past_niet, "oordeel": "juist"}))
     # En `kan_niet` telt niet als het juiste voorbeeld van het geval (bevinding 7).
     assert "Er is nog geen voorbeeld met een juridisch juiste uitkomst." in redenen({**past_niet, "oordeel": "kan_niet"})
+
+
+# --- codereview dec 2026, AW4 -------------------------------------------------------------------------
+
+async def test_een_open_punt_van_lex_laat_een_geaccordeerde_regel_staan(client, monkeypatch):
+    """De AI stelt voor, de mens beoordeelt: een punt van Lex (herkomst `lex`) zet een geaccordeerde regel niet terug
+    naar concept; het agent-token maakt geen punt met een andere herkomst (403). Een punt van de jurist doet het wel."""
+    from app import agent_toegang, auth
+    wg, ids, b = await _opzet(client)
+    regel = await _accordeer(client, wg, await _klaar_voor_accorderen(client, wg, ids, b))
+    punt = {"inhoud": {"soort": "onderzoekspunt", "vraag": "Wat zegt de MvT?",
+                       "hangt_aan": [{"soort": "regel", "id": regel["id"]}]}}
+    with monkeypatch.context() as m:
+        m.setattr(auth, "authenticate", lambda *_a, **_k: agent_toegang.AGENT_CLIENT)
+        r = await client.post(_punten(wg), json=punt)
+        assert r.status_code == 403 and r.json()["detail"]["fout"] == "herkomst", r.text
+        r = await client.post(_punten(wg), json={**punt, "herkomst": "jurist"})
+        assert r.status_code == 403, r.text
+        r = await client.post(_punten(wg), json={**punt, "herkomst": "lex"})
+        assert r.status_code == 201 and r.json()["herkomst"] == "lex", r.text
+    assert (await client.get(_url(wg, regel["id"]))).json()["status"] == "geaccordeerd"
+    assert "regel-heropend-door-open-punt" not in await _acties(wg)
+    r = await client.post(_punten(wg), json=punt)
+    assert r.status_code == 201 and r.json()["herkomst"] == "jurist"
+    assert (await client.get(_url(wg, regel["id"]))).json()["status"] == "concept"

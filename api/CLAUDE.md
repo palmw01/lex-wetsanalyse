@@ -209,7 +209,8 @@ De uitleg per onderdeel staat onder dezelfde kop in [`docs/componenten/api.md`](
   diagnostisch en telt niet in `in_orde`. Een generiek begrip wordt gebruikt zonder kopie; de passages blijven per
   werkgebied. Lex leest begrippen alleen via de verificatie van de api.
 - **Afleidingsregels en open punten.** Het patroon van de begrippen (stijl C). Open punten van een voorganger tellen
-  in de poort; het open punt en zijn besluitroute zijn van `open_punt_store`.
+  in de poort; het open punt en zijn besluitroute zijn van `open_punt_store`. Het agent-token maakt alleen een punt
+  met herkomst `lex` (403), en een punt van Lex zet een geaccordeerde regel niet terug naar concept.
 - **Validatiegevallen, herleiding, werkgebiedtoets, werkvoortgang.** Alleen lezen voor Lex, en `…/besluit` staat
   nooit in `agent_toegang.TOEGESTAAN` (`…/stap` wel). De herleiding heeft een vast aantal queries
   (`test_geen_query_per_koppeling`). Een ontbrekende controle hoort in de store van het object, niet in de toets.

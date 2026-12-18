@@ -301,3 +301,21 @@ async def test_een_veranderde_relatie_maakt_een_geaccordeerd_begrip_te_doen_in_l
     [x] = (await client.get(_rel(wg))).json()["relaties"]
     await client.post(_rel(wg, x["id"], "bevestigen"))
     assert {x["id"]: x["stand"] for x in (await lijst()).json()["begrippen"]}[b["id"]]["status"] == "geaccordeerd"
+
+
+async def test_een_signaal_van_eenduidigheid_is_geen_reden_om_te_herbeoordelen(client):
+    """De reden van herbeoordelen komt uit de poort, de passages en wat daarnaast veranderde (`stand_van`), nooit uit een
+    naamregel die al tussen de aandachtspunten staat; het overzicht zegt hetzelfde als lijst en kaart."""
+    ids = await _annoteer()
+    await _beslis(ids["lid1"], "approve", snapshot())
+    wg = await _werkgebied(client)
+    b = await _geaccordeerd(client, wg, [ids["lid1"]], naam="Navorderingsaanslag")
+    a = await _begrip(client, wg, [ids["awr"]], naam="belastingaanslag")
+    await client.post(_rel(wg), json={"van_begrip": a["id"], "naar_begrip": b["id"], "type": "inclusie"})
+    await client.patch(_url(wg, a), json={"verwachte_revisie": a["revisie"], "inhoud": {"naam": "belastingaanslag", **DEFINITIE}})
+    kaart = (await client.get(_url(wg, b))).json()
+    assert any("hoofdletter" in p for p in kaart["aandachtspunten"])
+    assert kaart["stand"] == {"status": "te_doen", "reden": "Herbeoordelen: 1 relatie vraagt aandacht."}
+    lijst = {x["id"]: x["stand"] for x in (await client.get(f"/v1/werkgebieden/{wg['id']}/begrippen")).json()["begrippen"]}
+    overzicht = {x["id"]: x["stand"] for x in (await client.get("/v1/begrippen")).json()["resultaten"]}
+    assert lijst[b["id"]] == overzicht[b["id"]] == kaart["stand"]

@@ -562,3 +562,20 @@ async def test_graaf_elementen_leest_de_markeringen_met_wie_besliste(monkeypatch
     assert set(el["trace"]) == {"beslissing", "twijfel"} and "geproduceerd_door" not in el
     [knoop] = [k for k in markeringen([el], set(nodes))[0] if k.soort == "markering"]
     assert knoop.beslist_door == "model" and knoop.twijfel
+
+
+async def test_de_wettekst_wordt_buiten_de_event_loop_gelezen(bron, monkeypatch):
+    """Review dec 2026, AW6: bij `deel=alles` en `deel=wettekst` parst de api ±35 MB JSON; niet op de event loop."""
+    import json
+    import threading
+    draden = []
+    echt = json.loads
+
+    def loads(tekst, *a, **k):
+        draden.append(threading.current_thread() is threading.main_thread())
+        return echt(tekst, *a, **k)
+    await graaf.graaf()          # warm: de wettekst is omgezet en bewaard
+    monkeypatch.setattr(graaf.json, "loads", loads)
+    for deel in ("alles", "wettekst"):
+        await graaf.graaf(deel=deel)
+    assert draden and not any(draden)

@@ -66,7 +66,7 @@ def heeft_rechtsfeit(stap: dict) -> bool:
 
 
 class Bronstand(NamedTuple):
-    """Wat in de stappen een bron draagt: de markeringen die er nog zijn en de begrippen met een passage
+    """Wat in de stappen een bron draagt: de markeringen die er nog zijn en actueel zijn, en de begrippen met een passage
     (`begrip_store.met_passage`, dezelfde voorwaarde als de herleiding)."""
     markeringen: set[str]
     begrippen: set[str]
@@ -101,8 +101,12 @@ async def bronstand(conn, werkgebied_id: str, scenarios) -> Bronstand:
             for b in [*st.get("bronnen", []), *(x for rb in _betrekkingen(st) for x in rb.get("bronnen", []))]
             if b["soort"] == "markering"}
     begrippen = {b for st in stappen for b in genoemd(st)[0]}
+    from .scenario_voorstel import actueel
     e, k = db.annotatie_v2_elementen, db.begrip_koppelingen
-    er = set((await conn.execute(select(e.c.id).where(e.c.id.in_(ids)))).scalars()) if ids else set()
+    # Alleen een actuele markering is een bron: een vervangen of verworpen markering niet (`NIET_ACTUEEL`).
+    er = {x.id for x in (await conn.execute(select(e.c.id, e.c.inhoud["lifecycle"].as_string().label("lifecycle"))
+                                             .where(e.c.id.in_(ids)))).all()
+          if actueel({"lifecycle": x.lifecycle})} if ids else set()
     met = set((await conn.execute(select(k.c.begrip_id).distinct().where(
         met_passage(werkgebied_id), k.c.begrip_id.in_(begrippen))))) if begrippen else set()
     return Bronstand(er, {r[0] for r in met})

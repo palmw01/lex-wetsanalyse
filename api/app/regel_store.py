@@ -1301,7 +1301,8 @@ async def wijs_af(werkgebied_id: str, regel_id: str, w: Afwijzing, actor: str) -
 
 
 async def verwijder(werkgebied_id: str, regel_id: str, verwacht: int, actor: str) -> dict:
-    """Echt wissen, zoals een begrip: de regel, zijn revisies en passages. De audit blijft."""
+    """Echt wissen, zoals een begrip: de regel, zijn revisies, passages en de kaartruns en voorstellen van Lex. De audit
+    blijft."""
     r = db.regels
     async with db.get_engine().begin() as conn:
         await werkgebied_rij(conn, werkgebied_id, slot=True)
@@ -1313,6 +1314,8 @@ async def verwijder(werkgebied_id: str, regel_id: str, verwacht: int, actor: str
         hersteld = await _herstel_voorgangers(conn, werkgebied_id, regel_id, actor)
         await conn.execute(delete(db.regel_dragers).where(db.regel_dragers.c.regel_id == regel_id))
         await conn.execute(delete(db.regel_revisies).where(db.regel_revisies.c.regel_id == regel_id))
+        await conn.execute(delete(db.regel_kaartvoorstellen).where(db.regel_kaartvoorstellen.c.regel_id == regel_id))
+        await conn.execute(delete(db.regel_kaartruns).where(db.regel_kaartruns.c.regel_id == regel_id))
         await conn.execute(delete(r).where(r.c.id == regel_id))
         await werkgebied_audit(conn, werkgebied_id, actor, "regel-verwijderd",
                                {"regel_id": regel_id, "regelbegrip_id": row.inhoud.get("regelbegrip_id", ""),

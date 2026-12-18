@@ -292,6 +292,20 @@ haalt, valt weg met een regel in `melding`; de rest blijft. Een voorstel met poo
 Een vervangend voorstel met een andere huidige waarde dan zijn `basis` geeft bij overnemen 409 `voorstel_verouderd`
 met `{toen, nu, voorstel}`, tenzij `nu_gezien`. Dezelfde actie op dezelfde revisie geeft de lopende of klare run terug.
 
+**Invulling door 7a (api).** De `waarde` van een voorstel per blok: `{gevallen}` (compact, zoals bewaard), `{tekst}`,
+`{bron, passage}` (de bron zonder passage, zoals ze `interpretatiebronnen` in gaat) of `{voorbeeld}`. Een voorstel draagt
+daarnaast `door` (`{bron, model, promptversie}`) en, als het op voorgestelde gevallen rust, `op_voorstel: {id, status}`;
+`poort` staat alleen bij een open voorstel. Een overgenomen voorbeeld draagt `door: "lex"`. Bij overnemen van een voorstel
+dat nog wacht: 409 `wacht_op_regel`; een aanpassing buiten uitleg en toelichting: 422 `aanpassing`; een tweede besluit:
+409 `al_besloten`. Een start met `op_voorstel_id` dat geen open voorstel `gevallen` is: 409 `basis_ongeldig`. Wat de toets
+laat wegvallen, staat als "Voorstel <n> viel weg: …" in de `melding` van de run. De idempotentie neemt naast actie en
+revisie de termen mee (een nieuw begrip in het werkgebied is een andere invoer). `GET /kaart-voorstellen?status=open|alle`
+geeft `{voorstellen, runs, budget}` met `runs` de laatste run per actie (ook een mislukte, zodat de werkplek die kan
+tonen). Audit: `regel-kaartrun-gestart`, `regel-kaartvoorstellen`, `regel-voorstel-overgenomen` (ook de revisieregel),
+`regel-voorstel-afgewezen`. Het agent-token mag ook `GET /kaart-voorstellen` (Lex leest de open voorstellen);
+de regels in `agent_toegang.TOEGESTAAN` komen met de aanroepen van graph-qa in 7b, omdat
+`tests/poort/test_agent_toegang.py` lijst en aanroepen gelijk houdt. 7a zet overnemen en afwijzen in `BESLISSINGEN`.
+
 ### Routes (onder `/v1/werkgebieden/{wg}/regels/{r}`)
 
 | Route | Wie | Wat |
@@ -299,7 +313,7 @@ met `{toen, nu, voorstel}`, tenzij `nu_gezien`. Dezelfde actie op dezelfde revis
 | `POST /kaart-runs` | jurist, agent | start (of hergebruikt) een run |
 | `GET /kaart-runs/{run}?invoer=true` | agent | de run met `RunInvoer` |
 | `POST /kaart-runs/{run}/loopt`, `/mislukt`, `PUT /kaart-runs/{run}/uitkomst` | agent | levensloop en uitkomst |
-| `GET /kaart-voorstellen` | jurist | de voorstellen (standaard open) en lopende runs |
+| `GET /kaart-voorstellen` | jurist, agent | de voorstellen (standaard open) en de laatste run per actie |
 | `POST /kaart-voorstellen/{v}/overnemen`, `/afwijzen` | jurist | besluit; het agent-token krijgt 403 |
 
 ### Lex en de werkplek

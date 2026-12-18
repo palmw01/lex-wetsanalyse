@@ -1386,6 +1386,29 @@ kennisvoorstel_herkomst = Table(
     Index("ix_kennisvoorstel_herkomst_voorstel", "voorstel_id"),
 )
 
+# De herkomst van een besloten voorstel waarvan de bevinding opnieuw is ingediend (review dec 2026, AD8): dezelfde
+# kolommen, zonder de unieke index op de bevinding, zodat het besloten voorstel haar blijft tonen en de bevinding een
+# nieuw voorstel kan dragen.
+kennisvoorstel_herkomst_archief = Table(
+    "kennisvoorstel_herkomst_archief",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("voorstel_id", String(64), nullable=False),
+    Column("gesprek_id", String(64), nullable=False),
+    Column("run_id", String(128), nullable=False),
+    Column("nr", Integer, nullable=False),
+    Column("citaat", Text, nullable=False),
+    Column("oordeel", String(32), nullable=False),
+    Column("peildatum", String(10), nullable=False, default=""),
+    Column("toelichting", Text, nullable=False, default=""),
+    Column("passage", _JSON, nullable=True),
+    Column("door", String(64), nullable=False),
+    Column("op", _DT, nullable=False),
+    Column("gearchiveerd_op", _DT, nullable=False),
+    Index("ix_kennisvoorstel_herkomst_archief_voorstel", "voorstel_id"),
+    Index("ix_kennisvoorstel_herkomst_archief_door", "door"),
+)
+
 # De audit van de voorstellen: alleen inserts.
 kennisvoorstel_audit = Table(
     "kennisvoorstel_audit",

@@ -27,6 +27,21 @@ GRONDSLAG_KLASSEN = ("Afleidingsregel", "Rechtsbetrekking", "Tijdsaanduiding")
 WoordCode = Literal[tuple(WOORDEN)]  # type: ignore[valid-type]
 #: Een waarde die niet bekend is: geldig in een voorbeeld en in een regel (ADR-021 §5).
 ONBEKEND = "onbekend"
+#: Waar/onwaar (besluit 18 dec 2026): ja/nee en true/false worden aangenomen, bewaard wordt één vorm. In een term
+#: "waar"/"onwaar", in een voorbeeld WAAR/ONWAAR; "Geen geval van toepassing" als uitvoer van een voorbeeld.
+WAAR_WOORDEN, ONWAAR_WOORDEN = frozenset({"waar", "ja", "true"}), frozenset({"onwaar", "nee", "false"})
+GEEN_GEVAL = "Geen geval van toepassing"
+
+
+def _waar_onwaar(v: str, waar: str, onwaar: str) -> str:
+    k = v.casefold()
+    return waar if k in WAAR_WOORDEN else onwaar if k in ONWAAR_WOORDEN else v
+
+
+def voorbeeldwaarde(v: str) -> str:
+    """Een waarde of uitvoer van een voorbeeld in vaste vorm."""
+    v = _waar_onwaar(" ".join(v.split()), "WAAR", "ONWAAR")
+    return GEEN_GEVAL if v.casefold().rstrip(".") == GEEN_GEVAL.casefold() else v
 
 
 class RegelSoort(str, Enum):
@@ -60,7 +75,7 @@ class Term(BaseModel):
     @field_validator("waarde")
     @classmethod
     def _waarde(cls, v: str) -> str:
-        return " ".join(v.split())
+        return _waar_onwaar(" ".join(v.split()), "waar", "onwaar")
 
     @model_validator(mode="after")
     def _vorm(self) -> "Term":
@@ -126,7 +141,7 @@ class VoorbeeldWaarde(BaseModel):
     @field_validator("waarde")
     @classmethod
     def _waarde(cls, v: str) -> str:
-        v = " ".join(v.split())
+        v = voorbeeldwaarde(v)
         if not v:
             raise ValueError("een waarde is niet leeg; een onbekende waarde heet \"onbekend\"")
         return v
@@ -146,6 +161,11 @@ class RegelVoorbeeld(BaseModel):
     door: str = Field(default="", max_length=64)
     beoordeeld_door: str = Field(default="", max_length=64)
     beoordeeld_op: str = Field(default="", max_length=40)
+
+    @field_validator("uitvoer")
+    @classmethod
+    def _uitvoer(cls, v: str) -> str:
+        return voorbeeldwaarde(v)
 
     @field_validator("waarden")
     @classmethod

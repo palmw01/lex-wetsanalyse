@@ -22,11 +22,11 @@ from __future__ import annotations
 import calendar
 import re
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from . import jas_operatoren
-from .regel_contracts import ONBEKEND
+from .regel_contracts import ONBEKEND, ONWAAR_WOORDEN, WAAR_WOORDEN
 
 #: eenheid van een duur → (dagen, maanden) per stuk; `None`: vraagt een kalender, rekent de evaluator niet.
 EENHEDEN = {"dag": (1, 0), "dagen": (1, 0), "werkdag": None, "werkdagen": None, "week": (7, 0), "weken": (7, 0),
@@ -35,9 +35,16 @@ NUMERIEK = ("bedrag", "aantal", "percentage", "getal")
 VERGELIJKING = ("groter_dan", "ten_minste", "kleiner_dan", "ten_hoogste", "gelijk", "ongelijk")
 #: De bewerkingen die het eerst gaan (binnen één kant van een vergelijking).
 VOOR = ("product", "quotient")
-_JA, _NEE = {"ja", "waar", "true"}, {"nee", "onwaar", "false"}
+#: Ja/nee en true/false neemt de api aan, bewaard en getoond wordt WAAR/ONWAAR (besluit 18 dec 2026).
+_JA, _NEE = WAAR_WOORDEN, ONWAAR_WOORDEN
+WAAR, ONWAAR = "WAAR", "ONWAAR"
+#: Wat een voorbeeld als uitvoer noemt als geen geval van de regel van toepassing is.
+GEEN_GEVAL = "geen geval van toepassing"
+#: De soorten waarin de evaluator een waarde leest; de rest is tekst.
+GELEZEN = ("waar_onwaar", "datum", "tijdstip", "duur", "bedrag", "aantal", "percentage", "getal")
 _DUUR = re.compile(r"^(\d+) ?([a-z]+)$")
 _DATUM = re.compile(r"^(?:(\d{1,2})-(\d{1,2})-(\d{4})|(\d{4})-(\d{1,2})-(\d{1,2}))$")
+_TIJDSTIP = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{2})$")
 _TEKEN = {"som": "+", "verschil": "−", "product": "×", "quotient": "÷", "groter_dan": ">", "ten_minste": "≥",
           "kleiner_dan": "<", "ten_hoogste": "≤", "gelijk": "=", "ongelijk": "≠", "termijn_na": "na"}
 
@@ -48,7 +55,7 @@ class NietTeRekenen(Exception):
 
 @dataclass(frozen=True)
 class Waarde:
-    soort: str            # getal | bedrag | aantal | percentage | datum | duur | ja_nee | tekst | onbekend
+    soort: str            # getal | bedrag | aantal | percentage | datum | tijdstip | duur | waar_onwaar | tekst | onbekend
     waarde: object = None
 
     @property
@@ -82,6 +89,16 @@ def _datum(w: str) -> date | None:
         return None
 
 
+def _tijdstip(w: str) -> datetime | None:
+    m = _TIJDSTIP.match(w.strip())
+    if not m:
+        return None
+    try:
+        return datetime(*(int(x) for x in m.groups()))
+    except ValueError:
+        return None
+
+
 def _getal(w: str) -> Decimal | None:
     w = re.sub(r"^\s*(?:€|eur(?:o)?)\s*", "", w.strip(), flags=re.I).strip().rstrip("% ").strip()
     if re.fullmatch(r"-?\d{1,3}(?:\.\d{3})+(?:,\d+)?", w):
@@ -101,10 +118,12 @@ def lees(tekst: str, soort: str | None = None, naam: str = "de waarde") -> Waard
     w = (tekst or "").strip()
     if _normaal(w) == ONBEKEND:
         return ONB
-    if soort in (None, "ja_nee") and _normaal(w) in _JA | _NEE:
-        return Waarde("ja_nee", _normaal(w) in _JA)
+    if soort in (None, "waar_onwaar") and _normaal(w) in _JA | _NEE:
+        return Waarde("waar_onwaar", _normaal(w) in _JA)
     if soort in (None, "datum") and (d := _datum(w)) is not None:
         return Waarde("datum", d)
+    if soort in (None, "tijdstip") and (ts := _tijdstip(w)) is not None:
+        return Waarde("tijdstip", ts)
     if soort in (None, "duur") and (m := _DUUR.match(_normaal(w))):
         if m.group(2) not in EENHEDEN:
             raise NietTeRekenen(f"de eenheid ‘{m.group(2)}’ van {naam} rekent Lex niet")
@@ -113,7 +132,7 @@ def lees(tekst: str, soort: str | None = None, naam: str = "de waarde") -> Waard
         return Waarde("duur", (int(m.group(1)), m.group(2)))
     if soort in (None, *NUMERIEK) and (g := _getal(w)) is not None:
         return Waarde(soort if soort in NUMERIEK else ("percentage" if w.endswith("%") else "getal"), g)
-    if soort in ("ja_nee", "datum", "duur", *NUMERIEK):
+    if soort in GELEZEN:
         raise NietTeRekenen(f"‘{w}’ van {naam} past niet in zijn waardebereik ({soort})")
     return Waarde("tekst", _normaal(w))
 
@@ -121,10 +140,12 @@ def lees(tekst: str, soort: str | None = None, naam: str = "de waarde") -> Waard
 def toon(w: Waarde) -> str:
     if w.onbekend:
         return ONBEKEND
-    if w.soort == "ja_nee":
-        return "ja" if w.waarde else "nee"
+    if w.soort == "waar_onwaar":
+        return WAAR if w.waarde else ONWAAR
     if w.soort == "datum":
         return w.waarde.isoformat()  # type: ignore[union-attr]
+    if w.soort == "tijdstip":
+        return w.waarde.isoformat(timespec="minutes")  # type: ignore[union-attr]
     if w.soort == "duur":
         n, eenheid = w.waarde  # type: ignore[misc]
         return f"{n} {eenheid}"
@@ -206,13 +227,13 @@ def bewerk(bewerking: str, a: Waarde, b: Waarde) -> Waarde:
         if bewerking == "quotient" and not y:
             raise NietTeRekenen("delen door nul")
         return Waarde(soort, x * y if bewerking == "product" else x / y)  # type: ignore[operator]
-    return Waarde("ja_nee", _vergelijk(bewerking, a, b))
+    return Waarde("waar_onwaar", _vergelijk(bewerking, a, b))
 
 
 def _vergelijk(bewerking: str, a: Waarde, b: Waarde) -> bool:
-    if bewerking in ("gelijk", "ongelijk") and a.soort == b.soort and a.soort in ("tekst", "ja_nee"):
+    if bewerking in ("gelijk", "ongelijk") and a.soort == b.soort and a.soort in ("tekst", "waar_onwaar"):
         return (a.waarde == b.waarde) == (bewerking == "gelijk")
-    if a.soort == b.soort == "datum":
+    if a.soort == b.soort and a.soort in ("datum", "tijdstip"):
         x, y = a.waarde, b.waarde
     elif a.soort == b.soort == "duur" and _dagen(a) is not None and _dagen(b) is not None:
         x, y = _dagen(a), _dagen(b)
@@ -246,7 +267,7 @@ def _operand(t: dict, voorbeeld: dict, begrippen: dict) -> Waarde:
     if tekst is None:
         raise NietTeRekenen(f"het voorbeeld noemt geen waarde voor {_naam(begrippen, bid)}")
     wb = (begrippen.get(bid) or {}).get("waardebereik") or {}
-    soort = wb.get("soort") if wb.get("soort") in ("ja_nee", "datum", "duur", *NUMERIEK) else None
+    soort = wb.get("soort") if wb.get("soort") in GELEZEN else None
     return lees(tekst, soort, _naam(begrippen, bid))
 
 
@@ -303,8 +324,8 @@ def _voorwaarde(v: dict, voorbeeld: dict, begrippen: dict, stappen: list[str]) -
     w = uitdrukking(v.get("termen") or [], voorbeeld, begrippen, stappen)
     if w.onbekend:
         return None
-    if w.soort != "ja_nee":
-        raise NietTeRekenen(f"de voorwaarde geeft {toon(w)}, geen ja of nee")
+    if w.soort != "waar_onwaar":
+        raise NietTeRekenen(f"de voorwaarde geeft {toon(w)}, geen waar of onwaar")
     return (not w.waarde) if v.get("niet") else bool(w.waarde)
 
 
@@ -339,12 +360,23 @@ def _zin(f: Exception, label: str = "") -> str:
     return (f"Geval {label}: " if label else "") + tekst[:1].upper() + tekst[1:] + "."
 
 
+def waar_onwaar_uitvoer(inhoud: dict, begrippen: dict) -> bool:
+    """Leidt de regel waar/onwaar af? Ja als het waardebereik van de uitvoer `waar_onwaar` is, en bij een beslisregel
+    of specialisatie zonder één uitkomst (de gevallen zeggen alleen wanneer het zo is)."""
+    wb = (begrippen.get(inhoud.get("uitvoer_begrip_id") or "") or {}).get("waardebereik") or {}
+    if wb.get("soort"):
+        return wb["soort"] == "waar_onwaar"
+    return inhoud.get("soort") in ("beslisregel", "specialisatie") and not any(
+        g.get("uitkomst") for g in inhoud.get("gevallen") or [])
+
+
 def voorspel(inhoud: dict, voorbeeld: dict, begrippen: dict) -> dict:
-    """De uitvoer van één voorbeeld: `{uitvoer, kan, reden, geval, stappen}`. `uitvoer` is tekst (ook `onbekend`); bij
-    `kan: false` is hij leeg en zegt `reden` waarom."""
+    """De uitvoer van één voorbeeld: `{uitvoer, kan, reden, geval, stappen}`. `uitvoer` staat in vaste vorm (WAAR/ONWAAR,
+    JJJJ-MM-DD, ook `onbekend`); bij `kan: false` is hij leeg en zegt `reden` waarom. Geldt geen geval, dan is een
+    waar/onwaar-uitvoer ONWAAR (ADR-021 bijlage A); een andere uitvoer heeft dan geen waarde."""
     stappen: list[str] = []
     label = ""
-    janee = inhoud.get("soort") in ("beslisregel", "specialisatie")
+    waaronwaar = waar_onwaar_uitvoer(inhoud, begrippen)
     try:
         for g in inhoud.get("gevallen") or []:
             label = g.get("label", "")
@@ -358,15 +390,17 @@ def voorspel(inhoud: dict, voorbeeld: dict, begrippen: dict) -> dict:
                 return {"uitvoer": ONBEKEND, "kan": True, "reden": "", "geval": label, "stappen": stappen}
             stappen.append(f"{naam} geldt.")
             if not g.get("uitkomst"):
-                if janee:
-                    return {"uitvoer": "ja", "kan": True, "reden": "", "geval": label, "stappen": stappen}
+                if waaronwaar:
+                    return {"uitvoer": WAAR, "kan": True, "reden": "", "geval": label, "stappen": stappen}
                 raise NietTeRekenen("het geval heeft nog geen uitkomst")
             w = uitdrukking(g["uitkomst"], voorbeeld, begrippen, stappen)
             return {"uitvoer": toon(w), "kan": True, "reden": "", "geval": label, "stappen": stappen}
         label = ""
-        if janee and not any(g.get("uitkomst") for g in inhoud.get("gevallen") or []):
-            return {"uitvoer": "nee", "kan": True, "reden": "", "geval": None, "stappen": stappen + ["Geen geval geldt."]}
-        return {"uitvoer": "", "kan": False, "reden": "Geen geval geldt.", "geval": None, "stappen": stappen}
+        stappen.append("Geen geval geldt.")
+        if waaronwaar:
+            return {"uitvoer": ONWAAR, "kan": True, "reden": "", "geval": None, "stappen": stappen}
+        return {"uitvoer": "", "kan": False, "reden": GEEN_GEVAL[:1].upper() + GEEN_GEVAL[1:] + ".", "geval": None,
+                "stappen": stappen}
     except NietTeRekenen as f:
         return {"uitvoer": "", "kan": False, "reden": _zin(f, label), "geval": label or None, "stappen": stappen}
     except (ArithmeticError, ValueError):
@@ -375,12 +409,22 @@ def voorspel(inhoud: dict, voorbeeld: dict, begrippen: dict) -> dict:
                                                             label), "geval": label or None, "stappen": stappen}
 
 
+def geen_geval(tekst: str) -> bool:
+    """Zegt deze tekst dat geen geval van toepassing is ("Geen geval van toepassing.", hoofdletters en punt vrij)?"""
+    return _normaal(tekst).rstrip(".") == GEEN_GEVAL
+
+
 def wijkt_af(berekend: dict, voorbeeld: dict) -> str | None:
     """Een zin als de berekende uitvoer afwijkt van wat het voorbeeld voorspelt; anders None. Alleen als beide er zijn
-    en vergelijkbaar zijn: dezelfde waarde in een andere schrijfwijze (10-5-2026, 2026-05-10) wijkt niet af."""
+    en vergelijkbaar zijn: dezelfde waarde in een andere schrijfwijze (10-5-2026, 2026-05-10) wijkt niet af. "Geen
+    geval van toepassing" in het voorbeeld klopt als code ook geen geval vond."""
     verwacht = (voorbeeld.get("uitvoer") or "").strip()
-    if not berekend.get("kan") or not verwacht:
+    if not verwacht:
         return None
+    if not berekend.get("kan"):
+        return None
+    if geen_geval(verwacht):
+        return f"Lex rekent {berekend['uitvoer']}; het voorbeeld voorspelt dat geen geval van toepassing is."
     try:
         gelijk = toon(lees(verwacht)) == toon(lees(berekend["uitvoer"]))
     except NietTeRekenen:

@@ -39,7 +39,9 @@ VELDEN = {"bewerking", "bron", "patronen"}
 #: De woorden van bijlage A van ADR-021, in deze volgorde: de api, de webapp en Lex delen precies deze codes.
 WOORDEN = ("plus", "min", "maal", "gedeeld_door", "gelijk_aan", "ongelijk_aan", "groter_dan", "kleiner_dan", "ten_minste",
            "ten_hoogste", "eerder_dan", "later_dan", "na")
-WOORD_VELDEN = {"label", "bewerking"}
+WOORD_VELDEN = {"label", "bewerking", "soorten_in", "soort_uit"}
+#: De soorten van een waardebereik (ADR-021 bijlage A, besluit 18 dec 2026); `zelfde` als uitkomst: die van de operanden.
+SOORTEN = ("waar_onwaar", "getal", "bedrag", "aantal", "percentage", "datum", "tijdstip", "duur", "tekst", "opsomming")
 
 _API_FUNCTIES = '''
 
@@ -99,6 +101,10 @@ def lees(bron: Path = BRON) -> dict:
             raise ValueError(f"woord {code}: velden moeten precies {sorted(WOORD_VELDEN)} zijn")
         if w["bewerking"] not in BEWERKINGEN or w["label"] != normaal(w["label"]) or not w["label"]:
             raise ValueError(f"woord {code}: onbekende bewerking, of een label dat niet genormaliseerd is")
+        if (not w["soorten_in"] or len(set(w["soorten_in"])) != len(w["soorten_in"])
+                or not set(w["soorten_in"]) <= set(SOORTEN) or w["soort_uit"] not in (*SOORTEN, "zelfde")):
+            raise ValueError(f"woord {code}: soorten_in moeten bekende soorten zijn, zonder dubbele; soort_uit een soort "
+                             "of zelfde")
         if w["label"] in labels:
             raise ValueError(f"woord {code}: label {w['label']!r} staat er twee keer")
         labels.add(w["label"])
@@ -106,7 +112,8 @@ def lees(bron: Path = BRON) -> dict:
             "bewerkingen": dict(data["bewerkingen"]),
             "operatoren": {code: {"bewerking": o["bewerking"], "patronen": list(o["patronen"])}
                            for code, o in data["operatoren"].items()},
-            "woorden": {code: {"label": w["label"], "bewerking": w["bewerking"]} for code, w in woorden.items()}}
+            "woorden": {code: {"label": w["label"], "bewerking": w["bewerking"], "soorten_in": list(w["soorten_in"]),
+                               "soort_uit": w["soort_uit"]} for code, w in woorden.items()}}
 
 
 def api_bron(v: dict) -> str:
@@ -119,21 +126,25 @@ def api_bron(v: dict) -> str:
             + blok("OPERATOREN_VERSIE", v["versie"], "De eerste twaalf tekens van de sha256 van de bron.")
             + blok("BEWERKINGEN", v["bewerkingen"], "bewerking → wat ze uitrekent, in woorden.")
             + blok("OPERATOREN", v["operatoren"], "code → bewerking en taalpatronen.")
-            + blok("WOORDEN", v["woorden"], "De woorden van een afleidingsregel (ADR-021 §3): code → label en bewerking.")
+            + blok("WOORDEN", v["woorden"], "De woorden van een afleidingsregel (ADR-021 §3): code → label, bewerking en "
+                   "soorten (`soort_uit` `zelfde`: die van de operanden).")
               .rstrip("\n")
             + "\n" + _API_FUNCTIES)
 
 
 def frontend_bron(v: dict) -> str:
     """De woorden voor de terminvoer: dezelfde codes en labels, in dezelfde volgorde."""
-    regels = "\n".join(f"  {{ code: {json.dumps(code)}, label: {json.dumps(w['label'])}, bewerking: "
-                        f"{json.dumps(w['bewerking'])} }}," for code, w in v["woorden"].items())
+    regels = "\n".join(f"  {{\n    code: {json.dumps(code)},\n    label: {json.dumps(w['label'])},\n    bewerking: "
+                        f"{json.dumps(w['bewerking'])},\n    soorten_in: {json.dumps(w['soorten_in'], separators=(', ', ': '))},"
+                        f"\n    soort_uit: {json.dumps(w['soort_uit'])},\n  }}," for code, w in v["woorden"].items())
     codes = "".join(f"\n  | {json.dumps(c)}" for c in v["woorden"])
     return ("// Gegenereerd uit .claude/skills/wetsanalyse/operatoren.json; niet handmatig bewerken.\n"
             "// Draai tools/graph-qa/scripts/genereer_operatoren.py.\n"
             "// De woorden van een afleidingsregel (ADR-021 §3): vaste taal, vet in de regel, geen begrip.\n\n"
             f"export type WoordCode ={codes};\n\n"
-            "export type RegelWoord = { code: WoordCode; label: string; bewerking: string };\n\n"
+            "export type RegelWoord = {\n  code: WoordCode;\n  label: string;\n  bewerking: string;\n"
+            "  /** de waardebereiksoorten die het woord verbindt */\n  soorten_in: readonly string[];\n"
+            "  /** wat eruit komt; `zelfde`: de soort van de operanden */\n  soort_uit: string;\n};\n\n"
             f"export const REGEL_WOORDEN: readonly RegelWoord[] = [\n{regels}\n];\n\n"
             "export const WOORD_LABEL: Record<WoordCode, string> = Object.fromEntries(\n"
             "  REGEL_WOORDEN.map((w) => [w.code, w.label]),\n"

@@ -158,7 +158,7 @@ async def test_een_waarde_buiten_het_bereik_is_een_signaal_en_een_regel_heeft_ee
     ]), "element_ids": [ids["ar"]]})).json()
     assert regel["inhoud"]["eigenaar"] == "Inning"
     melding = [s["melding"] for s in regel["signalen"] if s["code"] == "waarde_buiten_bereik"]
-    assert melding == ['Voorbeeld 1 noemt voor aantal termijnen de waarde "drie", maar dat begrip is een aantal.']
+    assert melding == ['Voorbeeld 1: de waarde "drie" van aantal termijnen past niet in zijn waardebereik (geheel aantal).']
     # Een regel zonder eigenaar bewaart het veld niet (geen nieuwe revisie bij een gelijke PATCH van een oude regel).
     regel2 = (await client.post(_url(wg), json={"inhoud": _inhoud(begrippen),
                                                  "element_ids": [ids["ar"]]})).json()

@@ -38,15 +38,15 @@ BEGRIPPEN = {
 
 
 @pytest.mark.parametrize("tekst,soort,verwacht", [
-    ("onbekend", None, "onbekend"), ("Ja", None, "ja"), ("10-5-2026", None, "2026-05-10"),
+    ("onbekend", None, "onbekend"), ("Ja", None, "WAAR"), ("onwaar", "waar_onwaar", "ONWAAR"), ("2026-05-10T09:30", None, "2026-05-10T09:30"), ("10-5-2026", None, "2026-05-10"),
     ("2026-05-10", "datum", "2026-05-10"), ("6 weken", None, "6 weken"), ("€ 1.200,50", "bedrag", "€ 1.200,50"),
-    ("12", None, "12"), ("21%", None, "21%"), ("iets anders", None, "iets anders"),
+    ("12", None, "12"), ("21%", None, "21%"), ("iets anders", None, "iets anders"), ("3,5", "getal", "3,5"),
 ])
 def test_een_waarde_lezen_en_tonen(tekst, soort, verwacht):
     assert toon(lees(tekst, soort)) == verwacht
 
 
-@pytest.mark.parametrize("tekst,soort", [("3 werkdagen", None), ("4 eeuwen", None), ("geen datum", "datum")])
+@pytest.mark.parametrize("tekst,soort", [("3 werkdagen", None), ("4 eeuwen", None), ("geen datum", "datum"), ("2026-02-30T10:00", "tijdstip"), ("misschien", "waar_onwaar")])
 def test_wat_niet_te_lezen_is_zegt_waarom(tekst, soort):
     with pytest.raises(NietTeRekenen):
         lees(tekst, soort)
@@ -57,8 +57,8 @@ def test_de_bewerkingen():
     assert toon(bewerk("verschil", lees("10-1-2026"), lees("1-1-2026"))) == "9 dagen"
     assert toon(bewerk("product", Waarde("bedrag", Decimal(200)), lees("21%"))) == "€ 42"
     assert toon(bewerk("quotient", Waarde("bedrag", Decimal(1200)), lees("12"))) == "€ 100"
-    assert bewerk("ten_minste", lees("18"), lees("18")) == Waarde("ja_nee", True)
-    assert bewerk("gelijk", lees("ja"), lees("nee")) == Waarde("ja_nee", False)
+    assert bewerk("ten_minste", lees("18"), lees("18")) == Waarde("waar_onwaar", True)
+    assert bewerk("gelijk", lees("ja"), lees("nee")) == Waarde("waar_onwaar", False)
     assert bewerk("som", ONB, lees("1")) is ONB
     with pytest.raises(NietTeRekenen):
         bewerk("quotient", lees("1"), lees("0"))
@@ -108,7 +108,7 @@ def test_voorwaarden_zijn_driewaardig():
     assert geldt({"verband": "alle", "delen": [volwassen, _vw(b("bedrag"), w("groter_dan"), v("0"))]},
                  vb(leeftijd="onbekend", bedrag="0"), BEGRIPPEN) is False
     assert geldt(None, {}, {}) is True
-    with pytest.raises(NietTeRekenen, match="geen ja of nee"):
+    with pytest.raises(NietTeRekenen, match="geen waar of onwaar"):
         geldt({"delen": [_vw(v("3"))]}, {}, {})
 
 
@@ -128,10 +128,24 @@ def test_een_rekenregel_voorspelt_het_eerste_geval_dat_geldt():
     assert voorspel(r, vb(bedrag="onbekend", aantal="4"), BEGRIPPEN)["uitvoer"] == "onbekend"
 
 
-def test_een_beslisregel_zonder_uitkomst_is_ja_of_nee():
+def test_een_beslisregel_zonder_uitkomst_is_waar_of_onwaar():
     r = _regel("beslisregel", [{"voorwaarden": {"delen": [_vw(b("leeftijd"), w("ten_minste"), v("18"))]}}])
-    assert voorspel(r, vb(leeftijd="18"), BEGRIPPEN)["uitvoer"] == "ja"
-    assert voorspel(r, vb(leeftijd="17"), BEGRIPPEN)["uitvoer"] == "nee"
+    assert voorspel(r, vb(leeftijd="18"), BEGRIPPEN)["uitvoer"] == "WAAR"
+    assert voorspel(r, vb(leeftijd="17"), BEGRIPPEN)["uitvoer"] == "ONWAAR"
+
+
+def test_geen_geval_is_onwaar_bij_een_waar_onwaar_uitvoer_en_anders_geen_waarde():
+    """ADR-021 bijlage A: een beslisregel met uitvoer waar/onwaar is ONWAAR als geen geval van toepassing is; bij een
+    andere uitvoer geeft code dan geen waarde."""
+    begrippen = {**BEGRIPPEN, "recht": {"naam": "recht", "waardebereik": {"soort": "waar_onwaar"}},
+                 "tarief": {"naam": "tarief", "waardebereik": {"soort": "opsomming", "waarden": ["hoog", "laag"]}}}
+    geval = {"uitkomst": [v("waar")], "voorwaarden": {"delen": [_vw(b("leeftijd"), w("ten_minste"), v("18"))]}}
+    r = {**_regel("beslisregel", [geval]), "uitvoer_begrip_id": "recht"}
+    assert voorspel(r, vb(leeftijd="20"), begrippen)["uitvoer"] == "WAAR"
+    assert voorspel(r, vb(leeftijd="17"), begrippen)["uitvoer"] == "ONWAAR"
+    t = {**_regel("beslisregel", [{**geval, "uitkomst": [v("hoog")]}]), "uitvoer_begrip_id": "tarief"}
+    uit = voorspel(t, vb(leeftijd="17"), begrippen)
+    assert (uit["kan"], uit["uitvoer"], uit["reden"]) == (False, "", "Geen geval van toepassing.")
 
 
 def test_wat_niet_te_rekenen_is_heeft_een_reden():
@@ -139,7 +153,7 @@ def test_wat_niet_te_rekenen_is_heeft_een_reden():
     uit = voorspel(zonder, {}, {})
     assert (uit["kan"], uit["reden"]) == (False, "Geval a: Het geval heeft nog geen uitkomst.")
     geen = _regel(gevallen=[{"uitkomst": [v("1")], "voorwaarden": {"delen": [_vw(v("1"), w("gelijk_aan"), v("2"))]}}])
-    assert voorspel(geen, {}, {})["reden"] == "Geen geval geldt."
+    assert voorspel(geen, {}, {})["reden"] == "Geen geval van toepassing."
     groot = _regel(gevallen=[{"uitkomst": [v("1-1-9999"), w("plus"), v("1 jaar")]}])
     assert voorspel(groot, {}, {})["kan"] is False
 
@@ -149,8 +163,24 @@ def test_een_afwijkende_voorspelling():
     assert wijkt_af({"kan": True, "uitvoer": "€ 100"}, {"uitvoer": "€ 90"}) == "Lex rekent € 100; het voorbeeld voorspelt € 90."
     assert wijkt_af({"kan": True, "uitvoer": "in één keer"}, {"uitvoer": "In één keer"}) is None
     assert wijkt_af({"kan": False, "uitvoer": ""}, {"uitvoer": "1"}) is None
+    assert wijkt_af({"kan": True, "uitvoer": "WAAR"}, {"uitvoer": "ja"}) is None
+    assert wijkt_af({"kan": False, "uitvoer": ""}, {"uitvoer": "Geen geval van toepassing"}) is None
+    assert wijkt_af({"kan": True, "uitvoer": "€ 5"}, {"uitvoer": "geen geval van toepassing."}) == (
+        "Lex rekent € 5; het voorbeeld voorspelt dat geen geval van toepassing is.")
     r = _regel(gevallen=[{"uitkomst": [b("bedrag")]}],
                voorbeelden=[{**vb(bedrag="5"), "uitvoer": "6"}, {**vb(bedrag="5"), "uitvoer": ""}])
     assert voorspellingen(r, BEGRIPPEN) == [
         {"nr": 1, "uitvoer": "€ 5", "kan": True, "reden": "", "wijkt_af": "Lex rekent € 5; het voorbeeld voorspelt 6."},
         {"nr": 2, "uitvoer": "€ 5", "kan": True, "reden": "", "wijkt_af": None}]
+
+
+def test_waar_onwaar_en_geen_geval_staan_in_een_vaste_vorm():
+    """Besluit 18 dec 2026: ja/nee en true/false worden aangenomen, bewaard wordt "waar"/"onwaar" in een term en
+    WAAR/ONWAAR in een voorbeeld; "Geen geval van toepassing" als uitvoer in één schrijfwijze."""
+    from app.regel_contracts import RegelVoorbeeld, Term
+    assert Term(soort="waarde", waarde="Ja").waarde == "waar"
+    assert Term(soort="waarde", waarde="FALSE").waarde == "onwaar"
+    assert Term(soort="waarde", waarde="hoog").waarde == "hoog"
+    vb_ = RegelVoorbeeld(waarden=[{"begrip_id": "x", "waarde": "nee"}], uitvoer="geen geval van toepassing.")
+    assert (vb_.waarden[0].waarde, vb_.uitvoer) == ("ONWAAR", "Geen geval van toepassing")
+    assert RegelVoorbeeld(uitvoer="true").uitvoer == "WAAR"

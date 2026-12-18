@@ -94,9 +94,9 @@ def _hoofdzin(inhoud: dict, geval: dict, namen: dict[str, str], md: bool) -> str
     # beslisregel
     if onderwerp:
         kaal = " ".join(t.get("waarde", "") for t in geval.get("uitkomst") or []).casefold()
-        if not uitkomst or kaal == "ja":
+        if not uitkomst or kaal == "waar":
             return f"een {b(onderwerp)} heeft {uitvoer}{tijd}"
-        if kaal == "nee":
+        if kaal == "onwaar":
             return f"een {b(onderwerp)} heeft geen {uitvoer}{tijd}"
         return f"{_met_lidwoord(inhoud, uitvoer)} van een {b(onderwerp)}{tijd} is {uitkomst}"
     return f"{_met_lidwoord(inhoud, uitvoer)}{tijd} is {uitkomst or LEEG}"

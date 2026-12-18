@@ -22,13 +22,11 @@ from __future__ import annotations
 import re
 import uuid
 from contextlib import asynccontextmanager
-from datetime import date
 
 from fastapi import HTTPException
 from sqlalchemy import delete, insert, select, update
 
 from . import annotatie_v2_store as annotaties, begrip_store, db, regel_rekenen, weergavestatus
-from .begrip_contracts import procent
 from .begrip_store import Resolver
 from .jas_operatoren import herken as herken_operator
 from .jas_regelgaten import gat
@@ -38,6 +36,7 @@ from .regel_contracts import (  # noqa: F401  (GRONDSLAG_KLASSEN: ook hier te le
     RegelWijziging, VoorbeeldBeoordeling, begrippen_in_termen,
 )
 from .regeltekst import genoemde_begrippen, regeltekst
+from .waardebereik import SOORTNAAM, past_in
 from .werkgebied_store import _audit as werkgebied_audit, toets_revisie, werkgebied_rij
 
 GEACCORDEERD = ("geaccordeerd",)
@@ -208,62 +207,15 @@ def _nrs(nrs: list[int]) -> str:
     return ", ".join(map(str, nrs[:-1])) + f" en {nrs[-1]}" if len(nrs) > 1 else str(nrs[0])
 
 
-_SOORTNAAM = {"ja_nee": "ja/nee-waarde", "datum": "datum", "bedrag": "bedrag", "aantal": "aantal",
-              "opsomming": "keuze uit een lijst", "percentage": "percentage"}
-_JA_NEE = {"ja", "nee", "waar", "onwaar", "true", "false"}
-#: Een invoer die ontbreekt, past in elk bereik: een voorbeeldreeks toetst er met opzet mee of de regels compleet zijn.
-_ONBEKEND = {ONBEKEND, "leeg", "n.v.t.", "nvt", "niet van toepassing", "-"}
-_DATUM = re.compile(r"^(?:(\d{1,2})-(\d{1,2})-(\d{4})|(\d{4})-(\d{1,2})-(\d{1,2}))$")
-_GETAL = re.compile(r"^-?\d{1,3}(?:\.\d{3})*(?:,(\d+))?$|^-?\d+(?:[,.](\d+))?$")
-
-
-def past_in(waarde: str, wb: dict) -> bool | None:
-    """Past een waarde uit een voorbeeld in het waardebereik van haar begrip? `None` als het niet te zeggen is (een
-    duur, tekst, onbekend). Alleen de vorm."""
-    w = re.sub(r"^\s*(?:€|eur(?:o)?)\s*", "", (waarde or "").strip(), flags=re.I).strip()
-    soort = wb.get("soort")
-    if not w or soort in ("duur", "tekst") or w.casefold() in _ONBEKEND:
-        return None
-    if soort == "ja_nee":
-        return w.casefold() in _JA_NEE
-    if soort == "opsomming":
-        return w.casefold() in {x.casefold() for x in wb.get("waarden") or []}
-    if soort == "datum":
-        if not (m := _DATUM.match(w)):
-            return False
-        d, mnd, j = (m.group(1), m.group(2), m.group(3)) if m.group(1) else (m.group(6), m.group(5), m.group(4))
-        try:
-            date(int(j), int(mnd), int(d))
-        except ValueError:
-            return False
-        return True
-    if soort == "percentage":
-        if (p := procent(w)) is None or p > 100:
-            return False
-        lo, hi = procent(wb.get("minimum") or ""), procent(wb.get("maximum") or "")
-        if (lo is not None and p < lo) or (hi is not None and p > hi):
-            return False
-        decimalen = len(w.rstrip("% ").replace(",", ".").partition(".")[2])
-        return wb.get("decimalen") is None or decimalen <= wb["decimalen"]
-    if soort in ("bedrag", "aantal"):
-        if not (m := _GETAL.match(w)):
-            return False
-        decimalen = len(m.group(1) or m.group(2) or "")
-        if soort == "aantal" and decimalen:
-            return False
-        return wb.get("decimalen") is None or decimalen <= wb["decimalen"]
-    return None
-
-
 def _waarden_buiten_bereik(voorbeelden: list[dict], begrippen: dict[str, dict]) -> list[str]:
     uit = []
     for n, v in enumerate(voorbeelden, start=1):
         for x in v.get("waarden") or []:
             b = begrippen.get(x["begrip_id"]) or {}
             if (wb := b.get("waardebereik")) and past_in(x["waarde"], wb) is False:
-                uit.append(f"Voorbeeld {n} noemt voor {b.get('naam') or 'een invoerbegrip'} de waarde "
-                           f"\"{x['waarde']}\", maar dat begrip is een {_SOORTNAAM.get(wb['soort'], wb['soort'])}"
-                           + (f" ({', '.join(wb['waarden'])})" if wb.get("waarden") else "") + ".")
+                uit.append(f"Voorbeeld {n}: de waarde \"{x['waarde']}\" van {b.get('naam') or 'een invoerbegrip'} past "
+                           f"niet in zijn waardebereik ({SOORTNAAM.get(wb['soort'], wb['soort'])}"
+                           + (f": {', '.join(wb['waarden'])}" if wb.get("waarden") else "") + ").")
     return uit
 
 

@@ -64,7 +64,7 @@ def test_beslisregel_en_specialisatie():
                    onderwerp_begrip_id="p", uitvoer_begrip_id="rb", lidwoord="het")
     assert regeltekst(heeft, NAMEN)["tekst"] == ("Een persoon heeft recht op bijstand indien leeftijd groter of gelijk "
                                                  "aan 18.")
-    geen = _regel("beslisregel", [{"uitkomst": [v("nee")]}], onderwerp_begrip_id="p", uitvoer_begrip_id="rb")
+    geen = _regel("beslisregel", [{"uitkomst": [v("onwaar")]}], onderwerp_begrip_id="p", uitvoer_begrip_id="rb")
     assert regeltekst(geen, NAMEN)["tekst"] == "Een persoon heeft geen recht op bijstand."
     waarde = _regel("beslisregel", [{"uitkomst": [v("in één keer")]}], onderwerp_begrip_id="p", lidwoord="de")
     assert regeltekst(waarde, NAMEN)["tekst"] == "De termijnbedrag van een persoon is in één keer."

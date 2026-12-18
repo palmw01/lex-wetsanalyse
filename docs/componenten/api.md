@@ -558,7 +558,7 @@ spoor D (*Werkgebied als node*).
   afwezig tellen bij een wijziging als gelijk (`_wijzig_inhoud`), zodat een begrip van vóór deze velden geen revisie krijgt.
   De lijst zegt per begrip `regelbegrip` (V11: het benoemt een regel). Een regel draagt optioneel `eigenaar` (niet
   bewaard als hij leeg is, `inhoud_van`), en een waarde in een voorbeeld die niet in het waardebereik van haar begrip past,
-  is een signaal (`regel_store.past_in`, `_waarden_buiten_bereik`; *onbekend* past altijd). De projectie
+  is een signaal (`waardebereik.past_in`, `_waarden_buiten_bereik`; *onbekend* past altijd). De projectie
   naar NL-SBB neemt van deze velden alleen de soort van het waardebereik mee (`wa:waardesoort`, G6 hieronder). Tests: `tests/test_begrip_waardebereik.py`.
 - **Het waardebereik** (`app/waardebereik.py`; boek h.4 klasse 7–10, handleiding §3.5 a en §3.6.2 b; besluit gebruiker 18
   dec 2026, ADR-021 bijlage A). De soorten: `waar_onwaar` (de booleaanse waarde, met de waarden *waar* en *onwaar*; als
@@ -573,7 +573,7 @@ spoor D (*Werkgebied als node*).
   revisies en de voorstellen van Lex; geen nieuwe revisie, en de projectie volgt via de hash. De code leest alleen de
   nieuwe vorm.
 - **De begripskenmerken van de methode** (G6, plan methode-gaten fase 3a, `tests/test_begrip_kenmerken.py`):
-  - **`percentage`** is een `WaardeSoort`: minimum en maximum tussen 0 en 100, `regel_store.past_in` weigert 120%.
+  - **`percentage`** is een `WaardeSoort`: minimum en maximum tussen 0 en 100, `waardebereik.past_in` weigert 120%.
   - **`kenmerk_van`** (een begrip-id in `BegripInhoud`) wijst naar een ander begrip dat het werkgebied in beeld heeft: niet
     zichzelf (422 `kenmerk_van_zelf`), niet onbekend of vervangen (422 `kenmerk_van_onbekend`), geen kring (409
     `kenmerk_van_kring`). De kaart draagt `kenmerk_van: {begrip_id, naam}` en `kenmerk_van_voorstellen`: uit een
@@ -1146,9 +1146,10 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   (`interpretatiebron.Interpretatiebron`, gedeeld met het begrip). Er is geen invoerlijst en geen brontype.
 - **Termen** (ADR-021 §3): een uitkomst en een voorwaarde zijn reeksen termen: een `begrip`, een `woord` of een
   `waarde`. De woorden staan in het register: `.claude/skills/wetsanalyse/operatoren.json`, sectie `woorden` (code, label,
-  bewerking), gegenereerd naar `jas_operatoren.WOORDEN` en `frontend/lib/regelWoorden.ts`
+  bewerking, `soorten_in` en `soort_uit`: welke waardebereiksoorten het woord verbindt en wat eruit komt), gegenereerd naar `jas_operatoren.WOORDEN` en `frontend/lib/regelWoorden.ts`
   (`tools/graph-qa/scripts/genereer_operatoren.py`, drift-test `tests/test_regel_woorden_drift.py`). Een woord buiten het
-  register is een 422. Invoer, parameters en operatoren volgen uit de termen (`regel_store.afgeleid`): een begrip met
+  register is een 422. Een waarde *waar*/*onwaar* bewaart de api als `waar`/`onwaar`; ja/nee en true/false neemt hij aan
+  (`regel_contracts.WAAR_WOORDEN`). Invoer, parameters en operatoren volgen uit de termen (`regel_store.afgeleid`): een begrip met
   klasse Parameter is een parameter, een operatorbegrip een operator, de rest invoer.
 - **Gevallen en voorwaarden in twee lagen**: een geval heeft een uitkomst (leeg mag in een concept) en voorwaarden
   (`alle` of `een_van`, met voorwaarden en hooguit één laag groepen). Meer gevallen met dezelfde uitvoer staan onder
@@ -1170,7 +1171,8 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
 - **Signalen** (`signalen: [{code, melding}]`) houden niets tegen: de gaten uit de skill, een passage die open of niet
   actueel is, een specialisatie zonder onderwerp, een gesignaleerde keuze of ontbrekend beleid, een waarde buiten het
   waardebereik, een voorspelling die afwijkt en een voorbeeld dat zijn maker zelf beoordeelde.
-- **Voorbeelden** (ADR-021 §5): per invoerbegrip een waarde (`onbekend` mag), de voorspelde `uitvoer`, het `geval`, en
+- **Voorbeelden** (ADR-021 §5): per invoerbegrip een waarde (`onbekend` mag; waar/onwaar bewaard als WAAR/ONWAAR), de
+  voorspelde `uitvoer` (ook "Geen geval van toepassing", in die schrijfwijze bewaard), het `geval`, en
   één oordeel: `open`, `ja` of `nee` (is de uitvoer juridisch juist), met `toelichting`. De POST en de PATCH zetten nooit
   een oordeel (`voorbeelden_na`); dat gaat via `POST …/regels/{id}/voorbeelden/{nr}/oordeel {verwachte_revisie, oordeel,
   toelichting?}`. Een wijziging van soort, regelbegrip, uitvoer, onderwerp, tijd of gevallen zet de oordelen terug op
@@ -1181,7 +1183,10 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   gedeeld door eerst, hooguit één vergelijking); een operatorbegrip rekent als zijn operator (`jas_operatoren.herken`).
   *Onbekend* werkt door: een bewerking met onbekend is onbekend, `alle` is onwaar zodra één deel onwaar is, `een_van`
   waar zodra één deel waar is. Het eerste geval dat geldt, bepaalt de uitvoer; een beslisregel of specialisatie zonder
-  uitkomst is `ja` of `nee`. Wat niet kan (werkdagen, een dag die in de doelmaand niet bestaat, delen door nul, een
+  uitkomst is WAAR. De uitvoer staat in vaste vorm (WAAR/ONWAAR, JJJJ-MM-DD, JJJJ-MM-DDTHH:MM). Geldt geen geval, dan
+  is een regel met uitvoer waar/onwaar ONWAAR (`waar_onwaar_uitvoer`: het waardebereik van de uitvoer, of een beslisregel
+  of specialisatie zonder één uitkomst); een andere uitvoer heeft dan geen waarde, met de reden "Geen geval van
+  toepassing." Een voorbeeld dat dat voorspelt, wijkt dan niet af. Wat niet kan (werkdagen, een dag die in de doelmaand niet bestaat, delen door nul, een
   geval zonder uitkomst) is `kan: false` met een reden, nooit een gok of een 500.
 - **De regeltekst rekent de server** (`regeltekst.regeltekst`, puur, ADR-021 §2): `{tekst, markdown, gevallen}`. Een
   rekenregel: "De ‹uitvoer› [van een ‹onderwerp›] [in een ‹tijd›] moet berekend worden als ‹uitkomst›"; een

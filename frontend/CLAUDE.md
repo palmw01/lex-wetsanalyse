@@ -385,7 +385,8 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
     vak is (`RIJ_KADER`, `ObjectRij`) heeft dezelfde vorm, zonder gekleurde linkerrand. Een lijst rijen die openklappen is
     `GroepRij` in `GROEP_LIJST` (`Groep`): het tabblad Markeringen en de review van een annotatie (17 dec 2026);
     markeringen per term zijn `MarkeringTermen` met `TermRegel` en `MarkeringKeuze` (Begrippen › Markeringen, *Passages
-    toevoegen*, Afleidingsregels › Markeringen; `app/markeringTermen.test.ts`);
+    toevoegen*, Afleidingsregels › Markeringen; `app/markeringTermen.test.ts`), de handelingen erop `TermHandelingen` met
+    `TekstStap`/`KeuzeStap`, en meer termen tot één geheel `SamenMaken`;
   - **een beslissing met een tweede klik in een rij** is `BeslisKnop` (`components/ui/BeslisKnop`, tot 17 dec 2026 het
     icoon-idioom `IcoonBevestig`): *Akkoord* of *Verwijderen* als knop met tekst, die bij de eerste klik groen *Akkoord?*
     of rood *Verwijderen?* toont; de tweede voert uit (een `BevestigKnop`, dus ontwapenen na een paar seconden, bij blur

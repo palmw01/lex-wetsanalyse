@@ -1508,11 +1508,18 @@ regels op als concept (de regels-agent, R5: *Stel regels op*, actie `regels_opst
   basisgegevens; handleiding §c, een afgeleid begrip is invoer van de volgende regel). `RegelKeten` krijgt `deel`;
   zonder `deel` (naast het gesprek) staat alles bij elkaar. *Markeringen* toont de akkoord bevonden afleidingsregel- en
   delegatiemarkeringen waarop geen geldende regel rust (`termenZonderRegel`: niet afgewezen of vervangen, niet onder *Geen
-  begrip*), per term met `MarkeringTermen`, uitgeklapt met een link naar elke markering. De handleiding: een formulering
-  die als afleidingsregel is geclassificeerd, krijgt eerst een begrip "bepalen <uitvoer>" en dan de regel met de
-  begrippen als invoer en uitvoer. Dat begrip ontstaat dus met de regel; Begrippen › Markeringen toont het blok *Regels*
-  daarom niet meer, maar verwijst met één regel naar deze tab (`data-naar-regelmarkeringen`). De regels opstellen doet Lex
-  (*Bespreek met Lex*), de jurist accordeert.
+  begrip*), per term met `MarkeringTermen`, in dezelfde vorm als Begrippen › Markeringen (vraag gebruiker 18 dec 2026):
+  een vinkje per term, uitgeklapt de markeringen om aan te vinken (met *Open de markering*) en drie handelingen
+  (`TermHandelingen`): *Regel maken*, *Koppelen aan regel* en *Geen regel*. De handleiding (§3.5, 3b): een formulering
+  die als afleidingsregel is geclassificeerd, krijgt eerst een begrip dat aard en functie aangeeft, "bepalen <uitvoer>",
+  en dan de regel met de begrippen als invoer en uitvoer. *Regel maken* maakt dat regelbegrip als duiding op de gekozen
+  markeringen (`isRegelbegripNaam`: "bepalen <uitvoer>", niet "bepalen van de …"; voorstel `regelbegripVoorstel`), en
+  biedt daarna *Laat Lex de regel opstellen* (*Stel regels op*: de regels-agent herkent het regelbegrip dat de markering
+  aanduidt); de jurist accordeert. *Koppelen aan regel* voegt de markeringen als grondslag toe aan een geldende regel
+  (`voegRegelDragersToe`, `POST …/regels/{id}/dragers`; één regel per uitvoer), *Geen regel* zet ze buiten behandeling
+  (terughalen bij Begrippen › Markeringen, onder *Geen begrip*). Meer termen aangevinkt: *Eén regel maken*
+  (`SamenMaken`). Begrippen › Markeringen toont het blok *Regels* niet, maar verwijst met één regel naar deze tab
+  (`data-naar-regelmarkeringen`).
 - **Open punten op de regel** (R3, ADR-018 besluit 7.13; `components/werkgebieden/OpenPunten.tsx`, rekenkern
   `lib/openPunten.ts` met een drifttest op `open_punt_contracts.py`): per punt de soort, het geval, de vraag, de lezingen
   met hun grondslag (opklapbaar, de vorm van `DefinitieOnderbouwing`), wat nog getoetst moet worden en de keuze. Een

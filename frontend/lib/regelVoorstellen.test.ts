@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  citaatIsLang, eersteRegelzin, isKorteNaam, nogNodig, overnameMelding, voorstelReden, voorstelSub, voorstelTitel,
+  citaatIsLang, eersteRegelzin, kaartRegel, isKorteNaam, nogNodig, overnameMelding, voorstelReden, voorstelSub, voorstelTitel,
 } from "@/lib/regelVoorstellen";
 
 const ZIN = "De eerste termijn vervalt één maand na de dagtekening van het aanslagbiljet.";
@@ -98,6 +98,24 @@ describe("regelzin en citaat", () => {
     expect(citaatIsLang(ZIN)).toBe(false);
     expect(citaatIsLang(ZIN.repeat(3))).toBe(true);
     expect(citaatIsLang(undefined)).toBe(false);
+  });
+});
+
+describe("de regel inhoud op het kaartje", () => {
+  const hoofd = { niveau: 0 as const, delen: [{ soort: "begrip" as const, begrip_id: "b1", naam: "vervaldag", rol: "uitvoer" as const },
+    { soort: "tekst" as const, tekst: " is de dagtekening plus één maand" }] };
+  const voorwaarde = { niveau: 1 as const, delen: [{ soort: "tekst" as const, tekst: "als er een aanslag is" }] };
+
+  it("is de hoofdzin van de regel, zonder voorwaarden", () => {
+    expect(kaartRegel({ grondslag: "g", regeltekst: { tekst: "", markdown: "", gevallen: [{ label: "", tekst: "", zinnen: [hoofd, voorwaarde] }] } }))
+      .toBe("vervaldag is de dagtekening plus één maand");
+  });
+
+  it("valt terug op de eerste regel van de tekst, en dan op de grondslag", () => {
+    expect(kaartRegel({ grondslag: "g", regeltekst: { tekst: "", markdown: "", gevallen: [{ label: "", tekst: "a is b\n- als c" }] } }))
+      .toBe("a is b");
+    expect(kaartRegel({ grondslag: " lid 5  noemt een termijn ", regeltekst: null })).toBe("lid 5 noemt een termijn");
+    expect(kaartRegel({})).toBe("");
   });
 });
 

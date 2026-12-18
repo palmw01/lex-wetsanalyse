@@ -3,7 +3,7 @@
 // of zegt *Niet nu*; Lex schrijft geen regel.
 
 import { aantal } from "@/lib/aantal";
-import { heeftZinnen, type RegelTekst } from "@/lib/regelZin";
+import { heeftZinnen, zinTekst, type RegelTekst } from "@/lib/regelZin";
 
 export type RegelVoorstelSoort = "rekenregel" | "beslisregel" | "specialisatie";
 
@@ -139,6 +139,15 @@ export function eersteRegelzin(v: Pick<RegelVoorstel, "regeltekst">): RegelTekst
   const rt = v.regeltekst;
   if (!rt || !heeftZinnen(rt)) return null;
   return { ...rt, gevallen: rt.gevallen!.slice(0, 1) };
+}
+
+/** De ene regel inhoud op het kaartje (zoals de definitie op de begripskaart): de hoofdzin van de regel als de api hem
+ *  levert, anders de grondslag; platte tekst, zonder voorwaarden of opsommingstekens. */
+export function kaartRegel(v: Pick<RegelVoorstel, "regeltekst" | "grondslag">): string {
+  const geval = v.regeltekst?.gevallen?.[0];
+  const hoofd = geval?.zinnen?.find((z) => z.niveau === 0);
+  const zin = hoofd ? zinTekst(hoofd.delen) : (geval?.tekst ?? "").split("\n")[0];
+  return (zin.trim() || v.grondslag || "").replace(/\s+/g, " ").trim();
 }
 
 /** Een citaat dat waarschijnlijk meer dan drie regels van het kaartje beslaat: dan staat er *Hele bepaling* onder. */

@@ -12,7 +12,7 @@ import { BegripVerwijzing } from "@/components/werkgebieden/BegripVerwijzing";
 import { RegelZin } from "@/components/werkgebieden/RegelZin";
 import { foutTekst, haalRegelVoorstellen, legRegelVoorstelWeg, maakRegelUitVoorstel, maakUitvoerbegrip } from "@/lib/api";
 import {
-  citaatIsLang, eersteRegelzin, nogNodig, overnameMelding, voorstelReden, voorstelSub, voorstelTitel, type RegelVoorstel,
+  citaatIsLang, eersteRegelzin, kaartRegel, nogNodig, overnameMelding, voorstelReden, voorstelSub, voorstelTitel, type RegelVoorstel,
 } from "@/lib/regelVoorstellen";
 import { regelPad } from "@/lib/werkgebiedPaden";
 
@@ -40,8 +40,8 @@ export function useRegelVoorstellen(werkgebiedId: string, aan: boolean) {
 }
 
 /** Eén voorstel als kaartje in het raster van de regels, in het patroon van de begripskaart (vraag gebruiker 18 dec 2026):
- *  titel, één subregel (soort · bepaling), hoogstens één regel inhoud (de grondslag), de gele regel en de knoppen. Wat
- *  meer vraagt – de bepaling zelf, *Begrip maken*, de regelzin, wat nog nodig is – staat in de uitklap, op rijen met het
+ *  titel, één subregel (soort · bepaling), hoogstens één regel inhoud (de hoofdzin van de regel, anders de grondslag), de gele regel en de knoppen. Wat
+ *  meer vraagt – de bepaling zelf, *Begrip maken*, de grondslag, de regelzin, de invoer, wat nog nodig is – staat in de uitklap, op rijen met het
  *  label links. Een ouder voorstel zonder de nieuwe velden toont alleen wat het heeft. */
 export function RegelVoorstelKaart({ werkgebiedId, v, onBesloten, onFout }: {
   werkgebiedId: string;
@@ -77,10 +77,11 @@ export function RegelVoorstelKaart({ werkgebiedId, v, onBesloten, onFout }: {
     await onBesloten();
   }
 
+  const inhoud = kaartRegel(v);
   const zin = eersteRegelzin(v);
   const nodig = nogNodig(v);
   const invoer = (v.invoer ?? []).filter((i, n, l) => i.naam.trim() && l.findIndex((x) => x.begrip_id === i.begrip_id) === n);
-  const meer = !!v.bron?.citaat || !!v.uitvoer_vraag || !!zin || nodig.length > 0 || invoer.length > 0;
+  const meer = (!!v.grondslag && v.grondslag !== inhoud) || !!v.bron?.citaat || !!v.uitvoer_vraag || !!zin || nodig.length > 0 || invoer.length > 0;
 
   return (
     <VoorstelKaart data-regel-voorstel={v.id} titel={voorstelTitel(v)} reden={voorstelReden(v)} sub={voorstelSub(v)}
@@ -88,7 +89,7 @@ export function RegelVoorstelKaart({ werkgebiedId, v, onBesloten, onFout }: {
         <Button variant="akkoord" size="sm" disabled={bezig || !v.kan_maken} onClick={maak}>Regel maken</Button>
         <Button variant="afwijzen" size="sm" disabled={bezig} onClick={nietNu}>Niet nu</Button>
       </>}>
-      {v.grondslag && <p className="line-clamp-2 text-sm text-ink" title={v.grondslag} data-grondslag>{v.grondslag}</p>}
+      {inhoud && <p className="truncate text-sm text-ink" title={inhoud} data-kaart-regel>{inhoud}</p>}
       {meer && (
         <Uitklap samenvatting={v.uitvoer_vraag ? "Bepaling en begrip maken" : "Bepaling en regel"} data-voorstel-meer>
           <Regels className="mt-1">
@@ -101,6 +102,9 @@ export function RegelVoorstelKaart({ werkgebiedId, v, onBesloten, onFout }: {
               <Regel naam="Bepaalt" data-uitvoer-vraag>
                 <UitvoerbegripMaken werkgebiedId={werkgebiedId} v={v} onBesloten={onBesloten} onFout={onFout} />
               </Regel>
+            )}
+            {v.grondslag && v.grondslag !== inhoud && (
+              <Regel naam="Grondslag" data-grondslag><span className="text-sm">{v.grondslag}</span></Regel>
             )}
             {zin && (
               <Regel naam="Regel" data-voorstel-regelzin>

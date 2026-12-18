@@ -1486,9 +1486,11 @@ jurist maakt, wijzigt en accordeert.
   ene kaartje voor elk voorstel van Lex in een overzicht, ook voor de termen op Begrippen (`TermVoorstelKaart`). Status
   *Te doen*, de actierij (`OverzichtKaart acties`) is *Regel maken* · *Niet nu*. Het kaartje volgt de begripskaart
   (18 dec 2026): titel "bepalen <uitvoer>" of, zolang Lex een naam voor het uitvoerbegrip voorstelt (`uitvoer_vraag`),
-  "Wat bepaalt deze bepaling?"; één subregel soort · bepaling (`bron.label`); hoogstens de `grondslag` als inhoud; de gele
+  "Wat bepaalt deze bepaling?"; één subregel soort · bepaling (`bron.label`); als inhoud één regel platte tekst
+  (`kaartRegel`: de hoofdzin van de regel als de api `regeltekst` levert, anders de `grondslag`; geen lijst); de gele
   regel noemt het begrip dat eerst moet ("maak eerst het begrip “…”") of wat nog ontbreekt. De rest staat in de uitklap,
-  op rijen met het label links: *Bepaling* (het letterlijke citaat, na drie regels ingeklapt), *Bepaalt* (de naam van Lex
+  op rijen met het label links: *Bepaling* (het letterlijke citaat, na drie regels ingeklapt), *Grondslag* (als die niet al
+  op het kaartje staat), *Bepaalt* (de naam van Lex
   in een invulveld met *Begrip maken*, `POST …/regels/voorstellen/{v}/uitvoerbegrip`), *Regel* (de eerste regelzin met
   `RegelZin`, alleen als de api `regeltekst` in delen levert), *Invoer* (`BegripVerwijzing`) en *Nog nodig*. Een ouder
   voorstel zonder die velden krijgt nooit de wetszin als titel (`isKorteNaam`: dan het label of "Voorstel bij een
@@ -1613,7 +1615,8 @@ jurist maakt, wijzigt en accordeert.
   `artefacten/regels`): de regels van onder naar boven, de basisgegevens, de signalen, en de afgewezen of vervangen regels
   apart. Op de pagina is elke regel het kaartje van het regeloverzicht (`RegelOverzichtKaart` in `OverzichtRaster`, met
   `keten`: de plaats in de keten in plaats van het werkgebied; `overzichtRijVan` in `lib/regelsOverzicht.ts`), met
-  *Openen* en *Verwijderen*; naast het gesprek een `ObjectRij` met `onKies`, zodat hij in hetzelfde paneel opent. Op de
+  *Openen* en *Verwijderen*. Zoals de begripskaart staat er als inhoud één regel: de hoofdzin van de regeltekst zonder de
+  voorwaarden eronder (`regelKaartTekst`), en "Vervangen door …" als eigen grijze regel; naast het gesprek een `ObjectRij` met `onKies`, zodat hij in hetzelfde paneel opent. Op de
   pagina staat erboven de balk van elk overzicht (`OverzichtBalk` met `KETEN_KEUZES`: *Alle · Te doen · Geaccordeerd ·
   Beleidsregel · Afgewezen · Vervangen*, en zoeken in naam, uitvoer en regeltekst; `regelPast`). Een concept is te doen;
   de gele regel zegt wat accorderen nog vraagt (`regelTeDoen`: eerst de open punten, dan de reden van de poort, anders

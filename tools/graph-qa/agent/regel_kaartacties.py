@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -25,7 +26,7 @@ from .begrippen_pipeline.kaartacties import TEKST as BEGRIP_TEKST
 from .jas_operatoren import herken as herken_operator
 from .llm_stap import Rol, vraag_tool
 
-VERSIE = "2"
+VERSIE = "3"
 MODEL_ACTIES = ("regel", "uitleg", "toelichting", "voorbeelden")
 BLOK = {"regel": "gevallen", "uitleg": "uitleg", "toelichting": "toelichting", "voorbeelden": "voorbeelden",
         "interpretatie": "interpretatie"}
@@ -113,8 +114,26 @@ class RegelInvoer:
         """Wat geen term van de eigen regel mag zijn: de uitvoer en het regelbegrip."""
         return {x for x in (self.inhoud.get("uitvoer_begrip_id"), self.inhoud.get("regelbegrip_id")) if x}
 
+    @property
+    def vast(self) -> dict[str, str]:
+        """Wat de regel al vastlegt en dus geen keuze in de gevallen is (beoordeling 18 dec 2026: Lex schreef "de uitvoer
+        ontbreekt als begrip in de lijst"): de uitvoer, het onderwerp en de tijd, met hun rol; het regelbegrip ook."""
+        rollen = (("uitvoer_begrip_id", "uitvoer"), ("onderwerp_begrip_id", "onderwerp"), ("tijd_begrip_id", "tijd"),
+                  ("regelbegrip_id", "regelbegrip"))
+        return {self.inhoud[v]: rol for v, rol in rollen if self.inhoud.get(v)}
+
+    @property
+    def duur_na(self) -> set[str]:
+        """De operatorbegrippen voor een duur na een tijdstip ("termijn na"). Die schrijf je met het woord *na* en een
+        duur (de skill, *Tijdsaanduiding*): ze staan niet in de keuzelijst."""
+        alle = {**{str(i): b or {} for i, b in (self.regel.get("begrippen") or {}).items()},
+                **{b["begrip_id"]: b for b in self.begrippen if b.get("begrip_id")}}
+        return {i for i, b in alle.items()
+                if herken_operator(str(b.get("naam") or ""), *(b.get("alternatieve_termen") or [])) == "termijn_na"}
+
     def kiesbaar(self) -> list[dict[str, Any]]:
-        return [b for b in self.begrippen if b.get("begrip_id") and b["begrip_id"] not in self.uitgesloten]
+        weg = set(self.vast) | self.duur_na
+        return [b for b in self.begrippen if b.get("begrip_id") and b["begrip_id"] not in weg]
 
 
 def uit_data(data: dict[str, Any]) -> RegelInvoer:
@@ -211,14 +230,23 @@ def passageblok(inv: RegelInvoer) -> list[str]:
 
 
 def termenblok(inv: RegelInvoer) -> list[str]:
-    uitvoer = inv.namen.get(str(inv.inhoud.get("uitvoer_begrip_id") or ""), "")
-    uit = ["BEGRIPPEN (kies een begrip op zijn id)"
-           + (f"; de uitvoer “{uitvoer}” staat er bewust niet in: de uitkomst van een geval is haar waarde"
-              if uitvoer else "")]
-    for b in inv.kiesbaar():
+    namen, uit = inv.namen, []
+    vast = [(rol, namen.get(i, "")) for i, rol in inv.vast.items() if rol != "regelbegrip" and namen.get(i)]
+    if vast:
+        uit.append("VAST (deze liggen vast en staan bewust niet in de lijst; de uitkomst van een geval is de waarde van de "
+                   "uitvoer): " + "; ".join(f"{rol} “{naam}”" for rol, naam in vast))
+    kiesbaar = inv.kiesbaar()
+    bewerkingen = [b for b in kiesbaar if b["begrip_id"] in inv.operatoren]
+    uit.append("BEGRIPPEN (kies een begrip op zijn id)")
+    for b in kiesbaar:
+        if b["begrip_id"] in inv.operatoren:
+            continue
         wb = _waardebereik(b.get("waardebereik"))
         uit.append(f"  {b['begrip_id']} – {b.get('naam', '')} ({b.get('klasse', '') or 'geen klasse'}"
                    + (f"; {wb}" if wb else "") + ")")
+    if bewerkingen:
+        uit.append("BEWERKINGEN (operatorbegrippen: een bewerking tussen twee waarden, nooit een invoer; kies op id)")
+        uit += [f"  {b['begrip_id']} – {b.get('naam', '')}" for b in bewerkingen]
     uit.append("WOORDEN (kies een woord op zijn code)")
     for w in inv.woorden:
         uit.append(f"  {w['code']} – {w.get('label', w['code'])} (in: {', '.join(w.get('soorten_in') or []) or '-'}; "
@@ -256,9 +284,20 @@ SYSTEEM_REGEL = (
     "begrip leeftijd, het woord ten_minste, de waarde 18. Een uitkomst van een rekenregel is een uitdrukking (begrip, "
     "woord, begrip of waarde); van een beslisregel 'waar' of 'onwaar', of leeg laten mag niet: kies dan 'waar'.\n\n"
     "Regels:\n"
-    "- gebruik alleen begrippen en woorden uit de lijst; de uitvoer van de regel is geen term van haar eigen gevallen;\n"
+    "- gebruik alleen begrippen en woorden uit de lijst; de uitvoer, het onderwerp en de tijd van de regel liggen vast "
+    "en staan daarom niet in de lijst: dat is geen ontbrekend begrip, noem het niet als twijfel;\n"
+    "- een uitdrukking wisselt af: waarde, bewerking, waarde (een begrip of losse waarde, dan een woord of een "
+    "operatorbegrip uit BEWERKINGEN, dan weer een waarde); nooit twee bewerkingen of twee waarden naast elkaar, en "
+    "nooit beginnen of eindigen met een bewerking. Een operatorbegrip is een bewerking, geen invoer;\n"
+    "- een duur na een tijdstip schrijf je met het woord na: het tijdstip, het woord na, en de duur als waarde ('6 "
+    "weken') of als begrip voor die duur. Schrijf na één keer;\n"
+    "- een voorwaarde zegt iets over een begrip; 'waar' alleen is geen voorwaarde. Geldt een geval altijd, laat de "
+    "voorwaarden dan leeg;\n"
     "- elke voorwaarde en elke uitkomst moet volgen uit de passages; verzin geen voorwaarde die er niet staat;\n"
     "- één geval per situatie die de wet onderscheidt; geef een geval een kort label als er meer zijn;\n"
+    "- gevallen sluiten elkaar uit: geef de voorwaarden die ze van elkaar onderscheiden. Hoogstens één geval is zonder "
+    "voorwaarden (het geval 'anders'), als laatste. Kun je uit de passages niet afleiden wanneer welk geval geldt, zeg "
+    "dat dan in 'twijfel': kies nooit stil;\n"
     "- voorwaarden staan in hooguit twee lagen: een deel met één voorwaarde is een losse voorwaarde, een deel met meer "
     "is een groep (alle of één van);\n"
     "- ontbreekt een begrip dat je nodig hebt, of twijfel je over een lezing, zeg dat dan in 'twijfel' in plaats van "
@@ -325,17 +364,52 @@ def _bouw_termen(ts: list[dict[str, Any]], inv: RegelInvoer) -> list[dict[str, A
     return [bouw_term(t, inv) for t in ts]
 
 
+def _naam_van(t: dict[str, Any], inv: RegelInvoer) -> str:
+    if t["soort"] == "begrip":
+        return inv.namen.get(t["begrip_id"], "") or "een begrip"
+    if t["soort"] == "woord":
+        return inv.labels.get(t["woord"], t["woord"])
+    return str(t.get("waarde") or "")
+
+
+def vormfout(termen: list[dict[str, Any]], inv: RegelInvoer, wat: str) -> str:
+    """Wat er aan de vorm van een uitdrukking niet klopt, of leeg: waarden en bewerkingen wisselen af, en ze begint en
+    eindigt met een waarde. Een woord en een operatorbegrip zijn een bewerking (dezelfde regel als de poort van de api,
+    `regel_rekenen.termfouten`; beoordeling 18 dec 2026: "termijn na 6 weken na dagtekening")."""
+    if not termen:
+        return ""
+    bewerking = [t["soort"] == "woord" or t.get("begrip_id") in inv.operatoren for t in termen]
+    tekst = " ".join(_naam_van(t, inv) for t in termen)
+    for i in range(len(termen) - 1):
+        a, b = termen[i], termen[i + 1]
+        if bewerking[i] == bewerking[i + 1]:
+            return f"in {wat} «{tekst}» staan «{_naam_van(a, inv)}» en «{_naam_van(b, inv)}» naast elkaar"
+    if bewerking[0]:
+        return f"{wat} «{tekst}» begint met «{_naam_van(termen[0], inv)}»"
+    if bewerking[-1]:
+        return f"{wat} «{tekst}» eindigt met «{_naam_van(termen[-1], inv)}»"
+    return ""
+
+
 def bouw_geval(g: dict[str, Any], inv: RegelInvoer) -> dict[str, Any]:
-    """Een geval van het model als `Geval`: een deel met één voorwaarde is een `Voorwaarde`, met meer een `Groep`."""
+    """Een geval van het model als `Geval`: een deel met één voorwaarde is een `Voorwaarde`, met meer een `Groep`. De vorm
+    van elke uitdrukking toetst code (`vormfout`); een fout maakt het geval ongeldig."""
     uitkomst = _bouw_termen(g.get("uitkomst") or [], inv)
     if not uitkomst:
         raise Ongeldig("een geval zonder uitkomst")
+    if fout := vormfout(uitkomst, inv, "de uitkomst"):
+        raise Ongeldig(fout)
     delen: list[dict[str, Any]] = []
     for d in g.get("delen") or []:
         vws = [{"termen": _bouw_termen(v.get("termen") or [], inv), "niet": bool(v.get("niet"))}
                for v in d.get("voorwaarden") or []]
-        # Een voorwaarde zonder begrip toetst niets (meting 18 dec 2026: een losse waarde "waar"): die valt weg.
-        vws = [v for v in vws if any(t["soort"] == "begrip" for t in v["termen"])]
+        # Een lege of loze voorwaarde (zonder begrip, zoals een losse waarde "waar") toetst niets: geen voorwaarde
+        # (meting en beoordeling 18 dec 2026).
+        vws = [v for v in vws if any(t["soort"] == "begrip" and t["begrip_id"] not in inv.operatoren
+                                     for t in v["termen"])]
+        for v in vws:
+            if fout := vormfout(v["termen"], inv, "de voorwaarde"):
+                raise Ongeldig(fout)
         if len(vws) > MAX_VOORWAARDEN:
             raise Ongeldig(f"een groep van meer dan {MAX_VOORWAARDEN} voorwaarden")
         if len(vws) == 1:
@@ -362,6 +436,56 @@ def _uniek(gevallen: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return gevallen
 
 
+def _wie(g: dict[str, Any], n: int) -> str:
+    return f"“{g['label']}”" if g.get("label") else str(n)
+
+
+def _en(delen: list[str]) -> str:
+    return delen[0] if len(delen) == 1 else ", ".join(delen[:-1]) + " en " + delen[-1]
+
+
+def onderscheid(gevallen: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:
+    """Gevallen sluiten elkaar uit (de poort van de api: hoogstens één zonder voorwaarden, als laatste). Eén geval zonder
+    voorwaarden zet code als laatste (het geval "anders"), en zegt dat; meer gevallen zonder voorwaarden, of twee met
+    dezelfde voorwaarden, kan Lex niet onderscheiden: dat wordt een aandachtspunt, nooit een stille keuze."""
+    if len(gevallen) < 2:
+        return gevallen, []
+    punten: list[str] = []
+    zonder = [(n, g) for n, g in enumerate(gevallen, start=1) if not g.get("voorwaarden")]
+    if len(zonder) > 1:
+        punten.append(f"De gevallen {_en([_wie(g, n) for n, g in zonder])} hebben geen voorwaarden die ze van elkaar "
+                      "onderscheiden: Lex kon uit de passages niet afleiden wanneer welk geval geldt. Leg de voorwaarden "
+                      "vast, of maak er een open punt van.")
+    elif zonder and zonder[0][1] is not gevallen[-1]:
+        n, g = zonder[0]
+        gevallen = [x for x in gevallen if x is not g] + [g]
+        punten.append(f"Lex zette geval {_wie(g, n)} zonder voorwaarden als laatste: het geldt als geen ander geval "
+                      "geldt (anders). Toets of dat klopt.")
+    gezien: dict[str, tuple[int, dict[str, Any]]] = {}
+    for n, g in enumerate(gevallen, start=1):
+        if not g.get("voorwaarden"):
+            continue
+        sleutel = json.dumps(g["voorwaarden"], sort_keys=True)
+        if sleutel in gezien:
+            m, eerder = gezien[sleutel]
+            punten.append(f"De gevallen {_wie(eerder, m)} en {_wie(g, n)} hebben dezelfde voorwaarden; ze onderscheiden "
+                          "zich niet. Leg vast wanneer welk geval geldt, of maak er een open punt van.")
+        else:
+            gezien[sleutel] = (n, g)
+    return gevallen, punten
+
+
+#: Een uuid in een melding (van de api of van Lex): de jurist ziet de naam, nooit het id (beoordeling 18 dec 2026).
+_UUID = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.IGNORECASE)
+
+
+def met_namen(tekst: str, namen: dict[str, str]) -> str:
+    """Een melding met de namen van de begrippen in plaats van hun uuid; een onbekend id wordt "een begrip dat ik niet
+    ken"."""
+    return _UUID.sub(lambda m: f"“{namen[m.group(0)]}”" if namen.get(m.group(0)) else "een begrip dat ik niet ken",
+                     tekst or "")
+
+
 def _vergelijkbaar(gevallen: list[dict[str, Any]]) -> str:
     return json.dumps([{k: g.get(k) for k in ("uitkomst", "voorwaarden")} for g in gevallen], sort_keys=True)
 
@@ -382,15 +506,16 @@ def valideer_regel(inv: RegelInvoer, item: dict[str, Any] | None) -> Uitkomst:
         try:
             gebouwd.append(bouw_geval(g, inv))
         except Ongeldig as f:
-            weg.append(f"Geval {n} van Lex viel weg: {f}.")
+            weg.append(met_namen(f"Geval {n} van Lex viel weg: {f}.", inv.namen))
     if not gebouwd:
         return Uitkomst(melding=f"Het voorstel van Lex was ongeldig: {weg[0].split(': ', 1)[1]}")
-    gevallen = _uniek(gebouwd)
+    gevallen, ononderscheiden = onderscheid(_uniek(gebouwd))
     if _vergelijkbaar(gevallen) == _vergelijkbaar(list(inv.inhoud.get("gevallen") or [])):
         return Uitkomst(melding="Lex stelde dezelfde gevallen voor als er al staan.")
     return Uitkomst(voorstellen=[{"blok": "gevallen", "gevallen": gevallen, "motivatie": _motivatie(item),
                                   "aandacht": "geel",
-                                  "aandachtspunten": _punten(item, [TEKST["DOOR_LEX_GEVALLEN"], *weg])}])
+                                  "aandachtspunten": _punten(item, [TEKST["DOOR_LEX_GEVALLEN"], *ononderscheiden,
+                                                                    *weg])}])
 
 
 def regel(llm: Any, model: str, inv: RegelInvoer, meting: dict[str, Any] | None = None) -> Uitkomst:

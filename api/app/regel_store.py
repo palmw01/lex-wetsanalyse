@@ -13,8 +13,9 @@ Het patroon is dat van de begrippen (`begrip_store`), met dezelfde bouwstenen in
 - **De regeltekst rekent de server** (`regeltekst.py`), en wat de regel invoert, ook: invoer, parameters en operatoren
   komen uit de termen en de klasse van de begrippen (`afgeleid`), nooit uit een lijst die iemand invult.
 - **De poort is smal** (ADR-021 §6): alle begrippen bestaan en zijn geaccordeerd, elk geval heeft een uitkomst waar de
-  soort er een vraagt, minstens één passage, geen blokkerend open punt en geen voorbeeld met oordeel *nee*. Wat verder
-  aandacht vraagt (de gaten uit de skill, `regelgaten.json`), is een signaal.
+  soort er een vraagt, de gevallen sluiten elkaar uit (hoogstens één zonder voorwaarden, als laatste), de termen hebben
+  een leesbare vorm, de soorten passen, minstens één passage, geen blokkerend open punt en geen voorbeeld met oordeel
+  *nee*. Wat verder aandacht vraagt (de gaten uit de skill, `regelgaten.json`), is een signaal.
 - **De keten wordt afgeleid**, niet opgeslagen: een regel volgt op een andere als hij de uitvoer daarvan als invoer heeft.
 """
 from __future__ import annotations
@@ -166,18 +167,47 @@ def _begripredenen(inhoud: dict, begrippen: dict[str, dict]) -> list[dict]:
     return redenen
 
 
+def opsomming(delen: list[str]) -> str:
+    """"a", "a en b", "a, b en c"."""
+    return delen[0] if len(delen) == 1 else ", ".join(delen[:-1]) + " en " + delen[-1]
+
+
 def _vormredenen(inhoud: dict, begrippen: dict[str, dict]) -> list[dict]:
     """Een regel moet kloppen voordat hij geaccordeerd wordt: elk geval heeft een uitkomst waar de soort er een vraagt
-    (`uitkomst_ontbreekt`; bij een uitvoer waar/onwaar of een beslisregel met onderwerp betekent leeg WAAR), en een
-    specialisatie noemt haar onderwerp (`onderwerp_ontbreekt`: anders is "Een … is …" niet af)."""
+    (`uitkomst_ontbreekt`; bij een uitvoer waar/onwaar of een beslisregel met onderwerp betekent leeg WAAR), de gevallen
+    sluiten elkaar uit (`gevallen_zonder_voorwaarden`, `anders_niet_laatst`), de termen hebben een leesbare vorm
+    (`termen_vorm`), en een specialisatie noemt haar onderwerp (`onderwerp_ontbreekt`: anders is "Een … is …" niet af).
+    Een geval heet in een melding bij zijn label tussen aanhalingstekens, of bij zijn nummer: labels hebben komma's."""
     redenen = []
     if (zonder := uitkomst_ontbreekt(inhoud, begrippen)):
-        redenen.append(_melding("uitkomst_ontbreekt", ("Het geval heeft nog geen uitkomst." if len(inhoud["gevallen"]) == 1
-                                                       else "Nog geen uitkomst bij geval " + ", ".join(zonder) + ".")))
+        redenen.append(_melding("uitkomst_ontbreekt", (
+            "Het geval heeft nog geen uitkomst." if len(inhoud["gevallen"]) == 1 else
+            _meervoud(len(zonder), "Nog geen uitkomst bij geval ", "Nog geen uitkomst bij de gevallen ")
+            + opsomming(zonder) + ".")))
+    redenen += _gevalredenen(inhoud["gevallen"])
+    redenen += [_melding("termen_vorm", zin) for zin in regel_rekenen.termfouten(inhoud, begrippen)]
     if inhoud["soort"] == "specialisatie" and not inhoud.get("onderwerp_begrip_id"):
         redenen.append(_melding("onderwerp_ontbreekt", "Een specialisatie zegt wie of wat tot de groep hoort: kies het "
                                                        "onderwerp."))
     return redenen
+
+
+def _gevalredenen(gevallen: list[dict]) -> list[dict]:
+    """Gevallen sluiten elkaar uit (boek en handleiding): hoogstens één geval is zonder voorwaarden, het geval "anders",
+    en dat staat als laatste. Anders rekent de evaluator stil met het eerste geval dat geldt (`regel_rekenen.voorspel`)."""
+    if len(gevallen) < 2:
+        return []
+    zonder = [n for n, g in enumerate(gevallen, start=1) if not (g.get("voorwaarden") or {}).get("delen")]
+    namen = [regel_rekenen.geval_naam(gevallen[n - 1], n) for n in zonder]
+    if len(zonder) > 1:
+        return [_melding("gevallen_zonder_voorwaarden", (
+            f"De gevallen {opsomming(namen)} hebben geen voorwaarden. Gevallen sluiten elkaar uit: hoogstens één geval is "
+            "zonder voorwaarden (het geval “anders”), en dat staat als laatste. Nu rekent Lex altijd met het eerste."))]
+    if zonder and zonder[0] != len(gevallen):
+        return [_melding("anders_niet_laatst", (
+            f"Geval {namen[0]} heeft geen voorwaarden maar staat niet als laatste: de gevallen erna komen nooit aan de "
+            "beurt. Zet het geval zonder voorwaarden (“anders”) als laatste, of geef het voorwaarden."))]
+    return []
 
 
 def _soortredenen(inhoud: dict, begrippen: dict[str, dict]) -> list[dict]:
@@ -187,7 +217,9 @@ def _soortredenen(inhoud: dict, begrippen: dict[str, dict]) -> list[dict]:
     a = afgeleid(inhoud, begrippen)
     uitvoer = begrippen.get(inhoud["uitvoer_begrip_id"])
     rollen = [*a["invoer"], *a["parameters"]]
-    if uitvoer and inhoud["soort"] != "specialisatie":
+    zonder_soort = _uitvoer_zonder_soort(inhoud, uitvoer, begrippen)
+    redenen += zonder_soort
+    if uitvoer and inhoud["soort"] != "specialisatie" and not zonder_soort:
         rollen.insert(0, inhoud["uitvoer_begrip_id"])
     zonder = list(dict.fromkeys(begrippen[i]["naam"] or i for i in rollen if i in begrippen
                                 and not begrippen[i].get("waardebereik")))
@@ -206,6 +238,32 @@ def _soortredenen(inhoud: dict, begrippen: dict[str, dict]) -> list[dict]:
     return redenen
 
 
+def _uitvoer_zonder_soort(inhoud: dict, uitvoer: dict | None, begrippen: dict[str, dict]) -> list[dict]:
+    """Bevinding 1 (beoordeling 18 dec 2026): de uitvoer heeft geen waardebereik, maar code weet wat de uitkomsten zijn.
+    Dan zegt de poort wat de jurist kan vastleggen, met een `voorstel` (het waardebereik voor de uitvoer en, als die
+    anders is, de soort van de regel uit `voorgestelde_soort`). Bij uitkomsten van verschillende soort stelt code niets
+    voor."""
+    if not uitvoer or inhoud["soort"] == "specialisatie" or regel_rekenen.soort_van_begrip(uitvoer):
+        return []
+    soorten = regel_rekenen.uitkomstsoorten(inhoud, begrippen)
+    if not soorten:
+        return []
+    naam = uitvoer["naam"] or inhoud["uitvoer_begrip_id"]
+    if len(soorten) > 1:
+        return [_melding("uitvoer_zonder_soort", (
+            "De uitkomsten zijn van verschillende soort: " + opsomming([regel_rekenen.soortwoord(s) for s in soorten])
+            + f". Kies wat {naam} is en leg dat vast als waardebereik."))]
+    s, woord = soorten[0], regel_rekenen.soortwoord(soorten[0])
+    soort = voorgestelde_soort({"waardebereik": {"soort": s}})
+    zin = (f"De uitkomst is {woord}; leg bij {naam} een waardebereik {SOORTNAAM.get(s, s)} vast, of kies een uitvoer die "
+           f"{woord} is.")
+    voorstel: dict = {"begrip_id": inhoud["uitvoer_begrip_id"], "waardebereik": {"soort": s}}
+    if soort and soort != inhoud["soort"]:
+        zin += f" Een uitvoer die {woord} is, hoort bij een {soort}."
+        voorstel["soort"] = soort
+    return [{**_melding("uitvoer_zonder_soort", zin), "voorstel": voorstel}]
+
+
 def uitkomst_ontbreekt(inhoud: dict, begrippen: dict[str, dict] | None = None) -> list[str]:
     """De labels van de gevallen zonder uitkomst waar de soort er een vraagt (een lege uitkomst mag in een concept). Bij
     een uitvoer waar/onwaar is een lege uitkomst WAAR, net als bij een beslisregel met onderwerp."""
@@ -213,7 +271,7 @@ def uitkomst_ontbreekt(inhoud: dict, begrippen: dict[str, dict] | None = None) -
         return []
     if regel_rekenen.soort_van_begrip((begrippen or {}).get(inhoud.get("uitvoer_begrip_id") or "") or {}) == "waar_onwaar":
         return []
-    return [g.get("label") or str(n) for n, g in enumerate(inhoud["gevallen"], start=1) if not g.get("uitkomst")]
+    return [regel_rekenen.geval_naam(g, n) for n, g in enumerate(inhoud["gevallen"], start=1) if not g.get("uitkomst")]
 
 
 def _puntredenen(open_punten: list[dict] | None, geerfd: list[dict] | None) -> list[dict]:
@@ -804,7 +862,8 @@ async def _toets_begrippen(conn, werkgebied_id: str, inhoud: dict) -> dict[str, 
     if vreemd:
         raise HTTPException(422, {"fout": "waarde_geen_invoer", "begrip_ids": vreemd,
                                   "melding": "Een voorbeeld geeft een waarde voor een begrip dat geen invoer van de "
-                                             "regel is."})
+                                             "regel is: " + opsomming([(gevonden.get(i) or {}).get("naam") or i
+                                                                       for i in vreemd]) + "."})
     return gevonden
 
 

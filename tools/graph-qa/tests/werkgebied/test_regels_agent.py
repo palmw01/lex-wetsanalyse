@@ -362,8 +362,10 @@ def test_een_tijdsaanduiding_met_een_operator_erin_is_drager_met_zijn_operanden_
     c = kern.concept(d, [x])
     assert [i["naam"] for i in c.invoer] == ["betalingstermijn", "dagtekening van het aanslagbiljet"]
     assert [i["rol"] for i in c.invoer] == ["parameter", "invoer"]
+    # De operand zonder eigen markeringsbegrip is het begrip dat zo heet (b8, ook de invoer), geen tekst die om een
+    # tweede begrip vraagt (beoordeling 18 dec 2026: dubbel in `ontbreekt`).
     assert c.gevallen[0]["uitkomst"] == [{"soort": "begrip", "begrip_id": "b9"}, {"soort": "tekst", "tekst": "na"},
-                                         {"soort": "tekst", "tekst": "de dagtekening van het aanslagbiljet"}]
+                                         {"soort": "begrip", "begrip_id": "b8"}]
     # In een Afleidingsregel rust de regel op die Afleidingsregel, niet op de Tijdsaanduiding erin.
     dd = copy.deepcopy(SET["dossier"])
     art2 = dd["bepalingen"][1]
@@ -655,8 +657,68 @@ def test_een_begrip_zonder_waardebereik_staat_op_het_kaartje():
         if v["uitvoer_begrip_id"] and v["soort"] != "specialisatie":
             assert any(o.startswith("het waardebereik van") for o in v["ontbreekt"])
     # Met een waardebereik is de melding weg.
-    d2 = kern.Dossier.uit(SET["dossier"])
+    d2 = kern.Dossier.uit(copy.deepcopy(SET["dossier"]))
     for b in d2.begrippen:
         b["waardebereik"] = {"soort": "bedrag"}
     for dragers in kern.per_uitvoer(kern.inventaris(d2)).values():
         assert not any(o.startswith("het waardebereik van") for o in kern.voorstel(d2, dragers)["ontbreekt"])
+
+
+# --- beoordeling Termijnen 18 dec 2026: de voorstelkaartjes ---------------------------------------------------------
+# Alle 8 kaartjes op `kan_maken: false`, een afgekapte wetszin als uitvoer, dubbele vragen in `ontbreekt`, een
+# waardebereik gevraagd voor een operator, en `waarom` in jargon ("het skelet heeft operatoren").
+
+TERMIJNEN = Path(__file__).resolve().parents[2] / "eval" / "regelsets" / "termijnen.json"
+
+
+def _termijnen() -> list[dict]:
+    d = kern.Dossier.uit(json.loads(TERMIJNEN.read_text(encoding="utf-8"))["dossier"])
+    return [kern.voorstel(d, ds) for ds in kern.per_uitvoer(kern.inventaris(d)).values()]
+
+
+def test_de_uitvoer_is_een_begripsnaam_nooit_een_wetszin():
+    for v in _termijnen():
+        assert len(v["uitvoer"]) <= 80 and len(v["uitvoer"].split()) <= 12, v["uitvoer"]
+        assert not v["uitvoer"][:1].isupper() or v["uitvoer_begrip_id"], v["uitvoer"]
+    # Zonder uitvoerbegrip en zonder korte formulering: de plek, geen zin.
+    [w] = [v for v in _termijnen() if not v["uitvoer_begrip_id"]]
+    assert w["uitvoer"].startswith("uitvoer van ") and "Winstaandeel" not in w["uitvoer"]
+
+
+def test_een_kaartje_dat_niet_te_maken_is_zegt_wat_de_jurist_eerst_doet():
+    [w] = [v for v in _termijnen() if not v["uitvoer_begrip_id"]]
+    eerst = w["ontbreekt"][0]
+    assert eerst.startswith("Eerst ") and "Begrippen" in eerst and "Regel maken" in eerst
+
+
+def _sleutel(o: str) -> str:
+    return kern.normaal(o.split("“", 1)[-1].rstrip("”…").removeprefix("de ").removeprefix("het "))
+
+
+def test_ontbreekt_vraagt_elk_begrip_een_keer():
+    for v in _termijnen():
+        sleutels = [_sleutel(o) for o in v["ontbreekt"] if "“" in o]
+        for i, a in enumerate(sleutels):
+            for b in sleutels[i + 1:]:
+                assert not (a.startswith(b) or b.startswith(a)), v["ontbreekt"]
+    # Een duur als "een maand" is een waarde, geen ontbrekend begrip; een begrip dat zo heet ("de dagtekening van het
+    # aanslagbiljet") is er al.
+    alle = [o for v in _termijnen() for o in v["ontbreekt"]]
+    assert not any("“een maand”" in o or "“één maand”" in o or "“de dagtekening van het aanslagbiljet”" in o
+                   for o in alle), alle
+
+
+def test_geen_waardebereik_voor_een_operator_en_een_duur_na_een_tijdstip_is_het_woord_na():
+    d = copy.deepcopy(SET["dossier"])
+    d["begrippen"].append({"id": "op", "naam": "termijn na", "status": "concept"})
+    d["primair"]["e12"] = {"begrip_id": "op", "naam": "termijn na"}
+    dos = kern.Dossier.uit(d)
+    v = kern.voorstel(dos, kern.per_uitvoer(kern.inventaris(dos))["el:e8"])
+    assert not any("termijn na" in o for o in v["ontbreekt"]), v["ontbreekt"]
+    assert {"soort": "woord", "woord": "na"} in v["concept"]["gevallen"][0]["uitkomst"]
+    assert {"soort": "begrip", "begrip_id": "op"} not in v["concept"]["gevallen"][0]["uitkomst"]
+
+
+def test_waarom_in_gewone_taal():
+    for v in [*_termijnen(), *(kern.voorstel(_dossier(), ds) for ds in kern.per_uitvoer(kern.inventaris(_dossier())).values())]:
+        assert "skelet" not in v["waarom"] and "uitvoerklasse" not in v["waarom"], v["waarom"]

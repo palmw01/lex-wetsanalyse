@@ -192,6 +192,31 @@ een uitkomst van een andere soort dan de uitvoer), `waarde_buiten_bereik` (een v
 `soort_regel_past_niet` (de soort van de regel past niet bij de uitvoer). Een voorbeeldwaarde buiten het bereik blijft
 een **signaal** (tabel 3.4 toetst bewust met onmogelijke invoer).
 
+**Aanvulling 18 dec 2026 (beoordeling op acceptatie, werkgebied Termijnen).** Wat de regel structureel ongeldig maakt,
+ziet de poort, niet Lex (code beslist, het model formuleert). Vier redenen erbij:
+
+- `uitvoer_zonder_soort`: de uitvoer heeft geen waardebereik, maar code leidt de soort van de uitkomsten af
+  (`regel_rekenen.uitkomstsoorten`). De melding zegt het concreet ("De uitkomst is een datum; leg bij ‹uitvoer› een
+  waardebereik datum vast, of kies een uitvoer die een datum is."), en de reden draagt een `voorstel`
+  `{begrip_id, waardebereik: {soort}, soort?}`: het waardebereik voor de uitvoer en, als de regel een andere soort heeft
+  dan `voorgestelde_soort` zegt, die soort. Deze reden vervangt dan de uitvoer in `waardebereik_ontbreekt`. Geven de
+  uitkomsten verschillende soorten, dan stelt code niets voor. Heeft de uitvoer wel een waardebereik (een beslisregel
+  met uitvoer waar/onwaar en een uitkomst die een datum is), dan is het `soort_past_niet`, zoals al.
+- `gevallen_zonder_voorwaarden` en `anders_niet_laatst`: gevallen sluiten elkaar uit (boek, handleiding). Hoogstens één
+  geval is zonder voorwaarden, het geval "anders", en dat staat als laatste. **Wat de evaluator anders doet:**
+  `regel_rekenen.voorspel` loopt de gevallen in volgorde af en neemt het eerste dat geldt; een geval zonder voorwaarden
+  geldt altijd. Bij meer gevallen zonder voorwaarden rekent hij dus stil met het eerste (in Termijnen: lid 5, 6 en 7
+  zonder voorwaarden, een voorbeeld dat 12 verwacht, rekende 0), en de gevallen na een "anders" komen nooit aan de beurt.
+  De evaluator blijft zo (voorspellen is geen oordeel); de poort houdt zo'n regel tegen.
+- `termen_vorm`: een voorwaarde noemt een begrip (alleen "waar" is geen voorwaarde), tussen twee waarden staat precies
+  één woord (geen twee woorden of een woord naast een operatorbegrip, geen twee waarden naast elkaar), en een uitdrukking
+  begint en eindigt met een waarde (`regel_rekenen.termfouten`; een operatorbegrip telt als bewerking, ook met klasse
+  Operator zonder bekend patroon). In een concept mag de jurist het tijdens het bewerken laten staan; een voorstel
+  `gevallen` van Lex met zo'n fout valt weg ("de termen kloppen niet: …", bijlage B).
+
+Meldingen noemen begrippen bij hun naam en gevallen bij hun label tussen aanhalingstekens (labels hebben zelf komma's),
+als opsomming met "en": "Nog geen uitkomst bij de gevallen “lid 5, eerste zin” en “lid 6”."
+
 ### Wat de api afleidt bij het lezen (`GET …/regels/{id}`)
 
 ```
@@ -311,8 +336,9 @@ Afwijzing       = {reden?}
 ```
 
 De api toetst een uitkomst opnieuw: elke `begrip_id` hoort bij het werkgebied, de inhoud met de voorgestelde gevallen
-valideert als `RegelInhoud`, een voorbeeld noemt alleen begrippen die in de regel staan. Een voorstel dat dat niet
-haalt, valt weg met een regel in `melding`; de rest blijft. Een voorstel met poortredenen mag (het kaartje toont ze).
+valideert als `RegelInhoud`, de termen hebben een leesbare vorm (`termen_vorm`, aanvulling 18 dec 2026), een voorbeeld
+noemt alleen begrippen die in de regel staan. Een voorstel dat dat niet haalt, valt weg met een regel in `melding`, die
+begrippen bij hun naam noemt; de rest blijft. Een voorstel met poortredenen mag (het kaartje toont ze).
 Een vervangend voorstel met een andere huidige waarde dan zijn `basis` geeft bij overnemen 409 `voorstel_verouderd`
 met `{toen, nu, voorstel}`, tenzij `nu_gezien`. Dezelfde actie op dezelfde revisie geeft de lopende of klare run terug.
 
@@ -353,6 +379,31 @@ de regels in `agent_toegang.TOEGESTAAN` komen met de aanroepen van graph-qa in 7
 - **frontend**: `VanLex` en `KaartVoorstelKaart` worden generiek (begrip én regel); de regelpagina toont onder elk blok
   wat Lex voorstelt, met *Overnemen*, *Aanpassen* (bij uitleg en toelichting) en *Afwijzen*. Bij gevallen toont het
   kaartje de zin en de poort, bij een voorbeeld de voorspelling naast de uitvoer van Lex.
+
+### Na de beoordeling Termijnen (18 dec 2026)
+
+De beoordeling van *alles* op het werkgebied Termijnen vond vier soorten fouten bij Lex. Wat er nu geldt:
+
+- **Uitwerken (`gevallen`).** Uitvoer, onderwerp en tijd liggen vast en staan niet in de keuzelijst; de prompt noemt ze
+  onder VAST, zodat het model ze niet als ontbrekend begrip meldt. Een operatorbegrip is een bewerking, geen invoer: het
+  staat onder BEWERKINGEN en telt niet als invoer. Een duur na een tijdstip is het woord *na* met een duur (een waarde of
+  een parameterbegrip), niet een operatorbegrip "termijn na" (de skill, *Tijdsaanduiding*); dat begrip staat niet in de
+  lijst. Code toetst de vorm zoals de poort van de api (`regel_rekenen.termfouten`): waarden en bewerkingen wisselen af,
+  een expressie begint en eindigt niet met een bewerking, een voorwaarde noemt een begrip; een lege of loze voorwaarde
+  ("waar") is geen voorwaarde. Hoogstens één geval zonder voorwaarden, als laatste. Kan Lex de gevallen met dezelfde
+  uitvoer niet onderscheiden, dan wordt dat een aandachtspunt; hij kiest nooit stil.
+- **Meldingen** noemen een begrip bij naam, nooit bij uuid.
+- **Voorstelkaartjes.** De uitvoer is een naam, nooit een afgekapte wetszin. Zonder uitvoerbegrip kan de jurist de
+  regel nog niet maken (`kan_maken` = er is een uitvoerbegrip): dat was bij alle acht kaartjes zo, en dat klopt, want
+  de uitvoerformuleringen hadden geen begrip. Het kaartje zegt nu als eerste wat de jurist eerst doet: het begrip voor
+  de uitvoer maken op Begrippen, daarna *Regel maken*. `ontbreekt` vraagt elk begrip één keer, vraagt geen waardebereik
+  voor een operator, en `waarom` is gewone taal.
+- **Interpretatie.** Zegt de leesronde dat een stuk niets over de regel zegt, dan volgt er geen voorstel. De ronde bij
+  een regel loopt sequentieel onder een eigen plafond (150k tokens samen), zodat de tweede subagent niet start als de
+  eerste al veel verbruikte.
+
+Wat de api en de werkplek hiervan dragen, staat in de coördinatienotitie van de hoofdsessie; de lichte meting
+(Termijnen, één regel, `alles`) volgt na de uitrol op acceptatie.
 
 ### Wie bouwt wat (PR 7 en 8)
 

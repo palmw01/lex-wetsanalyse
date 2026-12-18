@@ -207,7 +207,7 @@ async def test_een_lege_uitkomst_en_een_beslisregel(client):
     leeg = await _maak(client, wg, _inhoud(b, gevallen=[{"label": "a"}, {"label": "b"}]), [ids["ar"]])
     # Een lege uitkomst houdt het accorderen tegen: een regel moet kloppen.
     assert next(x for x in leeg["poort"]["redenen"] if x["code"] == "uitkomst_ontbreekt")["melding"] == \
-        "Nog geen uitkomst bij geval a, b."
+        "Nog geen uitkomst bij de gevallen “a” en “b”."
     # Een beslisregel met onderwerp mag zonder uitkomst: dan heeft het onderwerp de uitvoer.
     besl = await _maak(client, wg, _inhoud(b, soort="beslisregel", onderwerp_begrip_id=b["in"]["id"],
                                            gevallen=[{}]), [ids["ar"]])
@@ -467,6 +467,107 @@ def test_de_poortredenen_van_het_waardebereik():
     assert [voorgestelde_soort(bg[x]) for x in ("u", "p", "d", "r")] == ["beslisregel", "rekenregel", "specialisatie",
                                                                        None]
     assert voorgestelde_soort({"waardebereik": {"soort": "opsomming", "waarden": ["a"]}}) == "beslisregel"
+
+
+def _poortbegrippen() -> dict:
+    def g(naam, soort=None, **x):
+        return {"naam": naam, "status": "geaccordeerd", **({"waardebereik": {"soort": soort}} if soort else {}), **x}
+    return {"r": g("bepalen invorderbaarheid"), "u": g("invorderbaarheid"), "dag": g("dagtekening", "datum"),
+            "t": g("betalingstermijn", "duur"), "j": g("invorderbaar", "waar_onwaar"), "n": g("aantal", "aantal"),
+            "op": g("na", klasse="Operator")}
+
+
+def _termijn() -> list[dict]:
+    return [b_({"id": "dag"}), {"soort": "woord", "woord": "na"}, b_({"id": "t"})]
+
+
+def _poortcodes(inhoud: dict, bg: dict) -> dict[str, dict]:
+    from app.regel_store import poort
+    return {r["code"]: r for r in poort(inhoud, [{"beoordeling": "akkoord"}], bg)["redenen"]}
+
+
+def test_de_poort_noemt_de_soort_van_de_uitkomst_bij_een_uitvoer_zonder_waardebereik():
+    """Bevinding 1 (beoordeling 18 dec 2026): code weet dat de uitkomst een datum is; de poort zegt dan wat de jurist
+    bij de uitvoer kan vastleggen, met het voorstel erbij, in plaats van alleen "zonder waardebereik"."""
+    bg = _poortbegrippen()
+    inhoud = {"soort": "beslisregel", "regelbegrip_id": "r", "uitvoer_begrip_id": "u",
+              "gevallen": [{"uitkomst": _termijn()}]}
+    r = _poortcodes(inhoud, bg)
+    assert "waardebereik_ontbreekt" not in r
+    assert r["uitvoer_zonder_soort"]["melding"] == (
+        "De uitkomst is een datum; leg bij invorderbaarheid een waardebereik datum vast, of kies een uitvoer die een "
+        "datum is. Een uitvoer die een datum is, hoort bij een rekenregel.")
+    assert r["uitvoer_zonder_soort"]["voorstel"] == {"begrip_id": "u", "waardebereik": {"soort": "datum"},
+                                                     "soort": "rekenregel"}
+    # Als rekenregel vraagt de poort alleen het waardebereik.
+    r = _poortcodes({**inhoud, "soort": "rekenregel"}, bg)
+    assert r["uitvoer_zonder_soort"]["melding"].endswith("of kies een uitvoer die een datum is.")
+    # Uitkomsten van verschillende soort: de poort kan niets voorstellen en zegt dat.
+    twee = {**inhoud, "soort": "rekenregel", "gevallen": [
+        {"label": "a", "uitkomst": _termijn(), "voorwaarden": {"delen": [{"termen": [b_({"id": "j"})]}]}},
+        {"label": "b", "uitkomst": [b_({"id": "n"})]}]}
+    r = _poortcodes(twee, bg)
+    assert r["uitvoer_zonder_soort"]["melding"] == (
+        "De uitkomsten zijn van verschillende soort: een datum en een aantal. Kies wat invorderbaarheid is en leg dat "
+        "vast als waardebereik.")
+    assert "voorstel" not in r["uitvoer_zonder_soort"]
+    # Een beslisregel met een uitvoer waar/onwaar en een uitkomst die een datum is, is fout.
+    r = _poortcodes({**inhoud, "uitvoer_begrip_id": "j"}, bg)
+    assert r["soort_past_niet"]["melding"] == "De uitkomst is een datum, de uitvoer invorderbaar waar of onwaar."
+
+
+def test_gevallen_sluiten_elkaar_uit():
+    """Bevinding 2: hoogstens één geval is zonder voorwaarden (het geval "anders"), en dat staat als laatste; anders
+    rekent code stil met het eerste geval."""
+    bg = _poortbegrippen()
+    vw = {"delen": [{"termen": [b_({"id": "j"})]}]}
+    inhoud = {"soort": "rekenregel", "regelbegrip_id": "r", "uitvoer_begrip_id": "n",
+              "gevallen": [{"label": "lid 5, eerste zin", "uitkomst": [{"soort": "waarde", "waarde": "12"}]},
+                           {"label": "lid 6", "uitkomst": [{"soort": "waarde", "waarde": "6"}]},
+                           {"uitkomst": [{"soort": "waarde", "waarde": "1"}]}]}
+    r = _poortcodes(inhoud, bg)
+    assert r["gevallen_zonder_voorwaarden"]["melding"] == (
+        "De gevallen “lid 5, eerste zin”, “lid 6” en 3 hebben geen voorwaarden. Gevallen sluiten elkaar uit: "
+        "hoogstens één geval is zonder voorwaarden (het geval “anders”), en dat staat als laatste. Nu rekent Lex altijd "
+        "met het eerste.")
+    # Eén geval zonder voorwaarden dat niet als laatste staat.
+    inhoud["gevallen"][1]["voorwaarden"] = inhoud["gevallen"][2]["voorwaarden"] = vw
+    r = _poortcodes(inhoud, bg)
+    assert "gevallen_zonder_voorwaarden" not in r
+    assert r["anders_niet_laatst"]["melding"] == (
+        "Geval “lid 5, eerste zin” heeft geen voorwaarden maar staat niet als laatste: de gevallen erna komen nooit aan "
+        "de beurt. Zet het geval zonder voorwaarden (“anders”) als laatste, of geef het voorwaarden.")
+    # Als laatste mag het; één geval mag altijd zonder voorwaarden.
+    inhoud["gevallen"] = [*inhoud["gevallen"][1:], inhoud["gevallen"][0]]
+    assert not {"gevallen_zonder_voorwaarden", "anders_niet_laatst"} & set(_poortcodes(inhoud, bg))
+    assert not {"gevallen_zonder_voorwaarden", "anders_niet_laatst"} & set(
+        _poortcodes({**inhoud, "gevallen": inhoud["gevallen"][-1:]}, bg))
+
+
+def test_de_poort_ziet_de_vorm_van_de_termen():
+    """Bevinding 3: in een concept mag de jurist een onaffe uitdrukking laten staan, maar accorderen kan dan niet."""
+    bg = _poortbegrippen()
+    inhoud = {"soort": "rekenregel", "regelbegrip_id": "r", "uitvoer_begrip_id": "dag", "gevallen": [
+        {"uitkomst": [*_termijn(), b_({"id": "op"})], "voorwaarden": {"delen": [{"termen": [
+            {"soort": "waarde", "waarde": "waar"}]}]}}]}
+    from app.regel_store import poort
+    meldingen = [x["melding"] for x in poort(inhoud, [{"beoordeling": "akkoord"}], bg)["redenen"]
+                 if x["code"] == "termen_vorm"]
+    assert meldingen == ["De voorwaarde «waar» noemt geen begrip; een voorwaarde zegt iets over een begrip.",
+                         "De uitkomst «dagtekening na betalingstermijn na» eindigt met «na»: een uitdrukking eindigt met "
+                         "een waarde."]
+
+
+def test_de_uitkomst_ontbreekt_leesbaar():
+    """Bevinding 4: labels hebben zelf komma's; de poort somt ze op met aanhalingstekens en "en"."""
+    bg = _poortbegrippen()
+    inhoud = {"soort": "rekenregel", "regelbegrip_id": "r", "uitvoer_begrip_id": "n",
+              "gevallen": [{"label": "lid 5, eerste zin"}, {"label": "lid 6", "uitkomst": [b_({"id": "n"})]}, {}]}
+    assert _poortcodes(inhoud, bg)["uitkomst_ontbreekt"]["melding"] == \
+        "Nog geen uitkomst bij de gevallen “lid 5, eerste zin” en 3."
+    inhoud["gevallen"][2]["uitkomst"] = [b_({"id": "n"})]
+    assert _poortcodes(inhoud, bg)["uitkomst_ontbreekt"]["melding"] == \
+        "Nog geen uitkomst bij geval “lid 5, eerste zin”."
 
 
 def test_een_opsomming_ja_nee_is_een_signaal():

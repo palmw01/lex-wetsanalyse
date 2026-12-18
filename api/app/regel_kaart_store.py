@@ -18,8 +18,9 @@ rekent (`agent/regel_kaart.py`), de api legt de invoer vast, toetst en bewaart:
   bij een voorbeeld rekent de api de voorspelling (`regel_rekenen`). Wijkt die af van wat Lex verwacht, dan is het
   voorstel geel met een aandachtspunt.
 - **De api toetst de uitkomst opnieuw.** Wat niet past (een begrip buiten het werkgebied, gevallen die niet als
-  `RegelInhoud` valideren, een voorbeeld met een begrip dat geen invoer is), valt weg met een regel in `melding`; de
-  rest blijft. Nooit stil weg.
+  `RegelInhoud` valideren, termen zonder leesbare vorm (`regel_rekenen.termfouten`), een voorbeeld met een begrip dat
+  geen invoer is), valt weg met een regel in `melding` die begrippen bij hun naam noemt; de rest blijft. Nooit stil
+  weg. Een concept van de jurist mag een onaffe vorm nog hebben: daar is het een poortreden (`termen_vorm`).
 - **Idempotent op de invoer.** Dezelfde actie op dezelfde revisie (en dezelfde termen) geeft de lopende run terug, of
   de klare zolang er open voorstellen aan hangen.
 """
@@ -200,18 +201,23 @@ def _toets(invoer: dict, v: VoorstelInvoer, begrippen: dict[str, dict]) -> tuple
         mag = {x["begrip_id"] for x in invoer["termen"]["begrippen"]}
         vreemd = sorted(set(begrippen_in_termen({"gevallen": gevallen})) - mag)
         if vreemd:
-            return None, "het noemt een begrip dat niet in de lijst van het werkgebied staat: " + ", ".join(vreemd)
+            # Buiten de lijst kent de api geen naam: dan het id, als id herkenbaar.
+            return None, ("het noemt een begrip dat niet in de lijst van het werkgebied staat ("
+                          + regel_store.opsomming([f"id {i}" for i in vreemd]) + ")")
         try:
             nieuw = regel_store.inhoud_van(RegelInhoud.model_validate({**inhoud, "gevallen": gevallen}))
         except ValidationError as e:
             return None, "de gevallen passen niet in de regel: " + _fout(e)
+        if (fouten := regel_rekenen.termfouten(nieuw, begrippen)):
+            return None, "de termen kloppen niet: " + "; ".join(f[:1].lower() + f[1:].rstrip(".") for f in fouten)
         return {"gevallen": nieuw["gevallen"]}, ""
     if v.voorbeeld is not None:
         eff = {**inhoud, "gevallen": _gevallen_eff(invoer)}
         a = regel_store.afgeleid(eff, begrippen)
         vreemd = sorted({w.begrip_id for w in v.voorbeeld.waarden} - set(a["invoer"]) - set(a["parameters"]))
         if vreemd:
-            return None, "het voorbeeld geeft een waarde voor een begrip dat geen invoer van de regel is: " + ", ".join(vreemd)
+            return None, ("het voorbeeld geeft een waarde voor een begrip dat geen invoer van de regel is: "
+                          + regel_store.opsomming([(begrippen.get(i) or {}).get("naam") or i for i in vreemd]))
         return {"voorbeeld": v.voorbeeld.model_dump(mode="json")}, ""
     if v.interpretatiebron is not None:
         b = v.interpretatiebron.model_dump(mode="json")

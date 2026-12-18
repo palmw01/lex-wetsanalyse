@@ -185,6 +185,16 @@ class Dossier:
         wb = (b or {}).get("waardebereik")
         return wb if isinstance(wb, dict) and wb.get("soort") else None
 
+    def is_operator(self, begrip_id: str) -> bool:
+        """Een operatorbegrip (klasse Operator, of een naam uit de operatorentabel), zoals de api het telt
+        (`regeltekst.is_operator`): een bewerking, geen waarde; het krijgt geen waardebereik."""
+        b = self.begrip(begrip_id) or {}
+        return b.get("klasse") == OPERATOR or self.operator_code(begrip_id) is not None
+
+    def operator_code(self, begrip_id: str) -> str | None:
+        b = self.begrip(begrip_id) or {}
+        return jas_operatoren.herken(str(b.get("naam") or ""), *(b.get("alternatieve_termen") or []))
+
     def naam(self, begrip_id: str) -> str:
         return next((b.get("naam") or "" for b in self.begrippen if b.get("id") == begrip_id), "") or begrip_id
 
@@ -236,6 +246,7 @@ class Drager:
     begrip: str = ""
     regelbegrip_id: str = ""                    # het regelbegrip dat de drager zelf aanduidt, als het er is
     toepassing_van: str = ""                    # de drager wiens regel deze formulering van toepassing verklaart
+    regelbegrip: str = ""                       # de naam van dat regelbegrip
 
     @property
     def sleutel(self) -> str:
@@ -244,7 +255,33 @@ class Drager:
 
     @property
     def uitvoer_naam(self) -> str:
-        return self.begrip or self.uitvoer_tekst or self.tekst
+        """De naam van de uitvoer op het kaartje en in het gesprek: het uitvoerbegrip, anders wat het regelbegrip bepaalt,
+        anders een korte formulering van de uitvoer, anders de plek ("uitvoer van Artikel 9, lid 5"). Nooit een wetszin
+        (beoordeling 18 dec 2026: "De eerste termijn vervalt één maand na …" als uitvoer, afgekapt op 200 tekens)."""
+        if self.begrip:
+            return self.begrip
+        if kern := regelbegrip_kern(self.regelbegrip):
+            return kern
+        if naam := next((t for t in (self.uitvoer_tekst, self.tekst) if is_naam(t)), ""):
+            return " ".join(naam.split())
+        return f"uitvoer van {self.label}"[:80] if self.label else "uitvoer zonder naam"
+
+    @property
+    def uitvoer_formulering(self) -> str:
+        """De formulering waaruit de uitvoer volgt: die van de uitvoer, anders de drager zelf."""
+        return self.uitvoer_tekst or self.tekst
+
+
+def is_naam(tekst: str) -> bool:
+    """Kan deze formulering een naam zijn: kort, en geen zin (die begint met een hoofdletter)?"""
+    t = " ".join((tekst or "").split())
+    return bool(t) and len(t) <= 60 and len(t.split()) <= 8 and not t[:1].isupper()
+
+
+def citaat(tekst: str, n: int = 120) -> str:
+    """Een formulering tussen aanhalingstekens, ingekort op een woordgrens."""
+    t = " ".join((tekst or "").split())
+    return t if len(t) <= n else t[:n].rsplit(" ", 1)[0] + " …"
 
 
 def inventaris(d: Dossier) -> list[Drager]:
@@ -332,7 +369,8 @@ def _dragers(d: Dossier, el: dict[str, dict[str, Any]], rel: list[dict[str, Any]
             if i in met_ar or i not in afgeleid:
                 continue
             u = {"id": i, "tekst": e.get("tekst", "")}
-        b = d.begrip_van(u["id"]) if u["id"] else None
+        # Het begrip van de uitvoer: wat de formulering aanduidt, anders het begrip dat zo heet ("het jaar" → *jaar*).
+        b = d.begrip_van_element(u["id"], u.get("tekst", "")) if u["id"] else None
         # Duidt de drager zelf een regelbegrip aan ("bepalen van het aantal termijnen"), dan is dat het regelbegrip, en
         # zonder uitvoerformulering met begrip volgt de uitvoer eruit (Termijnen, fase 4c: 12 van de 16 Afleidingsregels).
         eigen = d.begrip_van(i)
@@ -340,7 +378,8 @@ def _dragers(d: Dossier, el: dict[str, dict[str, Any]], rel: list[dict[str, Any]
         if rb and not b:
             b = d.uitvoer_van_regelbegrip(rb["naam"])
         uit.append(Drager(soort, i, e.get("tekst", ""), e["bron_iri"], e["label"], u["id"] or "", u.get("tekst", ""),
-                          (b or {}).get("id", ""), (b or {}).get("naam", ""), (rb or {}).get("id", "")))
+                          (b or {}).get("id", ""), (b or {}).get("naam", ""), (rb or {}).get("id", ""),
+                          regelbegrip=(rb or {}).get("naam", "")))
     return uit
 
 
@@ -473,7 +512,7 @@ def regelsoort(d: Dossier, x: Drager) -> tuple[str, str]:
     skelet = d.skeletten().get(x.element_id) or {}
     klasse = (d.elementen().get(x.uitvoer_element) or {}).get("klasse", "")
     if skelet.get("operatoren"):
-        return "rekenregel", "het skelet heeft operatoren"
+        return "rekenregel", "de bepaling rekent: er staat een bewerking in, zoals plus, min of na"
     if klasse in ("Rechtssubject", "Rechtsobject"):
         return "specialisatie", f"de uitvoer is een {klasse.lower()}"
     if klasse == "Rechtsbetrekking":
@@ -486,10 +525,11 @@ def regelsoort(d: Dossier, x: Drager) -> tuple[str, str]:
         return "beslisregel", "de uitvoer is een keuze, geen getal of datum: " + " of ".join(
             f"“{w.get('tekst', '')}”" for w in waarden)
     if skelet.get("voorwaarden") and not skelet.get("invoer"):
-        return "beslisregel", "het skelet heeft voorwaarden en geen invoer"
+        return "beslisregel", "de bepaling noemt voorwaarden en geen waarde om mee te rekenen"
     if klasse in WAARDEN:
         return "rekenregel", f"de uitvoer is een {klasse.lower()}"
-    return "rekenregel", "geen operator, voorwaarde of uitvoerklasse die iets anders zegt; te toetsen"
+    return "rekenregel", ("de markeringen noemen geen bewerking, voorwaarde of soort uitvoer; ik ging uit van een "
+                          "rekenregel, toets dat")
 
 
 def _voorwaarden_van(rel: list[dict[str, Any]], drager: str, el: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
@@ -500,6 +540,12 @@ def _voorwaarden_van(rel: list[dict[str, Any]], drager: str, el: dict[str, dict[
 def _invoer_van(rel: list[dict[str, Any]], drager: str) -> list[dict[str, Any]]:
     uit = [r for r in rel if r.get("type") == "invoer" and _is(_ep(r, "naar"), drager)]
     return sorted(uit, key=lambda r: (r.get("volgorde") is None, r.get("volgorde") or 0, r["id"]))
+
+
+#: Wat een kaartje zonder uitvoerbegrip als eerste zegt: dan kan de api de regel niet maken (`kan_maken` is waar zodra
+#: er een uitvoerbegrip is), en de jurist moet weten wat eerst (beoordeling 18 dec 2026: 8 van 8 kaartjes konden niet).
+EERST_UITVOER = ("Eerst een begrip voor de uitvoer, wat “{citaat}” afleidt: maak het op Begrippen (of laat Lex het "
+                 "voorstellen); daarna kan *Regel maken*.")
 
 
 def concept(d: Dossier, dragers: list[Drager]) -> Concept:
@@ -515,7 +561,7 @@ def concept(d: Dossier, dragers: list[Drager]) -> Concept:
     c = Concept(sleutel=eerste.sleutel, uitvoer=eerste.uitvoer_naam, soort=soort, waarom=waarom, invoer=[],
                 gevallen=[], dragers=[], grondslag=[x.element_id for x in dragers], uitvoer_begrip_id=eerste.begrip_id)
     if not eerste.begrip_id:
-        c.ontbreekt.append(f"een begrip voor de uitvoer “{eerste.uitvoer_naam}”")
+        c.ontbreekt.append(EERST_UITVOER.format(citaat=citaat(eerste.uitvoer_formulering)))
     c.lidwoord = lidwoord(d, dragers)
     regelbegrip = next((b for b in d.begrippen if regelbegrip_kern(b.get("naam", "")) == normaal(eerste.begrip)
                         and b.get("status") != "vervangen"), None) if eerste.begrip else None
@@ -666,6 +712,10 @@ def _voeg_invoer_toe(c: Concept, d: Dossier, el: dict[str, Any], x: Drager, ep: 
     if b:
         _voeg_begrip_toe(c, b, rol, ep["id"], label, gezien, met_drager=True)
         return
+    # Een vaste duur of een getal ("een maand", "zes weken") is een waarde in de uitkomst, geen ontbrekend begrip (de skill,
+    # *Tijdsaanduiding*: de duur als waarde of als parameterbegrip).
+    if is_waarde(tekst):
+        return
     # Zonder eigen begrip ontbreekt er iets, ook als de tekst begrippen noemt: die tellen als invoer, maar de formulering
     # zelf heeft nog geen begrip ("een betalingstermijn van een maand").
     melding = f"een begrip voor de invoer “{ep.get('tekst', '') or tekst}”"
@@ -729,7 +779,12 @@ def _uitkomst(d: Dossier, x: Drager, soort: str, operatoren: list[dict[str, Any]
 
 
 def _term(d: Dossier, deel: dict[str, Any], *, operator: bool = False) -> dict[str, Any]:
-    b = d.begrip_van(deel.get("id", "")) if deel.get("soort", "element") == "element" else None
+    """Een operand of operator als term: het begrip dat de formulering aanduidt of dat zo heet, anders de tekst. Een duur
+    na een tijdstip is het woord *na*, ook als de operator een begrip heeft ("termijn na"; de skill, *Tijdsaanduiding*)."""
+    b = d.begrip_van_element(deel.get("id", ""), deel.get("tekst") or "") \
+        if deel.get("soort", "element") == "element" else None
+    if operator and (b and d.operator_code(b["id"]) == "termijn_na"):
+        return {"soort": "woord", "woord": "na"}
     if b:
         return {"soort": "operator" if operator else "begrip", "begrip_id": b["id"]}
     return {"soort": "tekst", "tekst": (deel.get("tekst") or "…")[:MAX_TEKSTDEEL]}
@@ -747,7 +802,9 @@ WOORD_VAN_OPERATOR = {"som": "plus", "verschil": "min", "meer_dan": "groter_dan"
 #: De tijdelijke tekst van het concept bij een beslisregel of specialisatie: geen uitkomst, maar de zin van de soort.
 _PLAATSHOUDER = frozenset({"van toepassing", "ja", "te bepalen", "…", "voorwaarde"})
 _WAARDE = re.compile(r"^(?:onbekend|nihil|nul|\d{4}-\d{2}-\d{2}|[-+]?\d+(?:[.,]\d+)?\s*(?:%|procent|euro|dagen|dag|"
-                     r"weken|week|maanden|maand|jaren|jaar)?)$")
+                     r"weken|week|maanden|maand|jaren|jaar)?|(?:een|twee|drie|vier|vijf|zes|zeven|acht|negen|tien|elf|"
+                     r"twaalf|dertien|veertien|vijftien|twintig|dertig)\s+(?:dagen|dag|werkdagen|werkdag|weken|week|"
+                     r"maanden|maand|jaren|jaar|kalendermaanden|kalendermaand))$")
 
 
 #: De woorden van contract v2 die de evaluator (nog) niet rekent, met hun vormen in de wet. Komt het register van de
@@ -772,13 +829,23 @@ def is_waarde(tekst: str) -> bool:
     return bool(_WAARDE.match(normaal(tekst)))
 
 
+#: Een tekst met meer woorden is geen term maar een zin.
+MAX_WOORDEN_TERM = 8
+
+
 def term_v2(term: dict[str, Any], ontbreekt: list[str], *, keuze: bool = False) -> dict[str, Any] | None:
     """Eén term van het concept (v1) in contract v2, of None als hij wegvalt (dan staat in `ontbreekt` waarom). Een
     keuzewaarde (de uitkomst van een beslisregel met een waardebereik) is een `waarde`."""
     if term.get("soort") in ("begrip", "operator") and term.get("begrip_id"):
         return {"soort": "begrip", "begrip_id": term["begrip_id"]}
+    if term.get("soort") == "woord" and term.get("woord"):
+        return {"soort": "woord", "woord": term["woord"]}
     tekst = (term.get("tekst") or "").strip()
     if not tekst or normaal(tekst) in _PLAATSHOUDER:
+        return None
+    # Een hele zin is geen term (de tekst van de drager als terugval): daar vraagt de kaart geen begrip voor; de
+    # berekening meldt `geval_v2` als er niets overblijft.
+    if len(tekst.split()) > MAX_WOORDEN_TERM:
         return None
     if w := woord(tekst):
         return {"soort": "woord", "woord": w}
@@ -885,6 +952,32 @@ def _begrippen_in(gevallen: list[dict[str, Any]], uitvoer: str) -> list[str]:
     return list(dict.fromkeys(ids))
 
 
+
+
+def _gevraagd(o: str) -> str:
+    """Waarnaar een vraag om een begrip vraagt, genormaliseerd: de tekst tussen de aanhalingstekens, zonder lidwoord en
+    zonder het weglatingsteken van een afgekapte tekst; leeg als het geen vraag om een begrip is."""
+    if not (o.startswith("Eerst ") or o.startswith("een begrip voor ")) or "“" not in o:
+        return ""
+    return zonder_lidwoord(o.split("“", 1)[1].split("”", 1)[0].rstrip(" …").rstrip("…"))
+
+
+def ontdubbel(ontbreekt: list[str]) -> list[str]:
+    """Eén vraag per begrip (beoordeling 18 dec 2026: "een begrip voor de invoer “een maand”" én "een begrip voor “een
+    maand”"). Twee vragen om een begrip voor dezelfde tekst, of voor een tekst en haar afgekapte begin, zijn er één: de
+    eerste blijft (die noemt de rol)."""
+    uit: list[str] = []
+    gezien: list[str] = []
+    for o in ontbreekt:
+        g = _gevraagd(o)
+        if g and any(g == x or (min(len(g), len(x)) >= 15 and (g.startswith(x) or x.startswith(g))) for x in gezien):
+            continue
+        if g:
+            gezien.append(g)
+        uit.append(o)
+    return uit
+
+
 def voorstel(d: Dossier, dragers: list[Drager]) -> dict[str, Any]:
     """Het voorstelkaartje voor één uitvoer (`POST …/regels/voorstellen`, `VoorstelInvoer`): de uitvoer, de soort, de
     markeringen waarop de regel rust en het concept in contract v2. Code beslist, zonder model. Het regelbegrip ontbreekt
@@ -898,8 +991,10 @@ def voorstel(d: Dossier, dragers: list[Drager]) -> dict[str, Any]:
     # `waardebereik_ontbreekt`); niet de uitvoer van een specialisatie, die is een rechtssubject of -object.
     for b in _begrippen_in(gevallen, c.uitvoer_begrip_id if c.soort != "specialisatie" else ""):
         melding = f"het waardebereik van “{d.naam(b)[:80]}”"
-        if not d.waardebereik(b) and melding not in ontbreekt:
+        # Een operator is een bewerking, geen waarde: geen waardebereik (beoordeling 18 dec 2026).
+        if not d.waardebereik(b) and not d.is_operator(b) and melding not in ontbreekt:
             ontbreekt.append(melding)
+    ontbreekt = ontdubbel(ontbreekt)
     elementen = list(dict.fromkeys([*c.grondslag, *(dr["element_id"] for dr in c.dragers)]))
     return {"sleutel": c.sleutel[:200], "uitvoer": c.uitvoer[:200], "uitvoer_begrip_id": c.uitvoer_begrip_id,
             "soort": c.soort, "waarom": c.waarom[:500], "element_ids": elementen[:100],

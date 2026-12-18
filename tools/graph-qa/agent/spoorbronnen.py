@@ -347,15 +347,25 @@ _OMGEVING_WOORD = {"plaats": "plaats", "verwijst_naar": "verwijst naar", "verwez
 
 def _omgeving(stuk: str, data: dict[str, Any]) -> str:
     """Per soort de telling: "verwezen door 95, beleidsregels 16, uitspraken 225" (X2b); een soort met één lijst zegt
-    alleen haar telling. Een soort zonder iets of die uit staat, laat de regel weg; dat zegt het resultaat."""
+    alleen haar telling. Een soort zonder iets laat de regel weg. Een soort die uit stond of mislukte, is niet doorzocht:
+    die staat apart in de regel ("niet doorzocht, bron uit: uitspraken; mislukt: standpunten"), en alleen zonder zo'n
+    soort zegt de regel "niets dat eraan hangt" (review dec 2026, GT12)."""
     if isinstance(data.get("telling"), int) and data.get("soort") in _OMGEVING_WOORD:
         meer = "ten minste " if data.get("ten_minste") else ""
         return f"{_OMGEVING_WOORD[data['soort']]}: {meer}{_getal(data['telling'])}"
+    rijen = [r for r in data.get("resultaten") or [] if isinstance(r, dict)]
     delen = [f"{_OMGEVING_WOORD.get(r.get('soort'), r.get('soort'))} {'≥' if r.get('ten_minste') else ''}"
-             f"{_getal(r['telling'])}" for r in data.get("resultaten") or []
-             if isinstance(r, dict) and isinstance(r.get("telling"), int) and r["telling"] > 0
-             and r.get("soort") != "plaats"]
-    return ", ".join(delen) or "niets dat eraan hangt"
+             f"{_getal(r['telling'])}" for r in rijen
+             if isinstance(r.get("telling"), int) and r["telling"] > 0 and r.get("soort") != "plaats"]
+
+    def soorten(status: str) -> str:
+        return ", ".join(str(_OMGEVING_WOORD.get(r.get("soort"), r.get("soort"))) for r in rijen if r.get(status))
+
+    apart = [f"{kop}: {wat}" for kop, wat in (("niet doorzocht, bron uit", soorten("uit")), ("mislukt", soorten("mislukt")))
+             if wat]
+    if not delen:
+        return "; ".join(apart) or "niets dat eraan hangt"
+    return "; ".join([", ".join(delen), *apart])
 
 
 #: Leestools waarvan "gelezen" niet zegt wat ze opleverden: hun uitkomst uit hun resultaat. Leeg = de gewone regel.

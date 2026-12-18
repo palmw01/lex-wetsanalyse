@@ -474,9 +474,31 @@ def _eerste_plek(iri: str, rijen: dict[str, dict[str, Any]]) -> tuple[str, str, 
 #: Zoveel passages neemt de code in één aanroep zelf over uit gelezen tekst (`uit_gelezen_tekst`); daarboven weigert ze.
 MAX_AANVULLEN = 4
 
+#: De regeling die een tekst direct achter "artikel N" noemt ("artikel 29 van de Wet op de omzetbelasting 1968", "artikel
+#: 29 Wet OB 1968"), tot het einde van de zin; zonder naam met een hoofdletter geen regeling ("artikel 29 van de wet").
+_NA_ARTIKEL = r"\bartikel {nummer}(?![\w:.])(?:,?\s*(?:lid\s+\w+|\w+\s+lid))?,?\s*(?:van\s+(?:de|het)\s+)?(?P<naam>[A-Z][^.;:()]{{0,60}})?"
+_JAARTAL = re.compile(r"\b(?:18|19|20)\d{2}\b")
+
+
+def _regeling_na(nummer: str, tekst: str) -> str | None:
+    """Welke regeling een tekst bij artikel `nummer` noemt, als sleutel: het jaartal van de naam, anders haar eerste
+    woord; `None` als de tekst er geen naam bij zet. "Wet OB 1968" en "Wet op de omzetbelasting 1968" zijn zo dezelfde."""
+    m = re.search(_NA_ARTIKEL.format(nummer=re.escape(nummer)), " ".join(tekst.split()), re.IGNORECASE)
+    if not m or not (naam := (m.group("naam") or "").strip()) or not naam[0].isupper():
+        return None
+    return j.group(0) if (j := _JAARTAL.search(naam)) else naam.split()[0].casefold()
+
+
+def overgenomen_tekst(vermeldingen: list[str]) -> str:
+    """De leemte bij een passage die de code overnam omdat zij een niet-gelezen artikel noemt, uit code (review dec 2026,
+    GT2): de passage noemt het artikel, maar de tekst van het artikel zelf is niet gelezen."""
+    namen = ", ".join(vermeldingen)
+    return (f"De passage bij {namen} komt uit een gelezen bepaling die het noemt. De tekst van {namen} zelf is niet "
+            "gelezen: wat de uitleg erover zegt, rust alleen op die vermelding.")
+
 
 def uit_gelezen_tekst(los: list[str], rijen: dict[str, dict[str, Any]],
-                      trace: Trace) -> tuple[list[Citaat], list[str], list[str]]:
+                      trace: Trace, uitleg: str = "") -> tuple[list[Citaat], list[str], list[str]]:
     """Wat de code zelf afhandelt voor artikelen die de uitleg noemt zonder passage: (citaten, de rest, zonder citaat).
 
     Noemt een gelezen bepaling het artikel, dan is de zin die het noemt het citaat (`_genoemd_in_tekst`): letterlijk, en
@@ -487,7 +509,13 @@ def uit_gelezen_tekst(los: list[str], rijen: dict[str, dict[str, Any]],
     De weigering kostte een ronde en vaak een tweede, waarna het model in tekst antwoordde en een citaat niet letterlijk
     overnam (hermeting spoor X, BK-07). Wat niet gelezen is (ophalen, uit het geheugen, wettekst van overheid.nl) blijft
     een weigering: de code haalt niets uit het geheugen van het model op (besluit D). Geen tekst van het model bij zo'n
-    passage: `waarom` blijft leeg."""
+    passage: `waarom` blijft leeg.
+
+    Een zin die het artikel noemt, neemt de code alleen over als de regeling klopt: de uitleg en de zin noemen bij het
+    artikel geen van beide een regeling, of dezelfde (`_regeling_na`). Anders kan "artikel 29" van de uitleg een ander
+    artikel 29 zijn dan dat van de zin, en blijft het een weigering met de passage als voorstel (`_genoemd_is_gelezen`).
+    De aanroeper zet bij een overgenomen passage een leemte (`overgenomen_tekst`): het artikel zelf is niet gelezen
+    (review dec 2026, GT2)."""
     citaten: list[Citaat] = []
     rest: list[str] = []
     zonder_citaat: list[str] = []
@@ -503,6 +531,8 @@ def uit_gelezen_tekst(los: list[str], rijen: dict[str, dict[str, Any]],
             continue
         waar = _genoemd_in_tekst(nummer, rijen) if not iri and len(citaten) < MAX_AANVULLEN else None
         plek = waar[0] if waar else None
+        if plek and _regeling_na(nummer, str(rijen[plek[0]].get("tekst") or "")) != _regeling_na(nummer, uitleg):
+            plek = None
         gevonden = _citaat({"bepaling": plek[0], "van": plek[1], "tot": plek[2]}, rijen, trace, []) if plek else None
         if gevonden:
             citaten.extend(gevonden if isinstance(gevonden, list) else [gevonden])
@@ -622,19 +652,22 @@ def vul(invoer: dict[str, Any], trace: Trace) -> Antwoord:
     twijfel = list(dict.fromkeys(t for x in invoer.get("twijfel") or [] if (t := _lex(x, trace))))
     # De bepaling van een weggelaten passage is gelezen (haar tekst staat in de trace); de uitleg mag haar noemen.
     gelezen = [g for stuk in weg if (g := _gelezen_bepaling(stuk, rijen, trace))]
-    if los := _niet_onderbouwd("\n".join([kort, *(c.waarom for c in citaten), *twijfel]), citaten, extern, trace,
-                               gelezen=gelezen):
-        overgenomen, los, zonder_citaat = uit_gelezen_tekst(los, rijen, trace)
+    uitleg = "\n".join([kort, *(c.waarom for c in citaten), *twijfel])
+    if vooraf := _niet_onderbouwd(uitleg, citaten, extern, trace, gelezen=gelezen):
+        overgenomen, los, zonder_citaat = uit_gelezen_tekst(vooraf, rijen, trace, uitleg)
         citaten += [c for c in overgenomen if all(c.tekst != b.tekst for b in citaten)]
         if los:
             raise _genoemd_is_gelezen(los, rijen, trace)
+        via_vermelding = [v for v in vooraf if v not in zonder_citaat] if overgenomen else []
     else:
-        zonder_citaat = []
+        zonder_citaat, via_vermelding = [], []
     blokken: list[Any] = [Toelichting(kop="Kort antwoord", tekst=kort), *([Citaten(items=citaten)] if citaten else [])]
     if fouten:
         blokken.append(Leemte(tekst=niet_getoond_tekst(len(fouten))))
     if zonder_citaat:
         blokken.append(Leemte(tekst=zonder_citaat_tekst(zonder_citaat)))
+    if via_vermelding:
+        blokken.append(Leemte(tekst=overgenomen_tekst(via_vermelding)))
     if twijfel:
         blokken.append(Twijfel(punten=twijfel))
     return Antwoord(sjabloon="duiding", blokken=blokken, doelen=list({c.vindplaats.iri: c.vindplaats for c in citaten}.values()))

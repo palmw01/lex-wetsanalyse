@@ -222,3 +222,16 @@ def test_een_doorgelezen_stuk_geeft_een_spoorregel(tool, arg, ident):
         assert spoor(lang) == [f"{label} · {ident} gelezen, {-(-lang // 30)} pagina’s"]
     else:
         assert spoor(lang) == [f"{label} · {ident} deels gelezen, er is meer dan dit"], "lang: één pagina"
+
+
+# --- review dec 2026, GT12: een soort die uit stond of mislukte, is niet "niets" ---------------------------------------
+
+def test_de_omgeving_noemt_een_soort_die_uit_stond_of_mislukte_apart():
+    omgeving = sb.EIGEN_UITKOMST["omgeving"]
+    alleen_uit = {"resultaten": [{"soort": "uitspraken", "uit": "rechtspraak staat uit"},
+                                 {"soort": "standpunten", "mislukt": "TimeoutError"},
+                                 {"soort": "beleidsregels", "telling": 0}]}
+    assert omgeving("", alleen_uit) == "niet doorzocht, bron uit: uitspraken; mislukt: standpunten"
+    met_telling = {"resultaten": [{"soort": "verwezen_door", "telling": 95}, *alleen_uit["resultaten"]]}
+    assert omgeving("", met_telling) == "verwezen door 95; niet doorzocht, bron uit: uitspraken; mislukt: standpunten"
+    assert omgeving("", {"resultaten": [{"soort": "beleidsregels", "telling": 0}]}) == "niets dat eraan hangt"

@@ -339,7 +339,11 @@ _GRAAF = "urn:wa:graph:werkgebied:"
 NAAM_OF_TERM = ("http://www.w3.org/2004/02/skos/core#prefLabel", "http://www.w3.org/2004/02/skos/core#altLabel")
 
 
-def _q_begrippen(werkgebied_id: str) -> str:
+def _q_begrippen(werkgebied_id: str, vraag: str) -> str:
+    """De begrippen van het werkgebied (en de generieke) waarvan de naam of een term in de vraag staat. De graaf filtert
+    al op de vraag (de term staat, zonder hoofdletters, in de vraag): een ruimere voorselectie dan `term_vindplaats`,
+    die daarna beslist. Zonder dat filter las `LIMIT` zonder volgorde een willekeurige deelverzameling, en viel een
+    genoemd begrip in een groot werkgebied stil weg (review dec 2026, GT11)."""
     return f"""PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 SELECT ?c ?naam ?term ?status WHERE {{
   GRAPH ?g {{
@@ -348,7 +352,8 @@ SELECT ?c ?naam ?term ?status WHERE {{
     {een_van_predicaten("?c", "?term", NAAM_OF_TERM)}
   }}
   FILTER(STRSTARTS(STR(?g), {_lit(_GRAAF)}) && ?wid IN ({_lit(werkgebied_id)}, "generiek"))
-}} LIMIT {MAX_BEGRIPPEN}"""
+  FILTER(CONTAINS(LCASE({_lit(vraag)}), LCASE(STR(?term))))
+}} ORDER BY ?c ?term LIMIT {MAX_BEGRIPPEN}"""
 
 
 def begrippen(vraag: str, graph: Any, werkgebied_id: str) -> list[Anker]:
@@ -357,7 +362,11 @@ def begrippen(vraag: str, graph: Any, werkgebied_id: str) -> list[Anker]:
     if not werkgebied_id:
         return []
     gevonden: dict[str, tuple[str, str]] = {}
-    for r in parse_select(graph.sparql(_q_begrippen(werkgebied_id))):
+    rijen = parse_select(graph.sparql(_q_begrippen(werkgebied_id, vraag)))
+    if len(rijen) >= MAX_BEGRIPPEN:
+        logger.warning("begrippen begrensd", extra={"categorie": "functioneel", "werkgebied_id": werkgebied_id,
+                                                    "grens": MAX_BEGRIPPEN})
+    for r in rijen:
         term = (r.get("term") or "").strip()
         if len(term) >= MIN_NAAM and r.get("c") and term_vindplaats(term, vraag):
             gevonden[r["c"]] = (r.get("naam") or term, r.get("status") or "")
@@ -389,6 +398,8 @@ def bijlagen(vraag: str, bijlagen_van_beurt: list[dict[str, Any]] | None) -> lis
 
 # --- samen ------------------------------------------------------------------------------------------------------------
 
+_REGELING_IRI = re.compile(r"urn:bwb:BWB[RV]\d+(?=:|$)")
+
 def herken(vraag: str, graph: Any, *, bronstand: dict[str, Any] | None = None, werkgebied_id: str = "",
            bijlagen_van_beurt: list[dict[str, Any]] | None = None, buiten: list[Any] | None = None,
            live_aan: bool = False) -> list[Anker]:
@@ -409,7 +420,8 @@ def herken(vraag: str, graph: Any, *, bronstand: dict[str, Any] | None = None, w
         delen += beleid([a for a in delen if a.soort == "bepaling"], graph)
     except Exception:  # noqa: BLE001 – het anker is een hulp, geen voorwaarde
         logger.warning("anker niet herkend", extra={"categorie": "technisch", "deel": "beleid"}, exc_info=True)
-    regelingen_met_bepaling = {a.id.split(":artikel:")[0] for a in delen if a.soort == "bepaling"}
+    # De regeling van een bepaling: het BWB-deel van haar IRI, ook bij een wet-lokale `:id:`-IRI (review dec 2026, GT13).
+    regelingen_met_bepaling = {m.group(0) for a in delen if a.soort == "bepaling" and (m := _REGELING_IRI.match(a.id))}
     uit: dict[str, Anker] = {}
     for a in delen:
         if a.soort == "regeling" and a.id in regelingen_met_bepaling:

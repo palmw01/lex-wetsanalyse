@@ -117,3 +117,36 @@ def test_een_passage_die_de_bepaling_noemt_is_een_stap_naar_de_kennisbank():
     p = pad.bouw([noemt, leeg], bronnen=["doc:kb1:p2"])
     assert [(s["verbinding"], s["naar"], s["rang"]) for s in p["stappen"]] == [("kennisbank", "doc:kb1:p2", "Intern beleid")]
     assert p["leemtes"][0]["verbinding"] == "documenten"
+
+
+# ── review dec 2026, GT8: graaf-id's zoals bronmodel.vindplaats ze bouwt, vergeleken op hele segmenten ─────────────────
+
+AWB = "BWBR0005537"
+AWB_3_40 = f"urn:bwb:{AWB}:artikel:3%3A40"
+
+
+def test_het_anker_codeert_het_artikelnummer_zoals_de_graaf():
+    assert pad._anker_id({"bwb_id": AWB, "artikel": "3:40", "lid": "1"}) == f"{AWB_3_40}:lid:1"
+    assert pad._anker_id({"bwb_id": AWB, "artikel": "3:40"}) == AWB_3_40
+
+
+def test_artikel_3_is_geen_deel_van_artikel_3_40():
+    """Een gelezen artikel 3 maakte artikel 3:40 (en 3:4) 'gebruikt' door een vergelijking op tekens."""
+    stap = Aanroep("verwijst_naar_deze", {"bwb_id": AWB, "artikel": "3:2"}, json.dumps(
+        {"status": "ok", "volledig": True, "aantal": 1, "resultaten": [{"id": AWB_3_40, "label": "Artikel 3:40"}]}))
+    lees_3 = Aanroep("get_artikel", {"bwb_id": AWB, "artikel": "3"}, '{"status":"ok","resultaten":[]}')
+    assert pad.bouw([stap, lees_3]).get("stappen") in (None, [])
+    assert not pad._raakt(f"urn:bwb:{AWB}:artikel:3", {AWB_3_40})
+    assert not pad._raakt(f"urn:bwb:{AWB}:artikel:3", {f"urn:bwb:{AWB}:artikel:3:40"})
+    # Wie artikel 3:40 leest, gebruikt het wel, en een lid ervan raakt het.
+    lees_340 = Aanroep("get_artikel", {"bwb_id": AWB, "artikel": "3:40"}, '{"status":"ok","resultaten":[]}')
+    assert [s["naar"] for s in pad.bouw([stap, lees_340])["stappen"]] == [AWB_3_40]
+    assert pad._raakt(AWB_3_40, {f"{AWB_3_40}:lid:2"}) and pad._raakt(f"{AWB_3_40}:lid:2", {AWB_3_40})
+
+
+def test_een_nummer_zonder_graafadres_is_geen_knoop():
+    leidraad = Aanroep("verwijst_naar_deze", {"bwb_id": "BWBR0024096", "nummer": "25.1"}, json.dumps(
+        {"status": "ok", "volledig": True, "aantal": 1, "resultaten": [{"id": IW25, "label": "Artikel 25"}]}))
+    p = pad.bouw([leidraad], bronnen=[IW25])
+    assert [s["naar"] for s in p["stappen"]] == [IW25]
+    assert p["knopen"] == [IW25]

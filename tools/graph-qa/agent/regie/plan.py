@@ -115,6 +115,9 @@ class Plan:
     stap: str = ""
     aan_jou: tuple[str, ...] = ()
     meldingen: tuple[str, ...] = ()
+    # De revisie van de stand van deze fase bij de api (`werkvoortgang`), zoals `plan_volgorde` haar las: na heropenen of
+    # een fase die in behandeling bleef, vraagt de api haar bij elke stap (anders 422). Geen deel van het plan-id.
+    revisie: int | None = None
 
     @property
     def volgorde(self) -> bool:

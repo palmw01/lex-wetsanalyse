@@ -414,6 +414,10 @@ def _scenario_wijziging(intake: dict[str, Any]) -> list[dict[str, Any]]:
     toen = so.samenvatting_regels((doel.get("inhoud") or {}).get("stappen") or []) if doel.get("soort") == "revisie" else ""
     if toen and _gelijk(toen, nu):
         return []
+    if doel.get("soort") == "revisie" and (weg := so.vervallen(a, doel.get("inhoud") or {})):
+        # Wat de jurist op een stap zette die in de nieuwe opzet geen plek vindt, gaat verloren: dat staat in de
+        # samenvatting, vóór hij opslaat (review dec 2026, GK3).
+        nu += "\n" + "\n".join(weg)
     return [{"veld": "scenario", "label": VELD_LABEL["scenario"], "toen": toen, "nu": nu,
              "waarde": scenario_verzoek(intake)}]
 

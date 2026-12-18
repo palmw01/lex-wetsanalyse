@@ -165,6 +165,17 @@ def test_niet_meer_geldig() -> None:
     assert dt.kennis(BIJLAGE) == {}
 
 
+def test_vandaag_is_de_nederlandse_datum() -> None:
+    """GT13: om 23:30 UTC op 31 december is het in Nederland al 1 januari; een stuk geldig tot 31 december geldt dan
+    niet meer."""
+    from datetime import datetime, timezone
+
+    nu = datetime(2026, 12, 31, 23, 30, tzinfo=timezone.utc)
+    assert dt.vandaag_nl(nu) == date(2027, 1, 1)
+    assert dt.vandaag_nl(datetime(2026, 7, 1, 21, 59, tzinfo=timezone.utc)) == date(2026, 7, 1)
+    assert dt.vandaag_nl(datetime(2026, 7, 1, 22, 0, tzinfo=timezone.utc)) == date(2026, 7, 2)
+
+
 # --- de adapter ---------------------------------------------------------------------------------------------------
 
 def test_de_adapter_leest_de_kennisbank_en_zoekt_erin() -> None:

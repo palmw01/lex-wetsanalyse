@@ -18,8 +18,9 @@ import { MeerMenu, MenuKnop, MenuVerwijder } from "@/components/ui/MeerMenu";
 import { usePaneelKopVulling } from "@/components/ui/PaneelKop";
 import { Melding } from "@/components/ui/Melding";
 import { ObjectRij, ObjectRijen, SplitDetail } from "@/components/ui/Pagina";
-import { BegripBlok, type BegripWeergaveVorm } from "@/components/werkgebieden/BegripBlok";
+import { ObjectBlok, type ObjectWeergaveVorm } from "@/components/werkgebieden/ObjectBlok";
 import { KenmerkenBlok, ValiderenBlok } from "@/components/werkgebieden/BegripKenmerken";
+import { ObjectHistorie } from "@/components/werkgebieden/ObjectKenmerken";
 import { BegripOpvolging } from "@/components/werkgebieden/BegripOpvolging";
 import { BegripPassages } from "@/components/werkgebieden/BegripPassages";
 import { BegripRelaties } from "@/components/werkgebieden/BegripRelaties";
@@ -36,7 +37,7 @@ import { definitieAard, regels, revisieZin, sorteerKoppelingen, uitRegels, volle
 import { herkomstNaAanpassing } from "@/lib/begripVoorstellen";
 import { geraaktPerKoppeling } from "@/lib/herbeoordeling";
 import { definitieDoor, openPerVeld } from "@/lib/kaartVoorstel";
-import type { Begrip, BegripInhoud as Inhoud, BegripRevisie, KaartVeld, Voorbeeld } from "@/lib/types";
+import type { Begrip, BegripInhoud as Inhoud, KaartVeld, Voorbeeld } from "@/lib/types";
 import { useBegrip, type BegripContext, type BegripOpname, type BegripStand } from "@/lib/useBegrip";
 import { VERWIJDER_UITLEG, verwijderLabel, verwijderdZin } from "@/lib/verwijderen";
 import { generiekPad, projectPad } from "@/lib/werkgebiedPaden";
@@ -53,7 +54,7 @@ const tijd = datumTijd;
  *  lezen: geen knoppen, en geen oordeel of historie, want die horen bij de stand van nu. */
 export function BegripInhoud({ stand, weergave, onOnbewaard, onNaarBegrip, onGewijzigd }: {
   stand: BegripStand;
-  weergave: BegripWeergaveVorm;
+  weergave: ObjectWeergaveVorm;
   onOnbewaard: (onbewaard: boolean) => void;
   /** Naar een ander begrip: de opvolger van een vervangen begrip, of het begrip dat na combineren overblijft. */
   onNaarBegrip?: (begripId: string) => void;
@@ -268,7 +269,7 @@ function VanLex({ stand, begrip, veld, onbewaard }: { stand: BegripStand; begrip
 interface BlokProps {
   stand: BegripStand;
   begrip: Begrip;
-  weergave: BegripWeergaveVorm;
+  weergave: ObjectWeergaveVorm;
   onbewaard: boolean;
   onOnbewaard: (onbewaard: boolean) => void;
 }
@@ -301,7 +302,7 @@ function BetekenisBlok({ stand, begrip, weergave, onbewaard, onOnbewaard }: Blok
   const termen = i.alternatieve_termen.filter((t) => t.trim());
 
   return (
-    <BegripBlok weergave={weergave} titel="Betekenis" data-blok="betekenis"
+    <ObjectBlok weergave={weergave} titel="Betekenis" data-blok="betekenis"
       acties={generiekHier(stand, begrip) ? <NaarGeneriek begrip={begrip} />
         : magBewerken(stand, begrip) && !b.open && <BewerkKnop wat="Betekenis" onClick={b.start} />}>
       {b.open ? (
@@ -365,7 +366,7 @@ function BetekenisBlok({ stand, begrip, weergave, onbewaard, onOnbewaard }: Blok
           </Regel>
         </Regels>
       )}
-    </BegripBlok>
+    </ObjectBlok>
   );
 }
 
@@ -392,7 +393,7 @@ function VoorbeeldenBlok({ stand, begrip, weergave, onbewaard, onOnbewaard }: Bl
   const zet = (i: number, v: Partial<Voorbeeld>) => b.zet(b.concept.map((x, j) => (j === i ? { ...x, ...v } : x)));
 
   return (
-    <BegripBlok weergave={weergave} titel="Voorbeelden" telling={lijst.length} data-blok="voorbeelden"
+    <ObjectBlok weergave={weergave} titel="Voorbeelden" telling={lijst.length} data-blok="voorbeelden"
       toelichting="Ook grensgevallen en tegenvoorbeelden: ze toetsen de afbakening."
       acties={magBewerken(stand, begrip) && !b.open && <BewerkKnop wat="Voorbeelden" onClick={b.start} />}>
       {b.open ? (
@@ -427,7 +428,7 @@ function VoorbeeldenBlok({ stand, begrip, weergave, onbewaard, onOnbewaard }: Bl
           <VanLex stand={stand} begrip={begrip} veld="voorbeelden" onbewaard={onbewaard} />
         </>
       )}
-    </BegripBlok>
+    </ObjectBlok>
   );
 }
 
@@ -445,7 +446,7 @@ function BeoordelingBlok({ stand, begrip, weergave, onbewaard, onNaarBegrip }: O
   }
   const { mag, redenen } = begrip.accorderen;
   return (
-    <BegripBlok weergave={weergave} titel="Beoordeling" data-blok="beoordeling"
+    <ObjectBlok weergave={weergave} titel="Beoordeling" data-blok="beoordeling"
       acties={<StandLabel stand={begrip.stand} />}>
       <div className="space-y-2 text-sm">
         {generiekHier(stand, begrip) && begrip.status !== "vervangen" ? (
@@ -502,7 +503,7 @@ function BeoordelingBlok({ stand, begrip, weergave, onbewaard, onNaarBegrip }: O
           </>
         )}
       </div>
-    </BegripBlok>
+    </ObjectBlok>
   );
 }
 
@@ -538,42 +539,11 @@ function NlSbbStand({ stand: { api }, begrip }: { stand: BegripStand; begrip: Be
   );
 }
 
-/** Per revisie wie wat deed, met de oude inhoud bewaard in de api. Pas geladen bij openklappen, en opnieuw bij een
- *  nieuwe revisie. Zelfde vorm als de historie van een annotatie (`RevisieHistorie`). */
+/** Per revisie wie wat deed, met de oude inhoud bewaard in de api (`ObjectHistorie`, zoals bij een regel). */
 function Historie({ stand: { api }, begrip }: { stand: BegripStand; begrip: Begrip }) {
-  const [open, setOpen] = useState(false);
-  const [revisies, setRevisies] = useState<BegripRevisie[] | null>(null);
-  const [fout, setFout] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    let levend = true;
-    api.revisies()
-      .then((r) => levend && setRevisies(r))
-      .catch((e) => levend && setFout(foutTekst(e, "De historie kon niet worden geladen.")));
-    return () => { levend = false; };
-  }, [open, api, begrip.id, begrip.revisie]);
-
   return (
-    <Uitklap vorm="kader"
-      onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)} samenvatting={<>Historie <span className="font-normal text-faint">({aantal(begrip.revisie, "revisie", "revisies")})</span></>}>
-      {fout ? (
-        <p className="mt-2 text-xs text-aandacht-rood-tekst">{fout}</p>
-      ) : !revisies ? (
-        <p className="mt-2 text-xs text-muted">Laden…</p>
-      ) : (
-        <ol className="mt-2 space-y-1.5" aria-label="Historie van het begrip">
-          {revisies.map((r) => (
-            <li key={r.revisie} className="flex flex-col gap-0.5 border-b border-line pb-1.5 last:border-b-0">
-              <span className="text-xs text-muted">{tijd(r.tijdstip)}</span>
-              <span className="text-ink">
-                {revisieZin(r)} <span className="text-xs text-muted">· {r.actor} · revisie {r.revisie}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-    </Uitklap>
+    <ObjectHistorie revisie={begrip.revisie} label="Historie van het begrip"
+      laad={async () => (await api.revisies()).map((r) => ({ revisie: r.revisie, tijdstip: r.tijdstip, actor: r.actor, zin: revisieZin(r) }))} />
   );
 }
 
@@ -629,7 +599,7 @@ function PassagesPerWerkgebied({ begrip }: { begrip: Begrip }) {
   const namen = new Map((begrip.gebruik ?? []).map((g) => [g.werkgebied_id, g.naam]));
   const per = [...new Set(passages.map((k) => k.werkgebied_id ?? ""))];
   return (
-    <BegripBlok weergave="pagina" titel="Passages" telling={passages.length} data-blok="passages"
+    <ObjectBlok weergave="pagina" titel="Passages" telling={passages.length} data-blok="passages"
       toelichting="Per werkgebied; elk werkgebied beheert zijn eigen passages.">
       {passages.length === 0 ? <Leeg>Nog geen passages.</Leeg> : per.map((wid) => (
         <div key={wid} data-passages-werkgebied={wid}>
@@ -641,32 +611,32 @@ function PassagesPerWerkgebied({ begrip }: { begrip: Begrip }) {
           </Lijst>
         </div>
       ))}
-    </BegripBlok>
+    </ObjectBlok>
   );
 }
 
 function GebruiktIn({ begrip }: { begrip: Begrip }) {
   const gebruik = begrip.gebruik ?? [];
   return (
-    <BegripBlok weergave="pagina" titel="Gebruikt in" telling={gebruik.length} data-blok="gebruik">
+    <ObjectBlok weergave="pagina" titel="Gebruikt in" telling={gebruik.length} data-blok="gebruik">
       <ObjectRijen label="Werkgebieden die dit begrip gebruiken" leeg="Nog in geen enkel werkgebied.">
         {gebruik.map((g) => <ObjectRij key={g.werkgebied_id} href={projectPad(g.werkgebied_id)} titel={g.naam}
           sub={aantal(g.passages, "passage", "passages")} />)}
       </ObjectRijen>
-    </BegripBlok>
+    </ObjectBlok>
   );
 }
 
 function RelatiesGeneriek({ stand }: { stand: BegripStand }) {
   const r = stand.relatiesGeneriek;
   return (
-    <BegripBlok weergave="pagina" titel="Relaties" telling={r.length} data-blok="relaties">
+    <ObjectBlok weergave="pagina" titel="Relaties" telling={r.length} data-blok="relaties">
       {r.length ? (
         <Lijst label="Relaties">
           {r.map((x) => <LijstRij key={x.id} titel={relatieZin(x.type, x.van_naam, x.naar_naam).join(" ")} />)}
         </Lijst>
       ) : <Leeg>Nog geen relaties met andere begrippen.</Leeg>}
-    </BegripBlok>
+    </ObjectBlok>
   );
 }
 

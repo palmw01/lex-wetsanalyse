@@ -23,7 +23,7 @@ const KEUZES: TermKeuze[] = [
 ];
 
 /** De invoer met eigen stand, zoals een regeleditor hem gebruikt; `gezien` krijgt elke nieuwe reeks. */
-function opzet(begin: Term[] = [], extra: { uitgeschakeld?: boolean } = {}) {
+function opzet(begin: Term[] = [], extra: { uitgeschakeld?: boolean; keuzesNa?: (ervoor: readonly Term[]) => readonly TermKeuze[] } = {}) {
   const gezien = vi.fn();
   function Houder() {
     const [termen, setTermen] = useState<Term[]>(begin);
@@ -39,6 +39,17 @@ function opzet(begin: Term[] = [], extra: { uitgeschakeld?: boolean } = {}) {
   const laatste = () => gezien.mock.calls.at(-1)?.[0] as Term[] | undefined;
   return { ...r, veld, typ, toets, opties, chips, laatste, gezien };
 }
+
+describe("TermInvoer: keuzes per plek (keuzesNa)", () => {
+  it("toont na de termen die er staan alleen wat past, en benoemt de chips uit de hele lijst", () => {
+    const keuzesNa = vi.fn((ervoor: readonly Term[]) => (ervoor.length ? KEUZES.filter((k) => k.soort === "woord") : KEUZES.slice(0, 1)));
+    const t = opzet([{ soort: "begrip", begrip_id: "b2" }], { keuzesNa });
+    expect(t.chips()).toContain("invorderingsrente");
+    t.typ("/");
+    expect(t.opties().map((o) => o.getAttribute("data-keuze"))).toEqual(["woord", "woord", "woord", "woord"]);
+    expect(keuzesNa).toHaveBeenLastCalledWith([{ soort: "begrip", begrip_id: "b2" }]);
+  });
+});
 
 describe("TermInvoer: het menu", () => {
   it("zonder / is er geen menu en is het veld een gewoon tekstveld", () => {

@@ -9,32 +9,32 @@ import {
 describe("regelsOverzicht", () => {
   it("maakt van een regel in het werkgebied de rij van het overzicht, voor hetzelfde kaartje", () => {
     const r = {
-      id: "r1", werkgebied_id: "wg", status: "concept", revisie: 2, herkomst: "regelspecialist", naam: "bepalen termijnbedrag",
-      uitvoer: "termijnbedrag", inhoud: { soort: "berekening", brontype: "beleid", gevallen: [{}, {}] },
+      id: "r1", werkgebied_id: "wg", status: "concept", revisie: 2, herkomst: "jurist", naam: "bepalen termijnbedrag",
+      relaties: { uitvoer: { id: "tb", naam: "termijnbedrag", status: "concept" } }, inhoud: { soort: "rekenregel", gevallen: [{}, {}] },
       regeltekst: { tekst: "Het termijnbedrag is …", markdown: "", gevallen: [] }, gewijzigd: "2026-12-16",
-      accorderen: { mag: true, redenen: [] }, open_punten: { open: 2, totaal: 3 },
+      poort: { mag: true, redenen: [] },
       stand: { status: "te_doen", reden: "Accorderen: eerst 2 open punten besluiten." },
     } as unknown as Regel;
     expect(overzichtRijVan(r, "Termijnen")).toEqual({
       id: "r1", werkgebied_id: "wg", werkgebied_naam: "Termijnen", naam: "bepalen termijnbedrag", uitvoer: "termijnbedrag",
-      status: "concept", revisie: 2, soort: "berekening", brontype: "beleid", gevallen: 2, regeltekst: "Het termijnbedrag is …",
+      status: "concept", revisie: 2, soort: "rekenregel", gevallen: 2, regeltekst: "Het termijnbedrag is …",
       herkomst: "jurist", gewijzigd: "2026-12-16", stand: { status: "te_doen", reden: "Accorderen: eerst 2 open punten besluiten." },
     });
   });
 
   it("houdt een wetsregel van Lex zoals hij is, zonder werkgebiednaam", () => {
     const r = {
-      id: "r2", werkgebied_id: "wg", status: "geaccordeerd", revisie: 1, herkomst: "lex", naam: "", uitvoer: "x",
-      inhoud: { soort: "beslissing", brontype: "wet", gevallen: [] }, regeltekst: { tekst: "", markdown: "", gevallen: [] },
+      id: "r2", werkgebied_id: "wg", status: "geaccordeerd", revisie: 1, herkomst: "lex", naam: "", relaties: { uitvoer: null },
+      inhoud: { soort: "beslisregel", gevallen: [] }, regeltekst: { tekst: "", markdown: "", gevallen: [] },
       gewijzigd: "2026-12-16",
     } as unknown as Regel;
-    expect(overzichtRijVan(r)).toMatchObject({ werkgebied_naam: "", brontype: "wet", herkomst: "lex", gevallen: 0 });
+    expect(overzichtRijVan(r)).toMatchObject({ werkgebied_naam: "", uitvoer: "", herkomst: "lex", gevallen: 0 });
   });
 
   it("filtert de keten met de chips van een regel, op de stand van de api", () => {
     expect(KETEN_KEUZES.map((k) => k.label)).toEqual(["Alle", "Te doen", "Geaccordeerd", "Gevalideerd", "Afgewezen", "Vervangen"]);
     const r = (status: string, naam = "bepalen termijn") =>
-      ({ stand: { status, reden: "" }, naam, uitvoer: "termijn", regeltekst: { tekst: "De termijn is …" } }) as unknown as Regel;
+      ({ stand: { status, reden: "" }, naam, relaties: { uitvoer: { id: "t", naam: "termijn", status: "concept" } }, regeltekst: { tekst: "De termijn is …" } }) as unknown as Regel;
     expect(regelPast(r("te_doen"), "te_doen", "")).toBe(true);
     expect(regelPast(r("geaccordeerd"), "te_doen", "")).toBe(false);
     expect(regelPast(r("geaccordeerd"), "geaccordeerd", "")).toBe(true);

@@ -16,7 +16,7 @@ import { metSpoor } from "@/lib/uiSpoor";
 import { useState } from "react";
 import { aantal } from "@/lib/aantal";
 import {
-  REGEL_SOORT_LABEL, buren, inKetenVolgorde,
+  REGEL_SOORT_LABEL, buren, inKetenVolgorde, uitvoerNaam,
   type Regel, type RegelKeten as Keten,
 } from "@/lib/regels";
 import { useRegelKeten } from "@/lib/useRegel";
@@ -85,7 +85,7 @@ export function RegelKeten({ werkgebiedId, onOpen, opname, deel }: {
     const status = stand && <StandLabel stand={stand} />;
     return (
       <ObjectRij key={r.id} data-regel-rij={r.id} href={regelPad(werkgebiedId, r.id)} onKies={onOpen && (() => onOpen(r))}
-        voor={i !== undefined ? i + 1 : undefined} titel={r.naam || r.uitvoer} sub={sub} status={status} />
+        voor={i !== undefined ? i + 1 : undefined} titel={r.naam || uitvoerNaam(r)} sub={sub} status={status} />
     );
   };
 

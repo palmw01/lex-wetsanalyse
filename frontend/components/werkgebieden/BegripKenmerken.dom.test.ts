@@ -176,7 +176,7 @@ describe("het waardebereik (vraag gebruiker 17 dec 2026)", () => {
     render(h(KenmerkenBlok, { stand: stand(), begrip: begrip({ klasse: klasse("Rechtsobject"),
       inhoud: { naam: "x", waardebereik: { soort: "aantal" } } } as Partial<Begrip>),
       weergave: "paneel", bewerkbaar: false, onOnbewaard: () => {} }));
-    expect(screen.getByText("aantal")).toBeTruthy();
+    expect(screen.getByText("aantal (geheel getal)")).toBeTruthy();
   });
 
   it("het voorstel van Lex staat onder de kenmerken, met overnemen en afwijzen maar zonder aanpassen", async () => {

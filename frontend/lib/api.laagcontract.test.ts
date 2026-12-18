@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -101,6 +102,9 @@ interface Aanroep {
 }
 const aanroepen: Aanroep[] = [];
 let huidig = "";
+/** De aanroep waarvoor een route nu draait. Een upstream hoort bij die aanroep, niet bij de laatste in de lijst: onder
+ *  last duurt de eerste `import()` van een route langer dan de 200 ms van `roep`, en dan is de volgende helper al begonnen. */
+const lopend = new AsyncLocalStorage<Aanroep>();
 
 beforeAll(() => {
   vi.spyOn(process.stdout, "write").mockImplementation(() => true);
@@ -108,7 +112,7 @@ beforeAll(() => {
     const url = String(invoer);
     // De upstream (api of graph-qa): een leeg, geldig antwoord.
     if (url.startsWith("http://api.test") || url.startsWith("http://agent.test")) {
-      aanroepen.at(-1)?.upstream.push(url);
+      (lopend.getStore() ?? aanroepen.at(-1))?.upstream.push(url);
       return Response.json({});
     }
     const methode = (init?.method ?? "GET").toUpperCase();
@@ -131,9 +135,9 @@ beforeAll(() => {
       return new Response(null, { status: 405 });
     }
     const mod = (await import(gevonden.route.bestand)) as Record<string, (r: Request, c: unknown) => Promise<Response>>;
-    const res = await mod[methode](new Request(`http://werkplek.test${url}`, { ...init, method: methode }), {
+    const res = await lopend.run(a, () => mod[methode](new Request(`http://werkplek.test${url}`, { ...init, method: methode }), {
       params: Promise.resolve(gevonden.params),
-    });
+    }));
     a.status = res.status;
     return res;
   });

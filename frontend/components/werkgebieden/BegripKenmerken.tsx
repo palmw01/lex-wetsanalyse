@@ -13,26 +13,25 @@ import { BewerkKnop, BewerkVoet, useBewerken } from "@/components/ui/Bewerkbaar"
 import { AutoTextarea } from "@/components/ui/AutoTextarea";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Select } from "@/components/ui/Field";
-import { BeslisKnop } from "@/components/ui/BeslisKnop";
 import { LeegWaarde } from "@/components/ui/Leeg";
-import { Lijst, LijstRij, Regel, Regels, Voorstel } from "@/components/ui/Lijst";
+import { Regel, Regels, Voorstel } from "@/components/ui/Lijst";
 import { KnopHelften } from "@/components/ui/Pagina";
-import { BegripBlok, type BegripWeergaveVorm } from "@/components/werkgebieden/BegripBlok";
+import { ObjectBlok, type ObjectWeergaveVorm } from "@/components/werkgebieden/ObjectBlok";
 import {
-  geldigheidZin, gevalideerdZin, grensHint, interpretatiebronUit, interpretatiebronZin, INTERPRETATIE_SOORT_LABEL,
-  kanValiderenZin, klasseZin, regels, SOORTEN_MET_DECIMALEN, SOORTEN_MET_EENHEID, SOORTEN_MET_GRENZEN, VINDPLAATS_HINT,
-  vraagtWaardebereik, waardebereikUit, waardebereikZin, WAARDE_SOORT_LABEL,
+  GELDIGHEID_OMGEKEERD, GeldigheidLezen, GeldigheidVelden, InterpretatieBlok, geldigheidOmgekeerd, geldigheidVan,
+} from "@/components/werkgebieden/ObjectKenmerken";
+import {
+  gevalideerdZin, grensHint, kanValiderenZin, klasseZin, regels, SOORTEN_MET_DECIMALEN, SOORTEN_MET_EENHEID,
+  SOORTEN_MET_GRENZEN, vraagtWaardebereik, waardebereikUit, waardebereikZin, WAARDE_SOORT_LABEL,
 } from "@/lib/begrippen";
 import { JAS_KLASSEN } from "@/lib/jas";
 import type { BegripStand } from "@/lib/useBegrip";
-import {
-  INTERPRETATIE_SOORTEN, WAARDE_SOORTEN, type Begrip, type BegripInhoud, type Interpretatiebron, type WaardeSoort,
-} from "@/lib/types";
+import { WAARDE_SOORTEN, type Begrip, type BegripInhoud, type WaardeSoort } from "@/lib/types";
 
 export function KenmerkenBlok({ stand, begrip, weergave, bewerkbaar, onOnbewaard, vanLex, vanLexWaarde }: {
   stand: BegripStand;
   begrip: Begrip;
-  weergave: BegripWeergaveVorm;
+  weergave: ObjectWeergaveVorm;
   bewerkbaar: boolean;
   onOnbewaard: (onbewaard: boolean) => void;
   /** De voorstellen van Lex voor een interpretatiebron (G12, kaartactie `interpretatie`), uit `BegripInhoud`. */
@@ -62,15 +61,16 @@ export function KenmerkenBlok({ stand, begrip, weergave, bewerkbaar, onOnbewaard
 
   return (
     <>
-      <BegripBlok weergave={weergave} titel="Kenmerken" data-blok="kenmerken"
+      <ObjectBlok weergave={weergave} titel="Kenmerken" data-blok="kenmerken"
         toelichting="Wat voor begrip het is en welke waarde het heeft."
         acties={bewerkbaar && !b.open && <BewerkKnop wat="Kenmerken" onClick={b.start} />}>
         {b.open ? <KenmerkenFormulier b={b} begrip={begrip} andere={andere} />
           : <KenmerkenLezen stand={stand} begrip={begrip} bewerkbaar={bewerkbaar} />}
         {!b.open && vanLexWaarde}
-      </BegripBlok>
-      <InterpretatieBlok stand={stand} begrip={begrip} weergave={weergave} bewerkbaar={bewerkbaar} onOnbewaard={meldBronnen}
-        vanLex={vanLex} />
+      </ObjectBlok>
+      <InterpretatieBlok bronnen={i.interpretatiebronnen ?? []} weergave={weergave} bewerkbaar={bewerkbaar}
+        onOnbewaard={meldBronnen} vanLex={vanLex}
+        opslaan={(bronnen) => stand.muteer((r) => stand.api.wijzig(r, { ...i, interpretatiebronnen: bronnen }), { gelukt: "Opgeslagen." })} />
     </>
   );
 }
@@ -93,7 +93,7 @@ type Kenmerken = ReturnType<typeof kenmerkenVan>;
 function kenmerkenFouten(c: Kenmerken) {
   return {
     zonderWaarden: c.soort === "opsomming" && !c.waarden.trim(),
-    omgekeerd: !!c.geldig_vanaf && !!c.geldig_tot && c.geldig_tot < c.geldig_vanaf,
+    omgekeerd: geldigheidOmgekeerd(c),
   };
 }
 
@@ -150,15 +150,7 @@ function KenmerkenFormulier({ b, begrip, andere }: {
               <Input value={c.toelichting} onChange={(e) => zet({ toelichting: e.target.value })} maxLength={1000} />
             </Field>
           )}
-          <Field label="Geldig vanaf" hint="per wanneer deze betekenis geldt; leeg als dat niet vastligt">
-            <Input type="date" value={c.geldig_vanaf} onChange={(e) => zet({ geldig_vanaf: e.target.value })} />
-          </Field>
-          <Field label="Geldig tot en met" hint="leeg zolang er geen einddatum is">
-            <Input type="date" value={c.geldig_tot} onChange={(e) => zet({ geldig_tot: e.target.value })} />
-          </Field>
-          <Field label="Eigenaar" hint="wie het begrip beheert">
-            <Input value={c.eigenaar} onChange={(e) => zet({ eigenaar: e.target.value })} maxLength={200} />
-          </Field>
+          <GeldigheidVelden waarde={c} zet={zet} wat="het begrip" />
           <Field label="Kenmerk van" hint="het begrip waarvan dit een eigenschap is (de leeftijd van een kind); leeg als het geen kenmerk is">
             <Select value={c.kenmerk_van} onChange={(e) => zet({ kenmerk_van: e.target.value })} data-veld="kenmerk-van">
               <option value="">Geen</option>
@@ -167,7 +159,7 @@ function KenmerkenFormulier({ b, begrip, andere }: {
           </Field>
           <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig}
             gewijzigd={b.magOpslaan}
-            fout={b.fout ?? (omgekeerd ? "Geldig tot ligt vóór geldig vanaf." : undefined)} />
+            fout={b.fout ?? (omgekeerd ? GELDIGHEID_OMGEKEERD : undefined)} />
         </div>
   );
 }
@@ -177,7 +169,6 @@ function KenmerkenLezen({ stand, begrip, bewerkbaar }: { stand: BegripStand; beg
   const voorstellen = begrip.kenmerk_van_voorstellen ?? [];
   const w = i.waardebereik ?? null;
   const k = klasseZin(begrip.klasse);
-  const geldig = geldigheidZin(i);
   return (
         <Regels data-begrip-kenmerken>
           <Regel naam="Klasse">
@@ -191,8 +182,7 @@ function KenmerkenLezen({ stand, begrip, bewerkbaar }: { stand: BegripStand; beg
               {w ? waardebereikZin(w) : <LeegWaarde>Nog geen waardebereik.</LeegWaarde>}
             </Regel>
           )}
-          {geldig && <Regel naam="Geldig">{geldig}</Regel>}
-          {i.eigenaar && <Regel naam="Eigenaar">{i.eigenaar}</Regel>}
+          <GeldigheidLezen waarde={geldigheidVan(i)} />
           {begrip.kenmerk_van && <Regel naam="Kenmerk van"><span data-kenmerk-van>{begrip.kenmerk_van.naam}</span></Regel>}
           {bewerkbaar && voorstellen.length > 0 && (
             <ul aria-label="Voorstellen voor kenmerk van" className="divide-y divide-line">
@@ -212,99 +202,6 @@ function KenmerkenLezen({ stand, begrip, bewerkbaar }: { stand: BegripStand; beg
             </ul>
           )}
         </Regels>
-  );
-}
-
-// --- Interpretatiebronnen -----------------------------------------------------------------------------------------------
-
-interface BronRegel { soort: string; vindplaats: string; duiding: string; instantie: string; onherroepelijk: string }
-
-const LEGE_BRON: BronRegel = { soort: "jurisprudentie", vindplaats: "", duiding: "", instantie: "", onherroepelijk: "" };
-
-function bronRegel(ib: Interpretatiebron): BronRegel {
-  return { soort: ib.soort, vindplaats: ib.vindplaats, duiding: ib.duiding ?? "", instantie: ib.instantie ?? "",
-    onherroepelijk: ib.onherroepelijk ?? "" };
-}
-
-/** Bronnen naast de wettekst die de betekenis mee bepalen (wetsgeschiedenis, jurisprudentie, beleid, literatuur). */
-function InterpretatieBlok({ stand, begrip, weergave, bewerkbaar, onOnbewaard, vanLex }: {
-  stand: BegripStand;
-  begrip: Begrip;
-  weergave: BegripWeergaveVorm;
-  bewerkbaar: boolean;
-  onOnbewaard: (onbewaard: boolean) => void;
-  vanLex?: ReactNode;
-}) {
-  const i = begrip.inhoud;
-  const bronnen = i.interpretatiebronnen ?? [];
-  const b = useBewerken<BronRegel[]>({
-    begin: bronnen.map(bronRegel), onOnbewaard,
-    opslaan: (rijen) => stand.muteer((r) => stand.api.wijzig(r, {
-      ...i, interpretatiebronnen: rijen.filter((x) => x.vindplaats.trim()).map(interpretatiebronUit),
-    }), { gelukt: "Opgeslagen." }),
-    kan: (rijen) => rijen.every((x) => x.vindplaats.trim()),
-  });
-  return (
-    <BegripBlok weergave={weergave} titel="Interpretatiebronnen" telling={bronnen.length || undefined} data-blok="interpretatiebronnen"
-      toelichting="Bronnen naast de wettekst die de betekenis mee bepalen."
-      acties={bewerkbaar && !b.open && <BewerkKnop wat="Interpretatiebronnen" onClick={b.start} />}>
-      {b.open ? <InterpretatieFormulier b={b} /> : bronnen.length === 0 ? <LeegWaarde>Nog geen interpretatiebron.</LeegWaarde> : (
-        <Lijst label="Interpretatiebronnen" data-interpretatiebronnen>
-          {bronnen.map((ib, n) => (
-            <LijstRij key={`${ib.vindplaats}-${n}`} titel={interpretatiebronZin(ib)} meta={ib.duiding} />
-          ))}
-        </Lijst>
-      )}
-      {!b.open && vanLex}
-    </BegripBlok>
-  );
-}
-
-function InterpretatieFormulier({ b }: { b: ReturnType<typeof useBewerken<BronRegel[]>> }) {
-  const rijen = b.concept;
-  const zet = (n: number, v: Partial<BronRegel>) => b.zet(rijen.map((x, k) => (k === n ? { ...x, ...v } : x)));
-  return (
-    <div className="space-y-4" role="group" aria-label="Interpretatiebronnen bewerken" onKeyDown={b.toetsen(false)}>
-      {rijen.length === 0 && <p><LeegWaarde>Nog geen interpretatiebron.</LeegWaarde></p>}
-      {rijen.map((x, n) => (
-        <fieldset key={n} className="space-y-3 border-b border-line pb-4" data-interpretatiebron-rij={n}>
-          <legend className="sr-only">Interpretatiebron {n + 1}</legend>
-          <Field label="Soort">
-            <Select value={x.soort} onChange={(e) => zet(n, { soort: e.target.value })}>
-              {INTERPRETATIE_SOORTEN.map((s) => <option key={s} value={s}>{INTERPRETATIE_SOORT_LABEL[s]}</option>)}
-            </Select>
-          </Field>
-          <Field label="Vindplaats" hint={VINDPLAATS_HINT[x.soort as keyof typeof VINDPLAATS_HINT]} required>
-            <Input value={x.vindplaats} onChange={(e) => zet(n, { vindplaats: e.target.value })} maxLength={300} />
-          </Field>
-          {x.soort === "jurisprudentie" && (
-            <>
-              <Field label="Instantie" hint="Hoge Raad, Raad van State, een rechtbank">
-                <Input value={x.instantie} onChange={(e) => zet(n, { instantie: e.target.value })} maxLength={200} />
-              </Field>
-              <Field label="Onherroepelijk">
-                <Select value={x.onherroepelijk} onChange={(e) => zet(n, { onherroepelijk: e.target.value })}>
-                  <option value="">Niet ingevuld</option>
-                  <option value="ja">Ja</option>
-                  <option value="nee">Nee</option>
-                  <option value="onbekend">Onbekend</option>
-                </Select>
-              </Field>
-            </>
-          )}
-          <Field label="Duiding" hint="wat deze bron over de betekenis zegt, in eigen woorden">
-            <AutoTextarea value={x.duiding} onChange={(e) => zet(n, { duiding: e.target.value })} rows={2} maxLength={1000} />
-          </Field>
-          <BeslisKnop soort="verwijderen" label={`Interpretatiebron ${n + 1} verwijderen`}
-            onBevestig={() => b.zet(rijen.filter((_, k) => k !== n))} />
-        </fieldset>
-      ))}
-      <Button size="sm" variant="secondary" className="w-full sm:w-auto" onClick={() => b.zet([...rijen, { ...LEGE_BRON }])}>
-        Interpretatiebron toevoegen
-      </Button>
-      <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig}
-        gewijzigd={b.magOpslaan} fout={b.fout ?? undefined} />
-    </div>
   );
 }
 

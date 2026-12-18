@@ -1,83 +1,244 @@
 "use client";
 
 import Link from "next/link";
-import { BronVerwijderdRegel } from "@/components/annotaties/BronVerwijderdRegel";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { AutoTextarea } from "@/components/ui/AutoTextarea";
-import { Button } from "@/components/ui/Button";
-import { ButtonRow } from "@/components/ui/ButtonRow";
-import { LaadRegel, LaadStand } from "@/components/ui/LaadStand";
-import { Leeg } from "@/components/ui/Leeg";
-import { Lijst, LijstRij, Regel as RegelVeld, Regels, Sectie, StandLabel, StatusLabel } from "@/components/ui/Lijst";
-import { parseStand } from "@/lib/status";
-import { Select } from "@/components/ui/Field";
-import { Melding } from "@/components/ui/Melding";
-import { Kaart, SplitDetail, KnopHelften } from "@/components/ui/Pagina";
-import { Uitklap } from "@/components/ui/Uitklap";
+import { BeslisKnop } from "@/components/ui/BeslisKnop";
+import { BevestigKnop } from "@/components/ui/BevestigKnop";
+import { BewerkKnop, BewerkVoet, useBewerken } from "@/components/ui/Bewerkbaar";
+import { Button, LinkButton, knopKlasse } from "@/components/ui/Button";
+import { Field, Input, Select } from "@/components/ui/Field";
+import { LaadStand } from "@/components/ui/LaadStand";
+import { Leeg, LeegWaarde } from "@/components/ui/Leeg";
+import { KlasseLabel, Lijst, LijstRij, PassageCitaat, Regel as RegelVeld, Regels, StandLabel, StatusLabel } from "@/components/ui/Lijst";
+import { MeerMenu, MenuKnop, MenuLink, MenuVerwijder } from "@/components/ui/MeerMenu";
+import { Melding, MeldingActie } from "@/components/ui/Melding";
+import { KnopHelften, RIJ_GEDIMD, SplitDetail } from "@/components/ui/Pagina";
+import { ObjectBlok, type ObjectWeergaveVorm } from "@/components/werkgebieden/ObjectBlok";
+import {
+  GELDIGHEID_OMGEKEERD, GeldigheidLezen, GeldigheidVelden, InterpretatieBlok, ObjectHistorie, geldigheidOmgekeerd, geldigheidVan,
+} from "@/components/werkgebieden/ObjectKenmerken";
 import { OpenPunten } from "@/components/werkgebieden/OpenPunten";
+import { RegelVoorbeelden } from "@/components/werkgebieden/RegelVoorbeelden";
+import { GevallenBewerken, TermenLezen, type KeuzesNa } from "@/components/werkgebieden/RegelGevallen";
 import { Markdown } from "@/components/werkplek/Markdown";
 import {
-  accordeerRegel, beoordeelRegelDrager, beoordeelVoorbeeld, haalRegelRevisies, heropenRegel, verversRegelDrager, wijsRegelAf,
+  accordeerRegel, beoordeelRegelPassages, beoordeelVoorbeeld, haalRegelRevisies, heropenRegel, nieuweRegelVersie,
+  ontkoppelRegelPassage, wijsRegelAf,
 } from "@/lib/api";
 import { datumTijd } from "@/lib/datum";
 import {
-  DRAGER_BEOORDELING_LABEL, DRAGER_ROL_LABEL, HERKOMST_LABEL, REGEL_SOORT_LABEL, REGEL_STATUS_LABEL,
-  VOORBEELD_OORDEEL_LABEL, begripNaam, bronLink, buren, dragerTekst, gevalLabels, isGeaccordeerd, isOpen, lexRekent, rekenenNiet, voorbeeldNr, voorbeeldTabel, voorbeeldenBij,
-  type Regel, type RegelDrager, type RegelKeten, type RegelRevisie, type VoorbeeldOordeel,
+  HERKOMST_LABEL, PASSAGE_BEOORDELING_LABEL, REGEL_SOORT_LABEL, REGEL_SOORT_UITLEG, VERBAND_LABEL,
+  begripBereiken, begripNaam, begrippenVan, gevalLabels, keuzesNa, soortVoorUitvoer, gevalOmTeBewaren, isGeaccordeerd, isGroep, isOpen, leegGeval, revisieZin, termKeuzes,
+  type BegripKort, type Geval, type Regel, type RegelInhoud as Inhoud, type RegelPassage, type RegelSoort,
+  type TermKeuze,
 } from "@/lib/regels";
+import { KLASSEN_MET_WAARDEBEREIK, waardebereikZin } from "@/lib/begrippen";
+import type { Waardebereik } from "@/lib/types";
+import { useOnbewaardPerBlok } from "@/lib/useOnbewaardBewaker";
 import type { RegelStand } from "@/lib/useRegel";
-import { begripPad, elementPad, regelPad } from "@/lib/werkgebiedPaden";
+import { VERWIJDER_UITLEG, verwijderLabel } from "@/lib/verwijderen";
+import { annotatieHref } from "@/lib/werkgebied";
+import { artefactPad, begripPad, elementPad, regelPad } from "@/lib/werkgebiedPaden";
 
-const OORDEEL_TOON: Record<VoorbeeldOordeel, "groen" | "rood" | "geel" | "neutraal"> = {
-  juist: "groen", onjuist: "rood", kan_niet: "neutraal", open: "geel",
-};
+const SOORTEN = Object.keys(REGEL_SOORT_LABEL) as RegelSoort[];
+const BEOORDELING_TOON = { akkoord: "groen", afgewezen: "rood", open: "neutraal" } as const;
 
-/** De stand van een regel in een kop: status, soort, beleid en revisie. */
+/** De stand van een regel in een kop: status, soort en revisie. */
 export function RegelStatus({ regel }: { regel: Regel }) {
   return <>
     <StandLabel stand={regel.stand} />
-    <span className="text-xs text-muted">{REGEL_SOORT_LABEL[regel.inhoud.soort]}{regel.inhoud.brontype === "beleid" ? " · beleidsregel" : ""}{regel.inhoud.eigenaar ? ` · eigenaar ${regel.inhoud.eigenaar}` : ""} · revisie {regel.revisie}</span>
+    <span className="text-xs text-muted">{REGEL_SOORT_LABEL[regel.inhoud.soort]} · revisie {regel.revisie}</span>
   </>;
 }
 
-/** Eén afleidingsregel: de regelkaart (ADR-018 §6), gebouwd zoals de begripskaart. Breed genoeg in twee kolommen (links
- *  de regel, de gevallen en de grondslag, rechts de beoordeling, de keten en de historie), smal onder elkaar (`SplitDetail`):
- *  op de pagina, vergroot en naast het gesprek dezelfde indeling.
- *  De regeltekst komt van de api. Geen Lex-knoppen: dat vraag je in het gesprek. */
-export function RegelInhoud({ stand, keten }: {
+/** Eén afleidingsregel, overal dezelfde inhoud (ADR-021 §4): de regelpagina ís de begrippagina, met de regel waar de
+ *  definitie staat. Links wat de regel zegt en waarop hij rust (Regel, Kenmerken, Interpretatiebronnen, Voorbeelden,
+ *  Passages), rechts het oordeel en de samenhang (Beoordeling, Relaties, Open punten, Historie); op de pagina naast
+ *  elkaar, naast het gesprek onder elkaar (`SplitDetail`). *Bewerken* bij een blok maakt van dat blok ter plekke een
+ *  formulier; elke bewaring is een revisie, en de regeltekst komt altijd van de api. Met een opname is alles alleen te
+ *  lezen. */
+export function RegelInhoud({ stand, weergave, onOnbewaard }: {
   stand: RegelStand;
-  /** De keten van het werkgebied, voor *Volgt op* en *Leidt tot*; ontbreekt hij, dan staat dat blok er niet. */
-  keten?: RegelKeten | null;
+  weergave: ObjectWeergaveVorm;
+  onOnbewaard?: (onbewaard: boolean) => void;
 }) {
+  const { onbewaard, melder } = useOnbewaardPerBlok();
+  const meldRegel = melder("regel");
+  const meldKenmerken = melder("kenmerken");
+  const meldBronnen = melder("interpretatiebronnen");
+  // Een open punt uit de voorbeeldtabel (*Open punt maken* bij *nee*): de lijst open punten laadt dan opnieuw.
+  const [puntenTeller, setPuntenTeller] = useState(0);
+
+  useEffect(() => { onOnbewaard?.(onbewaard); }, [onbewaard, onOnbewaard]);
+  useEffect(() => () => onOnbewaard?.(false), [onOnbewaard]);
+  // Herladen of het venster sluiten: dat kan de pagina niet zelf tegenhouden, de browser wel.
+  useEffect(() => {
+    if (!onbewaard) return;
+    const waarschuw = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", waarschuw);
+    return () => window.removeEventListener("beforeunload", waarschuw);
+  }, [onbewaard]);
+
   const { regel } = stand;
   if (!regel) return <LaadStand wat="De afleidingsregel" fout={stand.fout} onOpnieuw={stand.laad} />;
+  const bewerkbaar = magBewerken(stand, regel);
+  const blok = { stand, regel, weergave, bewerkbaar };
 
-  const melding = stand.melding && <Melding type={stand.melding.type} className="mb-4" data-regel-melding>{stand.melding.tekst}</Melding>;
+  const melding = stand.melding && <Melding type={stand.melding.type} compact data-regel-melding>{stand.melding.tekst}</Melding>;
   const hoofd = <>
-    <RegelTekst regel={regel} />
-    <Gevallen stand={stand} regel={regel} />
-    <OpenPunten werkgebiedId={regel.werkgebied_id} regelId={regel.id} revisie={regel.revisie}
-      alleenLezen={stand.alleenLezen} onBesluit={stand.laad} gevallen={gevalLabels(regel)}
-      regels={keten?.regels ?? []} opvolger={regel.vervangen_door} />
-    <Dragers stand={stand} regel={regel} />
-    {regel.inhoud.toelichting.trim() && (
-      <Kaart titel="Toelichting"><p className="whitespace-pre-line text-sm text-ink">{regel.inhoud.toelichting}</p></Kaart>
-    )}
+    <RegelBlok {...blok} onOnbewaard={meldRegel} />
+    <KenmerkenBlok {...blok} onOnbewaard={meldKenmerken} />
+    <InterpretatieBlok bronnen={regel.inhoud.interpretatiebronnen ?? []} weergave={weergave} bewerkbaar={bewerkbaar}
+      onOnbewaard={meldBronnen} opslaan={(interpretatiebronnen) => stand.wijzig({ interpretatiebronnen })} />
+    <RegelVoorbeelden regel={regel} weergave={weergave} alleenLezen={!bewerkbaar}
+      onOpslaan={(voorbeelden) => stand.wijzig({ voorbeelden })}
+      onOordeel={(nr, oordeel, toelichting) =>
+        stand.muteer((r) => beoordeelVoorbeeld(regel.werkgebied_id, regel.id, nr, r, oordeel, toelichting))}
+      onOpenPunt={() => setPuntenTeller((n) => n + 1)} />
+    <PassagesBlok {...blok} />
   </>;
+  if (stand.alleenLezen) {
+    return (
+      <div data-regel-inhoud={regel.id} data-regel-status={regel.status} data-alleen-lezen className="space-y-5 text-sm text-ink">
+        {hoofd}
+        <RelatiesBlok regel={regel} weergave={weergave} />
+      </div>
+    );
+  }
   const zij = <>
-    <Beoordeling stand={stand} regel={regel} keten={keten} />
-    {keten && <InDeKeten regel={regel} keten={keten} />}
-    {!stand.alleenLezen && <Historie regel={regel} />}
+    <BeoordelingBlok stand={stand} regel={regel} weergave={weergave} onbewaard={onbewaard} />
+    <RelatiesBlok regel={regel} weergave={weergave} />
+    {regel.status !== "vervangen" && (
+      <OpenPunten key={puntenTeller} werkgebiedId={regel.werkgebied_id} regelId={regel.id} revisie={regel.revisie} alleenLezen={false}
+        onBesluit={stand.laad} gevallen={gevalLabels(regel)} regels={stand.keten?.regels ?? []} opvolger={regel.vervangen_door} />
+    )}
+    <ObjectHistorie revisie={regel.revisie} label="Historie van de regel"
+      laad={async () => (await haalRegelRevisies(regel.werkgebied_id, regel.id))
+        .map((r) => ({ revisie: r.revisie, tijdstip: r.tijdstip, actor: r.actor, zin: revisieZin(r) }))} />
   </>;
   return (
-    <div data-regel-inhoud={regel.id} data-regel-status={regel.status}>
+    <div data-regel-inhoud={regel.id} data-regel-status={regel.status} data-weergave={weergave}
+      className={weergave === "pagina" ? "space-y-4" : "space-y-5 text-sm text-ink"}>
       {melding}
-      {/* Op elke plek dezelfde indeling; de breedte van het blok beslist over twee kolommen (`SplitDetail`). */}
       <SplitDetail hoofd={hoofd} zij={zij} />
     </div>
   );
 }
+
+/** Iedere ingelogde gebruiker mag een regel wijzigen, zoals een begrip (ADR-021 §6); een vervangen regel niet meer. */
+const magBewerken = (stand: RegelStand, regel: Regel) => !stand.alleenLezen && regel.status !== "vervangen";
+
+interface BlokProps {
+  stand: RegelStand;
+  regel: Regel;
+  weergave: ObjectWeergaveVorm;
+  bewerkbaar: boolean;
+}
+
+/** De keuzes van de terminvoer (de begrippen van het werkgebied, en die de regel zelf noemt als de lijst er nog niet is:
+ *  daaruit komen ook de namen van de termen), en per plek de keuzes die bij het waardebereik passen (`keuzesNa`). De
+ *  uitkomst volgt het bereik van de uitvoer. */
+function useTermen(stand: RegelStand, regel: Regel, uitvoerId = regel.inhoud.uitvoer_begrip_id) {
+  const keuzes = termKeuzes(stand.begrippen);
+  const bekend = new Set(keuzes.flatMap((k) => (k.soort === "begrip" ? [k.begrip_id] : [])));
+  for (const [id, b] of begrippenVan(regel)) {
+    if (!bekend.has(id)) keuzes.push({ soort: "begrip", begrip_id: id, naam: b.naam });
+  }
+  const bereiken = begripBereiken(regel, stand.begrippen);
+  const uitvoer = bereiken.get(uitvoerId)?.waardebereik ?? null;
+  const filter: KeuzesNa = (ervoor, rol) =>
+    keuzesNa(ervoor, keuzes, bereiken, rol === "uitkomst" ? { rol, uitvoer } : { rol });
+  return { keuzes, keuzesNa: filter };
+}
+
+// --- Regel --------------------------------------------------------------------------------------------------------------
+
+/** De regel waar bij een begrip de definitie staat: de naam van het regelbegrip, de regel per geval, de uitleg in gewone
+ *  taal en de toelichting (grenzen, keuzes). Boven de gevallen staat steeds de regeltekst zoals de api hem bewaarde. */
+function RegelBlok({ stand, regel, weergave, bewerkbaar, onOnbewaard }: BlokProps & { onOnbewaard: (o: boolean) => void }) {
+  const i = regel.inhoud;
+  const begin = { naam: regel.naam, gevallen: i.gevallen, uitleg: i.uitleg ?? "", toelichting: i.toelichting ?? "" };
+  const b = useBewerken({
+    begin, onOnbewaard,
+    opslaan: (c) => stand.wijzig({ gevallen: c.gevallen.map(gevalOmTeBewaren), uitleg: c.uitleg, toelichting: c.toelichting },
+      c.naam.trim() !== regel.naam ? c.naam.trim() : undefined),
+    kan: (c) => !!c.naam.trim() && c.gevallen.length > 0,
+  });
+  const { keuzes, keuzesNa: filter } = useTermen(stand, regel);
+  const c = b.concept;
+  const zet = (v: Partial<typeof begin>) => b.zet({ ...c, ...v });
+  const tekst = <div className="text-lees text-ink [&_ul]:mt-1" data-regeltekst><Markdown tekst={regel.regeltekst.markdown} links="vrij" /></div>;
+
+  return (
+    <ObjectBlok weergave={weergave} titel="Regel" data-blok="regel"
+      acties={bewerkbaar && !b.open && <BewerkKnop wat="Regel" onClick={b.start} />}>
+      {b.open ? (
+        <div className="space-y-5" role="group" aria-label="Regel bewerken" onKeyDown={b.toetsen(false)}>
+          <Field label="Naam" hint="het regelbegrip: “bepalen ‹uitvoer›”" required>
+            <Input value={c.naam} onChange={(e) => zet({ naam: e.target.value })} maxLength={200} required autoFocus
+              onKeyDown={b.toetsen(true)} />
+          </Field>
+          <div className="space-y-1 rounded-md border-l-4 border-line bg-surface px-3 py-2">
+            <p className="text-xs text-muted">Zoals bewaard; na opslaan maakt de api de zin opnieuw.</p>
+            {tekst}
+          </div>
+          <GevallenBewerken gevallen={c.gevallen} keuzes={keuzes} keuzesNa={filter} onWijzig={(gevallen) => zet({ gevallen })}
+            nieuwGeval={() => leegGeval()} />
+          <Field label="Uitleg" hint="in gewone taal: wat de regel doet">
+            <AutoTextarea value={c.uitleg} onChange={(e) => zet({ uitleg: e.target.value })} rows={2} maxLength={8000} />
+          </Field>
+          <Field label="Toelichting" hint="de grenzen en de keuzes van de regel">
+            <AutoTextarea value={c.toelichting} onChange={(e) => zet({ toelichting: e.target.value })} rows={2} maxLength={8000} />
+          </Field>
+          <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan} fout={b.fout} />
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {tekst}
+          <Regels data-regel-lees>
+            {i.gevallen.length > 1 && (
+              <RegelVeld naam="Gevallen">
+                <ol className="space-y-2" aria-label="Gevallen">
+                  {i.gevallen.map((g, n) => <GevalLezen key={n} geval={g} nr={n + 1} keuzes={keuzes} />)}
+                </ol>
+              </RegelVeld>
+            )}
+            <RegelVeld naam="Uitleg">
+              {i.uitleg ? <span className="whitespace-pre-line">{i.uitleg}</span> : <LeegWaarde>Nog geen uitleg.</LeegWaarde>}
+            </RegelVeld>
+            <RegelVeld naam="Toelichting">
+              {i.toelichting ? <span className="whitespace-pre-line">{i.toelichting}</span> : <LeegWaarde>Nog geen toelichting.</LeegWaarde>}
+            </RegelVeld>
+          </Regels>
+        </div>
+      )}
+    </ObjectBlok>
+  );
+}
+
+/** Eén geval in termen, naast de zin van de api: het label, de uitkomst en de voorwaarden in hun twee lagen. */
+function GevalLezen({ geval: g, nr, keuzes }: { geval: Geval; nr: number; keuzes: readonly TermKeuze[] }) {
+  const delen = g.voorwaarden?.delen ?? [];
+  return (
+    <li className="text-sm" data-geval-lezen={nr}>
+      <span className="font-medium">{g.label || `Geval ${nr}`}</span>: <TermenLezen termen={g.uitkomst} keuzes={keuzes} />
+      {delen.length > 0 && (
+        <span className="block text-xs text-muted">
+          indien {VERBAND_LABEL[g.voorwaarden!.verband]} is voldaan:{" "}
+          {delen.map((d, i) => (
+            <span key={i}>{i > 0 && "; "}{isGroep(d)
+              ? <>({VERBAND_LABEL[d.verband]}: {d.voorwaarden.map((v, j) => <span key={j}>{j > 0 && ", "}{v.niet && "niet "}<TermenLezen termen={v.termen} keuzes={keuzes} /></span>)})</>
+              : <>{d.niet && "niet "}<TermenLezen termen={d.termen} keuzes={keuzes} /></>}</span>
+          ))}
+        </span>
+      )}
+    </li>
+  );
+}
+
+// --- Kenmerken ----------------------------------------------------------------------------------------------------------
 
 function BegripLink({ regel, id }: { regel: Regel; id: string }) {
   return (
@@ -87,341 +248,320 @@ function BegripLink({ regel, id }: { regel: Regel; id: string }) {
   );
 }
 
-/** De regel in het taalpatroon, met de begrippen die hij noemt. */
-function RegelTekst({ regel }: { regel: Regel }) {
-  const { inhoud } = regel;
-  const invoer = inhoud.invoer.filter((i) => i.rol !== "parameter");
-  const parameters = inhoud.invoer.filter((i) => i.rol === "parameter");
+/** Soort, uitvoer, onderwerp, tijd, lidwoord, en de eigenaar en geldigheid die een begrip ook heeft. */
+function KenmerkenBlok({ stand, regel, weergave, bewerkbaar, onOnbewaard }: BlokProps & { onOnbewaard: (o: boolean) => void }) {
+  const i = regel.inhoud;
+  const begin = {
+    soort: i.soort, uitvoer_begrip_id: i.uitvoer_begrip_id, onderwerp_begrip_id: i.onderwerp_begrip_id ?? "",
+    tijd_begrip_id: i.tijd_begrip_id ?? "", lidwoord: i.lidwoord ?? "de", ...geldigheidVan(i),
+  };
+  const b = useBewerken({
+    begin, onOnbewaard,
+    opslaan: (c) => stand.wijzig({ ...c, eigenaar: c.eigenaar.trim() }),
+    kan: (c) => !!c.uitvoer_begrip_id && !geldigheidOmgekeerd(c),
+  });
+  const c = b.concept;
+  const zet = (v: Partial<typeof begin>) => b.zet({ ...c, ...v });
+  const begrippen = stand.begrippen.filter((x) => x.status !== "vervangen");
+  // Code stelt de soort voor uit het waardebereik van de uitvoer (bijlage A); de jurist mag haar wijzigen.
+  const bereiken = begripBereiken(regel, stand.begrippen);
+  const voorstel = soortVoorUitvoer(bereiken.get(c.uitvoer_begrip_id));
+  const kiesUitvoer = (id: string) => zet({ uitvoer_begrip_id: id, soort: soortVoorUitvoer(bereiken.get(id)) ?? c.soort });
+  const begripKeuze = (label: string, waarde: string, kies: (id: string) => void, leeg?: string) => (
+    <Field label={label} required={!leeg}>
+      <Select value={waarde} onChange={(e) => kies(e.target.value)}>
+        <option value="">{leeg ?? "Kies een begrip…"}</option>
+        {!begrippen.some((x) => x.id === waarde) && waarde && <option value={waarde}>{begripNaam(regel, waarde)}</option>}
+        {begrippen.map((x) => <option key={x.id} value={x.id}>{x.inhoud.naam}</option>)}
+      </Select>
+    </Field>
+  );
+
   return (
-    <Kaart titel="Regel" toelichting="Afgeleid uit de delen hieronder, in het taalpatroon van de methode." data-regel-tekst>
-      <div className="text-lees text-ink [&_ul]:mt-1"><Markdown tekst={regel.regeltekst.markdown} links="vrij" /></div>
-      <Regels className="mt-3 border-t border-line">
-        <RegelVeld naam="Uitvoer"><BegripLink regel={regel} id={inhoud.uitvoer_begrip_id} /></RegelVeld>
-        {inhoud.onderwerp_begrip_id && <RegelVeld naam="Over"><BegripLink regel={regel} id={inhoud.onderwerp_begrip_id} /></RegelVeld>}
-        <RegelVeld naam="Invoer">
-          {invoer.length
-            ? <span className="flex flex-wrap gap-x-3 gap-y-1">{invoer.map((i) => <BegripLink key={i.begrip_id} regel={regel} id={i.begrip_id} />)}</span>
-            : <span className="text-muted">Geen</span>}
-        </RegelVeld>
-        {parameters.length > 0 && (
-          <RegelVeld naam="Parameters">
-            <span className="flex flex-wrap gap-x-3 gap-y-1">{parameters.map((i) => <BegripLink key={i.begrip_id} regel={regel} id={i.begrip_id} />)}</span>
+    <ObjectBlok weergave={weergave} titel="Kenmerken" data-blok="kenmerken" toelichting="Wat voor regel het is en wat hij afleidt."
+      acties={bewerkbaar && !b.open && <BewerkKnop wat="Kenmerken" onClick={b.start} />}>
+      {b.open ? (
+        <div className="space-y-4" role="group" aria-label="Kenmerken bewerken" onKeyDown={b.toetsen(false)}>
+          {begripKeuze("Uitvoer", c.uitvoer_begrip_id, kiesUitvoer)}
+          <Field label="Soort" hint={REGEL_SOORT_UITLEG[c.soort]}>
+            <Select value={c.soort} onChange={(e) => zet({ soort: e.target.value as RegelSoort })}>
+              {SOORTEN.map((s) => <option key={s} value={s}>{REGEL_SOORT_LABEL[s]}</option>)}
+            </Select>
+          </Field>
+          {voorstel && voorstel !== c.soort && (
+            <Melding type="waarschuwing" compact data-soort-voorstel={voorstel}>
+              Bij het waardebereik van de uitvoer past een {REGEL_SOORT_LABEL[voorstel].toLowerCase()}.{" "}
+              <MeldingActie onClick={() => zet({ soort: voorstel })}>Neem over</MeldingActie>
+            </Melding>
+          )}
+          {begripKeuze("Onderwerp", c.onderwerp_begrip_id, (id) => zet({ onderwerp_begrip_id: id }), "Geen onderwerp")}
+          {begripKeuze("Tijd", c.tijd_begrip_id, (id) => zet({ tijd_begrip_id: id }), "Geen tijdsaanduiding")}
+          <Field label="Lidwoord" hint="van de uitvoer in de zin">
+            <Select value={c.lidwoord} onChange={(e) => zet({ lidwoord: e.target.value as Inhoud["lidwoord"] })}>
+              <option value="de">de</option>
+              <option value="het">het</option>
+              <option value="">geen</option>
+            </Select>
+          </Field>
+          <GeldigheidVelden waarde={c} zet={zet} wat="de regel" />
+          <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan}
+            fout={b.fout ?? (geldigheidOmgekeerd(c) ? GELDIGHEID_OMGEKEERD : undefined)} />
+        </div>
+      ) : (
+        <Regels data-regel-kenmerken>
+          <RegelVeld naam="Soort">{REGEL_SOORT_LABEL[i.soort]}</RegelVeld>
+          <RegelVeld naam="Uitvoer">
+            {i.uitvoer_begrip_id ? <BegripLink regel={regel} id={i.uitvoer_begrip_id} /> : <LeegWaarde>Nog geen uitvoer.</LeegWaarde>}
           </RegelVeld>
-        )}
-        <RegelVeld naam="Regelbegrip"><BegripLink regel={regel} id={inhoud.regelbegrip_id} /></RegelVeld>
-      </Regels>
-    </Kaart>
-  );
-}
-
-const OORDELEN: VoorbeeldOordeel[] = ["juist", "onjuist", "kan_niet"];
-const OORDEEL_KNOP: Record<VoorbeeldOordeel, string> = { open: "Terug naar open", juist: "Juist", onjuist: "Niet juist", kan_niet: "Kan niet" };
-
-/** De voorbeelden als tabel (V3): een kolom per voorbeeld, de invoer per begrip, de uitkomst en het oordeel. In een
- *  eigen vak dat zijwaarts scrollt; de lijst eronder houdt de knoppen om te beoordelen. */
-function VoorbeeldTabel({ regel, voorbeelden }: { regel: Regel; voorbeelden: Regel["inhoud"]["voorbeelden"] }) {
-  const t = voorbeeldTabel(regel, voorbeelden);
-  if (!t) return null;
-  return (
-    <div className="mt-2 overflow-x-auto rounded-md border border-line" data-voorbeeld-tabel>
-      <table className="w-max min-w-full text-xs">
-        <thead className="bg-surface text-muted">
-          <tr><th scope="col" className="px-2 py-1 text-left font-medium">Voorbeeld</th>
-            {t.kolommen.map((nr) => <th key={nr} scope="col" className="px-2 py-1 text-left font-medium">{nr}</th>)}</tr>
-        </thead>
-        <tbody>
-          {t.rijen.map((r) => (
-            <tr key={r.begrip} className="border-t border-line">
-              <th scope="row" className="whitespace-nowrap px-2 py-1 text-left font-normal text-muted">{r.begrip}</th>
-              {r.waarden.map((w, j) => <td key={j} className="whitespace-nowrap px-2 py-1 text-ink">{w || "–"}</td>)}
-            </tr>
-          ))}
-          <tr className="border-t border-line">
-            <th scope="row" className="whitespace-nowrap px-2 py-1 text-left font-normal text-muted">Uitkomst</th>
-            {voorbeelden.map((v, j) => <td key={j} className="px-2 py-1 text-ink">{v.uitkomst}</td>)}
-          </tr>
-          <tr className="border-t border-line">
-            <th scope="row" className="whitespace-nowrap px-2 py-1 text-left font-normal text-muted">Oordeel</th>
-            {voorbeelden.map((v, j) => (
-              <td key={j} className="px-2 py-1"><StatusLabel klein toon={OORDEEL_TOON[v.oordeel]}>{VOORBEELD_OORDEEL_LABEL[v.oordeel]}</StatusLabel></td>
-            ))}
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/** De gevallen met hun voorbeelden: één rij per geval, de voorbeelden met het oordeel "juridisch juist?". Een voorbeeld
- *  dat nog open is, beoordeel je hier: dat is een besluit op het artefact, apart van het maken (de api zet geen oordeel
- *  bij een wijziging van de regel). */
-function Gevallen({ stand, regel }: { stand: RegelStand; regel: Regel }) {
-  const enkel = regel.inhoud.gevallen.length === 1;
-  const kan = !stand.alleenLezen && isOpen(regel);
-  const beoordeel = (nr: number, oordeel: VoorbeeldOordeel) =>
-    stand.muteer((r) => beoordeelVoorbeeld(regel.werkgebied_id, regel.id, nr, r, oordeel));
-  return (
-    <Kaart titel={enkel ? "Voorbeelden" : "Gevallen"} telling={enkel ? regel.inhoud.voorbeelden.length : regel.inhoud.gevallen.length}
-      toelichting={enkel ? "Is de uitkomst juridisch juist?" : "Per geval de voorwaarden, de uitkomst en de voorbeelden."}>
-      {rekenenNiet(regel) && regel.inhoud.voorbeelden.length > 0 && (
-        <p className="mb-2 text-xs text-muted" data-lex-rekent-niet>{rekenenNiet(regel)}</p>
+          {i.onderwerp_begrip_id && <RegelVeld naam="Onderwerp"><BegripLink regel={regel} id={i.onderwerp_begrip_id} /></RegelVeld>}
+          {i.tijd_begrip_id && <RegelVeld naam="Tijd"><BegripLink regel={regel} id={i.tijd_begrip_id} /></RegelVeld>}
+          {i.lidwoord && <RegelVeld naam="Lidwoord">{i.lidwoord}</RegelVeld>}
+          <GeldigheidLezen waarde={geldigheidVan(i)} />
+        </Regels>
       )}
-      <Lijst label={enkel ? "Voorbeelden" : "Gevallen"}>
-        {regel.inhoud.gevallen.map((g, i) => {
-          const voorbeelden = voorbeeldenBij(regel, g.label);
-          const tekst = regel.regeltekst.gevallen[i]?.tekst;
-          return (
-            <LijstRij key={g.label || i} data-regel-geval={g.label}
-              titel={enkel ? undefined : <span className="font-medium">Geval {g.label}{g.voorrang ? " (gaat voor)" : ""}</span>}
-              meta={!enkel && tekst && <span className="whitespace-pre-line">{tekst}</span>}>
-              {voorbeelden.length > 0 && <VoorbeeldTabel regel={regel} voorbeelden={voorbeelden} />}
-              {voorbeelden.length ? (
-                <ul className="mt-2 space-y-1.5">
-                  {voorbeelden.map((v, j) => {
-                    const nr = voorbeeldNr(regel, v);
-                    const rekent = lexRekent(regel, nr);
-                    return (
-                      <li key={j} className="text-sm" data-regel-voorbeeld={v.oordeel} data-voorbeeld-nr={nr}>
-                        <div className="flex items-start justify-between gap-3">
-                          <span className="min-w-0 text-ink">{v.invoer} <span className="text-muted">→</span> {v.uitkomst}</span>
-                          <StatusLabel klein toon={OORDEEL_TOON[v.oordeel]}>{VOORBEELD_OORDEEL_LABEL[v.oordeel]}</StatusLabel>
-                        </div>
-                        {rekent && (
-                          <p className="text-xs text-muted" data-lex-rekent title={rekent.stappen.join("\n") || undefined}>
-                            {rekent.tekst}
-                            {rekent.wijktAf && <span className="font-medium text-ink" data-lex-wijkt-af> · {rekent.wijktAf}</span>}
-                          </p>
-                        )}
-                        {(v.door || v.beoordeeld_door) && (
-                          <p className="text-xs text-muted">
-                            {v.door && <>Gemaakt door {v.door}</>}{v.door && v.beoordeeld_door && " · "}
-                            {v.beoordeeld_door && <>beoordeeld door {v.beoordeeld_door}</>}
-                          </p>
-                        )}
-                        {kan && (
-                          <ButtonRow className="mt-1">
-                            {(v.oordeel === "open" ? OORDELEN : (["open"] as VoorbeeldOordeel[])).map((o) => (
-                              <Button key={o} size="sm" variant="secondary" disabled={stand.bezig}
-                                onClick={() => void beoordeel(nr, o)} data-voorbeeld-oordeel={o}
-                                aria-label={`Voorbeeld ${nr}: ${OORDEEL_KNOP[o].toLowerCase()}`}>{OORDEEL_KNOP[o]}</Button>
-                            ))}
-                          </ButtonRow>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : <Leeg klein className="mt-2">Nog geen voorbeeld bij dit geval.</Leeg>}
-            </LijstRij>
-          );
-        })}
-      </Lijst>
-    </Kaart>
+    </ObjectBlok>
   );
 }
 
-/** De markeringen waarop de regel rust: eerst de grondslag, dan de rest. Per drager akkoord of afwijzen. */
-function Dragers({ stand, regel }: { stand: RegelStand; regel: Regel }) {
-  const volgorde = [...regel.dragers].sort((a, b) => Number(b.rol === "grondslag") - Number(a.rol === "grondslag"));
-  const beoordeel = (d: RegelDrager, beoordeling: "akkoord" | "afgewezen") =>
-    stand.muteer((r) => beoordeelRegelDrager(regel.werkgebied_id, regel.id, d.id, r, beoordeling));
-  const kan = !stand.alleenLezen && isOpen(regel);
+// --- Passages -----------------------------------------------------------------------------------------------------------
+
+/** De grondslag: de gekoppelde passages, net als bij een begrip. De klasse van de markering zegt wat zij draagt. Akkoord
+ *  is een tweede klik in de rij; afwijzen, terugzetten, de weg naar het element en ontkoppelen staan achter ⋯. */
+function PassagesBlok({ stand, regel, weergave, bewerkbaar }: BlokProps) {
+  const id = regel.werkgebied_id;
+  const passages = regel.passages ?? [];
+  const open = passages.filter((p) => p.beoordeling === "open" && p.actueel);
+  const beoordeel = (ids: string[], beoordeling: RegelPassage["beoordeling"]) =>
+    stand.muteer((r) => beoordeelRegelPassages(id, regel.id, r, ids, beoordeling));
   return (
-    <Kaart titel="Grondslag en dragende passages" telling={regel.dragers.length}
-      toelichting="De markeringen waarop de regel rust. Zonder grondslag in de tekst bestaat een regel niet.">
-      <Lijst label="Dragende passages">
-        {volgorde.map((d) => (
-          <LijstRij key={d.id} data-regel-drager={d.rol}
-            titel={<Link href={elementPad(d.element_id, regel.werkgebied_id)} className="focus-ring rounded text-lint hover:underline">{DRAGER_ROL_LABEL[d.rol]}{d.geval ? ` · geval ${d.geval}` : ""}</Link>}
-            meta={<DragerBron d={d} />}
-            status={<StatusLabel toon={d.beoordeling === "akkoord" ? "groen" : d.beoordeling === "afgewezen" ? "rood" : "geel"}>
-              {DRAGER_BEOORDELING_LABEL[d.beoordeling]}</StatusLabel>}
-            acties={kan && d.beoordeling !== "afgewezen" && d.actualiteit && d.actualiteit !== "actueel" ? (
-              // De markering veranderde: de drager draagt het bewijs van toen. Verversen zet hem op de stand van nu, en
-              // dan beoordeel je hem opnieuw (de poort houdt een gewijzigde drager tegen).
-              <Button size="sm" variant="secondary" disabled={stand.bezig}
-                onClick={() => void stand.muteer((r) => verversRegelDrager(regel.werkgebied_id, regel.id, d.id, r))}
-                aria-label={`${DRAGER_ROL_LABEL[d.rol]} ${d.element_id} verversen op de stand van nu`}>Verversen</Button>
-            ) : kan && d.beoordeling === "open" && <KnopHelften className="w-full">
-              <Button size="sm" variant="akkoord" disabled={stand.bezig} onClick={() => void beoordeel(d, "akkoord")}
-                aria-label={`Akkoord met ${DRAGER_ROL_LABEL[d.rol].toLowerCase()} ${d.element_id}`}>Akkoord</Button>
-              <Button size="sm" variant="afwijzen" disabled={stand.bezig} onClick={() => void beoordeel(d, "afgewezen")}
-                aria-label={`${DRAGER_ROL_LABEL[d.rol]} ${d.element_id} afwijzen`}>Afwijzen</Button>
-            </KnopHelften>} />
-        ))}
-      </Lijst>
-    </Kaart>
+    <ObjectBlok weergave={weergave} titel="Passages" telling={passages.length} data-blok="passages"
+      toelichting="De markeringen waarop de regel rust."
+      acties={bewerkbaar && <>
+        {open.length > 1 && (
+          <BevestigKnop bevestigTekst={`${open.length} akkoord?`} className={`focus-ring ${knopKlasse("secondary", "sm")}`}
+            titel="Zet alle open, actuele passages op akkoord."
+            onBevestig={async () => { await beoordeel(open.map((p) => p.koppeling_id), "akkoord"); }}>
+            Alle open akkoord ({open.length})
+          </BevestigKnop>
+        )}
+        <LinkButton size="sm" variant="secondary" href={artefactPad(id, "regels", { deel: "markeringen" })}>Passages toevoegen</LinkButton>
+      </>}>
+      {passages.length === 0 ? <Leeg>Nog geen passages. Een regel rust op de markeringen die hem dragen.</Leeg> : (
+        <Lijst label="Passages van deze regel">
+          {passages.map((p) => {
+            const bij = `“${p.tekst}”`;
+            return (
+              <LijstRij key={p.koppeling_id} data-passage={p.element_id} className={p.beoordeling === "afgewezen" ? `${RIJ_GEDIMD} px-2` : ""}
+                titel={<PassageCitaat tekst={p.tekst} />}
+                meta={<span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                  <KlasseLabel klasse={p.klasse} klein /><span>{p.vindplaats}</span>
+                  {!p.actueel && <span className="text-aandacht-geel-tekst">· de markering veranderde</span>}
+                </span>}
+                status={<>
+                  {p.beoordeling !== "open" && (
+                    <StatusLabel toon={BEOORDELING_TOON[p.beoordeling]}>{PASSAGE_BEOORDELING_LABEL[p.beoordeling]}</StatusLabel>
+                  )}
+                  {p.beoordeling === "open" && bewerkbaar && (
+                    <BeslisKnop soort="akkoord" label={`Akkoord met ${bij}`} onBevestig={async () => { await beoordeel([p.koppeling_id], "akkoord"); }} />
+                  )}
+                  <MeerMenu label={`Acties: ${bij}`}>
+                    {(sluit) => <>
+                      {bewerkbaar && (p.beoordeling === "open" ? (
+                        <MenuKnop ariaLabel={`Wijs ${bij} af`} onClick={() => { sluit(); void beoordeel([p.koppeling_id], "afgewezen"); }}>Afwijzen</MenuKnop>
+                      ) : (
+                        <MenuKnop ariaLabel={`Beoordeling van ${bij} terugzetten`} onClick={() => { sluit(); void beoordeel([p.koppeling_id], "open"); }}>Beoordeling terugzetten</MenuKnop>
+                      ))}
+                      <MenuLink href={elementPad(p.element_id, id)} ariaLabel={`Open het element ${bij}`}>Element</MenuLink>
+                      {p.bronreferentie && (
+                        <MenuLink href={annotatieHref(p.bronreferentie, p.element_id)} ariaLabel={`Bekijk ${bij} in de annotatie`}>Bekijk in de annotatie</MenuLink>
+                      )}
+                      {bewerkbaar && passages.length > 1 && (
+                        <MenuVerwijder vraag="Ontkoppelen?" ariaLabel={`Ontkoppel ${bij} van deze regel`}
+                          titel="Maakt de passage los van deze regel; de annotatie blijft staan."
+                          onBevestig={async () => { await stand.muteer((r) => ontkoppelRegelPassage(id, regel.id, p.koppeling_id, r)); }}>
+                          Ontkoppelen
+                        </MenuVerwijder>
+                      )}
+                    </>}
+                  </MeerMenu>
+                </>} />
+            );
+          })}
+        </Lijst>
+      )}
+    </ObjectBlok>
   );
 }
 
-/** Waarop een drager rust: de letterlijke passage, de vindplaats en de weg naar de wettekst (de jci, anders het anker).
- *  Zonder jci zegt de rij dat, in plaats van een link te verzinnen. */
-function DragerBron({ d }: { d: RegelDrager }) {
-  const { tekst, vindplaats } = dragerTekst(d);
-  const link = bronLink(d.bron);
-  return (
-    <span className="block space-y-0.5" data-drager-bron={d.bron?.soort ?? "onbekend"}>
-      {tekst && <q className="block text-ink">{tekst}</q>}
-      <span className="block">
-        {link
-          ? <a href={link} target="_blank" rel="noreferrer" className="focus-ring rounded text-lint hover:underline">{vindplaats || "Wettekst"}</a>
-          : vindplaats || d.element_id}
-        {d.bron?.soort === "anker" ? " · geen jci, link naar de vindplaats" : d.bron?.soort === "geen" ? " · geen bronreferentie" : ""}
-        {d.actualiteit && d.actualiteit !== "actueel" && !d.bron_verwijderd ? ` · passage ${d.actualiteit}` : ""}
-      </span>
-      {d.bron_verwijderd && <BronVerwijderdRegel b={d.bron_verwijderd} />}
-    </span>
-  );
-}
+// --- Beoordeling --------------------------------------------------------------------------------------------------------
 
-/** De beoordeling: wat er openstaat (de poort van de api, letterlijk), de signalen, en accorderen, heropenen of afwijzen.
- *  Afwijzen kan met een opvolger: dan is de regel vervangen, en hang je zijn open punten om naar de opvolger. */
-/** Geëxporteerd voor de test. */
-export function Beoordeling({ stand, regel, keten }: { stand: RegelStand; regel: Regel; keten?: RegelKeten | null }) {
+/** Accorderen, heropenen of afwijzen. De poort rekent de server (ADR-021 §6); hier staan zijn redenen letterlijk, en de
+ *  signalen eronder blokkeren niet. Afwijzen kan met een opvolger: dan is de regel vervangen. */
+export function BeoordelingBlok({ stand, regel, weergave, onbewaard }: {
+  stand: RegelStand; regel: Regel; weergave: ObjectWeergaveVorm; onbewaard: boolean;
+}) {
   const [reden, setReden] = useState("");
   const [afwijzen, setAfwijzen] = useState(false);
   const [opvolger, setOpvolger] = useState("");
-  const kan = !stand.alleenLezen;
-  const kandidaten = (keten?.regels ?? []).filter((r) => r.id !== regel.id);
+  const kandidaten = (stand.keten?.regels ?? []).filter((r) => r.id !== regel.id);
+  const naam = (id: string) => stand.keten?.regels.find((r) => r.id === id)?.naam || id;
+  const { mag, redenen } = regel.poort ?? { mag: false, redenen: [] };
   const accordeer = async () => {
     if (await stand.muteer((r) => accordeerRegel(regel.werkgebied_id, regel.id, r, reden.trim()), "De regel is geaccordeerd.")) setReden("");
   };
   const wijsAf = async () => {
     if (await stand.muteer((r) => wijsRegelAf(regel.werkgebied_id, regel.id, r, reden.trim(), opvolger),
-      opvolger ? "De regel is vervangen. Hang zijn open punten om naar de opvolger." : "De regel is afgewezen.")) {
-      setReden("");
-      setAfwijzen(false);
-      setOpvolger("");
+      opvolger ? "De regel is vervangen." : "De regel is afgewezen.")) {
+      setReden(""); setAfwijzen(false); setOpvolger("");
     }
   };
-  const naam = (id: string) => keten?.regels.find((r) => r.id === id)?.naam || id;
   return (
-    <Kaart titel="Beoordeling" data-regel-beoordeling>
-      <Regels>
-        <RegelVeld naam="Status">{parseStand(regel.stand) ? <>
-          <StandLabel stand={regel.stand} />
-          {regel.stand?.reden && <span className="ml-2 text-xs text-aandacht-geel-tekst">{regel.stand.reden}</span>}
-        </> : REGEL_STATUS_LABEL[regel.status]}</RegelVeld>
-        <RegelVeld naam="Herkomst">{HERKOMST_LABEL[regel.herkomst] ?? regel.herkomst}</RegelVeld>
-        {regel.vervangen_door && (
-          <RegelVeld naam="Vervangen door">
-            <Link href={regelPad(regel.werkgebied_id, regel.vervangen_door)} className="focus-ring rounded text-lint hover:underline"
-              data-regel-vervangen-door>{naam(regel.vervangen_door)}</Link>
-          </RegelVeld>
-        )}
-        {regel.opvolger_van && (
-          <RegelVeld naam="Vervangt">
-            <Link href={regelPad(regel.werkgebied_id, regel.opvolger_van)} className="focus-ring rounded text-lint hover:underline">
-              {naam(regel.opvolger_van)}</Link>
-          </RegelVeld>
-        )}
-        {isGeaccordeerd(regel) && regel.geaccordeerd_door && (
-          <RegelVeld naam="Geaccordeerd">{regel.geaccordeerd_door}, {datumTijd(regel.geaccordeerd_op)}</RegelVeld>
-        )}
-      </Regels>
-      {isOpen(regel) && (regel.accorderen.mag
-        ? <Melding type="bevestiging" compact className="mt-3">Alles is beoordeeld: de regel kan worden geaccordeerd.</Melding>
-        : (
-          <Sectie titel="Nog open voor accorderen" niveau={3} className="mt-3" data-regel-poort>
-            <ul className="list-disc space-y-1 pl-5 text-sm text-ink">{regel.accorderen.redenen.map((r) => <li key={r}>{r}</li>)}</ul>
-          </Sectie>
-        ))}
-      {regel.signalen.length > 0 && (
-        <Sectie titel="Signalen" niveau={3} className="mt-3" toelichting="Vragen aandacht, maar blokkeren het accorderen niet." data-regel-signalen>
-          <ul className="list-disc space-y-1 pl-5 text-sm text-ink">{regel.signalen.map((s) => <li key={s}>{s}</li>)}</ul>
-        </Sectie>
-      )}
-      {kan && (isOpen(regel) || (regel.status === "afgewezen" && !regel.vervangen_door)) && (
-        <div className="mt-4 space-y-2">
-          <label className="block text-sm text-muted" htmlFor={`reden-${regel.id}`}>
-            {!isOpen(regel) ? "Vervangt een andere regel deze afgewezen regel? Zeg waarom (optioneel)." : afwijzen ? "Waarom wijs je de regel af? (optioneel)" : "Waarom accordeer je de regel? (optioneel)"}
-          </label>
-          <AutoTextarea id={`reden-${regel.id}`} value={reden} onChange={(e) => setReden(e.target.value)} rows={2}
-            className="w-full" data-regel-reden />
-          {(afwijzen || !isOpen(regel)) && kandidaten.length > 0 && (
-            <Select aria-label="Vervangen door" value={opvolger} onChange={(e) => setOpvolger(e.target.value)} className="w-full"
-              data-regel-opvolger>
-              <option value="">Niet vervangen door een andere regel</option>
-              {kandidaten.map((r) => <option key={r.id} value={r.id}>Vervangen door: {r.naam || r.id}</option>)}
-            </Select>
+    <ObjectBlok weergave={weergave} titel="Beoordeling" data-blok="beoordeling" acties={<StandLabel stand={regel.stand} />}>
+      <div className="space-y-2 text-sm" data-regel-beoordeling>
+        <Regels>
+          <RegelVeld naam="Herkomst">{HERKOMST_LABEL[regel.herkomst] ?? regel.herkomst}</RegelVeld>
+          {regel.opvolger_van && (
+            <RegelVeld naam="Vervangt">
+              <Link href={regelPad(regel.werkgebied_id, regel.opvolger_van)} className="focus-ring rounded text-lint hover:underline">{naam(regel.opvolger_van)}</Link>
+            </RegelVeld>
           )}
-          <ButtonRow>
-            {afwijzen || !isOpen(regel) ? <>
-              <Button size="sm" variant="danger" disabled={stand.bezig || (!isOpen(regel) && !opvolger)}
-                onClick={() => void wijsAf()}>{opvolger ? "Vervangen" : "Afwijzen"}</Button>
-              {isOpen(regel) && <Button size="sm" variant="secondary" onClick={() => setAfwijzen(false)}>Annuleren</Button>}
-            </> : <>
-              <Button size="sm" disabled={stand.bezig || !regel.accorderen.mag} onClick={() => void accordeer()}
-                data-regel-accorderen>Accorderen</Button>
-              <Button size="sm" variant="secondary" onClick={() => setAfwijzen(true)}>Afwijzen…</Button>
-            </>}
-          </ButtonRow>
-        </div>
-      )}
-      {kan && isGeaccordeerd(regel) && (
-        <ButtonRow className="mt-4">
-          <Button size="sm" variant="secondary" disabled={stand.bezig}
-            onClick={() => void stand.muteer((r) => heropenRegel(regel.werkgebied_id, regel.id, r), "De regel staat weer open.")}>
-            Heropenen
-          </Button>
-        </ButtonRow>
-      )}
-    </Kaart>
-  );
-}
-
-/** Waar de regel in de keten staat: de regels waarvan hij een uitkomst gebruikt, en de regels die de zijne gebruiken. */
-function InDeKeten({ regel, keten }: { regel: Regel; keten: RegelKeten }) {
-  const { volgtOp, leidtTot } = buren(keten, regel.id);
-  const naam = (id: string) => keten.regels.find((r) => r.id === id)?.naam || id;
-  const rij = (ids: string[]) => ids.length
-    ? <ul className="space-y-1">{ids.map((id) => (
-      <li key={id}><Link href={regelPad(regel.werkgebied_id, id)} className="focus-ring rounded text-sm text-lint hover:underline">{naam(id)}</Link></li>
-    ))}</ul>
-    : <span className="text-sm text-muted">Geen</span>;
-  const signalen = keten.signalen.filter((s) => s.regel_ids.includes(regel.id));
-  return (
-    <Kaart titel="In de keten" data-regel-keten>
-      <Regels>
-        <RegelVeld naam="Volgt op">{rij(volgtOp)}</RegelVeld>
-        <RegelVeld naam="Leidt tot">{rij(leidtTot)}</RegelVeld>
-      </Regels>
-      {signalen.map((s) => <Melding key={s.soort} type="waarschuwing" compact className="mt-3">{s.melding}</Melding>)}
-    </Kaart>
-  );
-}
-
-const ACTIE_ZIN: Record<string, string> = {
-  "regel-aangemaakt": "Aangemaakt", "regel-gewijzigd": "Gewijzigd", "drager-beoordeeld": "Passage beoordeeld",
-  "drager-toegevoegd": "Passages toegevoegd", "drager-verwijderd": "Passage verwijderd",
-  "regel-geaccordeerd": "Geaccordeerd", "regel-heropend": "Heropend", "regel-afgewezen": "Afgewezen",
-  "regel-vervangen": "Vervangen", "voorbeeld-beoordeeld": "Voorbeeld beoordeeld", "drager-ververst": "Passage ververst",
-};
-
-/** De revisies, pas geladen bij openklappen en opnieuw bij een nieuwe revisie. */
-function Historie({ regel }: { regel: Regel }) {
-  const [revisies, setRevisies] = useState<RegelRevisie[] | null>(null);
-  const [fout, setFout] = useState<string | null>(null);
-  const [geladen, setGeladen] = useState(0);
-  const laad = () => {
-    if (geladen === regel.revisie) return;
-    setGeladen(regel.revisie);
-    haalRegelRevisies(regel.werkgebied_id, regel.id).then(setRevisies).catch(() => setFout("De historie kon niet worden geladen."));
-  };
-  return (
-    <Uitklap vorm="kader" samenvatting="Historie" onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && laad()} data-regel-historie>
-      <div className="mt-2">
-        {fout ? <Melding type="waarschuwing" compact>{fout}</Melding>
-          : !revisies ? <LaadRegel klein />
-          : (
-            <Lijst label="Revisies">
-              {revisies.map((r) => (
-                <LijstRij key={r.revisie} voor={r.revisie} titel={ACTIE_ZIN[r.actie] ?? r.actie}
-                  meta={`${r.actor} · ${datumTijd(r.tijdstip)}`} />
-              ))}
-            </Lijst>
-          )}
+        </Regels>
+        {regel.status === "vervangen" ? (
+          <p className="text-xs text-muted">
+            {regel.vervangen_door && <>Vervangen door{" "}
+              <Link href={regelPad(regel.werkgebied_id, regel.vervangen_door)} className="focus-ring rounded font-medium text-lint underline"
+                data-regel-vervangen-door>{naam(regel.vervangen_door)}</Link>. </>}
+            Deze regel is alleen nog te lezen.
+          </p>
+        ) : isGeaccordeerd(regel) ? (
+          <>
+            <p className="text-ink">Geaccordeerd door {regel.geaccordeerd_door}{regel.geaccordeerd_op && ` op ${datumTijd(regel.geaccordeerd_op)}`}.</p>
+            <KnopHelften>
+              <Button size="sm" variant="secondary" disabled={stand.bezig}
+                onClick={() => void stand.muteer((r) => heropenRegel(regel.werkgebied_id, regel.id, r), "De regel staat weer open.")}>
+                Heropenen
+              </Button>
+            </KnopHelften>
+          </>
+        ) : (
+          <>
+            {isOpen(regel) && (onbewaard ? (
+              <p className="text-xs text-muted">Sla eerst je wijzigingen op; de poort kijkt naar wat bewaard is.</p>
+            ) : !mag ? (
+              <div data-regel-poort>
+                <p className="text-xs font-medium text-ink">Nog nodig om te accorderen:</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-ink" aria-label="Nog nodig om te accorderen">
+                  {redenen.map((r) => <li key={r.code + r.melding}>{r.melding}</li>)}
+                </ul>
+              </div>
+            ) : (
+              <p className="text-xs text-ink">Alles is er: naam, uitvoer en begrippen, een passage, en geen blokkerend punt of fout voorbeeld.</p>
+            ))}
+            {(regel.signalen ?? []).length > 0 && (
+              <div data-regel-signalen>
+                <p className="text-xs font-medium text-ink">Signalen (blokkeren niet):</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-ink">{regel.signalen.map((s) => <li key={s.code + s.melding}>{s.melding}</li>)}</ul>
+              </div>
+            )}
+            {!onbewaard && (
+              <Field label={afwijzen || !isOpen(regel) ? "Reden van afwijzen of vervangen (optioneel)" : "Reden van accorderen (optioneel)"}>
+                <AutoTextarea value={reden} onChange={(e) => setReden(e.target.value)} rows={2} maxLength={2000} data-regel-reden />
+              </Field>
+            )}
+            {(afwijzen || !isOpen(regel)) && kandidaten.length > 0 && (
+              <Select aria-label="Vervangen door" value={opvolger} onChange={(e) => setOpvolger(e.target.value)} data-regel-opvolger>
+                <option value="">Niet vervangen door een andere regel</option>
+                {kandidaten.map((r) => <option key={r.id} value={r.id}>Vervangen door: {r.naam || r.id}</option>)}
+              </Select>
+            )}
+            <KnopHelften>
+              {afwijzen || !isOpen(regel) ? <>
+                <Button size="sm" variant="afwijzen" disabled={stand.bezig || (!isOpen(regel) && !opvolger)}
+                  onClick={() => void wijsAf()}>{opvolger ? "Vervangen" : "Afwijzen"}</Button>
+                {isOpen(regel) && <Button size="sm" variant="secondary" onClick={() => setAfwijzen(false)}>Annuleren</Button>}
+              </> : <>
+                <Button size="sm" disabled={!mag || onbewaard || stand.bezig} onClick={() => void accordeer()} data-regel-accorderen>
+                  Accorderen
+                </Button>
+                <Button size="sm" variant="afwijzen" onClick={() => setAfwijzen(true)}>Afwijzen…</Button>
+              </>}
+            </KnopHelften>
+          </>
+        )}
       </div>
-    </Uitklap>
+    </ObjectBlok>
   );
+}
+
+// --- Relaties -----------------------------------------------------------------------------------------------------------
+
+/** De relaties die de api uit de regel afleidt: naar het uitvoer-, onderwerp-, tijd- en invoerbegrip, en naar de regels
+ *  die zijn invoer afleiden of zijn uitvoer gebruiken. Alleen te lezen; ze veranderen met de regel. */
+function RelatiesBlok({ regel, weergave }: { regel: Regel; weergave: ObjectWeergaveVorm }) {
+  const rel = regel.relaties;
+  const wg = regel.werkgebied_id;
+  // Het waardebereik staat bij elk begrip (bijlage A); bij een variabele of parameter zonder bereik zegt de rij het,
+  // want zonder bereik is de regel niet te bouwen (de poort houdt hem tegen).
+  const begrip = (b: BegripKort) => {
+    const bereik = b.waardebereik ? waardebereikZin(b.waardebereik as Waardebereik)
+      : (KLASSEN_MET_WAARDEBEREIK as readonly string[]).includes(b.klasse ?? "") ? "nog geen waardebereik" : "";
+    return (
+      <span key={b.id} data-relatie-begrip={b.id}>
+        <Link href={begripPad(wg, b.id)} className="focus-ring rounded text-lint hover:underline">{b.naam}</Link>
+        {bereik && <span className="text-muted" data-waardebereik={b.waardebereik?.soort ?? ""}> ({bereik})</span>}
+      </span>
+    );
+  };
+  const rijen: { naam: string; waarde: React.ReactNode[] }[] = [
+    { naam: "leidt af", waarde: rel?.uitvoer ? [begrip(rel.uitvoer)] : [] },
+    { naam: "over", waarde: rel?.onderwerp ? [begrip(rel.onderwerp)] : [] },
+    { naam: "in de tijd", waarde: rel?.tijd ? [begrip(rel.tijd)] : [] },
+    { naam: "gebruikt", waarde: (rel?.invoer ?? []).map(begrip) },
+    { naam: "met de parameters", waarde: (rel?.parameters ?? []).map(begrip) },
+    { naam: "volgt op", waarde: (rel?.afgeleid_door ?? []).map((r) => <Link key={r.id} href={regelPad(wg, r.id)} className="focus-ring rounded text-lint hover:underline">{r.naam}</Link>) },
+    { naam: "leidt tot", waarde: (rel?.invoer_van ?? []).map((r) => <Link key={r.id} href={regelPad(wg, r.id)} className="focus-ring rounded text-lint hover:underline">{r.naam}</Link>) },
+  ].filter((r) => r.waarde.length);
+  return (
+    <ObjectBlok weergave={weergave} titel="Relaties" telling={rijen.reduce((n, r) => n + r.waarde.length, 0)} data-blok="relaties"
+      toelichting="Afgeleid uit de regel.">
+      {rijen.length ? (
+        <Lijst label="Relaties">
+          {rijen.map((r) => (
+            <LijstRij key={r.naam} data-regel-relatie={r.naam}
+              titel={<span className="text-sm text-ink"><span className="font-medium">{regel.naam}</span> {r.naam}{" "}
+                {r.waarde.map((w, i) => <span key={i}>{i > 0 && ", "}{w}</span>)}</span>} />
+          ))}
+        </Lijst>
+      ) : <Leeg>Nog geen relaties: de regel noemt nog geen begrippen.</Leeg>}
+    </ObjectBlok>
+  );
+}
+
+// --- Het menu ⋯ ---------------------------------------------------------------------------------------------------------
+
+/** De regels van het menu ⋯ van een regel: *Nieuwe versie* en *Verwijderen*. Een nieuwe versie maakt de api in één
+ *  transactie (`…/nieuwe-versie`, zoals *Nieuwe betekenis* bij een begrip): een opvolger met dezelfde inhoud en passages,
+ *  en deze regel wordt vervangen. De opvolger opent daarna. Een vervangen regel heeft het menu
+ *  niet. Op de pagina staat het in `RegelMenu`, naast het gesprek in het menu ⋯ van de paneelkop. */
+export function useRegelMenu({ stand, onVerwijder, onNaarRegel }: {
+  stand: RegelStand;
+  /** Verwijdert de regel en gaat weg van zijn pagina of paneel. */
+  onVerwijder: () => Promise<void>;
+  onNaarRegel: (regelId: string) => void;
+}): ((sluit: () => void) => React.ReactNode) | null {
+  const r = stand.regel;
+  if (!r || stand.alleenLezen || r.status === "vervangen") return null;
+  const wg = r.werkgebied_id;
+  // Geen nieuwe stand voor deze pagina: hij gaat meteen naar de opvolger.
+  const nieuweVersie = () => stand.muteer(async (revisie) => {
+    const opvolger = await nieuweRegelVersie(wg, r.id, revisie);
+    onNaarRegel(opvolger.id);
+  });
+  return function RegelMenu(sluit: () => void) {
+    return <>
+      <MenuKnop onClick={() => { sluit(); void nieuweVersie(); }}>Nieuwe versie</MenuKnop>
+      <MenuVerwijder ariaLabel={verwijderLabel("regel")} titel={VERWIJDER_UITLEG.regel}
+        onBevestig={async () => { await onVerwijder(); sluit(); }} />
+    </>;
+  };
 }

@@ -12,7 +12,7 @@ import { Input, Select } from "@/components/ui/Field";
 import { Leeg } from "@/components/ui/Leeg";
 import { StatusLabel } from "@/components/ui/Lijst";
 import { Melding } from "@/components/ui/Melding";
-import { BegripBlok, type BegripWeergaveVorm } from "@/components/werkgebieden/BegripBlok";
+import { ObjectBlok, type ObjectWeergaveVorm } from "@/components/werkgebieden/ObjectBlok";
 import { foutTekst, maakOpenPunt } from "@/lib/api";
 import { nieuwePuntInhoud } from "@/lib/openPunten";
 import {
@@ -42,7 +42,7 @@ export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, wee
   onOordeel: (nr: number, oordeel: RegelVoorbeeldOordeel, toelichting?: string) => Promise<unknown> | unknown;
   alleenLezen: boolean;
   /** Op de pagina een kaart; in het smalle paneel een sectie, en de tabel scrolt horizontaal. */
-  weergave: BegripWeergaveVorm;
+  weergave: ObjectWeergaveVorm;
   /** Naast het gesprek: een begrip opent in het paneel in plaats van als pagina. */
   onNaarBegrip?: (begripId: string) => void;
   /** Na een nieuw open punt: de open punten van de regel opnieuw laden. */
@@ -83,7 +83,7 @@ export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, wee
   const voetnoten = k.map((x, i) => ({ nr: i + 1, tekst: x.voorbeeld.toelichting.trim() })).filter((x) => x.tekst);
 
   return (
-    <BegripBlok weergave={weergave} titel="Voorbeelden" telling={voorbeelden.length} aria-label="Voorbeelden"
+    <ObjectBlok weergave={weergave} titel="Voorbeelden" telling={voorbeelden.length} aria-label="Voorbeelden"
       data-blok="voorbeelden" data-regel-voorbeelden
       toelichting={toelichtingTekst(voorbeelden.length, zonderJa, gevallen.length > 0)}
       acties={!alleenLezen && !b.open ? <BewerkKnop wat="Voorbeelden" onClick={b.start} /> : undefined}>
@@ -206,7 +206,7 @@ export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, wee
           <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan} fout={b.fout} />
         </>
       )}
-    </BegripBlok>
+    </ObjectBlok>
   );
 }
 

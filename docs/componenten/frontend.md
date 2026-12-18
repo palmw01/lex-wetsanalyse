@@ -1473,11 +1473,13 @@ bestaat los van de gesprekken.
 - Browserregressie: `scripts/test-werkgebieden.mjs` en `scripts/test-begrippen.mjs` (mocks die revisies,
   de poort en de primaire duiding bijhouden zoals de api; de tweede loopt de acceptatie van levering 2).
 
-## Afleidingsregels (ADR-018, R2)
+## Afleidingsregels (ADR-018, ADR-021)
 
-De regel als object staat in de api (`../api/CLAUDE.md` §*Afleidingsregels*); hier de regelkaart en de keten. Lex stelt
-regels voor als kaartje (de regels-agent, ADR-021 §7: *Stel regels voor*, actie `regels_voorstellen`); de jurist maakt,
-leest, beoordeelt en accordeert.
+De regel als object staat in de api (`../api/CLAUDE.md` §*Afleidingsregels*); hier de regelpagina en de keten. Sinds
+ADR-021 is de regelpagina de begrippagina: dezelfde blokken, dezelfde knoppen, en de jurist bewerkt een regel ter plekke.
+Lex stelt regels voor als kaartje (de regels-agent, ADR-021 §7: *Stel regels voor*, actie `regels_voorstellen`); de
+jurist maakt, wijzigt en accordeert.
+
 
 - **De voorstellen van Lex** (ADR-021 §7; `components/regels/RegelVoorstellen.tsx`, rekenkern `lib/regelVoorstellen.ts`)
   staan op de tab Regels vóór de regels in hetzelfde raster, als `VoorstelKaart` (`components/ui/VoorstelKaart.tsx`): het
@@ -1488,22 +1490,50 @@ leest, beoordeelt en accordeert.
   melding boven het raster. *Niet nu* legt het kaartje weg tot Lex iets anders voorstelt. Een voorstel telt in *Alle* en
   *Te doen*.
 
-- **De rekenkern** is `lib/regels.ts`: de vorm uit de api, de namen (`REGEL_STATUS_LABEL`, `DRAGER_ROL_LABEL`, …, met een
-  drifttest op de enums van `regel_contracts.py`), `regelsBijBegrip`, `inKetenVolgorde` en `buren` (de Markdown-export
-  is weg sinds 9 dec 2026, §*Het werkgebied exporteren*). **De regeltekst typt de frontend nooit na**: die
-  komt van de api (`regeltekst.markdown`, begrippen cursief, operatorbegrippen vet).
-- **`useRegel`** (`lib/useRegel.ts`) laadt één regel en draagt `muteer`, in de vorm van `useBegrip`: de revisie in beeld,
-  een 412 laadt opnieuw en zegt het. `useRegelKeten` laadt de lijst en `regels/hierarchie`.
-- **De regelkaart** (`components/werkgebieden/RegelInhoud.tsx`) is gebouwd als de begripskaart: op elke plek in `SplitDetail`
-  (de pagina `RegelPagina`, `/werkgebieden/[id]/regels/[regel]`, vergroot en naast het gesprek), breed naast elkaar en smal onder elkaar. Links de regel
-  (tekst, uitvoer, invoer, parameters), de gevallen met hun voorbeelden en het oordeel "juridisch juist?", en de grondslag
-  en dragende passages (akkoord of afwijzen per drager); rechts de beoordeling (de poort van de api letterlijk, de signalen,
-  accorderen en afwijzen met een optionele reden, heropenen), *In de keten* (volgt op, leidt tot) en de historie.
-  Geen Lex-knoppen.
-- **Lex rekent** (plan methode-gaten fase 5a, G16 stap 2): bij elk voorbeeld zet de kaart wat de evaluator van de api
-  uitrekent (`Regel.rekenen`, `lexRekent` in `lib/regels.ts`): "Lex rekent: … (geval 2)", de stappen als `title`, en
-  `berekend_wijkt_af` als signaal ernaast. Een regel die niet rekenbaar is, zegt dat één keer boven de voorbeelden
-  (`rekenenNiet`), niet bij elk voorbeeld. Het oordeel blijft een knop van de jurist; de berekening verandert er niets aan.
+- **De rekenkern** is `lib/regels.ts`: de vorm van contract v2 (ADR-021 bijlage A: `Term`, `Voorwaarde`, `Groep`,
+  `Geval`, `RegelInhoud`, `RegelPassage`, `RegelRelaties`), de namen (`REGEL_SOORT_LABEL`, `VERBAND_LABEL`,
+  `REGEL_WOORDEN`, …, met een drifttest op `RegelSoort` in `regel_contracts.py`), `regelsBijBegrip`, `inKetenVolgorde`,
+  `buren`, de keuzes van de terminvoer (`termKeuzes`; een term in woorden is `termTekst` uit `lib/termen.ts`) en het bewerken van een geval in twee lagen als pure
+  functies (`voegVoorwaardeToe`, `voegGroepToe`, `zetVerband`, `zetTermen`, `wisselNiet`, `verwijderPlek`,
+  `gevalOmTeBewaren`). De namen van begrippen komen uit `relaties` (`begripNaam`, `uitvoerNaam`). **De regeltekst typt de
+  frontend nooit na**: die komt van de api (`regeltekst.markdown`, begrippen cursief), ook tijdens het bewerken.
+- **`useRegel`** (`lib/useRegel.ts`) laadt één regel en draagt `muteer` en `wijzig(inhoud, naam?)` (een PATCH met alleen
+  de gewijzigde delen), in de vorm van `useBegrip`: de revisie in beeld, een 412 laadt opnieuw en zegt het. Daarnaast de
+  begrippen van het werkgebied (de keuzes van de terminvoer) en de keten (de opvolger). `useRegelKeten` laadt de lijst en
+  `regels/hierarchie`.
+- **De regelpagina** (`components/werkgebieden/RegelInhoud.tsx`) heeft de indeling van `BegripInhoud`, in `SplitDetail`
+  op de pagina (`RegelPagina`, `/werkgebieden/[id]/regels/[regel]`) en naast het gesprek (`RegelPaneel`). Hoofd: **Regel**
+  (naam, de regeltekst van de api, per geval uitkomst en voorwaarden, uitleg, toelichting), **Kenmerken** (soort, uitvoer,
+  onderwerp, tijd, lidwoord, eigenaar, geldigheid), **Interpretatiebronnen**, **Voorbeelden** en **Passages**; zij:
+  **Beoordeling** (de smalle poort letterlijk, de signalen, accorderen en afwijzen met een optionele reden en een
+  opvolger, heropenen), **Relaties** (afgeleid uit de inhoud: leidt af, over, in de tijd, gebruikt, parameters, volgt op,
+  leidt tot, met het waardebereik bij elk begrip), **Open punten** en **Historie**. Het menu ⋯ (`useRegelMenu`, in de
+  kop van de pagina en van het paneel) heeft *Nieuwe versie* (`…/nieuwe-versie`: de api maakt in één transactie een
+  opvolger met dezelfde inhoud en passages en vervangt deze; de opvolger opent) en *Verwijderen*. De
+  bewaker kent per blok wat onbewaard openstaat (`useOnbewaardPerBlok`, `meldOnbewaard("regel")`).
+  `regelIsBegrip.dom.test.ts` bewaakt dat regel en begrip dezelfde blokvolgorde en knoppen houden.
+- **De gemeenschappelijke blokken** staan in `ObjectBlok.tsx` (een `Kaart` op de pagina, een `Sectie` in het paneel) en
+  `ObjectKenmerken.tsx`: de geldigheid en eigenaar (`GeldigheidVelden`, `GeldigheidLezen`), `InterpretatieBlok` en
+  `ObjectHistorie`. Begrip en regel gebruiken ze allebei; geen tweede variant ernaast.
+- **Ter plekke bewerken** (`BewerkKnop`/`BewerkVoet`/`useBewerken`, geen venster): het blok Regel bewerkt de naam, de
+  gevallen (`RegelGevallen.tsx`: een geval toevoegen of weghalen, per geval een label, de uitkomst en de voorwaarden;
+  een voorwaarde of een groep toevoegen, het verband *alle* of *één van* op beide lagen, *niet* per voorwaarde), de uitleg
+  en de toelichting; lege voorwaarden en lege groepen vallen weg bij opslaan. Elke termenreeks is een lijst begrippen,
+  woorden (`REGEL_WOORDEN`) en waarden; de invoer is de generieke `TermInvoer` (`components/ui`), met `keuzesNa` voor de keuzes per plek.
+- **Het waardebereik stuurt de keuzes** (bijlage A, besluiten gebruiker 18 dec 2026). `keuzesNa(ervoor, …)` geeft per
+  plek in een reeks wat past: aan het begin van een voorwaarde de begrippen, in een uitkomst de begrippen van de soort van
+  de uitvoer met de vaste waarden van haar bereik (WAAR/ONWAAR, de opsomming); na een begrip of waarde de woorden die die
+  soort verbinden (`WOORD_SOORTEN`: `soorten_in`, `soort_uit`); na een vergelijking alleen wat bij de linkerterm past, met
+  haar vaste waarden en *onbekend*. Een begrip waar/onwaar is op zichzelf een hele voorwaarde (met *niet*). Een begrip
+  zonder waardebereik valt nooit weg: dat ontbreken zegt de poort (`waardebereik_ontbreekt`). De soort van de regel volgt
+  bij het kiezen van de uitvoer (`soortVoorUitvoer`); kiest de jurist een andere, dan zegt een melding welke past, met
+  *Neem over*. De poortredenen over soorten (`soort_past_niet`, `waarde_buiten_bereik`, `soort_regel_past_niet`) staan
+  letterlijk in *Beoordeling*, zoals elke reden van de poort.
+- **Passages**: akkoord per passage of alle open in één keer, afwijzen, terugzetten, de markering in de annotatie, en
+  ontkoppelen (niet de laatste: dat weigert de api). *Passages toevoegen* gaat naar Afleidingsregels › Markeringen.
+- **Voorbeelden**: de voorbeeldtabel `RegelVoorbeelden` (zie §*De voorbeeldtabel*), in een `ObjectBlok` zoals elk blok.
+  Bewaren gaat met `wijzig({voorbeelden})`, het oordeel met de revisie van de regel (`beoordeelVoorbeeld`,
+  `…/voorbeelden/{nr}/oordeel`, met de toelichting); na *Open punt maken* laadt het blok *Open punten* opnieuw.
 - **De keten** (`RegelKeten`) is het artefact *Afleidingsregels* van het werkgebied (`ARTEFACT_SOORTEN`, pagina
   `artefacten/regels`): de regels van onder naar boven, de basisgegevens, de signalen, en de afgewezen of vervangen regels
   apart. Op de pagina is elke regel het kaartje van het regeloverzicht (`RegelOverzichtKaart` in `OverzichtRaster`, met
@@ -1522,13 +1552,12 @@ leest, beoordeelt en accordeert.
   delegatiemarkeringen waarop geen geldende regel rust (`termenZonderRegel`: niet afgewezen of vervangen, niet onder *Geen
   begrip*), per term met `MarkeringTermen`, in dezelfde vorm als Begrippen › Markeringen (vraag gebruiker 18 dec 2026):
   een vinkje per term, uitgeklapt de markeringen om aan te vinken (met *Open de markering*) en drie handelingen
-  (`TermHandelingen`): *Regel maken*, *Koppelen aan regel* en *Geen regel*. De handleiding (§3.5, 3b): een formulering
-  die als afleidingsregel is geclassificeerd, krijgt eerst een begrip dat aard en functie aangeeft, "bepalen <uitvoer>",
-  en dan de regel met de begrippen als invoer en uitvoer. *Regel maken* maakt dat regelbegrip als duiding op de gekozen
-  markeringen (`isRegelbegripNaam`: "bepalen <uitvoer>", niet "bepalen van de …"; voorstel `regelbegripVoorstel`), en
-  biedt daarna *Laat Lex de regel voorstellen* (*Stel regels voor*: de regels-agent herkent het regelbegrip dat de
-  markering aanduidt en legt een voorstelkaartje neer); de jurist maakt en accordeert. *Koppelen aan regel* voegt de markeringen als grondslag toe aan een geldende regel
-  (`voegRegelDragersToe`, `POST …/regels/{id}/dragers`; één regel per uitvoer), *Geen regel* zet ze buiten behandeling
+  (`TermHandelingen`): *Regel maken*, *Koppelen aan regel* en *Geen regel*. *Regel maken* (ADR-021 bijlage A) vraagt
+  de uitvoer (een begrip van het werkgebied, niet vervangen) en de soort: die volgt het waardebereik van de uitvoer
+  (`soortVoorUitvoer`, zoals op de regelpagina), de jurist mag hem wijzigen, en leeg laat de api hem voorstellen
+  (`maakRegel` zonder `soort`). De nieuwe regel rust op de gekozen markeringen en opent (`regelPad`). *Koppelen aan
+  regel* koppelt de markeringen als passages aan een geldende regel (`koppelRegelPassages`, `POST …/regels/{id}/passages`;
+  één regel per uitvoer), *Geen regel* zet ze buiten behandeling
   (terughalen bij Begrippen › Markeringen, onder *Geen begrip*). Meer termen aangevinkt: *Eén regel maken*
   (`SamenMaken`). Begrippen › Markeringen toont het blok *Regels* niet, maar verwijst met één regel naar deze tab
   (`data-naar-regelmarkeringen`).
@@ -1563,10 +1592,6 @@ leest, beoordeelt en accordeert.
   (*Stel begrippen voor*, *Stel regels voor*, *Kies een lezing*) starten die stap. *Werk dit werkgebied uit* (`/uitwerken`,
   actie `regie_uitwerken`) is de regie langs het scenario: de bevestiging draagt `volgorde: true` en een opdracht uit
   `RegieOpdracht` (ook `begrippen` en `regels`), en de knop start dan weer `regie_uitwerken` (`regieRoute`).
-- **Voorbeelden beoordeel je apart** (B4): een open voorbeeld heeft *Juist* · *Niet juist* · *Kan niet*, een beoordeeld
-  *Terug naar open*, via `beoordeelVoorbeeld` (`…/voorbeelden/{nr}/oordeel`, `voorbeeldNr`); de maker en de beoordelaar
-  staan erbij. Een regel aanmaken of de inhoud wijzigen (gevallen, voorwaarden, een drager of parameterwaarde toevoegen)
-  heeft geen scherm: dat is maken, en dat gaat via Lex (de regels-agent, R5).
 - **Afwijzen met een opvolger** (A2): in *Afwijzen…* kies je eventueel de regel die deze vervangt; de regel wordt
   `vervangen` en de kaart noemt *Vervangen door* en *Vervangt*. Een afgewezen regel kan zo alsnog vervangen worden.
 - **Op de begripskaart** (U4) staat *Afleidingsregels* met *Afgeleid door* en *Gebruikt in* (`BegripRegels`, faalt stil).

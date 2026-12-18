@@ -811,7 +811,8 @@ def _waardebereik_uit(item: dict[str, Any]) -> dict[str, Any] | None:
     return uit
 
 
-_GETAL = re.compile(r"^-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:[,.]\d+)?$")
+#: Eén waarde die een getal is (een grens of keuzewaarde). Niet `_GETAL`: die zoekt getallen in een voorbeeldtekst.
+_ALS_GETAL = re.compile(r"^-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:[,.]\d+)?$")
 _DATUM = re.compile(r"^(?:\d{1,2}-\d{1,2}-\d{4}|\d{4}-\d{1,2}-\d{1,2})$")
 
 
@@ -829,7 +830,7 @@ def _grens_leesbaar(v: str, soort: str) -> bool:
     w = re.sub(r"^(?:€|eur(?:o)?\b)\s*", "", v, flags=re.I).removesuffix("%").strip()
     if soort == "duur":
         w = re.sub(r"\s*[a-z]+$", "", w, flags=re.I)
-    return w.casefold() == "nihil" or bool(_GETAL.match(w))
+    return w.casefold() == "nihil" or bool(_ALS_GETAL.match(w))
 
 
 #: Telwoorden, zodat een grens in cijfers ("6") ook als bron telt als de wet haar uitschrijft ("zes").

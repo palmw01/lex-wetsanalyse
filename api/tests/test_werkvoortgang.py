@@ -156,6 +156,7 @@ async def test_het_agent_token_maakt_geen_regel(client, monkeypatch):
     for herkomst in ("lex", "jurist"):
         r = await client.post(_regel_url(wg), json={"inhoud": _inhoud(b), "element_ids": [ids["ar"]],
                                                     "herkomst": herkomst})
-        assert r.status_code == 403 and r.json()["detail"]["fout"] == "alleen_voorstellen"
+        # De toegangslaag weigert: `POST …/regels` staat in BESLISSINGEN en dus nooit in `agent_toegang.TOEGESTAAN`.
+        assert r.status_code == 403 and r.json()["detail"] == "Deze route is niet voor deze client."
     r = await client.get(_regel_url(wg, "hierarchie"))
     assert r.status_code == 200

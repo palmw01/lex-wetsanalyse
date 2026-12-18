@@ -121,7 +121,8 @@ def test_een_operator_krijgt_geen_waarde_in_een_voorbeeld():
 
 
 def test_de_prompt_zegt_waarom_de_uitvoer_geen_term_is():
-    assert "de uitvoer “betalingstermijn” staat er bewust niet in" in rka.prompt_regel(_inv())
+    prompt = rka.prompt_regel(_inv())
+    assert "liggen vast en staan bewust niet in de lijst" in prompt and "uitvoer “betalingstermijn”" in prompt
 
 
 def test_dezelfde_gevallen_een_lege_lijst_en_geen_antwoord_zijn_een_melding():
@@ -653,3 +654,156 @@ def test_de_herkomst_noemt_het_gekozen_model(monkeypatch):
     api, model = NepApi(), NepModel()
     asyncio.run(_verloop(api, maak_llm=lambda s: model, budget_toegestaan=_ja))
     assert api.uitkomst["model"] == "gekozen-model"
+
+
+# --- beoordeling Termijnen 18 dec 2026: het gedrag van Lex ----------------------------------------------------------
+# Alle drie de regels "onvoldoende". Lex schreef "de uitvoer ontbreekt als begrip in de lijst", koos een operatorbegrip
+# "termijn na" naast het woord *na*, een voorwaarde "waar", en gevallen zonder voorwaarden die de evaluator niet kan
+# onderscheiden. De poortregels van de api (`regel_rekenen.termfouten`) volgt Lex al bij het voorstel.
+
+OPERATOREN = [{"begrip_id": "b6", "naam": "min", "klasse": "Operator"},
+              {"begrip_id": "b7", "naam": "termijn na", "klasse": "Operator"},
+              {"begrip_id": "b4", "naam": "belastingschuldige", "klasse": "Rechtssubject"},
+              {"begrip_id": "b5", "naam": "jaar", "klasse": "Tijdsaanduiding"}]
+WOORD_NA = {"code": "na", "label": "na", "soorten_in": ["datum", "duur"], "soort_uit": "datum"}
+
+
+def _gedrag_inv(**inhoud) -> rka.RegelInvoer:
+    termen = {"begrippen": [*TERMEN["begrippen"], *OPERATOREN], "woorden": [*TERMEN["woorden"], WOORD_NA]}
+    regel = _regel(onderwerp_begrip_id="b4", tijd_begrip_id="b5", **inhoud)
+    return rka.uit_data({"id": "k1", "actie": "regel", "invoer_id": "I1", "invoer": {"regel": regel, "termen": termen}})
+
+
+def _enum(inv: rka.RegelInvoer) -> list[str]:
+    return rka.schema_regel(inv)["input_schema"]["properties"]["gevallen"]["items"]["properties"]["uitkomst"][
+        "items"]["properties"]["term"]["enum"]
+
+
+def test_uitvoer_onderwerp_en_tijd_liggen_vast_en_staan_niet_in_de_keuzelijst():
+    inv = _gedrag_inv()
+    assert not {"b1", "b9", "b4", "b5"} & set(_enum(inv))
+    prompt = rka.prompt_regel(inv)
+    assert "liggen vast" in prompt and "belastingschuldige" in prompt and "jaar" in prompt
+    assert "liggen vast" in rka.SYSTEEM_REGEL and "niet in de lijst" in rka.SYSTEEM_REGEL
+
+
+def test_een_operatorbegrip_staat_in_de_rol_van_bewerking():
+    inv = _gedrag_inv()
+    blok = "\n".join(rka.termenblok(inv))
+    begrippen, bewerkingen = blok.split("BEWERKINGEN", 1)
+    assert "b6 – min" in bewerkingen and "b6" not in begrippen
+    # Een duur na een tijdstip is het woord *na* met een duur (skill, Tijdsaanduiding), geen operatorbegrip.
+    assert "b7" not in _enum(inv) and "termijn na" not in blok
+    assert "het woord na" in rka.SYSTEEM_REGEL
+    assert rka.invoerbegrippen(_gedrag_inv(gevallen=[{"label": "", "uitkomst": [
+        {"soort": "begrip", "begrip_id": "b2"}, {"soort": "begrip", "begrip_id": "b6"},
+        {"soort": "waarde", "waarde": "3"}]}])) == ["b2"]
+
+
+def _t(*keuzes: str) -> list[dict]:
+    return [{"term": k, "waarde": ""} if not k.startswith("=") else {"term": "waarde", "waarde": k[1:]} for k in keuzes]
+
+
+@pytest.mark.parametrize("uitkomst, reden", [
+    (("b2", "na", "na", "=6 weken"), "«na» en «na» naast elkaar"),
+    (("b2", "b6", "plus", "=6 weken"), "«min» en «plus» naast elkaar"),
+    (("b2", "=6 weken"), "«dagtekening» en «6 weken» naast elkaar"),
+    (("plus", "b2"), "begint met «plus»"),
+    (("b2", "b6"), "eindigt met «min»"),
+])
+def test_code_controleert_de_vorm_van_de_termen(uitkomst, reden):
+    item = {"gevallen": [{"label": "fout", "uitkomst": _t(*uitkomst), "verband": "alle", "delen": []},
+                         {"label": "goed", "uitkomst": _t("b2", "na", "=6 weken"), "verband": "alle", "delen": []}],
+            "motivatie": "", "twijfel": []}
+    [v] = rka.valideer_regel(_gedrag_inv(), item).voorstellen
+    assert [g["label"] for g in v["gevallen"]] == ["goed"]
+    assert any(reden in p for p in v["aandachtspunten"]), v["aandachtspunten"]
+
+
+def test_een_lege_of_loze_voorwaarde_is_geen_voorwaarde():
+    delen = [{"verband": "alle", "voorwaarden": [{"niet": False, "termen": _t("=waar")}]},
+             {"verband": "alle", "voorwaarden": [{"niet": False, "termen": []}]}]
+    item = {"gevallen": [{"label": "", "uitkomst": _t("b2", "na", "=6 weken"), "verband": "alle", "delen": delen}],
+            "motivatie": "", "twijfel": []}
+    [v] = rka.valideer_regel(_gedrag_inv(), item).voorstellen
+    assert "voorwaarden" not in v["gevallen"][0]
+
+
+def test_gevallen_die_lex_niet_kan_onderscheiden_worden_een_aandachtspunt():
+    """Bevinding 2: hoogstens één geval zonder voorwaarden, en dat als laatste (de poort van de api). Lex kiest nooit
+    stil: kan hij de gevallen niet onderscheiden, dan staat dat bij het voorstel."""
+    vw = [{"verband": "alle", "voorwaarden": [{"niet": False, "termen": _t("b3")}]}]
+    zonder = {"verband": "alle", "delen": []}
+    item = {"gevallen": [{"label": "lid 5, eerste zin", "uitkomst": _t("=12"), **zonder},
+                         {"label": "lid 6", "uitkomst": _t("=6"), **zonder}], "motivatie": "", "twijfel": []}
+    [v] = rka.valideer_regel(_gedrag_inv(), item).voorstellen
+    assert any("“lid 5, eerste zin” en “lid 6”" in p and "voorwaarden" in p for p in v["aandachtspunten"])
+    # Eén geval zonder voorwaarden is het geval "anders": code zet het als laatste en zegt dat.
+    item["gevallen"] = [{"label": "anders", "uitkomst": _t("=12"), **zonder},
+                        {"label": "aanmaning", "uitkomst": _t("=6"), "verband": "alle", "delen": vw}]
+    [v] = rka.valideer_regel(_gedrag_inv(), item).voorstellen
+    assert [g["label"] for g in v["gevallen"]] == ["aanmaning", "anders"]
+    assert any("als laatste" in p for p in v["aandachtspunten"])
+    # Dezelfde voorwaarden in twee gevallen onderscheiden ook niets.
+    item["gevallen"] = [{"label": "a", "uitkomst": _t("=12"), "verband": "alle", "delen": vw},
+                        {"label": "b", "uitkomst": _t("=6"), "verband": "alle", "delen": vw}]
+    [v] = rka.valideer_regel(_gedrag_inv(), item).voorstellen
+    assert any("“a” en “b”" in p for p in v["aandachtspunten"])
+    assert "onderscheiden" in rka.SYSTEEM_REGEL
+
+
+def test_een_melding_van_lex_noemt_de_naam_nooit_een_uuid():
+    uuid = "ed58f6e2-aeaf-4678-8530-9c9372126b4e"
+    namen = {uuid: "termijn na"}
+    assert rka.met_namen(f"het voorbeeld geeft een waarde voor een begrip dat geen invoer is: {uuid}", namen) == \
+        "het voorbeeld geeft een waarde voor een begrip dat geen invoer is: “termijn na”"
+    assert rka.met_namen("weg: 11111111-2222-3333-4444-555555555555.", {}) == "weg: een begrip dat ik niet ken."
+
+    class Valt(NepApi):
+        async def zet_regelkaart_uitkomst(self, wg, r, run, u):
+            self.uitkomst = u
+            return {"voorstellen": [], "runs": {"regel": {"id": run, "melding": "Voorstel 1 viel weg: b2-uuid"}}}
+    inv = _inv()
+    uitkomst = rka.Uitkomst(voorstellen=[{}])
+    events = rk._slot(uitkomst, "k1", {"voorstellen": [], "runs": {"regel": {"id": "k1", "melding": f"weg: {uuid}"}}},
+                      {**inv.namen, uuid: "termijn na"})
+    assert "termijn na" in events[1]["melding"] and uuid not in events[0]["message"]
+    assert rb.samenvatting("voorbeelden", "x", 0, f"weg: {uuid}", False, {uuid: "termijn na"}).count(uuid) == 0
+
+
+# --- de leesronde bij een regel -------------------------------------------------------------------------------------
+
+def test_de_leesronde_bij_een_regel_is_afgeremd():
+    """466k tokens voor niets (beoordeling 18 dec 2026): de subagents lopen na elkaar, onder een plafond; de tweede
+    start niet meer als de eerste het plafond al opmaakte."""
+    plan = leesronde.plan_regel(_regel(), "w1")
+    assert plan.parallel == 1 and plan.plafond and plan.plafond < 2 * 300_000
+    assert any("hoogstens" in r for r in leesronde.toelichting(plan, {t.profiel: 300_000 for t in plan.taken}))
+    assert "niets" in plan.taken[0].opdracht.oplevering and "citeer" in plan.taken[0].opdracht.oplevering
+
+
+def _kind(bevindingen: str) -> dict:
+    blok = {"soort": "extern", "id": "kst-1-2", "label": "MvT", "passages": [{"nr": 1, "tekst": "De termijnen vervallen telkens een maand na de dagtekening van het aanslagbiljet, zo licht de regering toe."}]}
+    return {"rapport": {"bevindingen": bevindingen}, "antwoord": {"blokken": [blok]},
+            "source_trace": [{"tool": "lees_kamerstuk", "result": {"bron": {"id": "kst-1-2"}}}]}
+
+
+@pytest.mark.parametrize("bevindingen", [
+    "kst-1-2: zegt niets over de vervaldag van de termijnen.",
+    "kst-1-2: niet relevant voor deze regel.",
+    "Ik vond niets relevants over deze regel. kst-1-2 gaat over iets anders.",
+])
+def test_vond_de_leesronde_niets_relevants_dan_geen_voorstel(bevindingen, monkeypatch):
+    monkeypatch.setattr("agent.gelezen.gelezen_en_gevonden", lambda trace: ([("kst-1-2", {})], []))
+    api = TaakApi()
+    tekst = asyncio.run(leesronde.leg_vast(api, {"soort": "regel", "werkgebied_id": "w1", "regel_id": "r1",
+                                                 "naam": "x"}, [_kind(bevindingen)]))
+    assert api.gestart == [] and "niets" in tekst
+
+
+def test_een_relevante_vondst_blijft_een_voorstel(monkeypatch):
+    monkeypatch.setattr("agent.gelezen.gelezen_en_gevonden", lambda trace: ([("kst-1-2", {})], []))
+    api = TaakApi()
+    asyncio.run(leesronde.leg_vast(api, {"soort": "regel", "werkgebied_id": "w1", "regel_id": "r1", "naam": "x"},
+                                   [_kind("kst-1-2: de termijn begint op de dag na de dagtekening.")]))
+    assert api.gestart == [("interpretatie", None)]

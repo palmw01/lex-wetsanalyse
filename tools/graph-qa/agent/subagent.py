@@ -1011,13 +1011,16 @@ def getal(n: int) -> str:
 
 
 def startkaart(delegatie_id: str, taken: list[dict[str, Any]], plafond: int | None, parallel: int,
-               schatting: list[str] | None = None) -> dict[str, Any]:
+               schatting: list[str] | None = None, eigen_plafond: bool = False) -> dict[str, Any]:
     """De bevestiging vóór de subagents, als vraagkaart (`sa_start`): het plan, de profielen, wat het kost en het
     plafond. Een schatting geeft alleen een plan uit code (de leesronde, `schatting`): de begroting van de profielen;
     zonder zegt de kaart dat er nog geen is."""
     regels = [*_titels(taken), "", *(schatting or [
         "Een schatting van de tokens kan ik nog niet geven: er zijn nog geen eerdere runs om op te baseren."])]
-    if plafond:
+    if plafond and eigen_plafond:
+        regels.append(f"Ze stoppen bij ~{getal(plafond)} tokens samen: daarna start er geen nieuwe meer, en wat loopt "
+                      "maakt af.")
+    elif plafond:
         regels.append(f"Ze stoppen bij ~{getal(plafond)} tokens samen, een kwart van wat je deze week nog hebt: daarna "
                       "start er geen nieuwe meer, en wat loopt maakt af.")
     if len(taken) > 1:
@@ -1037,10 +1040,13 @@ def startkaart(delegatie_id: str, taken: list[dict[str, Any]], plafond: int | No
 
 async def plan_klaar(state: Mapping[str, Any], opdrachten: list[tuple[str, SubagentOpdracht]], *, settings: Any,
                      api: Any | None = None, parallel: int = REGIE_PARALLEL, leesronde: dict[str, Any] | None = None,
-                     schatting: list[str] | None = None) -> tuple[str, dict[str, Any] | None]:
+                     schatting: list[str] | None = None,
+                     plafond_plan: int | None = None) -> tuple[str, dict[str, Any] | None]:
     """Meer subagents: het plan bij de api, als delegatie die wacht (geen slot), en de kaart voor de jurist. (de tekst
     voor het gesprek, de kaart; zonder kaart is de tekst een weigering). Een plan van de leesronde (5e) draagt
-    `leesronde` (waar de uitkomst landt) en mag één taak hebben; na afloop legt de code het vast, geen bundel."""
+    `leesronde` (waar de uitkomst landt) en mag één taak hebben; na afloop legt de code het vast, geen bundel. Een plan
+    met een eigen rem (`plafond_plan`, `parallel`: de leesronde bij een regel) bewaart die bij de delegatie; het laagste
+    plafond geldt."""
     user_id = state.get("user_id", "") or ""
     eigen_api = api is None
     api = api or WetsanalyseApi(settings, user_id)
@@ -1048,6 +1054,9 @@ async def plan_klaar(state: Mapping[str, Any], opdrachten: list[tuple[str, Subag
         _ok, stand = await api.budget_toegestaan()
         resterend = stand.get("resterend") if stand.get("actief", True) else None
         plafond = int(resterend * DELEGATIE_AANDEEL) if isinstance(resterend, int) and resterend > 0 else None
+        eigen = bool(plafond_plan) and (plafond is None or plafond_plan < plafond)
+        if eigen:
+            plafond = plafond_plan
         taken = [{"titel": _titel(o), "profiel": p, "profiel_versie": versie(PROFIELEN[p]), "opdracht": o.model_dump()}
                  for p, o in opdrachten]
         plan_id = hashlib.sha256(json.dumps(taken, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
@@ -1055,12 +1064,13 @@ async def plan_klaar(state: Mapping[str, Any], opdrachten: list[tuple[str, Subag
             "soort": "subagent", "werkgebied_id": state.get("werkgebied_id", "") or "",
             "gesprek_id": state.get("gesprek_id", "") or "", "opdracht": "subagent", "plan_id": plan_id,
             "plan": {"taken": taken, **({"plafond": plafond} if plafond else {}),
+                     **({"parallel": parallel} if parallel != REGIE_PARALLEL else {}),
                      **({"leesronde": leesronde} if leesronde else {})}, "budget_aandeel": plafond or 0,
             "status": "wacht"})
         tekst = (f"Ik leg je het plan voor: **{len(taken)}** subagents, elk in een eigen deelgesprek. Ze beginnen pas als "
                  "je het bevestigt." if len(taken) > 1 else
                  "Ik leg je het plan voor: **1** subagent, in een eigen deelgesprek. Hij begint pas als je het bevestigt.")
-        return tekst, startkaart(str(delegatie["id"]), taken, plafond, parallel, schatting)
+        return tekst, startkaart(str(delegatie["id"]), taken, plafond, parallel, schatting, eigen)
     except WetsanalyseApiFout:
         logger.warning("subagents: het plan kon niet bewaard worden", extra={"categorie": "technisch"})
         return "Het plan kon ik niet bewaren: de wetsanalyse-api haperde. Vraag het zo opnieuw.", None
@@ -1113,6 +1123,7 @@ async def voer_plan_uit(state: Mapping[str, Any], delegatie_id: str, stuur: Call
                 raise
             return [], BEZET
         plafond = plan.get("plafond")
+        parallel = int(plan.get("parallel") or parallel)
         aflopen = [Afloop(profiel=t["profiel"], delegatie_id=delegatie_id) for t in taken]
         runs: list[Any] = []
         eerste = asyncio.Event()

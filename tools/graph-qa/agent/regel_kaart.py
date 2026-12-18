@@ -52,17 +52,19 @@ async def _budget_op(settings: Settings, user_id: str,
     return budget_toegestaan is not None and not await budget_toegestaan()
 
 
-def _slot(uitkomst: rka.Uitkomst, api_run_id: str, opgeslagen: dict[str, Any]) -> list[dict[str, Any]]:
+def _slot(uitkomst: rka.Uitkomst, api_run_id: str, opgeslagen: dict[str, Any],
+          namen: dict[str, str] | None = None) -> list[dict[str, Any]]:
     """De events na het opslaan. De api kan een voorstel laten vallen (met een regel in de `melding` van de run): het aantal
     en de melding komen dan uit haar antwoord (`{voorstellen, runs}`, alle voorstellen van de regel), niet uit wat Lex
-    aanbood. Alleen de voorstellen van deze run tellen."""
+    aanbood. Alleen de voorstellen van deze run tellen. Een begrip in de melding heet bij zijn naam (`namen`), nooit bij
+    zijn uuid (beoordeling 18 dec 2026)."""
     alle = opgeslagen.get("voorstellen")
     aantal = sum(1 for v in alle if isinstance(v, dict) and v.get("run_id") == api_run_id) if isinstance(alle, list) \
         else len(uitkomst.voorstellen)
     runs = opgeslagen.get("runs") if isinstance(opgeslagen.get("runs"), dict) else {}
     van_run = next((str(r.get("melding") or "") for r in runs.values() if isinstance(r, dict)
                     and r.get("id") == api_run_id), "")
-    melding = van_run or uitkomst.melding or ""
+    melding = rka.met_namen(van_run or uitkomst.melding or "", namen or {})
     regel = _status(f"{aantal} {'voorstel' if aantal == 1 else 'voorstellen'} bij de regel" if aantal
                     else (melding or "Geen voorstel"))
     return [regel, {"type": "opgeslagen", "kaart_run": api_run_id, "voorstellen": aantal, "aangeboden":
@@ -142,7 +144,7 @@ async def regel_stroom(werkgebied_id: str, regel_id: str, api_run_id: str, run: 
             yield {"type": "error", "message": "Lex had een voorstel, maar de api weigerde het op te slaan.",
                    "soort": "api", "status": fout.status}
             return
-        for ev in _slot(uitkomst, api_run_id, opgeslagen or {}):
+        for ev in _slot(uitkomst, api_run_id, opgeslagen or {}, inv.namen):
             yield ev
     finally:
         if eigen_api:

@@ -354,6 +354,31 @@ de regels in `agent_toegang.TOEGESTAAN` komen met de aanroepen van graph-qa in 7
   wat Lex voorstelt, met *Overnemen*, *Aanpassen* (bij uitleg en toelichting) en *Afwijzen*. Bij gevallen toont het
   kaartje de zin en de poort, bij een voorbeeld de voorspelling naast de uitvoer van Lex.
 
+### Na de beoordeling Termijnen (18 dec 2026)
+
+De beoordeling van *alles* op het werkgebied Termijnen vond vier soorten fouten bij Lex. Wat er nu geldt:
+
+- **Uitwerken (`gevallen`).** Uitvoer, onderwerp en tijd liggen vast en staan niet in de keuzelijst; de prompt noemt ze
+  onder VAST, zodat het model ze niet als ontbrekend begrip meldt. Een operatorbegrip is een bewerking, geen invoer: het
+  staat onder BEWERKINGEN en telt niet als invoer. Een duur na een tijdstip is het woord *na* met een duur (een waarde of
+  een parameterbegrip), niet een operatorbegrip "termijn na" (de skill, *Tijdsaanduiding*); dat begrip staat niet in de
+  lijst. Code toetst de vorm zoals de poort van de api (`regel_rekenen.termfouten`): waarden en bewerkingen wisselen af,
+  een expressie begint en eindigt niet met een bewerking, een voorwaarde noemt een begrip; een lege of loze voorwaarde
+  ("waar") is geen voorwaarde. Hoogstens één geval zonder voorwaarden, als laatste. Kan Lex de gevallen met dezelfde
+  uitvoer niet onderscheiden, dan wordt dat een aandachtspunt; hij kiest nooit stil.
+- **Meldingen** noemen een begrip bij naam, nooit bij uuid.
+- **Voorstelkaartjes.** De uitvoer is een naam, nooit een afgekapte wetszin. Zonder uitvoerbegrip kan de jurist de
+  regel nog niet maken (`kan_maken` = er is een uitvoerbegrip): dat was bij alle acht kaartjes zo, en dat klopt, want
+  de uitvoerformuleringen hadden geen begrip. Het kaartje zegt nu als eerste wat de jurist eerst doet: het begrip voor
+  de uitvoer maken op Begrippen, daarna *Regel maken*. `ontbreekt` vraagt elk begrip één keer, vraagt geen waardebereik
+  voor een operator, en `waarom` is gewone taal.
+- **Interpretatie.** Zegt de leesronde dat een stuk niets over de regel zegt, dan volgt er geen voorstel. De ronde bij
+  een regel loopt sequentieel onder een eigen plafond (150k tokens samen), zodat de tweede subagent niet start als de
+  eerste al veel verbruikte.
+
+Wat de api en de werkplek hiervan dragen, staat in de coördinatienotitie van de hoofdsessie; de lichte meting
+(Termijnen, één regel, `alles`) volgt na de uitrol op acceptatie.
+
 ### Wie bouwt wat (PR 7 en 8)
 
 | Deel | Eigenaar van |

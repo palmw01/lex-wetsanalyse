@@ -196,8 +196,11 @@ async def lees_dossier(api: Any, werkgebied_id: str) -> tuple[kern.Dossier, int]
     bepalingen = list(await asyncio.gather(*(bepaling(s) for s in bronnen[:MAX_BEPALINGEN])))
     b = await api.lijst_begrippen(werkgebied_id)
     # Het waardebereik gaat mee (ADR-021 bijlage A): daaruit volgt de soort van een voorgestelde regel.
+    # De klasse en de alternatieve termen: daaraan herkent de kern een operatorbegrip (geen waardebereik, geen invoer).
     begrippen = [{"id": x["id"], "naam": (x.get("inhoud") or {}).get("naam", ""), "status": x.get("status", ""),
-                  "waardebereik": (x.get("inhoud") or {}).get("waardebereik") or None}
+                  "waardebereik": (x.get("inhoud") or {}).get("waardebereik") or None,
+                  "klasse": x.get("klasse") or (x.get("inhoud") or {}).get("klasse") or "",
+                  "alternatieve_termen": list((x.get("inhoud") or {}).get("alternatieve_termen") or [])}
                  for x in b.get("begrippen") or []]
     d = kern.Dossier(werkgebied_id=werkgebied_id, bepalingen=bepalingen, begrippen=begrippen,
                      primair=b.get("primair") or {}, regels=await api.lijst_regels(werkgebied_id),

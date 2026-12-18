@@ -101,6 +101,19 @@ describe("de blokken", () => {
     expect(within(document.querySelector('[data-blok="relaties"]') as HTMLElement).getByText("bepalen bedrag")).toBeTruthy();
   });
 
+  it("het blok Regel staat op rijen met het label links, zoals de begrippagina: de regeltekst is de eerste rij", () => {
+    render(h(RegelInhoud, { stand: stand(), weergave: "pagina" }));
+    const blok = document.querySelector('[data-blok="regel"]') as HTMLElement;
+    const lees = blok.querySelector("[data-regel-lees]") as HTMLElement;
+    expect(lees.tagName).toBe("DL");
+    // Niets in de leesweergave staat buiten de rijen: elk kind van de lijst is een rij met een label en een waarde.
+    const rijen = [...lees.children];
+    expect(rijen.map((r) => r.getAttribute("data-regel-veld"))).toEqual(["regeltekst", "uitleg", "toelichting"]);
+    expect(rijen.map((r) => r.querySelector("dt")?.textContent)).toEqual(["Regeltekst", "Uitleg", "Toelichting"]);
+    expect(rijen[0].querySelector("dd [data-regeltekst]")).toBeTruthy();
+    expect(lees.parentElement?.querySelector(":scope > [data-regeltekst]")).toBeNull();
+  });
+
   it("een opname is alleen te lezen", () => {
     render(h(RegelInhoud, { stand: stand({ alleenLezen: true }), weergave: "paneel" }));
     expect(document.querySelector("[data-alleen-lezen]")).toBeTruthy();
@@ -241,8 +254,12 @@ describe("ter plekke bewerken", () => {
     render(h(RegelInhoud, { stand: stand({ regel: { ...r, inhoud: { ...r.inhoud, gevallen } } as Regel }), weergave: "pagina" }));
     const twee = document.querySelector('[data-geval-lezen="2"]') as HTMLElement;
     expect(twee.textContent).toBe("Geval 2: 0indien aan alle volgende voorwaarden is voldaan: niet aantal termijnen kleiner dan 2; "
-      + "(aan één van de volgende voorwaarden: termijnbedrag, niet onbekend begrip)");
+      + "(aan één van de volgende voorwaarden: termijnbedrag (concept), niet onbekend begrip)");
     expect(document.querySelector('[data-geval-lezen="1"]')!.textContent).toBe("lid 1: bedrag");
+    // Een begrip in de gevallen is een BegripVerwijzing (aanklikbare regelzin): een conceptbegrip met een stippellijn.
+    const tb = twee.querySelector('[data-begrip-verwijzing="tb"]') as HTMLElement;
+    expect(tb.getAttribute("href")).toBe("/werkgebieden/w/begrippen/tb");
+    expect(tb.getAttribute("data-begrip-vast")).toBe("nee");
   });
 });
 

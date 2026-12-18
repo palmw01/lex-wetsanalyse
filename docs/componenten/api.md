@@ -1255,6 +1255,14 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   ‹onderwerp› is ‹uitvoer›". Eén voorwaarde staat in de zin ("indien …"); meer worden een lijst onder "indien aan alle
   (één van de) volgende voorwaarden is voldaan:". In de Markdown zijn woorden vet en begrippen cursief; lijsten, nooit een
   tabel. Meer gevallen staan als blokken onder elkaar, met hun label.
+- **De regelzin in delen** (ADR-021 bijlage A, *De regelzin in delen*): elk geval draagt ook `zinnen: [{niveau, delen}]`,
+  één per regel van zijn `tekst` (0 hoofdzin, 1 voorwaarde, 2 voorwaarde in een groep). Een deel is `tekst`, `begrip`
+  (`{begrip_id, naam, rol}`, rol uitvoer/onderwerp/tijd/invoer/operator), `woord` (`{code, label}`) of `waarde`. De zin
+  wordt één keer in delen gebouwd; `tekst` en `markdown` zijn daar een weergave van (`regeltekst.tekst_van`), zodat ze
+  niet uiteen kunnen lopen. `regeltekst(inhoud, namen, begrippen=None)`: met de begrippen herkent de zin een
+  operatorbegrip ook aan klasse en alternatieve term. Elk item van `begrippen` in de regel draagt `afgeleid_door: [{id,
+  naam}]`: de andere geldende regels in het werkgebied met dit begrip als uitvoer, uit dezelfde gegevens als
+  `relaties.afgeleid_door` (geen query per begrip).
 - **Passages** (ADR-021 §6, zoals de koppelingen van een begrip): een passage draagt de regel als geheel, zonder rol of
   geval. `POST …/passages {verwachte_revisie, element_ids, akkoord?}` koppelt (wat er al is, slaat het over);
   `POST …/passages/beoordelen {verwachte_revisie, koppeling_ids, beoordeling}` beoordeelt in bulk, in één revisie en
@@ -1366,7 +1374,7 @@ ADR-021 bijlage B, PR 7 (`regel_kaart.py`, `regel_kaart_store.py`, `regel_kaart_
 - `GET …/kaart-voorstellen?status=open|alle` – de voorstellen (standaard open, nieuwste eerst), per actie de laatste run
   (`runs`) en het budget. Elk voorstel draagt `basis`, `status`, `verouderd` en `wacht_op_regel` (alleen bij een open
   voorstel), en `op_voorstel: {id, status}` als het op voorgestelde gevallen rust. Bij gevallen: `regeltekst` (`{tekst,
-  markdown}`, zoals de api de zin maakt) en bij een open voorstel `poort` (`{mag, redenen}`, de poort als het voorstel
+  markdown, gevallen}`, zoals de api de zin maakt, met de `zinnen` in delen per geval) en bij een open voorstel `poort` (`{mag, redenen}`, de poort als het voorstel
   was overgenomen; via `regel_store._lees` zonder te schrijven). Bij een voorbeeld: `voorspelling` (`{uitvoer, kan,
   reden}`), op de gevallen waarop het wacht of anders op de huidige.
 - `POST …/kaart-voorstellen/{v}/overnemen` `{verwachte_revisie, aanpassing?, nu_gezien?}` – via

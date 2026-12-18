@@ -24,6 +24,7 @@ import {
 import {
   geenBegrip, koppelbaar, perBlok, samenGekozen, termenVoorBegrip, termenZonderBegrip, type TermRij,
 } from "@/lib/begrippentabel";
+import { BegripVerwijzing } from "@/components/werkgebieden/BegripVerwijzing";
 import { KOPPELROL_LABEL } from "@/lib/begrippen";
 import type { Begrip, BegripSamenvatting, Dekking, GroepenAntwoord, KoppelRol } from "@/lib/types";
 
@@ -335,7 +336,7 @@ function PassagesToevoegen({ id, begripId, dekking, groepen }: {
     <section className="space-y-4" aria-label={`Passages toevoegen aan ${naam}`} data-passages-toevoegen={begripId}>
       <div className={`space-y-3 ${RIJ_KADER}`} data-toevoegen-balk>
         <p className="text-sm text-ink">
-          Kies de markeringen die je als passage toevoegt aan <Link href={terug} className="font-semibold text-lint hover:underline">{naam}</Link>.
+          Kies de markeringen die je als passage toevoegt aan <BegripVerwijzing werkgebiedId={id} begrip={{ id: begripId, naam, status: begrip.status }} className="font-semibold" />.
         </p>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <Select value={rol} onChange={(e) => setRol(e.target.value as KoppelRol)} aria-label="Rol van de nieuwe passages"

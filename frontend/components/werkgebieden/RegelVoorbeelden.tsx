@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 
 import { AutoTextarea } from "@/components/ui/AutoTextarea";
@@ -12,6 +11,7 @@ import { Input, Select } from "@/components/ui/Field";
 import { Leeg } from "@/components/ui/Leeg";
 import { StatusLabel } from "@/components/ui/Lijst";
 import { Melding } from "@/components/ui/Melding";
+import { BegripVerwijzing } from "@/components/werkgebieden/BegripVerwijzing";
 import { ObjectBlok, type ObjectWeergaveVorm } from "@/components/werkgebieden/ObjectBlok";
 import { foutTekst, maakOpenPunt } from "@/lib/api";
 import { nieuwePuntInhoud } from "@/lib/openPunten";
@@ -22,7 +22,7 @@ import {
   type InvoerRij, type VoorbeeldBereik, type Kolom, type RegelVoorbeeld, type RegelVoorbeeldOordeel, type VoorbeeldRegel,
 } from "@/lib/regelVoorbeelden";
 import { scrollVlak } from "@/lib/scrollVlak";
-import { begripPad } from "@/lib/werkgebiedPaden";
+import type { Waardebereik } from "@/lib/types";
 
 const KOP = "px-2 py-1.5 text-left align-top font-medium text-ink";
 const CEL = "px-2 py-1.5 align-top";
@@ -233,14 +233,10 @@ function BegripNaam({ regel, rij, onNaarBegrip }: {
   regel: VoorbeeldRegel; rij: InvoerRij; onNaarBegrip?: (id: string) => void;
 }) {
   if (rij.soort === "los") return <>{rij.naam}</>;
-  if (onNaarBegrip) {
-    return (
-      <button type="button" className="focus-ring rounded text-left text-lint underline" onClick={() => onNaarBegrip(rij.begrip_id)}>
-        {rij.naam}
-      </button>
-    );
-  }
-  return <Link href={begripPad(regel.werkgebied_id, rij.begrip_id)} className="focus-ring rounded text-lint underline">{rij.naam}</Link>;
+  const rel = regel.relaties;
+  const kort = [rel.uitvoer, ...rel.invoer, ...rel.parameters].find((b) => b?.id === rij.begrip_id);
+  const begrip = { id: rij.begrip_id, naam: rij.naam, status: kort?.status, waardebereik: (kort?.waardebereik ?? rij.bereik) as Waardebereik | null };
+  return <BegripVerwijzing werkgebiedId={regel.werkgebied_id} begrip={begrip} regelId={regel.id} onKies={onNaarBegrip} />;
 }
 
 /** Het invoerveld van één cel, naar de soort van het waardebereik (`veldVoor`): een keuze WAAR/ONWAAR, een datum, een

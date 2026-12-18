@@ -304,6 +304,10 @@ async def _regel_met(conn, werkgebied_id: str, rij, gevallen: list[dict]) -> dic
     return (await regel_store._lees(conn, werkgebied_id, [nu]))[0]
 
 
+#: Wat een voorstel `gevallen` van de regeltekst meegeeft: de zin, en per geval de zinnen in delen (ADR-021 bijlage A).
+_ZIN = ("tekst", "markdown", "gevallen")
+
+
 async def _voorstel(conn, werkgebied_id: str, row, rij, begrippen: dict[str, dict], status_van: dict[str, str]) -> dict:
     inhoud = rij.inhoud
     uit: dict[str, Any] = {
@@ -321,12 +325,12 @@ async def _voorstel(conn, werkgebied_id: str, row, rij, begrippen: dict[str, dic
     if row.blok == "gevallen":
         if row.status == "open":
             regel = await _regel_met(conn, werkgebied_id, rij, row.waarde["gevallen"])
-            uit["regeltekst"] = {k: regel["regeltekst"][k] for k in ("tekst", "markdown")}
+            uit["regeltekst"] = {k: regel["regeltekst"][k] for k in _ZIN}
             uit["poort"] = {"mag": regel["poort"]["mag"], "redenen": regel["poort"]["redenen"]}
         else:
             namen = {i: b["naam"] for i, b in begrippen.items()}
-            tekst = regeltekst({**inhoud, "gevallen": row.waarde["gevallen"]}, namen)
-            uit["regeltekst"] = {k: tekst[k] for k in ("tekst", "markdown")}
+            tekst = regeltekst({**inhoud, "gevallen": row.waarde["gevallen"]}, namen, begrippen)
+            uit["regeltekst"] = {k: tekst[k] for k in _ZIN}
     elif row.blok == "voorbeelden":
         gevallen = row.basis["op_gevallen"] if stand == "wacht" else inhoud["gevallen"]
         vs = _voorspelling(inhoud, gevallen, row.waarde["voorbeeld"], begrippen)

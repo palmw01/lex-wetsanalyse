@@ -6,6 +6,7 @@
 import type { RegelVoorbeeld, RegelVoorbeeldOordeel } from "@/lib/regelVoorbeelden";
 import { REGEL_OPERATOREN, REGEL_WOORDEN as WOORDEN } from "@/lib/regelWoorden";
 import type { Stand } from "@/lib/status";
+import type { RegelBegrip, RegelTekst, RegelTekstGeval } from "@/lib/regelZin";
 import type { Term, TermKeuze } from "@/lib/termen";
 import type { Interpretatiebron, Waardebereik } from "@/lib/types";
 
@@ -99,7 +100,10 @@ export interface Regel {
   /** De naam van het regelbegrip ("bepalen termijnbedrag"): de titel van de regelpagina. */
   naam: string;
   inhoud: RegelInhoud;
-  regeltekst: { tekst: string; markdown: string; gevallen: { label: string; tekst: string }[] };
+  /** De zin van de api: platte tekst, markdown en per geval de zinnen in delen (`lib/regelZin.ts`, `RegelZin`). */
+  regeltekst: RegelTekst & { gevallen: RegelTekstGeval[] };
+  /** Wat de api weet over elk begrip dat de regel noemt: status, waardebereik, en de regels die het afleiden. */
+  begrippen?: Record<string, RegelBegrip>;
   passages: RegelPassage[];
   relaties: RegelRelaties;
   /** Wat code bij de voorbeelden meerekent: een voorspelling, nooit een oordeel. */
@@ -200,6 +204,22 @@ export function begrippenVan(r: Pick<Regel, "relaties">): Map<string, BegripKort
 /** De naam van een begrip zoals de regel hem kent, of het id als het begrip er (nog) niet is. */
 export function begripNaam(r: Pick<Regel, "relaties">, id: string): string {
   return begrippenVan(r).get(id)?.naam || id;
+}
+
+/** Een begrip van de regel voor een `BegripVerwijzing`: wat de relaties weten, aangevuld met `Regel.begrippen` (de
+ *  definitie en "afgeleid door"). Kent de regel het begrip niet, dan het id als naam. */
+export function regelBegrip(r: Pick<Regel, "relaties" | "begrippen">, id: string): RegelBegrip {
+  const kort = begrippenVan(r).get(id);
+  const rijk = r.begrippen?.[id];
+  return { ...kort, ...rijk, id, naam: rijk?.naam || kort?.naam || id };
+}
+
+/** De begrippen waardoor deze regel volgt op een andere: de begrippen die hij gebruikt en die `andereId` afleidt
+ *  (uit `Regel.begrippen[…].afgeleid_door`). Leeg bij een oudere api. */
+export function begrippenVia(r: Pick<Regel, "relaties" | "begrippen">, andereId: string): RegelBegrip[] {
+  return Object.values(r.begrippen ?? {})
+    .filter((b) => b.id !== r.relaties?.uitvoer?.id && (b.afgeleid_door ?? []).some((x) => x.id === andereId))
+    .map((b) => regelBegrip(r, b.id));
 }
 
 /** De labels van de gevallen, voor een keuzelijst. */

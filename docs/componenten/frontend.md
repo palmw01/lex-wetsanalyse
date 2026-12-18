@@ -1496,7 +1496,26 @@ jurist maakt, wijzigt en accordeert.
   `buren`, de keuzes van de terminvoer (`termKeuzes`; een term in woorden is `termTekst` uit `lib/termen.ts`) en het bewerken van een geval in twee lagen als pure
   functies (`voegVoorwaardeToe`, `voegGroepToe`, `zetVerband`, `zetTermen`, `wisselNiet`, `verwijderPlek`,
   `gevalOmTeBewaren`). De namen van begrippen komen uit `relaties` (`begripNaam`, `uitvoerNaam`). **De regeltekst typt de
-  frontend nooit na**: die komt van de api (`regeltekst.markdown`, begrippen cursief), ook tijdens het bewerken.
+  frontend nooit na**: die komt van de api, ook tijdens het bewerken.
+- **De aanklikbare regelzin** (18 dec 2026, vraag jurist: "de regeltekst is gewoon een soort tekst"): de api levert per
+  geval naast `tekst` ook `regeltekst.gevallen[].zinnen` (`{niveau: 0|1|2, delen}`; een deel is tekst, een begrip met
+  zijn rol, een woord of een waarde; `lib/regelZin.ts`) en verrijkt `Regel.begrippen` met `afgeleid_door`. `RegelZin`
+  (`components/werkgebieden/RegelZin.tsx`) tekent dat: een begrip als `BegripVerwijzing`, een woord vet, een waarde in
+  monospace, de voorwaarden (niveau 1 en 2) als geneste lijst (`zinBoom`), en bij meer gevallen het label als kop
+  (`gevalKop`). Zonder `zinnen` (een oudere api, oude data) valt hij terug op `regeltekst.markdown`. Hij staat in het
+  blok Regel en op het kaartje van een voorstel voor de gevallen.
+- **Een begrip in een werkgebied is `BegripVerwijzing`** (`components/werkgebieden/BegripVerwijzing.tsx`;
+  `app/begripVerwijzing.test.ts`): de naam in lintblauw en onderstreept, naar `begripPad`, of naast het gesprek een knop
+  (`onKies`, het begrip opent in hetzelfde paneel). Een begrip dat nog niet vaststaat (`begripStaatVast` in
+  `lib/begripVerwijzing.ts`: alles behalve geaccordeerd of gevalideerd) heeft een stippellijn en zegt "concept" tegen
+  een schermlezer. De tooltip (`title`, `begripTooltip`) noemt de definitie, het waardebereik, "nog niet geaccordeerd"
+  en "afgeleid door ‹regel›" (zonder de regel zelf); met `afleiding` (de invoer in de regelzin) staat erachter een klein
+  pijltje naar de regel die het begrip afleidt. Dezelfde verwijzing staat in de gevallen om te lezen (`TermenLezen` met
+  `begrip`), de kenmerken, de relaties (bij *volgt op* ook het begrip waardoor de regels samenhangen, `begrippenVia`),
+  de rijkoppen van de voorbeeldtabel, de basisgegevens van de keten, de relaties en de opvolging van een begrip, de
+  scenario's en de grondslag van een open punt. Geen eigen `Link` naar `begripPad` met de naam van een begrip; een
+  navigatie (`router.push`) en een handelingslink zonder naam (*Open het begrip*) vallen erbuiten. Kopiëren blijft
+  `tekst` of `markdown`, zonder links.
 - **`useRegel`** (`lib/useRegel.ts`) laadt één regel en draagt `muteer` en `wijzig(inhoud, naam?)` (een PATCH met alleen
   de gewijzigde delen), in de vorm van `useBegrip`: de revisie in beeld, een 412 laadt opnieuw en zegt het. Daarnaast de
   begrippen van het werkgebied (de keuzes van de terminvoer) en de keten (de opvolger). `useRegelKeten` laadt de lijst en
@@ -1558,7 +1577,7 @@ jurist maakt, wijzigt en accordeert.
   - *Overnemen* bij elk blok, *Aanpassen* alleen bij uitleg en toelichting (gevallen, bronnen en voorbeelden bewerk je
     daarna op het blok), *Afwijzen* met een optionele reden. Gevallen, uitleg en toelichting vervangen wat er staat; een
     bron en een voorbeeld (oordeel *open*) voegen toe.
-  - Bij **gevallen** toont het kaartje de zin zoals de api hem maakt (`regeltekst.markdown`) en de poort als het voorstel
+  - Bij **gevallen** toont het kaartje de zin zoals de api hem maakt (`RegelZin`, met de begrippen aanklikbaar) en de poort als het voorstel
     overgenomen was (*Na overnemen nog nodig om te accorderen*). Bij een **voorbeeld** staan de invoer, de uitvoer volgens
     Lex en de voorspelling van code naast elkaar; wijken ze af (`wijktAf` uit `lib/regelVoorbeelden.ts`), dan zegt het
     kaartje het.

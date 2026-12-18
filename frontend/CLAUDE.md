@@ -660,7 +660,8 @@ De uitleg per scherm staat onder dezelfde kop in [`docs/componenten/frontend.md`
   "Verwijderen", niet "weghalen". Eén inhoud in twee schillen: breid de adapter uit.
 - **Werkgebieden.** Een nieuwe api-route vraagt een regel in de BFF-allowlist `isWerkgebiedRoute`. Een mutatie draagt
   de revisie; na een 412 niet stil opnieuw uitvoeren. Geen `?tab=` meer bouwen.
-- **Afleidingsregels.** De regeltekst komt van de api; de frontend typt hem nooit na.
+- **Afleidingsregels.** De regeltekst komt van de api; de frontend typt hem nooit na. Hij staat in `RegelZin` (de delen
+  van de api, terugval op de markdown); een begrip in een werkgebied is altijd `BegripVerwijzing` (`app/begripVerwijzing.test.ts`).
 - **Instellingen › Aanpassingen en de werkplaats.** Eén `AanpassingLijst`. Een tab alleen voor beheerders houdt zijn
   pad onder `beheer/`. Met de vlag `WERKPLAATS` uit is er niets: lees eerst `haalWerkplaatsStand`; onbekend is nooit
   "draait niet"; er wordt niets automatisch samengevoegd.

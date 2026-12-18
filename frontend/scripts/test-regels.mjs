@@ -125,6 +125,18 @@ const regels = {
     [{ label: "", voorwaarden: null, uitkomst: [{ soort: "waarde", waarde: "zes" }] }], [],
     "_Het aantal termijnen_ moet berekend worden als zes."),
 };
+// De aanklikbare regelzin (18 dec 2026): R4 draagt de zin in delen (`zinnen`) en de begrippen met "afgeleid door",
+// zoals `regel_store._regel`; R2 en R3 niet, die vallen terug op de markdown.
+const tekstDeel = (tekst) => ({ soort: "tekst", tekst });
+const begripDeel = (id, rol) => ({ soort: "begrip", begrip_id: id, naam: begrippen[id], rol });
+regels.r4.regeltekst.gevallen = [{ label: "1", tekst: regels.r4.regeltekst.tekst, zinnen: [{ niveau: 0, delen: [
+  tekstDeel("Het "), begripDeel("tb", "uitvoer"), tekstDeel(" moet berekend worden als "), begripDeel("ab", "invoer"), tekstDeel(" "),
+  { soort: "woord", code: "gedeeld_door", label: "gedeeld door" }, tekstDeel(" "), begripDeel("at", "invoer"), tekstDeel("."),
+] }] }];
+regels.r4.begrippen = {
+  tb: { ...kort("tb"), status: "concept" }, ab: kort("ab"),
+  at: { ...kort("at"), afgeleid_door: [{ id: "r2", naam: begrippen.rb2 }, { id: "r3", naam: begrippen.rb3 }] },
+};
 const uit = (r) => ({ ...r, stand: standVan(r), poort: poort(r) });
 const keten = () => ({
   regels: Object.values(regels).map((r) => ({ id: r.id, naam: r.naam, uitvoer: r.relaties.uitvoer.naam, status: r.status, soort: "rekenregel",
@@ -362,14 +374,21 @@ try {
   const tekst = r4.locator("[data-regeltekst]");
   await tekst.getByText("moet berekend worden als", { exact: false }).waitFor();
   assert.equal(await tekst.locator("strong", { hasText: "gedeeld door" }).count(), 1, "het operatorbegrip vet");
-  assert.equal(await tekst.locator("em", { hasText: "termijnbedrag" }).count(), 1, "het begrip cursief");
+  // Elk begrip in de zin is een BegripVerwijzing: naar de begrippagina, een concept met een stippellijn, en bij invoer
+  // die een andere regel afleidt een pijltje naar die regel.
+  const tb = tekst.getByRole("link", { name: "termijnbedrag (concept)", exact: true });
+  assert.equal(await tb.getAttribute("href"), "/werkgebieden/wg1/begrippen/tb");
+  assert.equal(await tb.getAttribute("data-begrip-vast"), "nee", "een conceptbegrip met een stippellijn");
+  assert.equal(await tekst.getByRole("link", { name: "aantal termijnen", exact: true }).getAttribute("href"), "/werkgebieden/wg1/begrippen/at");
+  assert.equal(await tekst.locator('[data-begrip-afleiding="r2"]').count(), 1, "een pijltje naar de regel die het afleidt");
   const tabel = r4.locator("[data-voorbeeld-tabel]");
   await tabel.locator('[data-rij="uitvoer"]').getByText("100", { exact: true }).waitFor();
   assert.equal(await tabel.locator('[data-voorbeeld-oordeel-cel="ja"]').count(), 1);
   await r4.locator("[data-regel-poort]").getByText("De regel rust nog op geen beoordeelde passage.").waitFor();
   const volgtOp = r4.locator('[data-regel-relatie="volgt op"]');
   await volgtOp.getByRole("link", { name: "bepalen aantal termijnen", exact: true }).waitFor();
-  assert.equal(await volgtOp.locator("a").count(), 2, "volgt op R2 en R3");
+  assert.equal(await volgtOp.locator("[data-relatie-regel]").count(), 2, "volgt op R2 en R3");
+  assert.equal(await volgtOp.locator('[data-relatie-via] [data-begrip-verwijzing="at"]').count(), 2, "via het begrip aantal termijnen");
   assert.equal(await r4.locator("[data-regel-accorderen]").isDisabled(), true, "de poort is dicht");
 
   // Een voorbeeld beoordeel je in de tabel (#2361): Ja, en Juist? bevestigt; het oordeel gaat via de eigen route.

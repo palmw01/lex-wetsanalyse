@@ -10,6 +10,7 @@ import { Field, Input, Select } from "@/components/ui/Field";
 import { LeegWaarde } from "@/components/ui/Leeg";
 import { KnopHelften } from "@/components/ui/Pagina";
 import { TermInvoer } from "@/components/ui/TermInvoer";
+import { BegripVerwijzing, type BegripVerwijzingInfo } from "@/components/werkgebieden/BegripVerwijzing";
 import {
   VERBAND_LABEL, isGroep, verwijderPlek, voegGroepToe, voegVoorwaardeInGroepToe, voegVoorwaardeToe,
   wisselNiet, zetTermen, zetVerband, type Geval, type Plek, type Term, type TermKeuze, type Verband, type Voorwaarde,
@@ -18,21 +19,36 @@ import { termTekst } from "@/lib/termen";
 
 const VERBANDEN: Verband[] = ["alle", "een_van"];
 
-/** Een reeks termen om te lezen: begrippen in lintblauw, vaste taal vet, waarden in monospace. De namen komen uit de
- *  keuzes van de terminvoer (`termTekst`), dezelfde als op de chips. */
-export function TermenLezen({ termen, keuzes }: { termen: readonly Term[]; keuzes: readonly TermKeuze[] }) {
+/** Een reeks termen om te lezen: vaste taal vet, waarden in monospace, en een begrip als `BegripVerwijzing` als de plek
+ *  het werkgebied kent (`begrip`), anders in lintblauw. De namen komen uit de keuzes van de terminvoer (`termTekst`),
+ *  dezelfde als op de chips. */
+export function TermenLezen({ termen, keuzes, begrip }: {
+  termen: readonly Term[];
+  keuzes: readonly TermKeuze[];
+  begrip?: { werkgebiedId: string; info: (id: string) => BegripVerwijzingInfo; onKies?: (id: string) => void };
+}) {
   if (!termen.length) return <LeegWaarde>Nog leeg.</LeegWaarde>;
   return (
     <span data-termen>
       {termen.map((t, i) => (
         <span key={i}>
           {i > 0 && " "}
-          <span className={t.soort === "begrip" ? "text-lint" : t.soort === "woord" ? "font-semibold" : "font-mono"}
-            data-term={t.soort}>{termTekst(t, keuzes)}</span>
+          {t.soort === "begrip" && begrip ? (
+            <span data-term="begrip"><BegripVerwijzing werkgebiedId={begrip.werkgebiedId} onKies={begrip.onKies}
+              begrip={metNaam(begrip.info(t.begrip_id), t, keuzes)} /></span>
+          ) : (
+            <span className={t.soort === "begrip" ? "text-lint" : t.soort === "woord" ? "font-semibold" : "font-mono"}
+              data-term={t.soort}>{termTekst(t, keuzes)}</span>
+          )}
         </span>
       ))}
     </span>
   );
+}
+
+/** De naam die de regel van het begrip weet, of anders die van de terminvoer. */
+function metNaam(info: BegripVerwijzingInfo, t: Term, keuzes: readonly TermKeuze[]): BegripVerwijzingInfo {
+  return info.naam && info.naam !== info.id ? info : { ...info, naam: termTekst(t, keuzes) };
 }
 
 /** Welke keuzes passen na de termen die er al staan, in de uitkomst of in een voorwaarde (`keuzesNa` in `lib/regels.ts`). */

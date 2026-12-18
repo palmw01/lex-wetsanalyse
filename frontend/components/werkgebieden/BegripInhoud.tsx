@@ -18,6 +18,7 @@ import { MeerMenu, MenuKnop, MenuVerwijder } from "@/components/ui/MeerMenu";
 import { usePaneelKopVulling } from "@/components/ui/PaneelKop";
 import { Melding } from "@/components/ui/Melding";
 import { ObjectRij, ObjectRijen, SplitDetail } from "@/components/ui/Pagina";
+import { BegripVerwijzing } from "@/components/werkgebieden/BegripVerwijzing";
 import { ObjectBlok, type ObjectWeergaveVorm } from "@/components/werkgebieden/ObjectBlok";
 import { KenmerkenBlok, ValiderenBlok } from "@/components/werkgebieden/BegripKenmerken";
 import { ObjectHistorie } from "@/components/werkgebieden/ObjectKenmerken";
@@ -445,8 +446,8 @@ function BeoordelingBlok({ stand, begrip, weergave, onbewaard, onNaarBegrip }: O
           <p className="text-xs text-muted">
             {begrip.vervangen_door && <>
               Vervangen door{" "}
-              <button type="button" className="focus-ring rounded font-medium text-lint underline"
-                onClick={() => onNaarBegrip?.(begrip.vervangen_door!.begrip_id)}>{begrip.vervangen_door.naam}</button>
+              <BegripVerwijzing werkgebiedId={stand.id} nadruk onKies={onNaarBegrip}
+                begrip={{ id: begrip.vervangen_door.begrip_id, naam: begrip.vervangen_door.naam }} />
               {begrip.vervangen_door.reden && <> – {begrip.vervangen_door.reden}</>}.{" "}
             </>}
             Dit begrip is alleen nog te lezen.

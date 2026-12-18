@@ -241,8 +241,12 @@ describe("ter plekke bewerken", () => {
     render(h(RegelInhoud, { stand: stand({ regel: { ...r, inhoud: { ...r.inhoud, gevallen } } as Regel }), weergave: "pagina" }));
     const twee = document.querySelector('[data-geval-lezen="2"]') as HTMLElement;
     expect(twee.textContent).toBe("Geval 2: 0indien aan alle volgende voorwaarden is voldaan: niet aantal termijnen kleiner dan 2; "
-      + "(aan één van de volgende voorwaarden: termijnbedrag, niet onbekend begrip)");
+      + "(aan één van de volgende voorwaarden: termijnbedrag (concept), niet onbekend begrip)");
     expect(document.querySelector('[data-geval-lezen="1"]')!.textContent).toBe("lid 1: bedrag");
+    // Een begrip in de gevallen is een BegripVerwijzing (aanklikbare regelzin): een conceptbegrip met een stippellijn.
+    const tb = twee.querySelector('[data-begrip-verwijzing="tb"]') as HTMLElement;
+    expect(tb.getAttribute("href")).toBe("/werkgebieden/w/begrippen/tb");
+    expect(tb.getAttribute("data-begrip-vast")).toBe("nee");
   });
 });
 

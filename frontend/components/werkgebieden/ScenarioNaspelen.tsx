@@ -13,6 +13,7 @@ import { Lijst, LijstRij, Regel as Veld, Regels, StatusLabel } from "@/component
 import { Melding } from "@/components/ui/Melding";
 import { Kaart } from "@/components/ui/Pagina";
 import { Uitklap } from "@/components/ui/Uitklap";
+import { BegripVerwijzing } from "@/components/werkgebieden/BegripVerwijzing";
 import { RedenKnop } from "@/components/werkgebieden/ScenarioKoppeling";
 import {
   beginNaspeling, besluitScenarioSignaal, foutTekst, haalNaspeelContext, haalNaspeling, neemSignaalbesluitTerug,
@@ -23,7 +24,7 @@ import {
   OORDEEL_LABEL, OORDEEL_TOON, OORDELEN, naspelingZin, signalenVan,
   type NaspeelContext, type NaspeelElement, type Naspeling, type Oordeel, type Scenario, type ScenarioSignaal, type Stap,
 } from "@/lib/scenario";
-import { begripPad, regelPad } from "@/lib/werkgebiedPaden";
+import { regelPad } from "@/lib/werkgebiedPaden";
 import { useHandeling } from "@/lib/useHandeling";
 
 // Aanvullen (3c) en naspelen (4a), G10e (plan methode-gaten fase 2e). De api bepaalt de signalen en houdt de naspeling
@@ -86,8 +87,8 @@ export function AanvulSignalen({ scenario, kan, naWijziging }: { scenario: Scena
 
 function SignaalVerwijzingen({ werkgebiedId, s }: { werkgebiedId: string; s: ScenarioSignaal }) {
   const delen: React.ReactNode[] = [];
-  if (s.begrip) delen.push(<Link key="b" href={begripPad(werkgebiedId, s.begrip.id)} className="focus-ring rounded text-lint hover:underline">{s.begrip.naam}</Link>);
-  if (s.opvolger) delen.push(<span key="o">opvolger: <Link href={begripPad(werkgebiedId, s.opvolger.id)} className="focus-ring rounded text-lint hover:underline">{s.opvolger.naam}</Link></span>);
+  if (s.begrip) delen.push(<BegripVerwijzing key="b" werkgebiedId={werkgebiedId} begrip={s.begrip} />);
+  if (s.opvolger) delen.push(<span key="o">opvolger: <BegripVerwijzing werkgebiedId={werkgebiedId} begrip={s.opvolger} /></span>);
   for (const st of s.stappen) delen.push(<a key={st.id} href={`#stap-${st.id}`} className="focus-ring rounded text-lint hover:underline">{st.nr}</a>);
   if (!delen.length) return null;
   return <span className="flex flex-wrap gap-x-3">{delen}</span>;
@@ -178,8 +179,8 @@ export function NaspeelModus({ scenario, kan, toonStap, naWijziging }: {
                   <div>{toonStap(st)}</div>
                   {ctx ? (
                     <Regels className="mt-2 text-sm" data-naspeel-context>
-                      <Veld naam="Begrippen"><Elementen lijst={ctx.begrippen} pad={(id) => begripPad(wg, id)} leeg="Geen begrip bij deze stap." /></Veld>
-                      <Veld naam="Regels"><Elementen lijst={ctx.regels} pad={(id) => regelPad(wg, id)} leeg="Geen afleidingsregel bij deze stap." /></Veld>
+                      <Veld naam="Begrippen"><Elementen lijst={ctx.begrippen} naam={(e) => <BegripVerwijzing werkgebiedId={wg} begrip={{ id: e.id, naam: e.naam || e.id, status: e.status }} />} leeg="Geen begrip bij deze stap." /></Veld>
+                      <Veld naam="Regels"><Elementen lijst={ctx.regels} naam={(e) => <Link href={regelPad(wg, e.id)} className="focus-ring rounded text-lint hover:underline">{e.naam || e.id}</Link>} leeg="Geen afleidingsregel bij deze stap." /></Veld>
                     </Regels>
                   ) : <p className="mt-2 text-sm" data-naspeel-context="geen"><LeegWaarde>Geen context bij deze stap.</LeegWaarde></p>}
                 </div>
@@ -202,13 +203,13 @@ export function NaspeelModus({ scenario, kan, toonStap, naWijziging }: {
 
 const ELEMENT_TOON: Record<string, "groen" | "geel" | "neutraal"> = { geaccordeerd: "groen", concept: "geel" };
 
-function Elementen({ lijst, pad, leeg }: { lijst: NaspeelElement[]; pad: (id: string) => string; leeg: string }) {
+function Elementen({ lijst, naam, leeg }: { lijst: NaspeelElement[]; naam: (e: NaspeelElement) => React.ReactNode; leeg: string }) {
   if (!lijst.length) return <LeegWaarde>{leeg}</LeegWaarde>;
   return (
     <ul className="space-y-1">
       {lijst.map((e) => (
         <li key={e.id} className="flex flex-wrap items-center gap-2" data-naspeel-element={e.id}>
-          <Link href={pad(e.id)} className="focus-ring rounded text-lint hover:underline">{e.naam || e.id}</Link>
+          {naam(e)}
           <StatusLabel klein toon={ELEMENT_TOON[e.status] ?? "neutraal"}>{e.status}</StatusLabel>
         </li>
       ))}

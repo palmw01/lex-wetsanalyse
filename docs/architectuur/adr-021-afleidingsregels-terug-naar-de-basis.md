@@ -299,7 +299,7 @@ met `{toen, nu, voorstel}`, tenzij `nu_gezien`. Dezelfde actie op dezelfde revis
 | `POST /kaart-runs` | jurist, agent | start (of hergebruikt) een run |
 | `GET /kaart-runs/{run}?invoer=true` | agent | de run met `RunInvoer` |
 | `POST /kaart-runs/{run}/loopt`, `/mislukt`, `PUT /kaart-runs/{run}/uitkomst` | agent | levensloop en uitkomst |
-| `GET /kaart-voorstellen` | jurist | de voorstellen (standaard open) en lopende runs |
+| `GET /kaart-voorstellen` | jurist, agent | de voorstellen (standaard open) en lopende runs; Lex leest er bij `alles` het open voorstel `gevallen` uit |
 | `POST /kaart-voorstellen/{v}/overnemen`, `/afwijzen` | jurist | besluit; het agent-token krijgt 403 |
 
 ### Lex en de werkplek
@@ -308,7 +308,10 @@ met `{toen, nu, voorstel}`, tenzij `nu_gezien`. Dezelfde actie op dezelfde revis
   elk faalpad zichtbaar), de prompts en schema's per actie, en een taak `uitwerken` in `agents/regels.py` (*Bespreek
   met Lex* op de regelpagina; actie `regel`, `uitleg`, `toelichting`, `interpretatie`, `voorbeelden` of `alles`: eerst
   `regel`, dan op dat voorstel `uitleg` en `voorbeelden`). `interpretatie` gebruikt dezelfde bronroute als bij een
-  begrip. Meting in `docs/architectuur/metingen/regels-uitwerken-<datum>.md`.
+  begrip: de leesronde met een leesplan uit code en eerst een bevestiging; na het lezen een kaartrun `interpretatie`
+  met een voorstel per geciteerde bron, zonder model. De werkplek stuurt de acties `regel_uitwerken` (alles),
+  `regel_gevallen`, `regel_uitleg`, `regel_toelichting`, `regel_voorbeelden` en `interpretatie_zoeken`; het artefact
+  is de regel, met `kaart_run_id` en `actie` in de ref. Meting in `docs/architectuur/metingen/regels-uitwerken-<datum>.md`.
 - **frontend**: `VanLex` en `KaartVoorstelKaart` worden generiek (begrip én regel); de regelpagina toont onder elk blok
   wat Lex voorstelt, met *Overnemen*, *Aanpassen* (bij uitleg en toelichting) en *Afwijzen*. Bij gevallen toont het
   kaartje de zin en de poort, bij een voorbeeld de voorspelling naast de uitvoer van Lex.

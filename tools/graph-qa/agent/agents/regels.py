@@ -7,8 +7,9 @@
 | `volledigheidstoets` | de gaten van skelet, regel en keten, zoals de api ze rekent | nee |
 | `uitsluiting_toetsen` | per uitvoer met meer gevallen: sluiten ze elkaar uit; en de kringen in de keten | nee |
 | `voorbeelden` | één regel → een voorbeeldtabel per geval (normaal, niet vervuld, grens, nul/negatief/onbekend) | nee |
+| `uitwerken` | één regel, per blok (ADR-021 bijlage B): `regel` (de gevallen), `uitleg`, `toelichting`, `voorbeelden` als kaartrun (`regel_kaart.py`), `interpretatie` langs de leesronde, of `alles`: eerst de gevallen, dan op dat voorstel uitleg en voorbeelden | ja, één stap per blok |
 
-Alles in code, op `agent/regels_kern.py`; het dossier komt uit de api (`lees_dossier`). Lex schrijft geen regel
+Alles behalve `uitwerken` in code, op `agent/regels_kern.py`; het dossier komt uit de api (`lees_dossier`). Lex schrijft geen regel
 (ADR-021 §7): hij legt per uitvoer een voorstelkaartje neer op de tab Regels, en de jurist maakt de regel (*Regel
 maken*) of zegt *Niet nu*. Ontbreekt een begrip, dan maakt deze agent het niet: het kaartje en het gesprek zeggen welk,
 en de jurist maakt het op Begrippen. Open punten en voorbeelden schrijft hij niet weg (bouwplan fase 4b): hij noemt ze
@@ -18,7 +19,7 @@ from __future__ import annotations
 
 import asyncio
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -36,10 +37,18 @@ class Taak(StrEnum):
     VOLLEDIGHEIDSTOETS = "volledigheidstoets"
     UITSLUITING_TOETSEN = "uitsluiting_toetsen"
     VOORBEELDEN = "voorbeelden"
+    UITWERKEN = "uitwerken"
 
 
-#: Geen taak heeft een modelstap (K2 van het bouwplan fase 4 is een latere keuze).
-MODEL_TAKEN: frozenset[Taak] = frozenset()
+#: Alleen *uitwerken* heeft een modelstap: één strict tool per blok (`regel_kaartacties.py`).
+MODEL_TAKEN: frozenset[Taak] = frozenset({Taak.UITWERKEN})
+
+#: De blokken van *uitwerken* (ADR-021 bijlage B), en `alles`.
+UitwerkActie = Literal["regel", "uitleg", "toelichting", "interpretatie", "voorbeelden", "alles"]
+#: Een klik op *Bespreek met Lex* bij een regel (`models.ACTIE_TAAK`) → het blok. *Zoek de interpretatie* is de actie
+#: `interpretatie_zoeken` van de leesronde, met de regel als onderwerp.
+ACTIE_BLOK: dict[str, str] = {"regel_uitwerken": "alles", "regel_gevallen": "regel", "regel_uitleg": "uitleg",
+                              "regel_toelichting": "toelichting", "regel_voorbeelden": "voorbeelden"}
 
 #: De taken die de drempel van ADR-018 bijlage A §7.4 op de ontwikkelset (Termijnen) nog niet halen, met wat er
 #: ontbreekt. Zo'n taak blijft aangeboden, maar zegt bij elke uitkomst dat het een proef is. Sinds ADR-021 §7 schrijft
@@ -71,6 +80,8 @@ class Invoer(BaseModel):
     taak: Taak
     werkgebied_id: str = Field(default="", pattern=r"^[A-Za-z0-9-]{0,64}$")
     regel_id: str = Field(default="", pattern=r"^[A-Za-z0-9-]{0,64}$")
+    # Alleen bij `uitwerken`: welk blok.
+    actie: UitwerkActie = "alles"
 
 
 _ZONDER_WERKGEBIED = ("Over welk werkgebied gaat het? Open het gesprek vanuit een werkgebied, of kies *Vraag Lex* bij "
@@ -81,8 +92,11 @@ async def voer_uit(invoer: Invoer, ctx: Context) -> Uitkomst:
     taak = invoer.taak
     if not invoer.werkgebied_id:
         return geweigerd(taak, _ZONDER_WERKGEBIED)
-    if taak is Taak.VOORBEELDEN and not invoer.regel_id:
+    if taak in (Taak.VOORBEELDEN, Taak.UITWERKEN) and not invoer.regel_id:
         return geweigerd(taak, "Bij welke regel? Kies *Vraag Lex* bij die regel.")
+    if taak is Taak.UITWERKEN:
+        from ..regel_beurt import uitwerken
+        return await uitwerken(ctx, invoer.werkgebied_id, invoer.regel_id, invoer.actie)
     ctx.melding("leest de regels en het regelskelet van het werkgebied")
     try:
         d, afgekapt = await lees_dossier(ctx.api, invoer.werkgebied_id)

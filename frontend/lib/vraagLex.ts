@@ -65,6 +65,8 @@ export const ACTIES = [
   "bepaling_toevoegen", "regie_bronnen", "regie_annoteren", "regie_uitwerken", "regie_begrippen", "contenttoets",
   // De regels-agent (R5): alles in code, zonder model.
   "regels_inventariseren", "regels_voorstellen", "regels_toetsen", "regels_uitsluiting", "regels_voorbeelden",
+  // Lex werkt een regel uit (ADR-021 bijlage B): een blok als voorstel (de gevallen, uitleg, toelichting, voorbeelden) of alles.
+  "regel_uitwerken", "regel_gevallen", "regel_uitleg", "regel_toelichting", "regel_voorbeelden",
   // De keuzekaart voor open punten (graph-qa `KEUZE_ACTIES`, fase 4a): Lex legt voor, de jurist kiest.
   "kies_lezing",
   // *Werk dit diagram uit* (graph-qa `DIAGRAM_ACTIES`, fase 4d, G11): de stand per formulering, zonder model.
@@ -280,6 +282,8 @@ const SUGGESTIES: Record<Exclude<ObjectSoort, "artefact">, Suggestie[]> = {
   ],
   // Eén afleidingsregel (ADR-018): de voorbeelden en de open punten van díé regel.
   regel: [
+    { tekst: "Werk de regel uit", actie: "regel_uitwerken", commando: { naam: "regel-uitwerken", hulp: "De gevallen, de uitleg en voorbeelden, elk als voorstel bij de regel" } },
+    { tekst: "Zoek de interpretatie", actie: "interpretatie_zoeken", commando: { naam: "interpretatie", hulp: "Wetsgeschiedenis en rechtspraak bij deze regel, eerst een leesplan" } },
     { tekst: "Geef voorbeelden om door te rekenen", actie: "regels_voorbeelden", commando: { naam: "voorbeelden", hulp: "Voorbeelden bij deze regel; de uitkomst vul jij in" } },
     { tekst: "Kies een lezing", actie: "kies_lezing", commando: { naam: "kies-lezing", hulp: "De open punten van deze regel: kies per punt een lezing" } },
     { tekst: "Op welke formuleringen rust deze regel?" },

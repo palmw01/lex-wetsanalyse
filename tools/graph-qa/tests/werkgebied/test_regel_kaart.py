@@ -1,0 +1,425 @@
+"""Lex werkt een regel uit (ADR-021 bijlage B): de acties per blok, de stroom van één kaartrun, de taak `uitwerken` en
+de leesronde bij een regel, met een nep-api en een nepmodel.
+
+Code beslist, het model formuleert: bij `regel` kiest het model termen uit de enum, en code bouwt de gevallen; alles
+buiten de lijst is ongeldig. Elk faalpad is zichtbaar (`…/mislukt`, een `error`-event)."""
+from __future__ import annotations
+
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+from agent import leesronde
+from agent import regel_beurt as rb
+from agent import regel_kaart as rk
+from agent import regel_kaartacties as rka
+from agent.agents import Context, regels, register
+from agent.models import Verbruiksmeter
+from agent.wetsanalyse_api import WetsanalyseApiFout
+from fakes import make_settings, response, tool_block
+
+# --- de invoer ------------------------------------------------------------------------------------------------------
+
+PASSAGE = {"koppeling_id": "k1", "element_id": "e1", "klasse": "Afleidingsregel", "beoordeling": "akkoord",
+           "tekst": "De termijn bedraagt veertien dagen na de dagtekening van de aanmaning.",
+           "vindplaats": "Artikel 9, lid 3 – IW", "bron": {"bron_iri": "urn:bwb:BWBR0004770:artikel:9:lid:3"}}
+GEVAL = {"label": "", "uitkomst": [{"soort": "begrip", "begrip_id": "b2"}, {"soort": "woord", "woord": "plus"},
+                                   {"soort": "waarde", "waarde": "14 dagen"}]}
+
+
+def _regel(**inhoud) -> dict:
+    i = {"soort": "rekenregel", "regelbegrip_id": "b9", "uitvoer_begrip_id": "b1", "gevallen": [GEVAL],
+         "voorbeelden": [], "uitleg": "", "toelichting": "", **inhoud}
+    return {"id": "r1", "naam": "bepalen betalingstermijn", "uitvoer": "betalingstermijn", "status": "te_doen",
+            "inhoud": i, "regeltekst": {"tekst": "De betalingstermijn moet berekend worden als …"},
+            "begrippen": {"b1": {"naam": "betalingstermijn"}, "b2": {"naam": "dagtekening"}},
+            "passages": [PASSAGE, {**PASSAGE, "koppeling_id": "k2", "beoordeling": "afgewezen", "tekst": "weg"}]}
+
+
+TERMEN = {"begrippen": [{"begrip_id": "b1", "naam": "betalingstermijn", "klasse": "Variabele",
+                         "waardebereik": {"soort": "datum"}},
+                        {"begrip_id": "b2", "naam": "dagtekening", "klasse": "Variabele",
+                         "waardebereik": {"soort": "datum"}},
+                        {"begrip_id": "b3", "naam": "aanmaning verzonden", "klasse": "Rechtsfeit",
+                         "waardebereik": {"soort": "waar_onwaar"}},
+                        {"begrip_id": "b9", "naam": "bepalen betalingstermijn", "klasse": "Afleidingsregel"}],
+          "woorden": [{"code": "plus", "label": "plus", "soorten_in": ["datum", "duur"], "soort_uit": "zelfde"},
+                      {"code": "gelijk_aan", "label": "gelijk aan", "soorten_in": ["*"], "soort_uit": "waar_onwaar"}]}
+
+
+def _data(actie="regel", regel=None, op_voorstel=None) -> dict:
+    inv = {"regel": regel or _regel(), "termen": TERMEN, **({"op_voorstel": op_voorstel} if op_voorstel else {})}
+    return {"id": "k1", "actie": actie, "invoer_id": "I1", "invoer": inv}
+
+
+def _inv(**kw) -> rka.RegelInvoer:
+    return rka.uit_data(_data(**kw))
+
+
+# --- regel: de gevallen ---------------------------------------------------------------------------------------------
+
+def test_de_enum_noemt_de_begrippen_en_woorden_maar_niet_de_uitvoer_of_het_regelbegrip():
+    enum = rka.schema_regel(_inv())["input_schema"]["properties"]["gevallen"]["items"]["properties"]["uitkomst"][
+        "items"]["properties"]["term"]["enum"]
+    assert enum == ["b2", "b3", "plus", "gelijk_aan", "waarde"]
+
+
+def test_code_bouwt_de_gevallen_uit_de_gekozen_termen():
+    item = {"gevallen": [
+        {"label": "na aanmaning", "verband": "alle",
+         "uitkomst": [{"term": "b2", "waarde": ""}, {"term": "plus", "waarde": ""}, {"term": "waarde", "waarde": " 14  dagen"}],
+         "delen": [{"verband": "alle", "voorwaarden": [{"niet": False, "termen": [
+             {"term": "b3", "waarde": ""}, {"term": "gelijk_aan", "waarde": ""}, {"term": "waarde", "waarde": "ja"}]}]},
+                   {"verband": "een_van", "voorwaarden": [
+                       {"niet": True, "termen": [{"term": "b3", "waarde": ""}]},
+                       {"niet": False, "termen": [{"term": "b2", "waarde": ""}]}]}]}],
+        "motivatie": "Uit lid 3.", "twijfel": ["Werkdagen of kalenderdagen?"]}
+    [v] = rka.valideer_regel(_inv(), item).voorstellen
+    [g] = v["gevallen"]
+    assert g["uitkomst"] == [{"soort": "begrip", "begrip_id": "b2"}, {"soort": "woord", "woord": "plus"},
+                             {"soort": "waarde", "waarde": "14 dagen"}]
+    losse, groep = g["voorwaarden"]["delen"]
+    assert losse == {"niet": False, "termen": [{"soort": "begrip", "begrip_id": "b3"},
+                                               {"soort": "woord", "woord": "gelijk_aan"},
+                                               {"soort": "waarde", "waarde": "ja"}]}
+    assert groep["verband"] == "een_van" and len(groep["voorwaarden"]) == 2
+    assert (v["blok"], v["aandacht"]) == ("gevallen", "geel")
+    assert v["aandachtspunten"] == [rka.TEKST["DOOR_LEX_GEVALLEN"], "Werkdagen of kalenderdagen?"]
+
+
+@pytest.mark.parametrize("term", [{"term": "b1", "waarde": ""}, {"term": "zz", "waarde": ""},
+                                  {"term": "waarde", "waarde": "  "}])
+def test_een_term_buiten_de_lijst_of_een_lege_waarde_geeft_geen_voorstel(term):
+    item = {"gevallen": [{"label": "", "verband": "alle", "uitkomst": [term], "delen": []}], "motivatie": "",
+            "twijfel": []}
+    u = rka.valideer_regel(_inv(), item)
+    assert not u.voorstellen and u.melding.startswith("Het voorstel van Lex was ongeldig")
+
+
+def test_dezelfde_gevallen_een_lege_lijst_en_geen_antwoord_zijn_een_melding():
+    zelfde = {"gevallen": [{"label": "", "verband": "alle", "delen": [], "uitkomst": [
+        {"term": "b2", "waarde": ""}, {"term": "plus", "waarde": ""}, {"term": "waarde", "waarde": "14 dagen"}]}],
+        "motivatie": "", "twijfel": []}
+    assert rka.valideer_regel(_inv(), zelfde).melding == "Lex stelde dezelfde gevallen voor als er al staan."
+    assert "geen geval" in rka.valideer_regel(_inv(), {"gevallen": [], "twijfel": []}).melding
+    assert rka.valideer_regel(_inv(), None).melding == rka.TEKST["MODEL_ONBRUIKBAAR"]
+
+
+def test_dubbele_labels_krijgen_een_nummer():
+    geval = {"label": "a", "verband": "alle", "delen": [], "uitkomst": [{"term": "b3", "waarde": ""}]}
+    [v] = rka.valideer_regel(_inv(), {"gevallen": [geval, geval], "motivatie": "", "twijfel": []}).voorstellen
+    assert [g["label"] for g in v["gevallen"]] == ["a", "a (2)"]
+
+
+def test_de_prompt_draagt_de_passages_zonder_de_afgewezen_en_de_gevallen_in_termen():
+    p = rka.prompt_regel(_inv())
+    assert "veertien dagen" in p and "weg" not in p.split("PASSAGES")[1]
+    assert "‹dagtekening› plus “14 dagen”" in p
+    assert "b2 – dagtekening (Variabele; datum)" in p and "b1 –" not in p
+
+
+# --- uitleg, toelichting, voorbeelden -------------------------------------------------------------------------------
+
+class GeenTaal:
+    """Een taalprovider zonder spaCy: de B1-toets ziet geen lijdende vorm."""
+    def analyseer(self, tekst):
+        from agent.jas_pipeline.taal.provider import NullProvider
+        return NullProvider().analyseer(tekst)
+
+
+def test_een_uitleg_is_een_voorstel_met_de_b1_toets():
+    u = rka.valideer_tekst(_inv(), "uitleg", {"tekst": " De termijn  loopt.", "motivatie": "kort"}, GeenTaal())
+    [v] = u.voorstellen
+    assert (v["blok"], v["tekst"]) == ("uitleg", "De termijn loopt.")
+    assert v["aandachtspunten"][0] == rka.TEKST["DOOR_LEX_UITLEG"]
+
+
+def test_een_toelichting_die_er_al_staat_is_een_melding():
+    u = rka.valideer_tekst(_inv(regel=_regel(toelichting="Zo is het.")), "toelichting", {"tekst": "zo is  het.",
+                                                                                         "motivatie": ""})
+    assert not u.voorstellen and "dezelfde toelichting" in u.melding
+
+
+def test_zonder_gevallen_met_een_term_geen_uitleg_en_geen_model():
+    inv = _inv(regel=_regel(gevallen=[{"label": "", "uitkomst": []}]))
+    for actie in ("uitleg", "toelichting", "voorbeelden"):
+        assert rka.reken(actie, None, "m", inv).melding == rka.GEEN_GEVALLEN
+
+
+def test_op_een_voorstel_rust_de_actie_op_de_voorgestelde_gevallen():
+    voorgesteld = {"label": "", "uitkomst": [{"soort": "begrip", "begrip_id": "b3"}]}
+    inv = _inv(regel=_regel(gevallen=[{"label": "", "uitkomst": []}]), op_voorstel={"id": "v1", "gevallen": [voorgesteld]})
+    assert rka.invoerbegrippen(inv) == ["b3"]
+    assert "voorgesteld, nog niet overgenomen" in rka.prompt_tekst(inv, "uitleg")
+
+
+def test_voorbeelden_alleen_met_invoerbegrippen_zonder_dubbelen():
+    inv = _inv(regel=_regel(voorbeelden=[{"waarden": [{"begrip_id": "b2", "waarde": "2026-01-01"}],
+                                          "uitvoer": "2026-01-15"}]))
+    item = {"motivatie": "m", "voorbeelden": [
+        {"waarden": [{"begrip_id": "b2", "waarde": "2026-03-01"}], "uitvoer": "2026-03-15", "toelichting": "gewoon"},
+        {"waarden": [{"begrip_id": "b2", "waarde": "2026-03-01"}], "uitvoer": "2026-03-15", "toelichting": "dubbel"},
+        {"waarden": [{"begrip_id": "b2", "waarde": "2026-01-01"}], "uitvoer": "2026-01-15", "toelichting": "staat al"},
+        {"waarden": [{"begrip_id": "b1", "waarde": "x"}], "uitvoer": "y", "toelichting": "uitvoer als invoer"},
+        {"waarden": [{"begrip_id": "b2", "waarde": "onbekend"}], "uitvoer": "", "toelichting": "geen uitvoer"}]}
+    u = rka.valideer_voorbeelden(inv, rka.invoerbegrippen(inv), item)
+    [v] = u.voorstellen
+    assert v["voorbeeld"] == {"waarden": [{"begrip_id": "b2", "waarde": "2026-03-01"}], "uitvoer": "2026-03-15",
+                              "toelichting": "gewoon"}
+    assert u.melding.startswith("4 voorbeelden van Lex viel weg")
+
+
+def test_de_promptversie_hangt_aan_de_actie():
+    versies = {a: rka.promptversie(a) for a in rka.MODEL_ACTIES}
+    assert len(set(versies.values())) == 4
+
+
+# --- de stroom van één kaartrun -------------------------------------------------------------------------------------
+
+class NepApi:
+    def __init__(self, data=None, *, weiger_uitkomst=None, haal_fout=None):
+        self.data = data or _data()
+        self.uitkomst: dict | None = None
+        self.mislukt: list[str] = []
+        self.geboekt: list[str] = []
+        self.loopt = 0
+        self.weiger_uitkomst, self.haal_fout = weiger_uitkomst, haal_fout
+
+    async def haal_regelkaart_run(self, wg, r, run):
+        if self.haal_fout:
+            raise WetsanalyseApiFout("weg", self.haal_fout, "")
+        return self.data
+
+    async def meld_regelkaart_loopt(self, wg, r, run):
+        self.loopt += 1
+        return {}
+
+    async def zet_regelkaart_uitkomst(self, wg, r, run, u):
+        if self.weiger_uitkomst:
+            raise WetsanalyseApiFout("nee", self.weiger_uitkomst, "ongeldig")
+        self.uitkomst = u
+        return {"melding": u["melding"]}
+
+    async def meld_regelkaart_mislukt(self, wg, r, run, reden):
+        self.mislukt.append(reden)
+        return {}
+
+    async def boek_verbruik(self, verbruik, *, model, gesprek_id, run_id):
+        self.geboekt.append(run_id)
+        return {}
+
+    async def aclose(self):
+        pass
+
+
+class NepModel:
+    """Antwoordt met de eerste keuze uit de enum: een geldig voorstel van één geval."""
+    def __init__(self, invoer=None):
+        self.meter = Verbruiksmeter()
+        self.aanroepen = 0
+        self.invoer = invoer
+        self.verzoeken: list[dict] = []
+
+    def create(self, **kw):
+        self.aanroepen += 1
+        self.verzoeken.append(kw)
+        tool = kw["tools"][0]
+        invoer = self.invoer or {"gevallen": [{"label": "", "verband": "alle", "delen": [],
+                                               "uitkomst": [{"term": "b3", "waarde": ""}]}],
+                                 "motivatie": "Uit lid 3.", "twijfel": []}
+        resp = response([tool_block("t", tool["name"], invoer)], "tool_use")
+        resp.usage = SimpleNamespace(input_tokens=500, output_tokens=60)
+        self.meter.tel_response(resp)
+        return resp
+
+
+async def _ja():
+    return True
+
+
+async def _nee():
+    return False
+
+
+async def _verloop(api, **kw):
+    return [ev async for ev in rk.regel_stroom("w1", "r1", "k1", None, settings=make_settings(), user_id="jurist",
+                                               api=api, **kw)]
+
+
+def test_regel_rekent_boekt_en_zet_de_voorstellen_terug():
+    api, model = NepApi(), NepModel()
+    events = asyncio.run(_verloop(api, maak_llm=lambda s: model, budget_toegestaan=_ja))
+    assert model.aanroepen == 1 and api.loopt == 1 and api.geboekt == ["regelkaart-k1"]
+    [v] = api.uitkomst["voorstellen"]
+    assert v["gevallen"] == [{"label": "", "uitkomst": [{"soort": "begrip", "begrip_id": "b3"}]}]
+    assert (api.uitkomst["invoer_id"], api.uitkomst["tokens"]) == ("I1", 560)
+    assert api.uitkomst["promptversie"] == rka.promptversie("regel")
+    assert model.verzoeken[0]["tools"][0]["strict"] is True
+    assert [e["type"] for e in events] == ["status", "status", "opgeslagen", "done"]
+    assert events[2]["voorstellen"] == 1
+
+
+@pytest.mark.risico("R05")
+def test_budget_op_start_geen_model():
+    api, model = NepApi(), NepModel()
+    events = asyncio.run(_verloop(api, maak_llm=lambda s: model, budget_toegestaan=_nee))
+    assert model.aanroepen == 0 and api.uitkomst is None
+    assert api.mislukt == ["Het tokenbudget is op."] and events[-1]["soort"] == "budget"
+
+
+def test_een_falend_model_is_een_mislukte_run_met_boeking():
+    class Faalt(NepModel):
+        def create(self, **kw):
+            raise RuntimeError("provider weg")
+    api = NepApi()
+    events = asyncio.run(_verloop(api, maak_llm=lambda s: Faalt(), budget_toegestaan=_ja))
+    assert api.uitkomst is None and api.mislukt[0].startswith("Gevallen voorstellen faalde")
+    assert events[-1]["soort"] == "model"
+
+
+def test_een_weigering_van_de_api_is_zichtbaar():
+    api = NepApi(weiger_uitkomst=422)
+    events = asyncio.run(_verloop(api, maak_llm=lambda s: NepModel(), budget_toegestaan=_ja))
+    assert api.mislukt == ["Opslaan geweigerd (422): ongeldig"] and events[-1]["status"] == 422
+
+
+def test_een_run_die_niet_op_te_halen_is_wordt_gemeld():
+    api = NepApi(haal_fout=404)
+    events = asyncio.run(_verloop(api, maak_llm=lambda s: NepModel(), budget_toegestaan=_ja))
+    assert api.mislukt and events[-1]["soort"] == "api"
+
+
+def test_interpretatie_draait_niet_als_kaartrun():
+    api = NepApi(_data("interpretatie"))
+    events = asyncio.run(_verloop(api, maak_llm=lambda s: NepModel(), budget_toegestaan=_ja))
+    assert api.mislukt and events[-1]["soort"] == "actie" and api.uitkomst is None
+
+
+# --- de taak uitwerken ----------------------------------------------------------------------------------------------
+
+class TaakApi(NepApi):
+    """De api achter de taak: start runs per actie, en kent de voorstellen."""
+    def __init__(self, regel=None, *, start_fout=None):
+        super().__init__()
+        self.regel = regel or _regel()
+        self.gestart: list[tuple[str, str | None]] = []
+        self.start_fout = start_fout
+        self.uitkomsten: list[dict] = []
+
+    async def haal_regel(self, wg, r):
+        return self.regel
+
+    async def start_regelkaart_run(self, wg, r, actie, op=None):
+        if self.start_fout:
+            raise WetsanalyseApiFout("nee", self.start_fout, "geen_regel")
+        self.gestart.append((actie, op))
+        return {"id": f"run-{actie}", "nieuw": True, "status": "wacht"}
+
+    async def haal_regelkaart_run(self, wg, r, run):
+        actie = run.removeprefix("run-")
+        return _data(actie, self.regel)
+
+    async def zet_regelkaart_uitkomst(self, wg, r, run, u):
+        self.uitkomsten.append(u)
+        return {}
+
+    async def haal_regelkaart_voorstellen(self, wg, r):
+        return {"voorstellen": [{"id": "v1", "blok": "gevallen", "status": "open", "verouderd": False,
+                                 "run_id": "run-regel"}]}
+
+
+class Antwoorden(NepModel):
+    """Per tool een geldig antwoord."""
+    def create(self, **kw):
+        naam = kw["tools"][0]["name"]
+        self.invoer = {rka.TOOL_REGEL: None, rka.TOOL_UITLEG: {"tekst": "De termijn loopt twee weken.", "motivatie": ""},
+                       rka.TOOL_VOORBEELDEN: {"motivatie": "", "voorbeelden": [
+                           {"waarden": [{"begrip_id": "b2", "waarde": "2026-03-01"}], "uitvoer": "2026-03-15",
+                            "toelichting": "gewoon"}]}}.get(naam)
+        return super().create(**kw)
+
+
+def _ctx(api, model=None) -> Context:
+    meldingen: list[str] = []
+    return Context(api=api, settings=make_settings(), user_id="jurist", melding=meldingen.append,
+                   maak_llm=lambda s: model or Antwoorden(), budget_toegestaan=_ja, provider=None)
+
+
+def _uitwerken(api, actie="alles", model=None, monkeypatch=None):
+    invoer = register.invoer("regels", "uitwerken", {"werkgebied_id": "w1", "regel_id": "r1", "actie": actie})
+    return asyncio.run(regels.voer_uit(invoer, _ctx(api, model)))
+
+
+def test_alles_stelt_eerst_de_gevallen_voor_en_dan_uitleg_en_voorbeelden_op_dat_voorstel(monkeypatch):
+    monkeypatch.setattr("agent.begrippen_pipeline.begrip_b1.standaard_provider", lambda: GeenTaal())
+    api = TaakApi()
+    u = _uitwerken(api)
+    assert api.gestart == [("regel", None), ("uitleg", "v1"), ("voorbeelden", "v1")]
+    assert u.status == "ok" and u.voorstellen == ["run-regel", "run-uitleg", "run-voorbeelden"]
+    assert [s["taak"] for s in u.meting["stappen"]] == ["regel", "uitleg", "voorbeelden"]
+    assert u.meting["op_voorstel"] and "rusten op de voorgestelde gevallen" in u.tekst
+    assert u.artefact["soort"] == "regel" and u.artefact["ref"]["regel_id"] == "r1"
+
+
+def test_een_blok_is_een_run_en_een_weigering_van_de_api_een_zin():
+    api = TaakApi()
+    u = _uitwerken(api, "regel")
+    assert api.gestart == [("regel", None)] and u.taak == "uitwerken" and u.meting["stappen"][0]["taak"] == "regel"
+    u = _uitwerken(TaakApi(start_fout=409), "uitleg")
+    assert u.status == "geweigerd" and u.reden == rb.WEIGERING["geen_regel"]
+
+
+def test_zonder_regel_weigert_de_taak():
+    invoer = register.invoer("regels", "uitwerken", {"werkgebied_id": "w1"})
+    u = asyncio.run(regels.voer_uit(invoer, _ctx(TaakApi())))
+    assert u.status == "geweigerd"
+
+
+def test_interpretatie_legt_het_leesplan_voor(monkeypatch):
+    gevraagd = {}
+
+    async def plan_klaar(state, opdrachten, **kw):
+        gevraagd.update(state=state, opdrachten=opdrachten, leesronde=kw["leesronde"])
+        return "Ik leg je het plan voor.", {"stap": "sa_start"}
+
+    monkeypatch.setattr("agent.subagent.plan_klaar", plan_klaar)
+    u = _uitwerken(TaakApi(), "interpretatie")
+    assert u.status == "bevestiging" and u.vraagkaart == {"stap": "sa_start"}
+    assert gevraagd["leesronde"] == {"soort": "regel", "werkgebied_id": "w1", "regel_id": "r1",
+                                     "naam": "bepalen betalingstermijn"}
+    assert [p for p, _ in gevraagd["opdrachten"]] == ["wetsgeschiedenis_lezen", "rechtspraak_lezen"]
+
+
+@pytest.mark.parametrize("vraag, actie", [("werk deze regel uit", "alles"), ("schrijf de uitleg in B1", "uitleg"),
+                                          ("geef voorbeelden", "voorbeelden"), ("stel de gevallen voor", "regel"),
+                                          ("zoek de wetsgeschiedenis", "interpretatie"),
+                                          ("de uitleg en de toelichting", "alles")])
+def test_het_blok_uit_de_vraag(vraag, actie):
+    assert rb.actie_uit(vraag) == actie
+
+
+def test_een_klik_kiest_het_blok():
+    p = register.parameters("regels", "uitwerken", vraag="", onderwerp={"soort": "regel", "id": "r1",
+                                                                           "werkgebied_id": "w1"},
+                            actie="regel_voorbeelden")
+    assert p == {"werkgebied_id": "w1", "regel_id": "r1", "actie": "voorbeelden"}
+
+
+# --- de leesronde bij een regel -------------------------------------------------------------------------------------
+
+def test_het_leesplan_begint_bij_de_passages_en_zonder_passage_is_er_geen():
+    plan = leesronde.plan_regel(_regel(), "w1")
+    assert len(plan.taken) == 2 and "bwb_id BWBR0004770, artikel 9, lid 3" in plan.taken[0].opdracht.bronnen
+    leeg = leesronde.plan_regel({**_regel(), "passages": []}, "w1")
+    assert not leeg.taken and "nog geen passage" in leeg.reden
+    assert leesronde.is_leesrondevraag("zoek de interpretatie", "regel")
+
+
+def test_vastleggen_bij_een_regel_is_een_kaartrun_interpretatie():
+    api = TaakApi()
+    bron = {"soort": "wetsgeschiedenis", "vindplaats": "kst-1-2", "passage": "p", "duiding": "Zegt iets."}
+    tekst = asyncio.run(leesronde._als_regelvoorstel(api, {"werkgebied_id": "w1", "regel_id": "r1", "naam": "x"},
+                                                     [bron], []))
+    assert api.gestart == [("interpretatie", None)]
+    [v] = api.uitkomsten[0]["voorstellen"]
+    assert v["blok"] == "interpretatie" and v["interpretatiebron"] == bron and "kst-1-2" in tekst

@@ -150,14 +150,14 @@ _INTERPRETATIE = re.compile(r"\bzoek\w*\s+(?:de|een)\s+interpretatie\b")
 
 def is_leesrondevraag(vraag: str, onderwerp_soort: str = "") -> bool:
     """De leesronde in tekst: "onderbouw de lezingen", "zoek de wetsgeschiedenis bij dit open punt", en met een
-    aangewezen open punt ook "zoek de rechtspraak"; met een aangewezen begrip "zoek de interpretatie". Alleen die vaste
+    aangewezen open punt ook "zoek de rechtspraak"; met een aangewezen begrip of regel "zoek de interpretatie". Alleen die vaste
     vormen: een vraag óver de wetsgeschiedenis blijft bij de centrale agent."""
     v = " ".join((vraag or "").casefold().split())
     if _ONDERBOUW.search(v) or _BIJ_PUNT.search(v):
         return True
     if onderwerp_soort == "open_punt" and _ZOEK_BRON.search(v):
         return True
-    return onderwerp_soort == "begrip" and bool(_INTERPRETATIE.search(v))
+    return onderwerp_soort in ("begrip", "regel") and bool(_INTERPRETATIE.search(v))
 
 
 #: Hoe de subagent in zijn bevindingen zegt over welke lezing een stuk gaat. `toewijzing` leest precies deze vorm.
@@ -248,6 +248,40 @@ def plan_begrip(begrip: Mapping[str, Any], werkgebied_id: str) -> Leesplan:
     return plan
 
 
+def plan_regel(regel: Mapping[str, Any], werkgebied_id: str) -> Leesplan:
+    """Het plan bij een afleidingsregel (ADR-021 bijlage B, actie `interpretatie`): dezelfde bronroute als bij een
+    begrip, met de passages van de regel als vertrekpunt. Zonder passage geen plan."""
+    naam = _kort(regel.get("naam") or "", 200)
+    passages = [p for p in regel.get("passages") or [] if p.get("beoordeling") != "afgewezen" and p.get("tekst")]
+    if not passages:
+        return Leesplan(reden=f"De regel “{naam}” heeft nog geen passage uit de wet. Koppel eerst een passage; vanaf "
+                              "die bepaling zoek ik dan de wetsgeschiedenis en de rechtspraak.")
+    bepalingen: list[str] = []
+    for p in passages:
+        tekst = bepaling_tekst(str((p.get("bron") or {}).get("bron_iri") or ""), str(p.get("vindplaats") or ""))
+        if tekst and tekst not in bepalingen:
+            bepalingen.append(tekst)
+    onderwerp = [f"De afleidingsregel: {naam}"]
+    zin = regel.get("regeltekst")
+    if (zin := (zin.get("tekst") if isinstance(zin, dict) else zin) or ""):
+        onderwerp.append(f"De regel: {_kort(zin, 400)}")
+    onderwerp += [f"Passage: “{_kort(p.get('tekst'), 160)}”" for p in passages[:3]]
+    oplevering = ("Per stuk dat je las en in 'extern' citeert: wat het zegt over hoe de regel moet worden gelezen (de "
+                  "uitkomst, een voorwaarde, een grens), in één zin in 'bevindingen', beginnend met het id van het "
+                  "stuk. Stel geen regel vast: de analist beslist.")
+    buiten = "Een nieuwe formulering van de regel; andere bronsoorten dan de jouwe."
+    plan = Leesplan(meta={"soort": "regel", "werkgebied_id": werkgebied_id, "regel_id": str(regel.get("id") or ""),
+                          "naam": naam})
+    for soort in LEESPROFIEL:
+        plan.taken.append(Taak(
+            profiel=LEESPROFIEL[soort], bronsoort=soort,
+            opdracht=_opdracht(f"{BRONSOORT_LABEL[soort]} over de afleidingsregel “{naam}”",
+                               f"wat zegt {BRONSOORT_LABEL[soort]} over hoe “{naam}” moet worden toegepast?", onderwerp,
+                               oplevering, ["Begin bij deze bepalingen (de passages van de regel):", *bepalingen]
+                               if bepalingen else [], buiten)))
+    return plan
+
+
 def _of(delen: list[str]) -> str:
     return delen[0] if len(delen) == 1 else ", ".join(delen[:-1]) + " of " + delen[-1] if delen else ""
 
@@ -265,6 +299,8 @@ def toelichting(plan: Leesplan, budgetten: Mapping[str, int]) -> list[str]:
         regels.append("Buiten dit plan: " + _of(plan.buiten) + ".")
     regels.append("Wat ze lezen en citeren, zet ik bij de lezingen als onderbouwing; ik kies geen lezing en vink niets af."
                   if plan.meta.get("soort") == "open_punt" else
+                  "Wat ze lezen en citeren, komt als voorstel bij de regel; jij neemt het over of wijst het af."
+                  if plan.meta.get("soort") == "regel" else
                   "Wat ze lezen en citeren, komt als voorstel op de begripskaart; jij neemt het over of wijst het af.")
     return regels
 
@@ -512,6 +548,8 @@ async def leg_vast(api: Any, meta: Mapping[str, Any], kinderen: Iterable[Mapping
         return "\n".join([*regels, *_niet_regels(niet)])
     if meta.get("soort") == "begrip":
         return await _als_voorstel(api, meta, [b for bs in groepen.values() for b in bs], niet)
+    if meta.get("soort") == "regel":
+        return await _als_regelvoorstel(api, meta, [b for bs in groepen.values() for b in bs], niet)
     gelukt: dict[str, list[dict[str, Any]]] = {}
     fouten: list[str] = []
     for lezing, bronnen in groepen.items():
@@ -571,6 +609,32 @@ async def _als_voorstel(api: Any, meta: Mapping[str, Any], bronnen: list[dict[st
     return "\n".join([f"Op de kaart van “{meta.get('naam', '')}” staan {len(bronnen[:MAX_BRONNEN])} voorstellen voor de "
                       f"interpretatie, elk met een letterlijke passage: {_vindplaatsen(bronnen[:MAX_BRONNEN])}.",
                       *_niet_regels(niet), "", "Je neemt ze over of wijst ze af op de begripskaart."])
+
+
+async def _als_regelvoorstel(api: Any, meta: Mapping[str, Any], bronnen: list[dict[str, Any]], niet: list[str]) -> str:
+    """Bij een regel (ADR-021 bijlage B): één kaartrun `interpretatie` met een voorstel per bron, blok `interpretatie`.
+    Het voorstel wijzigt niets; *Overnemen* voegt de bron toe aan `interpretatiebronnen`."""
+    from .wetsanalyse_api import WetsanalyseApiFout
+
+    wid, rid = str(meta.get("werkgebied_id") or ""), str(meta.get("regel_id") or "")
+    try:
+        run = await api.start_regelkaart_run(wid, rid, "interpretatie")
+        if run.get("status") in ("klaar", "mislukt") or not run.get("nieuw", True):
+            return ("Er loopt al een zoektocht naar de interpretatie van deze regel, of er staan nog voorstellen open. "
+                    "Beoordeel die eerst bij de regel.")
+        data = await api.haal_regelkaart_run(wid, rid, run["id"])
+        await api.meld_regelkaart_loopt(wid, rid, run["id"])
+        await api.zet_regelkaart_uitkomst(wid, rid, run["id"], {
+            "invoer_id": data.get("invoer_id") or run.get("invoer_id") or "",
+            "voorstellen": [{"blok": "interpretatie", "interpretatiebron": b, "aandacht": "geel",
+                             "motivatie": _kort(b.get("duiding"), 2000), "aandachtspunten": []}
+                            for b in bronnen[:MAX_BRONNEN]],
+            "melding": "", "model": "", "promptversie": "leesronde-1", "tokens": 0, "meting": {"leesronde": True}})
+    except WetsanalyseApiFout as fout:
+        return f"De voorstellen kon ik niet bewaren: de api weigerde ({fout.status}). Er is niets toegevoegd."
+    return "\n".join([(f"Bij de regel “{meta.get('naam', '')}” staan {len(bronnen[:MAX_BRONNEN])} voorstellen voor de "
+                       f"interpretatie, elk met een letterlijke passage: {_vindplaatsen(bronnen[:MAX_BRONNEN])}."),
+                      *_niet_regels(niet), "", "Je neemt ze over of wijst ze af op de regelpagina."])
 
 
 # --- de toewijzing als de subagent de vorm niet volgde -----------------------------------------------------------------

@@ -26,6 +26,7 @@ import pytest
 
 from agent import deelvragen as dv
 from agent import leesronde as lr
+from agent import regel_kaartacties as rka
 from agent import scenario_aanvullen as sav
 from agent import scenario_opzet as so
 from agent import werkgebied_intake as wi
@@ -363,6 +364,15 @@ def test_wetstermen():
              ["Algemene wet inzake rijksbelastingen"])
     _vergelijk("wetstermen", llm.calls)
 
+# --- een regel uitwerken (ADR-021 bijlage B) -----------------------------------------------------
+
+@pytest.mark.parametrize("actie", rka.MODEL_ACTIES)
+def test_regel_kaart(actie):
+    from werkgebied.test_regel_kaart import _data
+    llm = Opnemer()
+    rka.reken(actie, llm, "m", rka.uit_data(_data(actie)), {})
+    _vergelijk(f"regel_kaart_{actie}", llm.calls)
+
 
 # --- de hashes die de herkomst dragen -----------------------------------------------------------
 
@@ -375,6 +385,8 @@ def _hashes() -> dict[str, str]:
     }
     for actie in ("scherper", "verschil", "voorbeelden", "uitleg", "toelichting", "waardebereik"):
         uit[f"kaartactie_{actie}"] = ka.promptversie(actie)
+    for actie in rka.MODEL_ACTIES:
+        uit[f"regel_kaart_{actie}"] = rka.promptversie(actie)
     return uit
 
 

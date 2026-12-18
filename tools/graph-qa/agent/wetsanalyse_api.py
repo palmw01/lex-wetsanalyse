@@ -516,6 +516,49 @@ class WetsanalyseApi:
         """De run zonder invoer: alleen status en melding, om op een lopende run te wachten."""
         return await self._haal(self._kaart_pad(werkgebied_id, begrip_id, run_id))
 
+    # -- Lex werkt een regel uit: voorstellen per blok op één regel (ADR-021 bijlage B) -----------
+
+    def _regelkaart_runs(self, werkgebied_id: str, regel_id: str) -> str:
+        return f"{self._werkgebied_pad(werkgebied_id)}/regels/{quote(regel_id, safe='')}/kaart-runs"
+
+    def _regelkaart_pad(self, werkgebied_id: str, regel_id: str, run_id: str) -> str:
+        return f"{self._regelkaart_runs(werkgebied_id, regel_id)}/{quote(run_id, safe='')}"
+
+    async def start_regelkaart_run(self, werkgebied_id: str, regel_id: str, actie: str,
+                                   op_voorstel_id: str | None = None) -> dict[str, Any]:
+        """Een actie op een regel (`POST …/regels/{r}/kaart-runs`): de api legt de invoer vast, of geeft de lopende
+        run (of dezelfde actie op dezelfde revisie) terug (`nieuw: false`). `op_voorstel_id`: rust op een open voorstel
+        `gevallen` in plaats van op de bewaarde gevallen (alleen bij uitleg, toelichting en voorbeelden)."""
+        return await self._verstuur("POST", self._regelkaart_runs(werkgebied_id, regel_id),
+                                    {"actie": actie, **({"op_voorstel_id": op_voorstel_id} if op_voorstel_id else {})},
+                                    verwacht=frozenset({404, 409, 422}))
+
+    async def haal_regelkaart_run(self, werkgebied_id: str, regel_id: str, run_id: str) -> dict[str, Any]:
+        """De run met zijn invoer (`RunInvoer`: de regel, de termen, en zo nodig het voorstel waarop hij rust)."""
+        return await self._haal(self._regelkaart_pad(werkgebied_id, regel_id, run_id), invoer="true")
+
+    async def haal_regelkaart_stand(self, werkgebied_id: str, regel_id: str, run_id: str) -> dict[str, Any]:
+        """De run zonder invoer: status en melding, om op een lopende run te wachten."""
+        return await self._haal(self._regelkaart_pad(werkgebied_id, regel_id, run_id))
+
+    async def meld_regelkaart_loopt(self, werkgebied_id: str, regel_id: str, run_id: str) -> dict[str, Any]:
+        return await self._post(f"{self._regelkaart_pad(werkgebied_id, regel_id, run_id)}/loopt", {})
+
+    async def zet_regelkaart_uitkomst(self, werkgebied_id: str, regel_id: str, run_id: str,
+                                      uitkomst: dict[str, Any]) -> dict[str, Any]:
+        """De api toetst de uitkomst opnieuw; een voorstel dat dat niet haalt valt weg met een regel in `melding`."""
+        return await self._verstuur("PUT", f"{self._regelkaart_pad(werkgebied_id, regel_id, run_id)}/uitkomst", uitkomst)
+
+    async def meld_regelkaart_mislukt(self, werkgebied_id: str, regel_id: str, run_id: str,
+                                      reden: str) -> dict[str, Any]:
+        return await self._post(f"{self._regelkaart_pad(werkgebied_id, regel_id, run_id)}/mislukt",
+                                {"reden": reden[:2000]})
+
+    async def haal_regelkaart_voorstellen(self, werkgebied_id: str, regel_id: str) -> dict[str, Any]:
+        """De open voorstellen van Lex op een regel en de lopende runs (alleen lezen)."""
+        return await self._haal(f"{self._werkgebied_pad(werkgebied_id)}/regels/{quote(regel_id, safe='')}"
+                                "/kaart-voorstellen")
+
     # -- begrippen over werkgebieden heen (fase F4) ------------------------------------------------
 
     async def zoek_begrippen(self, q: str, eerst: str = "", limit: int = 20) -> dict[str, Any]:

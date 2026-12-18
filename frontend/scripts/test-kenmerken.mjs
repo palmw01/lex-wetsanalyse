@@ -27,6 +27,8 @@ const NIET_NAGEBOOTST = [
   /^GET \/api\/werkgebieden\/wg1\/begrippen\/b\d\/(voorstellen|revisies)$/,
   /^GET \/api\/artefact-versies$/, /^GET \/api\/delegaties$/, /^GET \/api\/werkgebieden$/, /^GET \/api\/begrippen$/,
   /^GET \/api\/gesprekken\/g1\/contextopbouw$/,
+  // De voorstellen van Lex per blok van een regel (ADR-021 bijlage B): hier geen.
+  /^GET \/api\/werkgebieden\/wg1\/regels\/r1\/kaart-voorstellen$/,
 ];
 
 const base = process.env.TEST_URL || "http://localhost:3109";

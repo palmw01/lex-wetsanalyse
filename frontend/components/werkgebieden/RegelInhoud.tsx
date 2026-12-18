@@ -22,6 +22,7 @@ import {
 import { OpenPunten } from "@/components/werkgebieden/OpenPunten";
 import { RegelVoorbeelden } from "@/components/werkgebieden/RegelVoorbeelden";
 import { GevallenBewerken, TermenLezen, type KeuzesNa } from "@/components/werkgebieden/RegelGevallen";
+import { RegelVanLex } from "@/components/werkgebieden/RegelVoorstellenPerBlok";
 import { Markdown } from "@/components/werkplek/Markdown";
 import {
   accordeerRegel, beoordeelRegelPassages, beoordeelVoorbeeld, haalRegelRevisies, heropenRegel, nieuweRegelVersie,
@@ -30,14 +31,14 @@ import {
 import { datumTijd } from "@/lib/datum";
 import {
   HERKOMST_LABEL, PASSAGE_BEOORDELING_LABEL, REGEL_SOORT_LABEL, REGEL_SOORT_UITLEG, VERBAND_LABEL,
-  begripBereiken, begripNaam, begrippenVan, gevalLabels, keuzesNa, soortVoorUitvoer, gevalOmTeBewaren, isGeaccordeerd, isGroep, isOpen, leegGeval, revisieZin, termKeuzes,
+  begripBereiken, begripNaam, gevalLabels, keuzesNa, soortVoorUitvoer, gevalOmTeBewaren, isGeaccordeerd, isGroep, isOpen, leegGeval, revisieZin,
   type BegripKort, type Geval, type Regel, type RegelInhoud as Inhoud, type RegelPassage, type RegelSoort,
   type TermKeuze,
 } from "@/lib/regels";
 import { KLASSEN_MET_WAARDEBEREIK, waardebereikZin } from "@/lib/begrippen";
-import type { Waardebereik } from "@/lib/types";
+import type { RegelKaartBlok, Waardebereik } from "@/lib/types";
 import { useOnbewaardPerBlok } from "@/lib/useOnbewaardBewaker";
-import type { RegelStand } from "@/lib/useRegel";
+import { regelKeuzes, type RegelStand } from "@/lib/useRegel";
 import { VERWIJDER_UITLEG, verwijderLabel } from "@/lib/verwijderen";
 import { annotatieHref } from "@/lib/werkgebied";
 import { artefactPad, begripPad, elementPad, regelPad } from "@/lib/werkgebiedPaden";
@@ -85,18 +86,22 @@ export function RegelInhoud({ stand, weergave, onOnbewaard }: {
   if (!regel) return <LaadStand wat="De afleidingsregel" fout={stand.fout} onOpnieuw={stand.laad} />;
   const bewerkbaar = magBewerken(stand, regel);
   const blok = { stand, regel, weergave, bewerkbaar };
+  // De voorstellen van Lex per blok (bijlage B): overnemen staat uit zolang er iets onbewaard openstaat.
+  const keuzes = regelKeuzes(regel, stand.begrippen);
+  const vanLex = (b: RegelKaartBlok) => <RegelVanLex stand={stand} regel={regel} blok={b} onbewaard={onbewaard} keuzes={keuzes} />;
 
   const melding = stand.melding && <Melding type={stand.melding.type} compact data-regel-melding>{stand.melding.tekst}</Melding>;
   const hoofd = <>
-    <RegelBlok {...blok} onOnbewaard={meldRegel} />
+    <RegelBlok {...blok} onOnbewaard={meldRegel} vanLex={vanLex} />
     <KenmerkenBlok {...blok} onOnbewaard={meldKenmerken} />
     <InterpretatieBlok bronnen={regel.inhoud.interpretatiebronnen ?? []} weergave={weergave} bewerkbaar={bewerkbaar}
-      onOnbewaard={meldBronnen} opslaan={(interpretatiebronnen) => stand.wijzig({ interpretatiebronnen })} />
+      onOnbewaard={meldBronnen} opslaan={(interpretatiebronnen) => stand.wijzig({ interpretatiebronnen })}
+      vanLex={vanLex("interpretatie")} />
     <RegelVoorbeelden regel={regel} weergave={weergave} alleenLezen={!bewerkbaar}
       onOpslaan={(voorbeelden) => stand.wijzig({ voorbeelden })}
       onOordeel={(nr, oordeel, toelichting) =>
         stand.muteer((r) => beoordeelVoorbeeld(regel.werkgebied_id, regel.id, nr, r, oordeel, toelichting))}
-      onOpenPunt={() => setPuntenTeller((n) => n + 1)} />
+      onOpenPunt={() => setPuntenTeller((n) => n + 1)} vanLex={vanLex("voorbeelden")} />
     <PassagesBlok {...blok} />
   </>;
   if (stand.alleenLezen) {
@@ -141,11 +146,7 @@ interface BlokProps {
  *  daaruit komen ook de namen van de termen), en per plek de keuzes die bij het waardebereik passen (`keuzesNa`). De
  *  uitkomst volgt het bereik van de uitvoer. */
 function useTermen(stand: RegelStand, regel: Regel, uitvoerId = regel.inhoud.uitvoer_begrip_id) {
-  const keuzes = termKeuzes(stand.begrippen);
-  const bekend = new Set(keuzes.flatMap((k) => (k.soort === "begrip" ? [k.begrip_id] : [])));
-  for (const [id, b] of begrippenVan(regel)) {
-    if (!bekend.has(id)) keuzes.push({ soort: "begrip", begrip_id: id, naam: b.naam });
-  }
+  const keuzes = regelKeuzes(regel, stand.begrippen);
   const bereiken = begripBereiken(regel, stand.begrippen);
   const uitvoer = bereiken.get(uitvoerId)?.waardebereik ?? null;
   const filter: KeuzesNa = (ervoor, rol) =>
@@ -156,8 +157,11 @@ function useTermen(stand: RegelStand, regel: Regel, uitvoerId = regel.inhoud.uit
 // --- Regel --------------------------------------------------------------------------------------------------------------
 
 /** De regel waar bij een begrip de definitie staat: de naam van het regelbegrip, de regel per geval, de uitleg in gewone
- *  taal en de toelichting (grenzen, keuzes). Boven de gevallen staat steeds de regeltekst zoals de api hem bewaarde. */
-function RegelBlok({ stand, regel, weergave, bewerkbaar, onOnbewaard }: BlokProps & { onOnbewaard: (o: boolean) => void }) {
+ *  taal en de toelichting (grenzen, keuzes). Boven de gevallen staat steeds de regeltekst zoals de api hem bewaarde.
+ *  Onder de gevallen, de uitleg en de toelichting staat wat Lex voorstelt (`vanLex`). */
+function RegelBlok({ stand, regel, weergave, bewerkbaar, onOnbewaard, vanLex }: BlokProps & {
+  onOnbewaard: (o: boolean) => void; vanLex: (b: RegelKaartBlok) => React.ReactNode;
+}) {
   const i = regel.inhoud;
   const begin = { naam: regel.naam, gevallen: i.gevallen, uitleg: i.uitleg ?? "", toelichting: i.toelichting ?? "" };
   const b = useBewerken({
@@ -197,6 +201,7 @@ function RegelBlok({ stand, regel, weergave, bewerkbaar, onOnbewaard }: BlokProp
       ) : (
         <div className="space-y-3">
           {tekst}
+          {vanLex("gevallen")}
           <Regels data-regel-lees>
             {i.gevallen.length > 1 && (
               <RegelVeld naam="Gevallen">
@@ -207,9 +212,11 @@ function RegelBlok({ stand, regel, weergave, bewerkbaar, onOnbewaard }: BlokProp
             )}
             <RegelVeld naam="Uitleg">
               {i.uitleg ? <span className="whitespace-pre-line">{i.uitleg}</span> : <LeegWaarde>Nog geen uitleg.</LeegWaarde>}
+              {vanLex("uitleg")}
             </RegelVeld>
             <RegelVeld naam="Toelichting">
               {i.toelichting ? <span className="whitespace-pre-line">{i.toelichting}</span> : <LeegWaarde>Nog geen toelichting.</LeegWaarde>}
+              {vanLex("toelichting")}
             </RegelVeld>
           </Regels>
         </div>

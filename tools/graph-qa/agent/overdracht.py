@@ -739,7 +739,8 @@ OVERDRACHT: dict[str, Overdracht] = {o.naam: o for o in (
             "regels: inventariseren (welke afleidingsregels het werkgebied nodig heeft), voorstellen (regels voorstellen "
             "als kaartje op de tab Regels; de jurist maakt ze), volledigheidstoets (de gaten in skelet, regels en keten), uitsluiting_toetsen "
             "(sluiten de gevallen van een uitvoer elkaar uit, kringen), voorbeelden (voorbeelden om één regel door te "
-            "rekenen). "
+            "rekenen), uitwerken (één regel uitwerken als voorstel per blok: de gevallen, uitleg, toelichting, "
+            "voorbeelden of interpretatie). "
             "Niet voor een vraag om UITLEG over een deelvraag, bron of begrip ('waarom hoort artikel 9 bij deelvraag "
             "2?'), en niet voor de wettelijke definitie van een term: die beantwoord je zelf."),
         invoer={"agent": {"type": "string", "enum": list(TAAKAGENTS)},

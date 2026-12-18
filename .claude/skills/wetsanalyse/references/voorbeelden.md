@@ -207,9 +207,9 @@ regel (het bedrag per termijn, de vervaldag per termijn) moet ze herhalen.
 |---|---|---|
 | soort van de aanslag; belasting van de aanslag | een van een vaste lijst | geen: invoer |
 | jaar van de dagtekening; maand van de dagtekening | jaartal; maand | het jaar, de maand uit de dagtekening |
-| de dagtekening ligt in het jaar van de aanslag | ja/nee | waar als het jaar van de dagtekening gelijk is aan het jaar waarover de aanslag is vastgesteld |
-| de aanslag is een voorlopige aanslag in belasting X | ja/nee | waar als de soort "voorlopige aanslag" is en de belasting X (één regel per genoemde belasting) |
-| de aanslag valt onder de termijnregeling | ja/nee | waar als de dagtekening in het jaar ligt en de aanslag een van de genoemde voorlopige aanslagen is |
+| de dagtekening ligt in het jaar van de aanslag | waar/onwaar | waar als het jaar van de dagtekening gelijk is aan het jaar waarover de aanslag is vastgesteld |
+| de aanslag is een voorlopige aanslag in belasting X | waar/onwaar | waar als de soort "voorlopige aanslag" is en de belasting X (één regel per genoemde belasting) |
+| de aanslag valt onder de termijnregeling | waar/onwaar | waar als de dagtekening in het jaar ligt en de aanslag een van de genoemde voorlopige aanslagen is |
 | aantal termijnen | geheel getal, minstens 1 | twaalf min het nummer van de maand van de dagtekening, als de aanslag onder de termijnregeling valt; in de andere gevallen één |
 
 De bovenste regel leest nu als een opsomming van uitkomsten van de regels eronder. De namen in de tabel zijn
@@ -223,11 +223,13 @@ en waar het restant landt, zegt de tekst niet: dat is een open punt (ontbrekend 
 
 | | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
-| valt onder de termijnregeling | ja | ja | nee | ja |
-| maand van de dagtekening | april | december | april | (geen) |
-| kan deze invoer zich voordoen? | ja | ja | ja | nee |
-| aantal termijnen (voorspelling) | 8 | 1 | 1 | n.v.t. |
-| juridisch juist? | door de jurist | door de jurist | door de jurist | n.v.t. |
+| valt onder de termijnregeling | WAAR | WAAR | ONWAAR | WAAR |
+| maand van de dagtekening | april | december | april | onbekend |
+| aantal termijnen (voorspelling) | 8 | 1 | 1 | onbekend |
+| juridisch juist? | door de jurist | door de jurist | door de jurist | door de jurist |
+
+Het oordeel is ja, nee of nog open; bij nee zegt een toelichting wat de juiste uitkomst is
+([afleidingsregels](afleidingsregels.md), *Toetsen met een voorbeeldtabel*).
 
 ## Wat de voorbeelden laten zien
 
@@ -240,4 +242,4 @@ en waar het restant landt, zegt de tekst niet: dat is een open punt (ontbrekend 
 - Een rekenregel heeft precies één uitvoer; ontbreekt er invoer, dan staat die vaak in een andere bepaling.
 - Een voorbeeldreeks vindt het geval dat de tekst niet uitdrukkelijk regelt.
 - Een voorwaarde die zelf iets afleidt, is een begrip met een eigen regel; de regel erboven noemt alleen dat begrip.
-- Een voorbeeldtabel bevat ook een geval dat niet kan.
+- Een voorbeeldtabel bevat ook invoer die niet kan of onbekend is.

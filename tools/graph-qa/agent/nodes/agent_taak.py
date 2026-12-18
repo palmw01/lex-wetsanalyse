@@ -52,7 +52,10 @@ async def _voer_uit(b: Bouw, state: State, agent: str, invoer: Any, stuur) -> Ui
 def klaarregel(uitkomst: Uitkomst) -> str:
     """"gedaan: brondefinitie zoeken en scherpere definitie, 2 voorstellen": wat de taak deed en opleverde, uit de
     uitkomst. Eerst stond er bij elke taak "Klaar · gedaan", ook als een stap niets opleverde (E2E 16 nov 2026, D-10)."""
-    from ..begrip_kaart import NAAM
+    from ..begrip_kaart import NAAM as BEGRIP_NAAM
+    from ..regel_kaart import NAAM as REGEL_NAAM
+
+    NAAM = {**REGEL_NAAM, **BEGRIP_NAAM}
 
     tekst = {"ok": "gedaan", "bevestiging": "wacht op je bevestiging", "geweigerd": "niet gestart",
              "fout": "mislukt"}[uitkomst.status]

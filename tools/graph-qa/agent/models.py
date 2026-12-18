@@ -198,6 +198,14 @@ ACTIE_TAAK: dict[str, tuple[str, str]] = {
     "regels_toetsen": ("regels", "volledigheidstoets"),
     "regels_uitsluiting": ("regels", "uitsluiting_toetsen"),
     "regels_voorbeelden": ("regels", "voorbeelden"),
+    # *Bespreek met Lex* op een regel (ADR-021 bijlage B): één blok als voorstel, of alles. Het blok staat in
+    # `agents/regels.ACTIE_BLOK`; *Zoek de interpretatie* is `interpretatie_zoeken` (de leesronde).
+    "regel_uitwerken": ("regels", "uitwerken"),
+    "regel_gevallen": ("regels", "uitwerken"),
+    "regel_uitleg": ("regels", "uitwerken"),
+    "regel_toelichting": ("regels", "uitwerken"),
+    "regel_interpretatie": ("regels", "uitwerken"),
+    "regel_voorbeelden": ("regels", "uitwerken"),
 }
 # Een actie die geen taak van een agent is: het dossier van het werkgebied aanvullen loopt via de
 # werkgebied-worker (de vraagkaarten van de intake). Welk veld, leest de worker uit de vraag.
@@ -216,7 +224,8 @@ Actie = Literal["werkgebied_annoteren", "deelvragen_annoteren", "deelvragen_voor
                 "scherper", "uitleg", "voorbeelden", "betekenisverschil", "begrip_uitwerken", "relaties", "dossier_aanvullen",
                 "bronselectie", "bepaling_toevoegen", "regie_bronnen", "regie_annoteren", "regie_uitwerken", "regie_begrippen", "contenttoets",
                 "regels_inventariseren", "regels_voorstellen", "regels_toetsen", "regels_uitsluiting",
-                "regels_voorbeelden",
+                "regels_voorbeelden", "regel_uitwerken", "regel_gevallen", "regel_uitleg", "regel_toelichting", "regel_interpretatie",
+                "regel_voorbeelden",
                 "regelingen", "klassen", "werkgebieden", "connectors", "graaf", "documenten", "regels", "kies_lezing",
                 "diagram_uitwerken", "lezingen_onderbouwen", "interpretatie_zoeken", "scenario_aanvullen"]
 # Een regie binnen het werkgebied (ADR-012): de regisseur verdeelt het werk over deelgesprekken. Geen taak van een agent
@@ -233,7 +242,7 @@ KEUZE_ACTIES = ("kies_lezing",)
 # *Werk dit diagram uit* (G11, K4, `agent/diagram_uitwerken.py`): een vaste workflow bij één bepaling, zonder model.
 DIAGRAM_ACTIES = ("diagram_uitwerken",)
 # De leesronde (G12, fase 5e, `agent/leesronde.py`): *Onderbouw de lezingen* bij een open punt en *Zoek de interpretatie*
-# bij een begrip. Het plan komt uit code, de subagents starten pas na de bevestiging; Lex kiest geen lezing.
+# bij een begrip of een regel (ADR-021 bijlage B). Het plan komt uit code, de subagents starten pas na de bevestiging; Lex kiest geen lezing.
 LEESRONDE_ACTIES = ("lezingen_onderbouwen", "interpretatie_zoeken")
 # Lex vult het juridisch scenario aan uit de analyse (fase 5c, `agent/scenario_aanvullen.py`): het stapvoorstel in code,
 # een model alleen bij een gat.

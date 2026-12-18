@@ -26,6 +26,7 @@ const NIET_NAGEBOOTST = [
   /^GET \/api\/werkgebieden\/wg1\/begrippen$/,
   /^GET \/api\/werkgebieden\/wg1\/regels\/hierarchie$/,
   /^GET \/api\/werkgebieden\/wg1\/regels\/r4\/revisies$/,
+  /^GET \/api\/werkgebieden\/wg1\/regels\/r4\/kaart-voorstellen$/,
   /^GET \/api\/begrippen$/,
 ];
 

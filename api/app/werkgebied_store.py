@@ -136,7 +136,7 @@ WERKGEBIED_TABELLEN = ("werkgebied_bronselecties", "werkgebied_element_besluiten
                        "bron_kandidaat_deelvragen", "artefact_versies", "werkgebied_begrippen", "delegaties",
                        "regels", "regel_dragers", "parameter_waarden", "open_punten", "open_punt_revisies",
                        "scenarios", "scenario_revisies", "scenario_signaalbesluiten", "scenario_naspelingen",
-                       "werkvoortgang", "regel_voorstellen")
+                       "werkvoortgang", "regel_voorstellen", "regel_kaartruns", "regel_kaartvoorstellen")
 #: Wat bij een verwijderd object in de audit staat (oude stand: archiveren, een soft verwijderd begrip).
 VERWIJDERD_ACTIES = ("werkgebied-verwijderd", "gearchiveerd")
 

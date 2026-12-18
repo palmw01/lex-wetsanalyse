@@ -98,6 +98,8 @@ KEUZES: tuple[Modelkeuze, ...] = (
     _stap("begrip_kaart", "Begrip uitwerken",
           "Werkt een begripskaart uit: definitie, betekenisverschil en voorbeelden."),
     _stap("kaartactie", "Kaartactie", "Voert één actie op een begripskaart uit, vanuit het gesprek."),
+    _stap("regel_kaart", "Regel uitwerken",
+          "Stelt voor één afleidingsregel de gevallen, de uitleg, de toelichting of voorbeelden voor."),
     _stap("begrip_vergelijk", "Begrippen vergelijken",
           "Vergelijkt begrippen bij het voorstellen van betekenisgroepen."),
 )

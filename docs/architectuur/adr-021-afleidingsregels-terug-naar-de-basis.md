@@ -233,3 +233,108 @@ Het agent-token mag geen regel schrijven; alleen voorstellen (PR 6).
 | 5 (frontend) | `frontend/components/werkgebieden/RegelVoorbeelden.tsx`, `frontend/lib/regelVoorbeelden.ts` (het type `RegelVoorbeeld` staat hier; `lib/regels.ts` importeert het) |
 | waardebereik (begripskant) | `ja_nee` → `waar_onwaar`, `getal`, `tijdstip`: `begrip_contracts.py`, `begrip_store`/`begrip_voorstel*`, `begrip_projectie`, de startmigratie in `db.py`, `api/app/waardebereik.py` (nieuw, `past_in`), `frontend/lib/types.ts`/`begrippen.ts`, de soortenlijst in `BegripKenmerken.tsx` (alleen daar; het generieke blok is van PR 4), `kaartacties.py`, skill `begrippen.md` |
 | 6 (Lex + api + frontend) | `tools/graph-qa/**`, `api/app/regel_voorstellen*.py` (nieuw) en hun router, `api/app/agent_toegang.py`, `frontend/components/regels/RegelVoorstellen.tsx` (nieuw), `RegelKeten.tsx`, `lib/vraagLex.ts`, de meting |
+
+## Bijlage B — Lex werkt een regel uit (PR 7)
+
+Het contract waarop PR 7 (api, Lex, frontend) tegelijk gebouwd wordt. Het volgt de voorstellen per veld bij een begrip
+(`begrip_voorstel_store.py`, `begrip_kaart.py`, `KaartVoorstel.tsx`): een **kaartrun** is één actie van Lex op één
+regel, en wat hij oplevert zijn **voorstellen per blok**. Een voorstel wijzigt niets; pas *Overnemen* door de jurist
+raakt de regel, langs het gewone schrijfpad (revisie, audit; een geaccordeerde regel gaat terug naar Te doen). Wie van
+dit contract afwijkt, past eerst deze bijlage aan.
+
+### Acties en blokken
+
+| Actie | Blok | Wat Lex voorstelt | Overnemen |
+|---|---|---|---|
+| `regel` | `gevallen` | de gevallen (`Geval[1..20]`, contract v2), met termen uit de lijst die de api meegeeft | **vervangt** de gevallen; rust op `basis` |
+| `uitleg` | `uitleg` | een alinea uitleg in B1 bij de regel | **vervangt**; rust op `basis` |
+| `toelichting` | `toelichting` | waar de regel ophoudt of hoe hij gebruikt wordt | **vervangt**; rust op `basis` |
+| `interpretatie` | `interpretatie` | één `GeciteerdeBron` (hetzelfde type als bij een begrip) | **voegt toe** aan `interpretatiebronnen` |
+| `voorbeelden` | `voorbeelden` | één rij van de voorbeeldtabel (`waarden`, verwachte `uitvoer`, `toelichting`) | **voegt toe**, met oordeel `open` |
+
+Alle acties gebruiken het model (budgetpoort; verbruik op `regelkaart-<run>`). `uitleg`, `toelichting` en
+`voorbeelden` rusten op gevallen: zonder één term in een uitkomst of voorwaarde weigert de api met 409 `geen_regel`,
+tenzij de run rust op een open voorstel `gevallen` van dezelfde regel (`op_voorstel_id`, als B-6 bij een begrip). Zo'n
+voorstel wacht tot dat voorstel is overgenomen (`wacht_op_regel`) en veroudert als de jurist het afwijst of anders
+overneemt.
+
+**Code beslist, het model formuleert.** Bij `regel` kiest het model termen uit een gesloten lijst (de schema-enum: de
+begrip-id's en woordcodes uit de invoer; een waarde als tekst); code bouwt de `Geval`-objecten en de api maakt de zin.
+Bij `voorbeelden` rekent de api de voorspelling zelf (`regel_rekenen`); wijkt de verwachte uitvoer van Lex daarvan af,
+dan is het voorstel geel met een aandachtspunt.
+
+### Wire
+
+```
+KaartRunStart   = {actie, op_voorstel_id?}                       # op_voorstel_id alleen bij uitleg/toelichting/voorbeelden
+RunInvoer       = {regel: Regel (zoals GET …/regels/{id}),        # met regeltekst, passages (letterlijke tekst), relaties
+                   termen: {begrippen: [{begrip_id, naam, klasse, waardebereik?}],   # begrippen van het werkgebied, niet afgewezen/vervangen
+                            woorden:   [{code, label, soorten_in, soort_uit}]},
+                   op_voorstel?: {id, gevallen}}
+VoorstelInvoer  = {blok, gevallen?: Geval[1..20], tekst?: str (≤4000), interpretatiebron?: GeciteerdeBron,
+                   voorbeeld?: {waarden: [{begrip_id, waarde}], uitvoer, toelichting},
+                   motivatie (≤2000), aandacht: "groen" | "geel" = "geel", aandachtspunten: str[0..20]}
+                   # precies het veld dat bij het blok hoort; tekst bij uitleg/toelichting
+KaartUitkomst   = {invoer_id, voorstellen: VoorstelInvoer[0..20], melding, model, promptversie, tokens, meting}
+Voorstel (GET)  = {id, regel_id, run_id, actie, blok, volgorde, basis, waarde, motivatie, aandacht, aandachtspunten,
+                   status: "open" | "overgenomen" | "aangepast" | "afgewezen", verouderd, wacht_op_regel,
+                   regeltekst?: {tekst, markdown},                # bij gevallen: de zin zoals de api hem maakt
+                   poort?: {mag, redenen},                        # bij gevallen: de poort als het voorstel overgenomen was
+                   voorspelling?: {uitvoer, kan, reden},          # bij een voorbeeld: wat code rekent
+                   reden, besloten_door, besloten_op, regel_revisie, gemaakt}
+Overname        = {verwachte_revisie, aanpassing?: str (alleen uitleg/toelichting), nu_gezien?: bool}
+Afwijzing       = {reden?}
+```
+
+De api toetst een uitkomst opnieuw: elke `begrip_id` hoort bij het werkgebied, de inhoud met de voorgestelde gevallen
+valideert als `RegelInhoud`, een voorbeeld noemt alleen begrippen die in de regel staan. Een voorstel dat dat niet
+haalt, valt weg met een regel in `melding`; de rest blijft. Een voorstel met poortredenen mag (het kaartje toont ze).
+Een vervangend voorstel met een andere huidige waarde dan zijn `basis` geeft bij overnemen 409 `voorstel_verouderd`
+met `{toen, nu, voorstel}`, tenzij `nu_gezien`. Dezelfde actie op dezelfde revisie geeft de lopende of klare run terug.
+
+**Invulling door 7a (api).** De `waarde` van een voorstel per blok: `{gevallen}` (compact, zoals bewaard), `{tekst}`,
+`{bron, passage}` (de bron zonder passage, zoals ze `interpretatiebronnen` in gaat) of `{voorbeeld}`. Een voorstel draagt
+daarnaast `door` (`{bron, model, promptversie}`) en, als het op voorgestelde gevallen rust, `op_voorstel: {id, status}`;
+`poort` staat alleen bij een open voorstel. Een overgenomen voorbeeld draagt `door: "lex"`. Bij overnemen van een voorstel
+dat nog wacht: 409 `wacht_op_regel`; een aanpassing buiten uitleg en toelichting: 422 `aanpassing`; een tweede besluit:
+409 `al_besloten`. Een start met `op_voorstel_id` dat geen open voorstel `gevallen` is: 409 `basis_ongeldig`. Wat de toets
+laat wegvallen, staat als "Voorstel <n> viel weg: …" in de `melding` van de run. De idempotentie neemt naast actie en
+revisie de termen mee (een nieuw begrip in het werkgebied is een andere invoer). `GET /kaart-voorstellen?status=open|alle`
+geeft `{voorstellen, runs, budget}` met `runs` de laatste run per actie (ook een mislukte, zodat de werkplek die kan
+tonen). Audit: `regel-kaartrun-gestart`, `regel-kaartvoorstellen`, `regel-voorstel-overgenomen` (ook de revisieregel),
+`regel-voorstel-afgewezen`. Het agent-token mag ook `GET /kaart-voorstellen` (Lex leest de open voorstellen);
+de regels in `agent_toegang.TOEGESTAAN` komen met de aanroepen van graph-qa in 7b, omdat
+`tests/poort/test_agent_toegang.py` lijst en aanroepen gelijk houdt. 7a zet overnemen en afwijzen in `BESLISSINGEN`.
+
+### Routes (onder `/v1/werkgebieden/{wg}/regels/{r}`)
+
+| Route | Wie | Wat |
+|---|---|---|
+| `POST /kaart-runs` | jurist, agent | start (of hergebruikt) een run |
+| `GET /kaart-runs/{run}?invoer=true` | agent | de run met `RunInvoer` |
+| `POST /kaart-runs/{run}/loopt`, `/mislukt`, `PUT /kaart-runs/{run}/uitkomst` | agent | levensloop en uitkomst |
+| `GET /kaart-voorstellen` | jurist, agent | de voorstellen (standaard open) en de laatste run per actie; Lex leest er bij `alles` het open voorstel `gevallen` uit |
+| `POST /kaart-voorstellen/{v}/overnemen`, `/afwijzen` | jurist | besluit; het agent-token krijgt 403 |
+
+### Lex en de werkplek
+
+- **graph-qa**: `agent/regel_kaart.py` (de stroom van `begrip_kaart.py`: run ophalen, `loopt`, rekenen, `uitkomst`;
+  elk faalpad zichtbaar), de prompts en schema's per actie, en een taak `uitwerken` in `agents/regels.py` (*Bespreek
+  met Lex* op de regelpagina; actie `regel`, `uitleg`, `toelichting`, `interpretatie`, `voorbeelden` of `alles`: eerst
+  `regel`, dan op dat voorstel `uitleg` en `voorbeelden`). `interpretatie` gebruikt dezelfde bronroute als bij een
+  begrip: de leesronde met een leesplan uit code en eerst een bevestiging; na het lezen een kaartrun `interpretatie`
+  met een voorstel per geciteerde bron, zonder model. De werkplek stuurt de acties `regel_uitwerken` (alles),
+  `regel_gevallen`, `regel_uitleg`, `regel_toelichting`, `regel_voorbeelden` en `interpretatie_zoeken`; het artefact
+  is de regel, met `kaart_run_id` en `actie` in de ref. Meting in `docs/architectuur/metingen/regels-uitwerken-<datum>.md`.
+- **frontend**: `VanLex` en `KaartVoorstelKaart` worden generiek (begrip én regel); de regelpagina toont onder elk blok
+  wat Lex voorstelt, met *Overnemen*, *Aanpassen* (bij uitleg en toelichting) en *Afwijzen*. Bij gevallen toont het
+  kaartje de zin en de poort, bij een voorbeeld de voorspelling naast de uitvoer van Lex.
+
+### Wie bouwt wat (PR 7 en 8)
+
+| Deel | Eigenaar van |
+|---|---|
+| 7a api | `api/app/regel_kaart*.py` (nieuw) en hun router, de tabellen in `db.py`, `agent_toegang.py`, `api/tests/test_regel_kaart*.py`, `docs/componenten/api.md` §Afleidingsregels |
+| 7b Lex | `tools/graph-qa/agent/regel_kaart.py` (nieuw), `agents/regels.py`, `wetsanalyse_api.py` (de nieuwe aanroepen), prompts, tests, de meting, `docs/componenten/graph-qa.md` |
+| 7c frontend | `KaartVoorstel.tsx`, `lib/kaartVoorstel.ts`, `BegripInhoud.tsx` (alleen `VanLex` eruit halen), `RegelInhoud.tsx`, `RegelVoorbeelden.tsx`, `lib/useRegel.ts`, de regelfuncties in `lib/api.ts` en `lib/types.ts`, de BFF-routes, `docs/componenten/frontend.md` §regel |
+| 8 skill | `.claude/skills/wetsanalyse/references/afleidingsregels.md` (en `SKILL.md` alleen als de router moet wijzigen), de gegenereerde bestanden, de meting |

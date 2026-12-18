@@ -2286,7 +2286,7 @@ reeks) en `doelen`.
   deelvragen, of onder één; `werkgebied_annotatie.werkgebied_voorstel`), het voorstel met de bevestiging. Met `bevestigd` blijft het de eigen reeks, want die draait per bepaling een
   gewone beurt.
 - **De regels-agent** (`agents/regels.py`, kern `agent/regels_kern.py`; ADR-018 bijlage A §2.2, §4, §5; fase 4b, R5):
-  een taakagent zonder profiel en zonder model (`MODEL_TAKEN` leeg; K2 is een latere keuze). Taken `inventariseren`
+  een taakagent zonder profiel; alleen de taak `uitwerken` vraagt een model (`MODEL_TAKEN`, zie hieronder). Taken `inventariseren`
   (de dragers per soort – afleidingsregel, rechtsbetrekking met voorwaarde, tijdsaanduiding die een tijdstip afleidt (een
   Operator met operanden in haar tekst, want de relatiecatalogus laat geen `invoer` of `operand` naar een Tijdsaanduiding
   toe) – van onder naar boven langs de keten van de api; duidt een drager zelf een regelbegrip aan, "bepalen
@@ -2313,6 +2313,36 @@ reeks) en `doelen`.
   In de werkplek: *Stel regels voor* (actie `regels_voorstellen`) en drie andere suggesties bij een werkgebied, `/regels` als lijstcommando; het dossier
   noemt de stand per uitvoer (`werkgebied_context._werkvoortgang`, byte-gelijk zonder). Niet in de regie (4d).
   Tests: `tests/werkgebied/test_regels_agent.py`.
+- **Lex werkt een regel uit** (taak `uitwerken`, `agent/regel_beurt.py`, `agent/regel_kaart.py`,
+  `agent/regel_kaartacties.py`; ADR-021 bijlage B). *Bespreek met Lex* op een regel, of de acties `regel_uitwerken`
+  (alles), `regel_gevallen`, `regel_uitleg`, `regel_toelichting` en `regel_voorbeelden` (`regels.ACTIE_BLOK`; zonder
+  actie kiest `regel_beurt.actie_uit` het blok uit de vraag, met één blokwoord dat blok, anders `alles`). Per blok één
+  **kaartrun** bij de api, zoals de kaart van een begrip: `POST …/regels/{r}/kaart-runs` met de actie, dan
+  `regel_kaart.regel_stroom`: de run met zijn invoer ophalen (`?invoer=true`), `…/loopt`, de budgetpoort, rekenen,
+  boeken op `regelkaart-<run>` en `PUT …/uitkomst`. Elk faalpad meldt `…/mislukt` en een `error`-event met `soort`
+  (`api`, `actie`, `budget`, `model`). De api bevriest de invoer (de regel met regeltekst en passages, en de termen:
+  begrippen met klasse en waardebereik, de woorden van `operatoren.json`) en toetst wat terugkomt.
+  - **`regel`** (de gevallen): het model kiest per term een **id uit een enum** (de begrippen van de invoer zonder de
+    uitvoer en het regelbegrip, de woordcodes, of `waarde` met een tekst) in een strict schema; **code bouwt de
+    `Geval`-objecten** van contract v2 (`bouw_geval`: een deel met één voorwaarde is een `Voorwaarde`, met meer een
+    `Groep`), nummert dubbele labels en meldt dezelfde gevallen als er al staan. Eén voorstel `gevallen`, geel, met de
+    twijfel van het model als aandachtspunten.
+  - **`uitleg`** en **`toelichting`**: een tekst op de gevallen (de B1-toets van de begrippen loopt over de uitleg);
+    **`voorbeelden`**: hoogstens vier, alleen met invoerbegrippen uit de gevallen, zonder dubbelen tegen wat er staat.
+    Zonder gevallen met een term vraagt de code geen model (`GEEN_GEVALLEN`), en weigert de api zelf met 409
+    `geen_regel`, tenzij de run rust op een open voorstel `gevallen` (`op_voorstel_id`).
+  - **`alles`**: eerst `regel`; staat er daarna een open, niet verouderd voorstel `gevallen` (`GET …/kaart-voorstellen`),
+    dan `uitleg` en `voorbeelden` op dat voorstel; anders op de regel zelf (uitleg alleen als die leeg is).
+  - **`interpretatie`** is geen kaartrun van het model maar de **leesronde** (`leesronde.plan_regel`: de passages van
+    de regel als vertrekpunt, één subagent voor wetsgeschiedenis en één voor rechtspraak), met de bevestiging
+    `sa_start`; ook via de klik `interpretatie_zoeken` met een regel als onderwerp. Na het lezen maakt
+    `leesronde._als_regelvoorstel` een kaartrun `interpretatie` en zet per geciteerde bron een voorstel
+    `interpretatie` terug (promptversie `leesronde-1`, zonder model).
+  - Een 404/409/422 van de api is een zin (`regel_beurt.WEIGERING`), geen fout. **Lex neemt niets over**: overnemen
+    en afwijzen zijn van de jurist en staan niet in `agent_toegang.TOEGESTAAN`. Het artefact is de regel (`soort`
+    `regel`, met `kaart_run_id` en `actie` in de ref). Een rol `Rol.REGEL_KAART` (`stap:regel_kaart`).
+  Tests: `tests/werkgebied/test_regel_kaart.py`, de verzoeken in `tests/context/test_modelverzoeken.py`
+  (`regel_kaart_<actie>`).
 - **De meting van de regels-agent** (`eval/regels_meting.py`, bijlage A §7.1 en §7.4): op een bevroren set
   (`eval/regelsets/<naam>.json`, schema `regelmeting/1`: een dossier `regelset/1` plus de verwachting) de recall per
   dragersoort, per veld recall en precisie (soort, uitvoer, invoer op volgorde, aantal gevallen, grondslag), de gaten en de

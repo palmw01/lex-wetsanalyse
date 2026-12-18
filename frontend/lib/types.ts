@@ -1975,6 +1975,69 @@ export interface KaartVoorstellenAntwoord {
   budget?: { resterend: number; budget: number; actief: boolean; geblokkeerd: boolean };
 }
 
+// --- Lex werkt een regel uit (ADR-021 bijlage B) ------------------------------------------------
+
+/** De acties van een kaartrun op een regel; `regel` levert het blok `gevallen`. */
+export type RegelKaartActie = "regel" | "uitleg" | "toelichting" | "interpretatie" | "voorbeelden";
+/** De blokken van de regelpagina waaronder een voorstel van Lex staat. */
+export type RegelKaartBlok = "gevallen" | "uitleg" | "toelichting" | "interpretatie" | "voorbeelden";
+
+/** Eén rij van de voorbeeldtabel zoals Lex hem voorstelt: overnemen voegt hem toe met oordeel `open`. */
+export interface RegelVoorbeeldVoorstel {
+  waarden: { begrip_id: string; waarde: string }[];
+  uitvoer: string;
+  toelichting: string;
+}
+
+/** Een voorstel van Lex voor één blok van een regel (bijlage B, `Voorstel (GET)`). `waarde` draagt het veld van het blok:
+ *  `{gevallen}`, `{tekst}` bij uitleg en toelichting, `{bron, passage}` bij `interpretatie`, `{voorbeeld}` bij
+ *  `voorbeelden` (`lib/regelKaartVoorstel.ts` leest ook de kale vorm). `basis` is wat er toen stond: de gevallen van de
+ *  regel, de tekst (alleen uitleg en toelichting) en bij een voorstel op voorgestelde gevallen die gevallen (`op_gevallen`). */
+export interface RegelKaartVoorstel {
+  id: string;
+  regel_id: string;
+  run_id: string;
+  actie: RegelKaartActie;
+  blok: RegelKaartBlok;
+  volgorde: number;
+  basis: { revisie: number; gevallen?: unknown[]; tekst?: string; voorstel_id?: string | null; op_gevallen?: unknown[] };
+  waarde: unknown;
+  motivatie: string;
+  aandacht: "groen" | "geel";
+  aandachtspunten: string[];
+  status: "open" | "overgenomen" | "aangepast" | "afgewezen";
+  verouderd?: boolean;
+  wacht_op_regel?: boolean;
+  /** Bij een voorstel op voorgestelde gevallen: dat voorstel en zijn status. */
+  op_voorstel?: { id: string; status: string } | null;
+  /** Bij gevallen: de zin zoals de api hem maakt. */
+  regeltekst?: { tekst: string; markdown: string };
+  /** Bij gevallen: de poort als het voorstel overgenomen was. */
+  poort?: { mag: boolean; redenen: { code: string; melding: string }[] };
+  /** Bij een voorbeeld: wat code rekent. */
+  voorspelling?: { uitvoer: string; kan: boolean; reden: string };
+  reden: string;
+  besloten_door: string | null;
+  besloten_op: string | null;
+  regel_revisie: number | null;
+  gemaakt: string;
+}
+
+/** Een kaartrun op een regel: per actie de laatste. */
+export interface RegelKaartRun {
+  id: string;
+  actie: RegelKaartActie;
+  status: "wacht" | "loopt" | "klaar" | "mislukt";
+  melding?: string;
+  reden?: string;
+}
+
+export interface RegelKaartVoorstellenAntwoord {
+  voorstellen: RegelKaartVoorstel[];
+  budget?: { resterend: number; budget: number; actief: boolean; geblokkeerd: boolean };
+  runs?: Partial<Record<RegelKaartActie, RegelKaartRun>> | RegelKaartRun[];
+}
+
 /** Eén versie van een artefact (api `artefact_versies`): de stand direct na een beurt van Lex, met haar plek tussen
  *  de andere versies van hetzelfde object. `inhoud` is wat de leesfuncties van de api toen gaven, per soort:
  *  werkgebied `{werkgebied, bronselectie}`, deelvraag `{werkgebied, deelvraag, bronselectie}`, bronselectie

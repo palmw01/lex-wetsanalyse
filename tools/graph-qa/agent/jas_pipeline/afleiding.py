@@ -17,7 +17,10 @@ from .kandidaten import CandidateStatus
 
 AFLEIDINGSREGEL = "Afleidingsregel"
 #: Hoe de uitkomst van een bewijscode een uitvoer wordt: bij 'zoveel X als …' is de uitvoer het aantal X.
-_VORM = {"CALCULATION_QUANTITY": "aantal {}", "CALCULATION_ASSIGNMENT": "{}", "CALCULATION_CALENDAR_POSITION": "{}"}
+#: Een datumregel ('is invorderbaar zes weken na …') leidt het tijdstip van de toestand af (meting 18 dec 2026: zonder
+#: deze regel bleef `afleidt` leeg op elke afleidingsregel die het model op een datumtoewijzing koos).
+_VORM = {"CALCULATION_QUANTITY": "aantal {}", "CALCULATION_ASSIGNMENT": "{}", "CALCULATION_CALENDAR_POSITION": "{}",
+         "DATE_ASSIGNMENT": "tijdstip {}"}
 
 
 def _uitkomst(detail: str) -> str:

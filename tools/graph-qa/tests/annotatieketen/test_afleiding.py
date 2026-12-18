@@ -19,6 +19,9 @@ def test_de_uitvoer_komt_uit_het_bewijs_en_wordt_nooit_geraden():
     assert afleidt_uit("Afleidingsregel", [zoveel]) == "aantal gelijke termijnen"
     assert afleidt_uit("Afleidingsregel", [_bewijs("CALCULATION_ASSIGNMENT", uitkomst="tarief")]) == "tarief"
     assert afleidt_uit("Afleidingsregel", [_bewijs("CALCULATION_CALENDAR_POSITION", uitkomst="vervaldag")]) == "vervaldag"
+    # Een datumregel leidt het tijdstip van de toestand af (meting 18 dec 2026, IW 1990 art. 9 lid 7).
+    datum = _bewijs("DATE_ASSIGNMENT", toestand="invorderbaar", uitkomst={"start": 3, "eind": 15, "tekst": "invorderbaar"})
+    assert afleidt_uit("Afleidingsregel", [datum]) == "tijdstip invorderbaar"
     # Een andere klasse, geen uitkomst, onleesbaar of tegenstrijdig bewijs: leeg.
     assert afleidt_uit("Rechtsfeit", [zoveel]) == ""
     assert afleidt_uit("Afleidingsregel", [_bewijs("CALCULATION_APPLICABILITY", segment=[0, 4])]) == ""

@@ -5,7 +5,7 @@
    "max_tokens": 3000,
    "messages": [
     {
-     "content": "Stel de gevallen van deze regel voor.\n\nREGEL\n  naam: bepalen betalingstermijn\n  soort: rekenregel\n  uitvoer: betalingstermijn\n  regeltekst: De betalingstermijn moet berekend worden als …\n  gevallen:\n  Geval 1: uitkomst ‹dagtekening› plus “14 dagen”\n\nPASSAGES (letterlijke wettekst)\n  [Afleidingsregel] \"De termijn bedraagt veertien dagen na de dagtekening van de aanmaning.\" – Artikel 9, lid 3 – IW\n\nBEGRIPPEN (kies een begrip op zijn id)\n  b2 – dagtekening (Variabele; datum)\n  b3 – aanmaning verzonden (Rechtsfeit; waar_onwaar)\nWOORDEN (kies een woord op zijn code)\n  plus – plus (in: datum, duur; uit: zelfde)\n  gelijk_aan – gelijk aan (in: *; uit: waar_onwaar)",
+     "content": "Stel de gevallen van deze regel voor.\n\nREGEL\n  naam: bepalen betalingstermijn\n  soort: rekenregel\n  uitvoer: betalingstermijn\n  regeltekst: De betalingstermijn moet berekend worden als …\n  gevallen:\n  Geval 1: uitkomst ‹dagtekening› plus “14 dagen”\n\nPASSAGES (letterlijke wettekst)\n  [Afleidingsregel] \"De termijn bedraagt veertien dagen na de dagtekening van de aanmaning.\" – Artikel 9, lid 3 – IW\n\nBEGRIPPEN (kies een begrip op zijn id); de uitvoer “betalingstermijn” staat er bewust niet in: de uitkomst van een geval is haar waarde\n  b2 – dagtekening (Variabele; datum)\n  b3 – aanmaning verzonden (Rechtsfeit; waar_onwaar)\nWOORDEN (kies een woord op zijn code)\n  plus – plus (in: datum, duur; uit: zelfde)\n  gelijk_aan – gelijk aan (in: *; uit: waar_onwaar)",
      "role": "user"
     }
    ],
@@ -164,7 +164,7 @@
    "max_tokens": 3000,
    "messages": [
     {
-     "content": "Stel de gevallen van deze regel voor.\n\nREGEL\n  naam: bepalen betalingstermijn\n  soort: rekenregel\n  uitvoer: betalingstermijn\n  regeltekst: De betalingstermijn moet berekend worden als …\n  gevallen:\n  Geval 1: uitkomst ‹dagtekening› plus “14 dagen”\n\nPASSAGES (letterlijke wettekst)\n  [Afleidingsregel] \"De termijn bedraagt veertien dagen na de dagtekening van de aanmaning.\" – Artikel 9, lid 3 – IW\n\nBEGRIPPEN (kies een begrip op zijn id)\n  b2 – dagtekening (Variabele; datum)\n  b3 – aanmaning verzonden (Rechtsfeit; waar_onwaar)\nWOORDEN (kies een woord op zijn code)\n  plus – plus (in: datum, duur; uit: zelfde)\n  gelijk_aan – gelijk aan (in: *; uit: waar_onwaar)",
+     "content": "Stel de gevallen van deze regel voor.\n\nREGEL\n  naam: bepalen betalingstermijn\n  soort: rekenregel\n  uitvoer: betalingstermijn\n  regeltekst: De betalingstermijn moet berekend worden als …\n  gevallen:\n  Geval 1: uitkomst ‹dagtekening› plus “14 dagen”\n\nPASSAGES (letterlijke wettekst)\n  [Afleidingsregel] \"De termijn bedraagt veertien dagen na de dagtekening van de aanmaning.\" – Artikel 9, lid 3 – IW\n\nBEGRIPPEN (kies een begrip op zijn id); de uitvoer “betalingstermijn” staat er bewust niet in: de uitkomst van een geval is haar waarde\n  b2 – dagtekening (Variabele; datum)\n  b3 – aanmaning verzonden (Rechtsfeit; waar_onwaar)\nWOORDEN (kies een woord op zijn code)\n  plus – plus (in: datum, duur; uit: zelfde)\n  gelijk_aan – gelijk aan (in: *; uit: waar_onwaar)",
      "role": "user"
     }
    ],

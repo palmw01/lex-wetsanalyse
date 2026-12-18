@@ -96,6 +96,34 @@ def test_een_term_buiten_de_lijst_of_een_lege_waarde_geeft_geen_voorstel(term):
     assert not u.voorstellen and u.melding.startswith("Het voorstel van Lex was ongeldig")
 
 
+def test_een_ongeldig_geval_valt_weg_en_de_rest_blijft_een_voorstel():
+    """Meting 18 dec 2026: één term `waarde` zonder tekst kostte de hele regel; nu valt alleen dat geval weg."""
+    goed = {"label": "a", "verband": "alle", "delen": [], "uitkomst": [{"term": "b3", "waarde": ""}]}
+    fout = {"label": "b", "verband": "alle", "delen": [], "uitkomst": [{"term": "waarde", "waarde": " "}]}
+    [v] = rka.valideer_regel(_inv(), {"gevallen": [goed, fout], "motivatie": "", "twijfel": []}).voorstellen
+    assert [g["label"] for g in v["gevallen"]] == ["a"]
+    assert v["aandachtspunten"][1].startswith("Geval 2 van Lex viel weg:")
+
+
+def test_een_voorwaarde_zonder_begrip_valt_weg():
+    geval = {"label": "", "verband": "alle", "uitkomst": [{"term": "b2", "waarde": ""}],
+             "delen": [{"verband": "alle", "voorwaarden": [{"niet": False, "termen": [{"term": "waarde", "waarde": "waar"}]}]}]}
+    [v] = rka.valideer_regel(_inv(), {"gevallen": [geval], "motivatie": "", "twijfel": []}).voorstellen
+    assert "voorwaarden" not in v["gevallen"][0]
+
+
+def test_een_operator_krijgt_geen_waarde_in_een_voorbeeld():
+    """Meting 18 dec 2026: de api weigerde drie voorbeelden met een waarde voor het operatorbegrip "termijn na"."""
+    regel = _regel(gevallen=[{"label": "", "uitkomst": [{"soort": "begrip", "begrip_id": "op"},
+                                                        {"soort": "begrip", "begrip_id": "b2"}]}])
+    regel["begrippen"]["op"] = {"naam": "termijn na", "klasse": "Operator"}
+    assert rka.invoerbegrippen(_inv(regel=regel)) == ["b2"]
+
+
+def test_de_prompt_zegt_waarom_de_uitvoer_geen_term_is():
+    assert "de uitvoer “betalingstermijn” staat er bewust niet in" in rka.prompt_regel(_inv())
+
+
 def test_dezelfde_gevallen_een_lege_lijst_en_geen_antwoord_zijn_een_melding():
     zelfde = {"gevallen": [{"label": "", "verband": "alle", "delen": [], "uitkomst": [
         {"term": "b2", "waarde": ""}, {"term": "plus", "waarde": ""}, {"term": "waarde", "waarde": "14 dagen"}]}],

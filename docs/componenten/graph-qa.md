@@ -2307,7 +2307,7 @@ reeks) en `doelen`.
   (review dec 2026, GK7; eerder tot 120 aanroepen na elkaar). Een
   voorstel is geen regel: maken en accorderen doet de jurist, en een ontbrekend begrip maakt de agent niet (het staat in
   `ontbreekt`, ook als de tekst van de invoer begrippen noemt). Een voorwaarde zonder eigen begrip is een signaal, geen
-  ontbrekend onderdeel (de api meldt het gat `voorwaarde_zonder_begrip`); de tekst van een Rechtsbetrekking levert geen
+  ontbrekend onderdeel (de jurist geeft de voorwaarde in de gevallen haar termen; ADR-021 kent dat gat niet meer); de tekst van een Rechtsbetrekking levert geen
   invoer (de partijen zijn geen invoer). Een uitvoer buiten het werkgebied is een signaal, en het lidwoord komt uit de
   tekst (anders leeg). De stand gaat pas na een vastgelegd voorstel naar "in behandeling". Een 409 `uitvoer_heeft_regel` (er is al een regel) of `voorstel_besloten` is geen fout; een 422 komt als ontbrekend onderdeel in de tekst. Aanroepen in `agent_toegang.TOEGESTAAN` (zie api §*Werkvoortgang*).
   In de werkplek: *Stel regels voor* (actie `regels_voorstellen`) en drie andere suggesties bij een werkgebied, `/regels` als lijstcommando; het dossier
@@ -2326,9 +2326,13 @@ reeks) en `doelen`.
     uitvoer en het regelbegrip, de woordcodes, of `waarde` met een tekst) in een strict schema; **code bouwt de
     `Geval`-objecten** van contract v2 (`bouw_geval`: een deel met één voorwaarde is een `Voorwaarde`, met meer een
     `Groep`), nummert dubbele labels en meldt dezelfde gevallen als er al staan. Eén voorstel `gevallen`, geel, met de
-    twijfel van het model als aandachtspunten.
+    twijfel van het model als aandachtspunten. Een ongeldig geval (een lege `waarde`, een term buiten de lijst) valt
+    alleen zelf weg, met een aandachtspunt; een voorwaarde zonder begrip (een losse waarde "waar") valt weg, want ze
+    toetst niets. De lijst zegt dat de uitvoer er bewust niet in staat (meting
+    [regels-uitwerken-2026-12-18](../architectuur/metingen/regels-uitwerken-2026-12-18/README.md)).
   - **`uitleg`** en **`toelichting`**: een tekst op de gevallen (de B1-toets van de begrippen loopt over de uitleg);
-    **`voorbeelden`**: hoogstens vier, alleen met invoerbegrippen uit de gevallen, zonder dubbelen tegen wat er staat.
+    **`voorbeelden`**: hoogstens vier, alleen met invoerbegrippen uit de gevallen (zonder operatorbegrippen, zoals de api
+    ze telt), zonder dubbelen tegen wat er staat.
     Zonder gevallen met een term vraagt de code geen model (`GEEN_GEVALLEN`), en weigert de api zelf met 409
     `geen_regel`, tenzij de run rust op een open voorstel `gevallen` (`op_voorstel_id`).
   - **`alles`**: eerst `regel`; staat er daarna een open, niet verouderd voorstel `gevallen` (`GET …/kaart-voorstellen`),

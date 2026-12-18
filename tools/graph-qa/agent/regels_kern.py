@@ -607,8 +607,8 @@ def _operatoren(d: Dossier, el: dict[str, dict[str, Any]], rel: list[dict[str, A
 def _voorwaarde_als_invoer(c: Concept, d: Dossier, el: dict[str, dict[str, Any]], ep: dict[str, Any], label: str,
                            gezien: set[str]) -> None:
     """De invoer die een voorwaarde van een beslisregel toetst: haar eigen begrip, anders de begrippen die haar tekst
-    noemt. Zonder eigen begrip is dat een signaal (de api meldt het gat `voorwaarde_zonder_begrip`), geen ontbrekend
-    onderdeel: de regel kan er wel op worden voorgesteld."""
+    noemt. Zonder eigen begrip is dat een signaal, geen ontbrekend onderdeel: de regel kan er wel op worden voorgesteld,
+    en de jurist geeft de voorwaarde in de gevallen haar termen (ADR-021)."""
     tekst = el[ep["id"]].get("tekst") or ep.get("tekst", "")
     b = d.begrip_van_element(ep["id"], tekst)
     if b:

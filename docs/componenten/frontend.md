@@ -1522,7 +1522,9 @@ jurist maakt, wijzigt en accordeert.
   `regels/hierarchie`.
 - **De regelpagina** (`components/werkgebieden/RegelInhoud.tsx`) heeft de indeling van `BegripInhoud`, in `SplitDetail`
   op de pagina (`RegelPagina`, `/werkgebieden/[id]/regels/[regel]`) en naast het gesprek (`RegelPaneel`). Hoofd: **Regel**
-  (naam, de regeltekst van de api, per geval uitkomst en voorwaarden, uitleg, toelichting), **Kenmerken** (soort, uitvoer,
+  (naam, de regeltekst van de api, per geval uitkomst en voorwaarden, uitleg, toelichting; om te lezen elk veld als rij
+  met het label links in `Regels`, zoals Definitie, Uitleg en Toelichting bij een begrip, met de regeltekst als eerste rij
+  en het voorstel van Lex in de rij van zijn veld), **Kenmerken** (soort, uitvoer,
   onderwerp, tijd, lidwoord, eigenaar, geldigheid), **Interpretatiebronnen**, **Voorbeelden** en **Passages**; zij:
   **Beoordeling** (de smalle poort letterlijk, de signalen, accorderen en afwijzen met een optionele reden en een
   opvolger, heropenen), **Relaties** (afgeleid uit de inhoud: leidt af, over, in de tijd, gebruikt, parameters, volgt op,

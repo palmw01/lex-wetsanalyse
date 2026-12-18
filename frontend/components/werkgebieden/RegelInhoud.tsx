@@ -184,7 +184,7 @@ function RegelBlok({ stand, regel, weergave, bewerkbaar, onOnbewaard, vanLex }: 
   const c = b.concept;
   const zet = (v: Partial<typeof begin>) => b.zet({ ...c, ...v });
   const tekst = (
-    <div className="text-lees text-ink [&_ul]:mt-1" data-regeltekst>
+    <div className="text-ink [&_ul]:mt-1" data-regeltekst>
       <RegelZin werkgebiedId={regel.werkgebied_id} regeltekst={regel.regeltekst} begrippen={regel.begrippen} regelId={regel.id} />
     </div>
   );
@@ -213,27 +213,29 @@ function RegelBlok({ stand, regel, weergave, bewerkbaar, onOnbewaard, vanLex }: 
           <BewerkVoet conflict={b.conflict} onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan} fout={b.fout} />
         </div>
       ) : (
-        <div className="space-y-3">
-          {tekst}
-          {vanLex("gevallen")}
-          <Regels data-regel-lees>
-            {i.gevallen.length > 1 && (
-              <RegelVeld naam="Gevallen">
-                <ol className="space-y-2" aria-label="Gevallen">
-                  {i.gevallen.map((g, n) => <GevalLezen key={n} geval={g} nr={n + 1} keuzes={keuzes} regel={regel} />)}
-                </ol>
-              </RegelVeld>
-            )}
-            <RegelVeld naam="Uitleg">
-              {i.uitleg ? <span className="whitespace-pre-line">{i.uitleg}</span> : <LeegWaarde>Nog geen uitleg.</LeegWaarde>}
-              {vanLex("uitleg")}
+        // Elk veld is een rij met het label links, zoals op de begrippagina (Definitie, Uitleg, Toelichting); het voorstel
+        // van Lex staat in de rij van zijn veld, onder de inhoud.
+        <Regels data-regel-lees>
+          <RegelVeld naam="Regeltekst" data-regel-veld="regeltekst">
+            {tekst}
+            {vanLex("gevallen")}
+          </RegelVeld>
+          {i.gevallen.length > 1 && (
+            <RegelVeld naam="Gevallen" data-regel-veld="gevallen">
+              <ol className="space-y-2" aria-label="Gevallen">
+                {i.gevallen.map((g, n) => <GevalLezen key={n} geval={g} nr={n + 1} keuzes={keuzes} regel={regel} />)}
+              </ol>
             </RegelVeld>
-            <RegelVeld naam="Toelichting">
-              {i.toelichting ? <span className="whitespace-pre-line">{i.toelichting}</span> : <LeegWaarde>Nog geen toelichting.</LeegWaarde>}
-              {vanLex("toelichting")}
-            </RegelVeld>
-          </Regels>
-        </div>
+          )}
+          <RegelVeld naam="Uitleg" data-regel-veld="uitleg">
+            {i.uitleg ? <span className="whitespace-pre-line">{i.uitleg}</span> : <LeegWaarde>Nog geen uitleg.</LeegWaarde>}
+            {vanLex("uitleg")}
+          </RegelVeld>
+          <RegelVeld naam="Toelichting" data-regel-veld="toelichting">
+            {i.toelichting ? <span className="whitespace-pre-line">{i.toelichting}</span> : <LeegWaarde>Nog geen toelichting.</LeegWaarde>}
+            {vanLex("toelichting")}
+          </RegelVeld>
+        </Regels>
       )}
     </ObjectBlok>
   );

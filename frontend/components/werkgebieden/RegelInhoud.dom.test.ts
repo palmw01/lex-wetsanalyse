@@ -101,6 +101,19 @@ describe("de blokken", () => {
     expect(within(document.querySelector('[data-blok="relaties"]') as HTMLElement).getByText("bepalen bedrag")).toBeTruthy();
   });
 
+  it("het blok Regel staat op rijen met het label links, zoals de begrippagina: de regeltekst is de eerste rij", () => {
+    render(h(RegelInhoud, { stand: stand(), weergave: "pagina" }));
+    const blok = document.querySelector('[data-blok="regel"]') as HTMLElement;
+    const lees = blok.querySelector("[data-regel-lees]") as HTMLElement;
+    expect(lees.tagName).toBe("DL");
+    // Niets in de leesweergave staat buiten de rijen: elk kind van de lijst is een rij met een label en een waarde.
+    const rijen = [...lees.children];
+    expect(rijen.map((r) => r.getAttribute("data-regel-veld"))).toEqual(["regeltekst", "uitleg", "toelichting"]);
+    expect(rijen.map((r) => r.querySelector("dt")?.textContent)).toEqual(["Regeltekst", "Uitleg", "Toelichting"]);
+    expect(rijen[0].querySelector("dd [data-regeltekst]")).toBeTruthy();
+    expect(lees.parentElement?.querySelector(":scope > [data-regeltekst]")).toBeNull();
+  });
+
   it("een opname is alleen te lezen", () => {
     render(h(RegelInhoud, { stand: stand({ alleenLezen: true }), weergave: "paneel" }));
     expect(document.querySelector("[data-alleen-lezen]")).toBeTruthy();

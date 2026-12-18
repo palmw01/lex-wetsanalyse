@@ -280,11 +280,15 @@ const SUGGESTIES: Record<Exclude<ObjectSoort, "artefact">, Suggestie[]> = {
     { tekst: "Welke deelvragen horen bij de stappen?" },
     { tekst: "Welke varianten op dit scenario zijn er nog?" },
   ],
-  // Eén afleidingsregel (ADR-018): de voorbeelden en de open punten van díé regel.
+  // Eén afleidingsregel (ADR-021 bijlage B): Lex werkt de regel uit, alles of per blok, elk als voorstel onder het blok
+  // (zoals bij een begrip); daarna de open punten van díé regel.
   regel: [
-    { tekst: "Werk de regel uit", actie: "regel_uitwerken", commando: { naam: "regel-uitwerken", hulp: "De gevallen, de uitleg en voorbeelden, elk als voorstel bij de regel" } },
-    { tekst: "Zoek de interpretatie", actie: "interpretatie_zoeken", commando: { naam: "interpretatie", hulp: "Wetsgeschiedenis en rechtspraak bij deze regel, eerst een leesplan" } },
-    { tekst: "Geef voorbeelden om door te rekenen", actie: "regels_voorbeelden", commando: { naam: "voorbeelden", hulp: "Voorbeelden bij deze regel; de uitkomst vul jij in" } },
+    { tekst: "Werk de regel volledig uit", actie: "regel_uitwerken", commando: { naam: "uitwerken", hulp: "Gevallen, uitleg, toelichting en voorbeelden, elk als voorstel" } },
+    { tekst: "Stel de gevallen op", actie: "regel_gevallen", commando: { naam: "gevallen", hulp: "De gevallen van de regel, als voorstel met de zin en de poort" } },
+    { tekst: "Schrijf de uitleg", actie: "regel_uitleg", commando: { naam: "uitleg", hulp: "Een uitleg in eenvoudige taal, als voorstel" } },
+    { tekst: "Schrijf de toelichting", actie: "regel_toelichting", commando: { naam: "toelichting", hulp: "Waarom de regel zo luidt, als voorstel" } },
+    { tekst: "Geef voorbeelden", actie: "regel_voorbeelden", commando: { naam: "voorbeelden", hulp: "Voorbeelden met de uitvoer van Lex naast de voorspelling van code" } },
+    { tekst: "Zoek de interpretatie", actie: "interpretatie_zoeken", commando: { naam: "interpretatie", hulp: "Lex leest de wetsgeschiedenis en de rechtspraak; wat hij citeert, komt als voorstel op de kaart (eerst een bevestiging)" } },
     { tekst: "Kies een lezing", actie: "kies_lezing", commando: { naam: "kies-lezing", hulp: "De open punten van deze regel: kies per punt een lezing" } },
     { tekst: "Op welke formuleringen rust deze regel?" },
     { tekst: "Welke gaten heeft deze regel nog?" },

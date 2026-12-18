@@ -60,8 +60,14 @@ test("[R19] de vangrail: alleen de eigen ruimte van een testrun", async () => {
   assert.ok(!(await mag("DELETE", "/api/annotatie/laag/l1")), "gedeeld");
   assert.ok(!(await mag("DELETE", "/api/begrippen/generiek/b1")), "gedeeld");
   assert.ok(!(await toetsVerwijderen(c, "DELETE", "/api/gesprekken/g1", "")).mag, "zonder account geen oordeel");
-  // Een passage losmaken is een bewerking met revisie en audit, ook in een werkgebied buiten de run.
-  assert.ok(await mag("DELETE", "/api/werkgebieden/w3/begrippen/b1/koppelingen/k1?verwachte_revisie=2"), "losmaken");
+  // Een passage losmaken is een bewerking met revisie en audit, maar alleen in een werkgebied van de run (codereview I10).
+  assert.ok(await mag("DELETE", "/api/werkgebieden/w1/begrippen/b1/koppelingen/k1?verwachte_revisie=2"), "losmaken");
+  assert.ok(!(await mag("DELETE", "/api/werkgebieden/w3/begrippen/b1/koppelingen/k1?verwachte_revisie=2")),
+    "losmaken buiten de run");
+  assert.ok(!(await mag("DELETE", "/api/werkgebieden/w2/begrippen/b1/koppelingen/k1?verwachte_revisie=2")),
+    "losmaken in een werkgebied van een ander");
+  assert.ok(!(await toetsVerwijderen(c, "DELETE", "/api/werkgebieden/w1/begrippen/b1/koppelingen/k1", "")).mag,
+    "losmaken zonder account");
   assert.ok(!(await mag("DELETE", "/api/werkgebieden/w3/begrippen/b1?verwachte_revisie=2")), "het begrip zelf niet");
   assert.ok(!(await mag("POST", "/api/werkgebieden/w3/begrippen/b1/koppelingen/k1/verwijderen")), "alleen de DELETE");
   assert.ok(await mag("GET", "/api/gesprekken/g2"), "lezen gaat niet langs de vangrail");

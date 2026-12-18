@@ -551,6 +551,9 @@ async def answer_stream(
                     # Wat de ouder van een subagent leest (`agent/subagent.py`): het rapport en de toolresultaten, nooit
                     # modeltekst die niet door de controle ging.
                     resultaat.update(rapport=laatste.get("rapport") or {}, antwoord=laatste.get("antwoord") or {},
+                                     # Hoe een taakagent afliep (`nodes/agent_taak.py`): de regisseur leest hier of een
+                                     # regiekind iets opleverde, want de run zelf eindigt ook na een weigering als klaar.
+                                     agent_uitkomst=laatste.get("agent_uitkomst") or {},
                                      answer=laatste.get("answer") or "", grounded=grounded,
                                      # De code sloot het kind af (geen rapport): de ouder maakt er `afgesloten` van.
                                      afgesloten=bool(laatste.get("afgesloten")),

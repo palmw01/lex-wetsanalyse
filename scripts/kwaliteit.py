@@ -187,7 +187,8 @@ def ruff_in_basis(basis: str) -> list[dict] | None:
 # ── shellcheck en hadolint ──────────────────────────────────────────────────────────────────────────────────────────
 
 #: De versie van hadolint als hij als container draait (de poort); lokaal mag hij ook als programma op het pad staan.
-HADOLINT_IMAGE = "hadolint/hadolint:v2.12.0"
+#: Vast op digest (de manifestlijst van v2.12.0), zodat een verplaatste tag niet stil iets anders draait.
+HADOLINT_IMAGE = "hadolint/hadolint:v2.12.0@sha256:30a8fd2e785ab6176eed53f74769e04f125afb2f74a6c52aef7d463583b6d45e"
 
 
 def _bestanden(map_: Path, *patronen: str) -> list[str]:
@@ -207,15 +208,27 @@ def lees_shellcheck(tekst: str) -> list[dict]:
                   key=lambda b: (b["bestand"], b["regel"], b["code"]))
 
 
+def _gelezen(uit: subprocess.CompletedProcess, lees) -> list[dict] | None:
+    """De bevindingen uit de uitvoer van een tool, of None als de meting kapot is: een crash (returncode ≥ 2) zonder
+    uitvoer, of uitvoer die geen JSON is. Anders telde een kapotte meting als nul bevindingen."""
+    if uit.returncode >= 2 and not uit.stdout.strip():
+        return None
+    try:
+        return lees(uit.stdout)
+    except (json.JSONDecodeError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def shellcheck_bevindingen(map_: Path) -> list[dict] | None:
-    """shellcheck op de shellscripts van `map_`; None als shellcheck er niet is."""
+    """shellcheck op de shellscripts van `map_`; None als shellcheck er niet is of de meting kapot is."""
     if not shutil.which("shellcheck"):
         return None
     scripts = shellscripts(map_)
     if not scripts:
         return []
+    # Returncode 1 betekent bevindingen; 2 en hoger een fout van shellcheck zelf.
     uit = subprocess.run(["shellcheck", "-f", "json1", "-x", *scripts], cwd=map_, capture_output=True, text=True)
-    return lees_shellcheck(uit.stdout)
+    return _gelezen(uit, lees_shellcheck)
 
 
 def lees_hadolint(tekst: str) -> list[dict]:
@@ -239,8 +252,8 @@ def hadolint_bevindingen(map_: Path) -> list[dict] | None:
         return None
     uit = subprocess.run(opdracht, cwd=map_, capture_output=True, text=True)
     if uit.returncode != 0 and not uit.stdout.strip():
-        return None
-    return lees_hadolint(uit.stdout)
+        return None  # met --no-fail is elke returncode behalve 0 een fout van hadolint of docker
+    return _gelezen(uit, lees_hadolint)
 
 
 def statisch(basis: str, gewijzigd: dict[str, set[int]]) -> tuple[dict, list[str]]:
@@ -253,7 +266,7 @@ def statisch(basis: str, gewijzigd: dict[str, set[int]]) -> tuple[dict, list[str
     uit, meldingen = {}, []
     for naam, bevindingen in nu.items():
         if bevindingen is None:
-            meldingen.append(f"{naam} niet beschikbaar: niet gemeten")
+            meldingen.append(f"{naam} niet beschikbaar of de meting mislukte: niet gemeten")
             continue
         vorig = (oud or {}).get(naam)
         uit[naam] = {"totaal": len(bevindingen), "totaal_basis": None if vorig is None else len(vorig),
@@ -284,16 +297,27 @@ def lees_knip(tekst: str) -> list[dict]:
     return sorted(uit, key=lambda b: (b["bestand"], b["regel"], b["code"]))
 
 
-def knip(dekking: Path, gewijzigd: dict[str, set[int]]) -> dict | None:
+def _kapot(pad: Path, fout: Exception, meldingen: list[str] | None) -> None:
+    """Een artefact dat niet te lezen is (half geschreven, geen JSON): een melding in het rapport in plaats van een
+    rapport dat wegvalt."""
+    if meldingen is not None:
+        meldingen.append(f"`{pad.name}` is niet te lezen ({type(fout).__name__}): niet meegeteld")
+
+
+def knip(dekking: Path, gewijzigd: dict[str, set[int]], meldingen: list[str] | None = None) -> dict | None:
     pad = dekking / "frontend" / "knip.json"
     if not pad.is_file():
         return None
-    bevindingen = lees_knip(pad.read_text(encoding="utf-8"))
+    try:
+        bevindingen = lees_knip(pad.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError, AttributeError) as fout:
+        _kapot(pad, fout, meldingen)
+        return None
     return {"totaal": len(bevindingen), "per_soort": dict(Counter(b["code"] for b in bevindingen)),
             "in_gewijzigde_bestanden": [b for b in bevindingen if b["bestand"] in gewijzigd]}
 
 
-def toegankelijkheid(dekking: Path) -> dict | None:
+def toegankelijkheid(dekking: Path, meldingen: list[str] | None = None) -> dict | None:
     """De metingen van axe per browserscript: per regel op hoeveel schermen (pad) hij overtreden wordt, en hoe vaak."""
     bestanden = sorted((dekking / "frontend-browser" / "axe").glob("*.json"))
     if not bestanden:
@@ -301,13 +325,18 @@ def toegankelijkheid(dekking: Path) -> dict | None:
     per_regel: dict[str, dict] = {}
     schermen: set[str] = set()
     for b in bestanden:
-        data = json.loads(b.read_text(encoding="utf-8"))
-        for pagina in data.get("paginas", []):
-            schermen.add(pagina["pad"])
-            for o in pagina["overtredingen"]:
+        try:
+            paginas = [(p["pad"], list(p["overtredingen"]))
+                       for p in json.loads(b.read_text(encoding="utf-8")).get("paginas", [])]
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError, AttributeError) as fout:
+            _kapot(b, fout, meldingen)  # één kapot bestand laat de andere schermen staan
+            continue
+        for pad, overtredingen in paginas:
+            schermen.add(pad)
+            for o in overtredingen:
                 r = per_regel.setdefault(o["regel"], {"regel": o["regel"], "impact": o.get("impact"),
                                                      "uitleg": o.get("uitleg", ""), "schermen": set(), "plekken": 0})
-                r["schermen"].add(pagina["pad"])
+                r["schermen"].add(pad)
                 r["plekken"] += o.get("plekken", 0)
     regels = sorted(({**r, "schermen": sorted(r["schermen"])} for r in per_regel.values()),
                     key=lambda r: (-len(r["schermen"]), r["regel"]))
@@ -486,8 +515,8 @@ def meet(basis: str, dekking: Path | None) -> dict:
     rapport["typecheck"] = typecheck(dekking, gewijzigd) if dekking is not None else {}
     rapport["statisch"], meldingen = statisch(basis, gewijzigd)
     rapport["meldingen"] += meldingen
-    rapport["knip"] = knip(dekking, gewijzigd) if dekking is not None else None
-    rapport["toegankelijkheid"] = toegankelijkheid(dekking) if dekking is not None else None
+    rapport["knip"] = knip(dekking, gewijzigd, rapport["meldingen"]) if dekking is not None else None
+    rapport["toegankelijkheid"] = toegankelijkheid(dekking, rapport["meldingen"]) if dekking is not None else None
     rapport["dekking"] = {}
     for naam, map_ in PYTHON_DEKKING.items():
         try:

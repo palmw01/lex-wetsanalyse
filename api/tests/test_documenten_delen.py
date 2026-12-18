@@ -159,9 +159,9 @@ async def test_de_bijlagen_van_een_gesprek_in_een_werkgebied(client):
     assert [d["id"] for d in alleen] == [eigen["id"]]
     met = (await client.get("/v1/documenten", params={"gesprek_id": "g-c", "met_werkgebied": "true"}, headers=C)).json()
     assert [d["id"] for d in met] == [eigen["id"], gedeeld["id"]]
-    # Het gesprek van een ander geeft geen werkgebied mee.
-    vreemd = (await client.get("/v1/documenten", params={"gesprek_id": "g-c", "met_werkgebied": "true"}, headers=B)).json()
-    assert [d["id"] for d in vreemd] == []
+    # Het gesprek van een ander bestaat voor hem niet (AD11).
+    vreemd = await client.get("/v1/documenten", params={"gesprek_id": "g-c", "met_werkgebied": "true"}, headers=B)
+    assert vreemd.status_code == 404
     assert (await client.get("/v1/documenten", params={"gesprek_id": "g-c", "werkgebied_id": wg},
                              headers=C)).status_code == 422
 
@@ -232,3 +232,17 @@ async def test_de_beheerder_ziet_het_werkgebied_als_metadata(client):
                if d["id"] == doc["id"])
     assert (rij["scope"], rij["werkgebied_id"]) == ("werkgebied", wg)
     assert "tekst" not in rij and "paginas" in rij
+
+
+async def test_uploaden_in_een_werkgebied_dat_niet_lukt_laat_geen_document_achter(client, monkeypatch):
+    """AD6: bewaren en delen in één transactie. Verdwijnt het werkgebied tussen de toets en het delen, dan bleef er een
+    privédocument achter terwijl de upload een fout gaf."""
+    from app import documenten_store as store
+
+    async def bestaat(_wg):
+        return None
+
+    monkeypatch.setattr(store, "bestaat_werkgebied", bestaat)
+    r = await upload(client, werkgebied_id="weg-tussendoor")
+    assert r.status_code == 404, r.text
+    assert (await client.get("/v1/documenten", headers=B)).json() == []

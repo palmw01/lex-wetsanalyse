@@ -103,6 +103,37 @@ def gaten(regel_id: str, relaties: Iterable[dict], tekst: str = "") -> list[dict
     return uit
 
 
+def _plek(e: dict) -> tuple[str, int, int] | None:
+    ankers = e.get("ankers") or []
+    return (ankers[0]["bron_iri"], ankers[0]["start"], ankers[0]["eind"]) if len(ankers) == 1 else None
+
+
+def _uitvoer(e: dict) -> str:
+    return re.sub(r"\s+", " ", e.get("afleidt") or "").strip().lower()
+
+
+def omvattend_met_zelfde_uitvoer(e: dict, regels: Iterable[dict]) -> dict | None:
+    """De afleidingsregel waar `e` binnen ligt en die hetzelfde afleidt (`afleidt`, ongeacht hoofdletters), of None.
+    Met een andere uitvoer, zonder uitvoer of op dezelfde span is het geen dubbeling (skill afleidingsregels.md, *Eén
+    regel per uitvoer*; besluit gebruiker 18 dec 2026). Bij meer kandidaten de langste."""
+    plek, uitvoer = _plek(e), _uitvoer(e)
+    if not plek or not uitvoer:
+        return None
+    iri, s, eind = plek
+    ouders = [(o, q) for o in regels if o is not e and o.get("id") != e.get("id") and (q := _plek(o))
+              and q[0] == iri and q[1] <= s and eind <= q[2] and (q[1], q[2]) != (s, eind) and _uitvoer(o) == uitvoer]
+    return max(ouders, key=lambda x: x[1][2] - x[1][1])[0] if ouders else None
+
+
+def dubbel_gat(e: dict, regels: Iterable[dict]) -> list[dict]:
+    """Het gat `dubbele_uitvoer`, als `e` binnen een afleidingsregel met dezelfde uitvoer ligt."""
+    ouder = omvattend_met_zelfde_uitvoer(e, regels)
+    if not ouder:
+        return []
+    tekst = ouder.get("tekst") or ""
+    return [gat("dubbele_uitvoer", ouder=tekst if len(tekst) <= 60 else tekst[:59] + "…", uitvoer=e.get("afleidt", "").strip())]
+
+
 #: Zoveel tekens van een eindpunt in de skeletweergave; de hele tekst staat in de gewone weergave.
 TEKST = 120
 ONGELDIG = frozenset({"rejected", "vervangen"})
@@ -123,12 +154,11 @@ def weergave(view: dict) -> dict:
     beoordeelt (een agent, de acceptatie-MCP); de volledige stand staat in de gewone weergave."""
     relaties = [r for r in view.get("relaties") or [] if r.get("lifecycle") not in ONGELDIG]
     regels = []
-    for e in view["elementen"]:
-        if e.get("klasse") != "Afleidingsregel" or e.get("lifecycle") == "rejected":
-            continue
+    geldig = [e for e in view["elementen"] if e.get("klasse") == "Afleidingsregel" and e.get("lifecycle") != "rejected"]
+    for e in geldig:
         regels.append({"id": e["id"], "laag_id": e.get("laag_id"), "tekst": e.get("tekst", ""),
-                       "lifecycle": e.get("lifecycle"), **opbouw(e["id"], relaties, _kort),
-                       "gaten": gaten(e["id"], relaties, (view.get("doel") or {}).get("tekst", ""))})
+                       "lifecycle": e.get("lifecycle"), "afleidt": e.get("afleidt") or "", **opbouw(e["id"], relaties, _kort),
+                       "gaten": [*gaten(e["id"], relaties, (view.get("doel") or {}).get("tekst", "")), *dubbel_gat(e, geldig)]})
     return {"schema_versie": view["schema_versie"], "vorm": "skelet", "doel": view["doel"],
             "snapshot_id": view["snapshot_id"],
             "lagen": [{k: laag[k] for k in ("id", "bron_iri", "revisie", "status") if k in laag} for laag in view["lagen"]],

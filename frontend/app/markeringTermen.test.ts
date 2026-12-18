@@ -21,6 +21,9 @@ describe("markeringen per term", () => {
   it("de rij van een term staat alleen in MarkeringTermen", () => {
     expect(CODE.filter((p) => /data-term-rij/.test(bron(p)))).toEqual([join("components", "werkgebieden", "MarkeringTermen.tsx")]);
   });
+  it("de handelingen op een term staan alleen in TermHandelingen", () => {
+    expect(CODE.filter((p) => /data-term-handelingen/.test(bron(p)))).toEqual([join("components", "werkgebieden", "MarkeringTermen.tsx")]);
+  });
   it("Passages toevoegen opent de pagina Markeringen, geen venster", () => {
     expect(CODE.filter((p) => /data-passages-dialoog|PassagesDialoog/.test(bron(p)))).toEqual([]);
   });

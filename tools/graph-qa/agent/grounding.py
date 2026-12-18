@@ -491,7 +491,9 @@ _JCI_DELEN = re.compile(r"jci[\d.]++:c:(BWB[RV]\d++)(.*)$", re.I)
 
 def _locatie(uri: str) -> tuple[str, tuple[tuple[str, str], ...]] | None:
     """(BWB-id, pad) van een vindplaats: het pad is de reeks sleutel/waarde-paren zonder omhulsel
-    (`artikel`, `lid`, `o` …). Graaf-IRI en jci leveren voor dezelfde bepaling hetzelfde pad."""
+    (`artikel`, `lid`, `o` …). Graaf-IRI en jci leveren voor dezelfde bepaling hetzelfde pad: de waarden staan in één
+    normaalvorm (`unquote(...).casefold()`), zodat `3%3A40` uit de IRI gelijk is aan `3:40` uit de jci of de tekst en
+    "II" aan "ii" (review dec 2026, GT1: de casefold aan één kant liet de hele Awb uit de bronnenlijst vallen)."""
     u = uri.strip()
     if u.startswith("urn:bwb:"):
         bwb, *rest = u[len("urn:bwb:"):].split(":")
@@ -503,7 +505,7 @@ def _locatie(uri: str) -> tuple[str, tuple[tuple[str, str], ...]] | None:
         paren = [tuple(d.split("=", 1)) for d in m.group(2).split("&") if "=" in d]
     else:
         return None
-    return bwb, tuple((k.lower(), v) for k, v in paren if k.lower() not in _OMHULSEL)
+    return bwb, tuple((k.lower(), unquote(v).casefold()) for k, v in paren if k.lower() not in _OMHULSEL)
 
 
 def _op_pad(a: tuple[tuple[str, str], ...], b: tuple[tuple[str, str], ...]) -> bool:
@@ -580,14 +582,18 @@ def _leden_in_tekst(answer_text: str, sources: list[Source]) -> dict[str, list[t
 
     Alleen tekst buiten de citaten telt (een geciteerd "derde lid" is van de bron, niet van het antwoord). Per artikel
     zonder genoemd lid blijft het hele artikel staan; een regeling zonder genoemd lid staat er niet in, dan snoeit dit
-    niets. Een artikelnummer dat bij meer gelezen regelingen hoort, telt niet: dan is niet te zeggen welke bedoeld is."""
+    niets. Een artikelnummer dat bij meer gelezen regelingen hoort, telt niet: dan is niet te zeggen welke bedoeld is.
+    Een lid dat niet als bron bestaat ("lid 4" terwijl alleen de leden 1 en 2 gelezen zijn), telt niet: anders viel de
+    hele regeling uit de lijst (review dec 2026, GT1)."""
     artikelen: dict[str, list[str]] = {}
+    bestaat: set[tuple[str, tuple[tuple[str, str], ...]]] = set()
     for s in sources:
         if s.brontype not in (None, "wettekst") or not (loc := _locatie(s.uri)) or not loc[1] or loc[1][0][0] != "artikel":
             continue
+        bestaat.add((loc[0], loc[1][:2]))
         artikelen.setdefault(loc[0], [])
-        if loc[1][0][1].casefold() not in artikelen[loc[0]]:
-            artikelen[loc[0]].append(loc[1][0][1].casefold())
+        if loc[1][0][1] not in artikelen[loc[0]]:
+            artikelen[loc[0]].append(loc[1][0][1])
     tekst = _BLOCKQUOTE_RE.sub(" ", _CITAAT_RE.sub(" ", answer_text or ""))
     per_artikel: dict[str, list[str]] = {}
     for m in _ARTIKEL_LID.finditer(tekst):
@@ -601,10 +607,13 @@ def _leden_in_tekst(answer_text: str, sources: list[Source]) -> dict[str, list[t
     uit: dict[str, list[tuple[tuple[str, str], ...]]] = {}
     for bwb, nrs in artikelen.items():
         eenduidig = [a for a in nrs if sum(a in n for n in artikelen.values()) == 1]
-        if not any(per_artikel.get(a) for a in eenduidig):
+        # Alleen een lid dat ook als bron bestaat: "lid 4" bij gelezen leden 1 en 2 snoeit niets (GT1).
+        leden = {a: [lid for lid in dict.fromkeys(per_artikel.get(a) or [])
+                     if lid and (bwb, (("artikel", a), ("lid", lid))) in bestaat] for a in eenduidig}
+        if not any(leden.values()):
             continue
-        uit[bwb] = [(("artikel", a), ("lid", lid)) for a in eenduidig for lid in dict.fromkeys(per_artikel.get(a) or [])
-                    if lid] + [(("artikel", a),) for a in nrs if not (a in eenduidig and per_artikel.get(a))]
+        uit[bwb] = [(("artikel", a), ("lid", lid)) for a in eenduidig for lid in leden[a]] + [
+            (("artikel", a),) for a in nrs if not leden.get(a)]
     return uit
 
 
@@ -619,8 +628,8 @@ def curate_sources(sources: list[Source], answer_text: str) -> list[Source]:
     onderdeel k.
 
     Noemt het antwoord een regeling alleen met haar BWB-id, dan blijven al haar bronnen staan. Valt
-    terug op de volledige lijst als het antwoord geen BWB-id noemt (dan geen regeling weggooien), en op de
-    regelingsfilter als de padfilter niets overlaat. Een lid dat het antwoord in gewone taal noemt ("artikel 25, lid 1",
+    terug op de volledige lijst als het antwoord geen BWB-id noemt (dan geen regeling weggooien), en per regeling op al
+    haar bronnen als de padfilter van die regeling niets overlaat (`_snoei_op_pad`). Een lid dat het antwoord in gewone taal noemt ("artikel 25, lid 1",
     "het vierde lid") telt als geciteerde vindplaats als de regeling geen jci of IRI in de tekst heeft
     (`_leden_in_tekst`), ook zonder BWB-id.
 
@@ -632,7 +641,7 @@ def curate_sources(sources: list[Source], answer_text: str) -> list[Source]:
     if not bwbs:
         # Geen regelingenfilter, maar wel de leden die het antwoord in gewone taal noemt: een artikel dat het antwoord
         # "artikel 25" en "lid 1" noemt, houdt die leden (eval D01: een antwoord zonder BWB-id hield er 21).
-        return [s for s in sources if _op_een_pad(s, _leden_in_tekst(answer_text, sources))]
+        return _snoei_op_pad(sources, _leden_in_tekst(answer_text, sources))
     bwbs |= {s.bwb_id for s in sources if s.bwb_id and noemt_regeling(answer_text, s)}
     # Een externe bron (ADR-013) blijft staan als het antwoord haar id noemt; zonder id volgt ze de regel
     # van de regelingen: onbesproken, dus weg zodra het antwoord wél regelingen noemt.
@@ -653,8 +662,7 @@ def curate_sources(sources: list[Source], answer_text: str) -> list[Source]:
         geciteerd.setdefault(bwb, paden)
     if not geciteerd:
         return [*kept, *extern]
-    fijn = [s for s in kept if _op_een_pad(s, geciteerd)]
-    return [*(fijn or kept), *extern]
+    return [*_snoei_op_pad(kept, geciteerd), *extern]
 
 
 def _op_een_pad(s: Source, geciteerd: dict[str, list[tuple[tuple[str, str], ...]]]) -> bool:
@@ -664,6 +672,15 @@ def _op_een_pad(s: Source, geciteerd: dict[str, list[tuple[tuple[str, str], ...]
     if loc is None or loc[0] not in geciteerd:
         return True
     return any(_op_pad(loc[1], pad) for pad in geciteerd[loc[0]])
+
+
+def _snoei_op_pad(bronnen: list[Source], geciteerd: dict[str, list[tuple[tuple[str, str], ...]]]) -> list[Source]:
+    """De bronnen op een geciteerd pad (`_op_een_pad`), per regeling: een regeling waarvan geen enkele bron op een
+    geciteerd pad ligt, blijft heel. Een antwoord staat nooit zonder herleidbare bron omdat de vindplaats die het noemt
+    niet gelezen is of in een andere vorm staat (review dec 2026, GT1)."""
+    geraakt = {loc[0] for s in bronnen if (loc := _locatie(s.uri)) and loc[0] in geciteerd
+               and any(_op_pad(loc[1], pad) for pad in geciteerd[loc[0]])}
+    return [s for s in bronnen if _op_een_pad(s, {b: p for b, p in geciteerd.items() if b in geraakt})]
 
 
 def alleen_gelezen_extern(sources: list[Source], trace: list[tuple[str, str]], answer_text: str,

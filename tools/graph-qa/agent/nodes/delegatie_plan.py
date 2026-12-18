@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
+import httpx
 from langgraph.config import get_stream_writer
 
 from .. import subagent as sub
@@ -114,4 +115,8 @@ def leesronde_plan_node(b: Bouw, state: State) -> dict[str, Any]:
         logger.warning("leesronde: api-fout", extra={"categorie": "technisch", "status": fout.status})
         return _klaar(writer, "Dat open punt of begrip vind ik niet (meer) in dit werkgebied." if fout.status == 404
                       else STORING)
+    except httpx.HTTPError:
+        # Een weggevallen verbinding of time-out (review dec 2026, GK8): een storing, geen afgebroken beurt.
+        logger.warning("leesronde: api onbereikbaar", extra={"categorie": "technisch"}, exc_info=True)
+        return _klaar(writer, STORING)
     return _klaar(writer, tekst, **({"vraagkaart": kaart} if kaart else {}))

@@ -345,7 +345,8 @@ def in_vorm(bevindingen: str, ident: str, labels: Iterable[str]) -> bool:
     """Volgde de subagent de vorm van `TOEWIJZING_AANWIJZING` voor dit stuk: een regel die met het id begint en precies
     één bekende lezing noemt, of 'geen lezing'."""
     tekst = bevindingen or ""
-    begin = tekst.lower().find(ident.lower())
+    # Een heel id, zoals `toewijzing`: `kst-35925-3` opent geen regel van `kst-35925-30` (review dec 2026, GT9).
+    begin = _vind(tekst, ident)
     if begin < 0 or not _REGELBEGIN.fullmatch(tekst[tekst.rfind("\n", 0, begin) + 1:begin]):
         return False
     regel = tekst[begin:].split("\n", 1)[0]
@@ -359,24 +360,51 @@ def in_vorm(bevindingen: str, ident: str, labels: Iterable[str]) -> bool:
 SPRONG = " … "
 
 
-def passage_met_sprongen(passages: Iterable[Mapping[str, Any]]) -> str:
+#: Aan het eind van een passage die de grens afkapte: er volgt nog tekst die er niet in staat.
+AFGEKAPT = SPRONG.rstrip()
+_ZINSEINDE = re.compile(r"[.;:!?](?=\s)")
+
+
+def _eerste_deel(tekst: str, grens: int) -> str:
+    """Het begin van één alinea die alleen al over de grens gaat: tot de laatste zinsgrens (anders de laatste spatie)
+    binnen de grens, letterlijk."""
+    stuk = tekst[:grens]
+    if zinnen := list(_ZINSEINDE.finditer(stuk)):
+        return stuk[:zinnen[-1].end()]
+    return stuk.rsplit(None, 1)[0] if " " in stuk.strip() else stuk
+
+
+def passage_met_sprongen(passages: Iterable[Mapping[str, Any]], grens: int | None = None) -> str:
     """De passages van een blok `extern` als één tekst voor de onderbouwing: elke alinea letterlijk, en tussen alinea's
     die in het stuk niet op elkaar volgen (hun `nr` sluit niet aan) `SPRONG`. Een kopregel draagt niets en valt weg, zoals
     in `subagent.passagetekst`; valt er een tussen twee alinea's weg, dan is dat ook een sprong (meting leesronde 8 dec
-    2026: de alinea's 189–193, 476 en het begin van 562 stonden als één aaneengesloten citaat)."""
+    2026: de alinea's 189–193, 476 en het begin van 562 stonden als één aaneengesloten citaat).
+
+    Met een `grens` kapt de code alleen op hele alinea's, en zet ze `AFGEKAPT` waar ze kapte; een eerste alinea die
+    alleen al te lang is, op een zinsgrens. De witruimte in een alinea blijft zoals ze is: de passage blijft letterlijk
+    (review dec 2026, GT10: `_kort` voegde witruimte samen en kapte midden in een zin)."""
     from .sjablonen.extern import is_kopregel
 
     delen: list[str] = []
     vorige: int | None = None
+    lengte = 0
     for p in passages:
         tekst, nr = str(p.get("tekst") or ""), p.get("nr")
         if is_kopregel(tekst, str(p.get("kop") or "")) or not tekst.strip():
             vorige = None
             continue
+        scheiding = ""
         if delen:
             volgt = isinstance(nr, int) and isinstance(vorige, int) and nr == vorige + 1
-            delen.append(" " if volgt else SPRONG)
-        delen.append(tekst.strip())
+            scheiding = " " if volgt else SPRONG
+        alinea = tekst.strip()
+        if grens is not None and lengte + len(scheiding) + len(alinea) + len(AFGEKAPT) > grens:
+            if not delen:
+                delen.append(_eerste_deel(alinea, grens - len(AFGEKAPT)))
+            delen.append(AFGEKAPT)
+            break
+        delen += [scheiding, alinea]
+        lengte += len(scheiding) + len(alinea)
         vorige = nr if isinstance(nr, int) else None
     return "".join(delen)
 
@@ -424,7 +452,7 @@ def vondsten(kind: Mapping[str, Any], labels: Iterable[str]) -> tuple[list[dict[
             niet.append(f"{blok.get('label') or ident}: geen Kamerstuk of uitspraak, dus geen vindplaats die de "
                         "onderbouwing aanneemt")
             continue
-        passage = passage_met_sprongen(blok.get("passages") or [])
+        passage = passage_met_sprongen(blok.get("passages") or [], MAX_PASSAGE)
         if not passage.strip():
             niet.append(f"{ident}: geen passage met inhoud (alleen een kopregel)")
             continue
@@ -432,7 +460,7 @@ def vondsten(kind: Mapping[str, Any], labels: Iterable[str]) -> tuple[list[dict[
         vorm = in_vorm(bevindingen, ident, labels)
         bron: dict[str, Any] = {"soort": soort, "vindplaats": ident.upper() if soort == "jurisprudentie" else ident,
                                 "duiding": duiding or _kort(blok.get("kern"), MAX_DUIDING),
-                                "passage": _kort(passage, MAX_PASSAGE)}
+                                "passage": passage}
         if soort == "jurisprudentie" and (instantie := _kort(_stuk_metadata(trace, ident).get("orgaan"), 200)):
             bron["instantie"] = instantie
         uit.append({"lezing": lezing, "bron": bron, "vorm": vorm, "id": ident, "label": str(blok.get("label") or ident),

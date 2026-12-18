@@ -355,6 +355,8 @@ export interface AnnotatieElement {
   /** Waarom dit element er staat; zie `ElementTrace` en de Waarom-uitklap. */
   trace?: ElementTrace;
   jas_subtype?: string;
+  /** Wat een Afleidingsregel afleidt ("aantal termijnen"); leeg = nog niet benoemd (`lib/afleiding.ts`). */
+  afleidt?: string;
   /** De andere grenzen die de keten voor deze kandidaat voorstelde, als tekst (zie `grensOpties`).
    *  `index` is de positie in `trace.kandidaat.spanopties` – dat is wat de api terugkrijgt. */
   grensopties?: { index: number; soort: string; tekst: string }[];
@@ -456,6 +458,8 @@ export interface Wijziging {
   // Hoort bij de klasse (`JAS_SUBTYPEN` in `lib/jas.ts`); "" is onbepaald. De api weigert een subtype van een andere
   // klasse, en laat een subtype vallen dat na een klassewissel niet meer past.
   jas_subtype?: string | null;
+  /** Wat een Afleidingsregel afleidt; "" maakt het onbenoemd. De api weigert het bij een andere klasse. */
+  afleidt?: string | null;
   tekst?: string | null;
   toelichting?: string | null;
   lid?: string | null;

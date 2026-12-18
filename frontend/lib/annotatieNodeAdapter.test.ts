@@ -172,6 +172,12 @@ describe("beslissingNaarNode", () => {
       .toEqual({ type: "reject", review_reason: "tekst" });
   });
 
+  it("geeft door wat een afleidingsregel afleidt, ook leeg (onbenoemd)", () => {
+    expect(beslissingNaarNode({ type: "edit", wijziging: { afleidt: "aantal termijnen" } }, nb))
+      .toEqual({ type: "edit", wijziging: { afleidt: "aantal termijnen" } });
+    expect(beslissingNaarNode({ type: "edit", wijziging: { afleidt: "" } }, nb)).toEqual({ type: "edit", wijziging: { afleidt: "" } });
+  });
+
   it("geeft het subtype door, ook leeg (onbepaald)", () => {
     expect(beslissingNaarNode({ type: "edit", wijziging: { jas_subtype: "verbijzondert variabele" } }, nb))
       .toEqual({ type: "edit", wijziging: { jas_subtype: "verbijzondert variabele" } });

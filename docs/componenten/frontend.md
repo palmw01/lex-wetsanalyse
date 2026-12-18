@@ -1619,6 +1619,42 @@ Een regel verwijst alleen naar begrippen, vaste taal en waarden (afleidingsregel
 - Tests: `lib/termen.test.ts` en `components/ui/TermInvoer.dom.test.ts`, `useComboKeuze.dom.test.ts`,
   `components/werkplek/CommandoMenu.dom.test.ts`.
 
+### De voorbeeldtabel (ADR-021 §5, PR 5)
+
+De voorbeelden van een regel staan als de tabel van het boek (tabel 3.4): `components/werkgebieden/RegelVoorbeelden.tsx`,
+met de rekenkern in `lib/regelVoorbeelden.ts` (daar staat ook het type `RegelVoorbeeld` van bijlage A; `lib/regels.ts`
+importeert het). De regelpagina bouwt hem in; de component weet niets van `useRegel`.
+
+- **Vorm**: een echte `<table>`. Elk voorbeeld is een kolom (genummerd, `scope="col"`); een rij per invoervariabele
+  (`invoerRijen`: de invoer en dan de parameters uit `regel.relaties`, elk begrip één keer, de naam als link naar het
+  begrip of via `onNaarBegrip` in het paneel); een begrip dat alleen nog in een voorbeeld staat blijft als rij *niet meer
+  in de regel*, zodat zijn waarde niet stil verdwijnt. Daaronder de uitvoer met wat code voorspelt
+  (`regel.voorspellingen`, "code: …") en een gele markering *wijkt af* (`wijktAf`: getallen vergelijkt hij als getal,
+  ook met een komma of euroteken), en de rij *juridisch juist?*. De toelichting per voorbeeld staat als voetnoot onder
+  de tabel. Rekent code niet, dan staat de reden één keer boven de tabel. In het paneel scrolt de tabel horizontaal
+  (`scrollVlak`).
+- **Een invoerveld per soort van het waardebereik** (besluiten gebruiker 18 dec 2026; `veldVoor`), voor de invoer én
+  de uitvoer: bij `waar_onwaar` een keuze WAAR of ONWAAR, bij een opsomming een vrij veld met de waarden als keuzelijst,
+  een datumveld, bij `tijdstip` datum en tijd (JJJJ-MM-DDTHH:MM), bij `bedrag`, `getal`, `aantal` en `percentage` een
+  getal met de eenheid erbij (de stap uit de decimalen), en anders tekst. Het waardebereik komt uit `regel.relaties`.
+  Een waarde buiten het bereik mag (tabel 3.4 toetst bewust met onmogelijke invoer); de api meldt haar als signaal, en
+  de tabel toont die signalen (`voorbeeldSignalen`) erboven.
+- ***Onbekend*** kan altijd: als optie in de keuze, anders met het vinkje *onbekend* onder het veld; de tabel toont het
+  cursief.
+- **De voorspelling** komt in vaste vorm (WAAR/ONWAAR, JJJJ-MM-DD) en de tabel vergelijkt daarop (ja/nee, D-M-JJJJ en
+  een decimale komma tellen als dezelfde waarde). Geeft code "geen geval van toepassing" (een uitvoer die niet waar of
+  onwaar is), dan staat die tekst in de kolom, en noemt het voorbeeld toch een uitvoer, dan wijkt het af.
+- **Bewerken** gaat ter plekke met `BewerkKnop`/`BewerkVoet`/`useBewerken`: kolommen toevoegen en verwijderen, waarden,
+  uitvoer, toelichting en bij een regel met meer gevallen het geval per voorbeeld. Opslaan geeft de hele lijst aan
+  `onOpslaan` (de PATCH met `inhoud.voorbeelden`, door de aanroeper). Een voorbeeld waarvan invoer, uitvoer of geval
+  veranderde, gaat terug naar het oordeel *open* (`teOpslaan`); alleen de toelichting wijzigen laat het oordeel staan.
+- **Het oordeel** geef je per kolom met `BeslisKnop` (*Ja* · *Nee*, met een tweede klik) en *Terug naar open*, via
+  `onOordeel(nr, oordeel)`. Bij *nee* maakt *Open punt maken* een onderzoekspunt aan de regel (of het gekozen geval),
+  via de route van de open punten (`maakOpenPunt` met `nieuwePuntInhoud`); `onOpenPunt` laat de aanroeper de open punten
+  opnieuw laden.
+- De toelichting in de kop zegt welke gevallen nog geen voorbeeld op *ja* hebben (`gevallenZonderJa`); de status
+  *Gevalideerd* zet de api.
+
 ## Juridische scenario's en praktijkvoorbeelden (plan methode-gaten fase 2b, G7 en G10b)
 
 Een **juridisch scenario** is het pad van één burger of bedrijf door de regels: stappen op volgorde, met per stap de

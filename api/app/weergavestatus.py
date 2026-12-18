@@ -96,20 +96,30 @@ def begrip_kaart(begrip: dict) -> dict:
 
 
 #: Een voorbeeld is getoetst als de jurist het juist vond of zei dat het zich niet kan voordoen.
-_GETOETST = {"juist", "kan_niet"}
 
 
-def van_regel(status: str, *, herkomst: str = "", voorbeelden: Iterable[dict] = (), open_punten: int = 0,
-              poortredenen: Iterable[str] = ()) -> dict:
-    """De weergavestatus van een afleidingsregel. Gevalideerd: geaccordeerd (ook als beleidsregel) en elk voorbeeld –
-    minstens één – getoetst. Een concept is te doen: eerst de open punten, dan wat de poort tegenhoudt."""
+def regel_gevalideerd(gevallen: Iterable[dict], voorbeelden: Iterable[dict]) -> bool:
+    """Elk geval heeft een voorbeeld waarvan de uitvoer juridisch juist is (oordeel *ja*, ADR-021 §5). Bij één geval
+    hoort elk voorbeeld erbij; bij meer telt het geval dat het voorbeeld noemt."""
+    gevallen, ja = list(gevallen), [v for v in voorbeelden if v.get("oordeel") == "ja"]
+    if not gevallen or not ja:
+        return False
+    if len(gevallen) == 1:
+        return True
+    labels = {v.get("geval") or "" for v in ja}
+    return all((g.get("label") or "") in labels for g in gevallen)
+
+
+def van_regel(status: str, *, herkomst: str = "", gevallen: Iterable[dict] = (), voorbeelden: Iterable[dict] = (),
+              open_punten: int = 0, poortredenen: Iterable[str] = ()) -> dict:
+    """De weergavestatus van een afleidingsregel. Gevalideerd: geaccordeerd en elk geval heeft een voorbeeld op *ja*
+    (`regel_gevalideerd`). Een concept is te doen: eerst de open punten, dan wat de poort tegenhoudt."""
     if status == "vervangen":
         return stand("vervangen")
     if status == "afgewezen":
         return stand("afgewezen")
-    if status in ("geaccordeerd", "geaccordeerd_als_beleidsregel"):
-        vb = list(voorbeelden)
-        return stand("gevalideerd" if vb and all(v.get("oordeel") in _GETOETST for v in vb) else "geaccordeerd")
+    if status == "geaccordeerd":
+        return stand("gevalideerd" if regel_gevalideerd(gevallen, voorbeelden) else "geaccordeerd")
     if open_punten:
         n = "1 open punt" if open_punten == 1 else f"{open_punten} open punten"
         return stand("te_doen", f"Accorderen: eerst {n} besluiten.")
@@ -121,8 +131,9 @@ def van_regel(status: str, *, herkomst: str = "", voorbeelden: Iterable[dict] = 
 
 def regel_kaart(regel: dict) -> dict:
     """De weergavestatus van een regelkaart (`regel_store._regel`)."""
-    return van_regel(regel["status"], herkomst=regel.get("herkomst", ""),
-                     voorbeelden=(regel.get("inhoud") or {}).get("voorbeelden") or (),
+    inhoud = regel.get("inhoud") or {}
+    return van_regel(regel["status"], herkomst=regel.get("herkomst", ""), gevallen=inhoud.get("gevallen") or (),
+                     voorbeelden=inhoud.get("voorbeelden") or (),
                      open_punten=(regel.get("open_punten") or {}).get("open", 0),
                      poortredenen=[r["melding"] if isinstance(r, dict) else r
                                    for r in (regel.get("poort") or {}).get("redenen") or ()])

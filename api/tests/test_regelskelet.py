@@ -61,7 +61,7 @@ def test_de_weergave_laat_afgewezen_relaties_weg():
     view = {"schema_versie": 2, "doel": {"bron_iri": "b"}, "snapshot_id": "s",
             "lagen": [{"id": "L", "bron_iri": "b", "revisie": 3, "status": "in_review", "updated": "x"}],
             "elementen": [{"id": "regel", "klasse": AR, "tekst": "zoveel termijnen als", "lifecycle": "human_approved",
-                           "laag_id": "L"},
+                           "laag_id": "L", "afleidt": "aantal termijnen"},
                           {"id": "aantal", "klasse": "Variabele en variabelewaarde", "tekst": "termijnen",
                            "lifecycle": "human_approved", "laag_id": "L"}],
             "relaties": [_rel("r1", "uitvoer", "regel", "aantal", AR, "Variabele en variabelewaarde"),
@@ -90,6 +90,9 @@ def test_een_geneste_afleidingsregel_met_dezelfde_uitvoer_is_een_gat():
     dubbel = {r["id"]: next(g for g in r["gaten"] if g["code"] == "dubbele_uitvoer")
               for r in regelskelet.weergave(view)["regels"] if any(g["code"] == "dubbele_uitvoer" for g in r["gaten"])}
     assert list(dubbel) == ["kort"]
+    # Zonder uitvoer is het een eigen gat, en geen dubbeling (meting 18 dec 2026).
+    leeg = next(r for r in regelskelet.weergave(view)["regels"] if r["id"] == "leeg")
+    assert [g["code"] for g in leeg["gaten"]][-1] == "afleidt_ontbreekt"
     assert "zoveel gelijke termijnen als er na de maand, die in de" in dubbel["kort"]["tekst"]
     assert dubbel["kort"]["tekst"].count("…") == 1 and "(Aantal termijnen)" in dubbel["kort"]["tekst"]
     # Meer ankers is geen nesting.

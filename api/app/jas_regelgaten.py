@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 #: De eerste twaalf tekens van de sha256 van de bron.
-REGELGATEN_VERSIE = '24545673e4d0'
+REGELGATEN_VERSIE = '61907942d6e3'
 
 #: Waar een gat zit: het skelet, het regelobject of de keten.
 PLEKKEN = ('skelet', 'regel', 'keten')
@@ -38,6 +38,10 @@ GATEN = {'uitvoer_ontbreekt': {'plek': 'skelet',
                      'herkomst': 'methode',
                      'melding': 'Deze afleidingsregel ligt binnen "{ouder}" en leidt hetzelfde af '
                                 '({uitvoer}); één regel per uitvoer.'},
+ 'afleidt_ontbreekt': {'plek': 'skelet',
+                       'herkomst': 'methode',
+                       'melding': 'Deze afleidingsregel zegt niet wat zij afleidt; noem haar uitvoer '
+                                  '(afleidt).'},
  'regelbegrip_zonder_bepalen': {'plek': 'regel',
                                 'herkomst': 'methode',
                                 'melding': 'Het regelbegrip heet niet "bepalen <uitvoer>".'},

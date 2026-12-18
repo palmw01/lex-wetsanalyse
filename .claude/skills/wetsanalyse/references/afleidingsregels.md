@@ -356,6 +356,7 @@ In het skelet van de Afleidingsregel-markering:
 - `voorwaarde_bij_andere_drager`: een voorwaarde in de bepaling hangt aan een andere markering, niet aan de regel.
 - `afwijking_zonder_uitzondering`: "in afwijking van" zonder relatie `uitzondering_op`.
 - `dubbele_uitvoer`: de afleidingsregel ligt binnen een andere die hetzelfde afleidt (`afleidt`); één regel per uitvoer.
+- `afleidt_ontbreekt`: de afleidingsregel-markering zegt niet wat zij afleidt (`afleidt` is leeg).
 
 Bij de regel:
 - `regelbegrip_zonder_bepalen`: het regelbegrip heet niet "bepalen <uitvoer>".

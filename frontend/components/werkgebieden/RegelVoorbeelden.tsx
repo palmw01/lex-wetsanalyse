@@ -34,7 +34,7 @@ const CEL = "px-2 py-1.5 align-top";
  *  waarden invullen; de PATCH met `voorbeelden` doet de aanroeper (`onOpslaan`). Het oordeel geef je per kolom
  *  (`onOordeel`); bij *nee* maakt *Open punt maken* een open punt aan de regel (of aan het gekozen geval). De rekenkern
  *  staat in `lib/regelVoorbeelden.ts`. */
-export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, weergave, onNaarBegrip, onOpenPunt }: {
+export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, weergave, onNaarBegrip, onOpenPunt, vanLex }: {
   regel: VoorbeeldRegel;
   /** De PATCH met het deel `voorbeelden`; mag gooien (de fout blijft bij de tabel). */
   onOpslaan: (voorbeelden: RegelVoorbeeld[]) => Promise<unknown> | unknown;
@@ -47,6 +47,8 @@ export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, wee
   onNaarBegrip?: (begripId: string) => void;
   /** Na een nieuw open punt: de open punten van de regel opnieuw laden. */
   onOpenPunt?: () => void;
+  /** De voorstellen van Lex onder de tabel (bijlage B): een rij met de voorspelling van code naast de uitvoer van Lex. */
+  vanLex?: React.ReactNode;
 }) {
   const voorbeelden = regel.inhoud.voorbeelden;
   const begin = useMemo(() => kolommen(voorbeelden), [voorbeelden]);
@@ -206,6 +208,7 @@ export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, wee
           <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan} fout={b.fout} />
         </>
       )}
+      {!b.open && vanLex}
     </ObjectBlok>
   );
 }

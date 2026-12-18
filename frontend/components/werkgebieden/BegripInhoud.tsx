@@ -27,7 +27,7 @@ import { BegripRelaties } from "@/components/werkgebieden/BegripRelaties";
 import { BegripRegels } from "@/components/werkgebieden/BegripRegels";
 import { OpenPunten } from "@/components/werkgebieden/OpenPunten";
 import { DefinitieOnderbouwing } from "@/components/werkgebieden/DefinitieOnderbouwing";
-import { KaartVoorstelKaart } from "@/components/werkgebieden/KaartVoorstel";
+import { VanLex } from "@/components/werkgebieden/KaartVoorstel";
 import { OordeelKeuze, VoorbeeldRijen } from "@/components/werkgebieden/Voorbeelden";
 import { bevestigGebruik, foutTekst, maakGeneriek, neemOpvolgerOver, stopGebruik } from "@/lib/api";
 import { conformZin, veldVanPad, type Conformiteit } from "@/lib/begripGraaf";
@@ -81,8 +81,8 @@ export function BegripInhoud({ stand, weergave, onOnbewaard, onNaarBegrip, onGew
   const betekenis = <BetekenisBlok stand={stand} begrip={begrip} weergave={weergave} onbewaard={onbewaard} onOnbewaard={meldBetekenis} />;
   const kenmerken = <KenmerkenBlok stand={stand} begrip={begrip} weergave={weergave} bewerkbaar={magBewerken(stand, begrip)}
     onOnbewaard={meldKenmerken}
-    vanLex={<VanLex stand={stand} begrip={begrip} veld="interpretatie" onbewaard={onbewaard} />}
-    vanLexWaarde={<VanLex stand={stand} begrip={begrip} veld="waardebereik" onbewaard={onbewaard} />} />;
+    vanLex={<VanLexBegrip stand={stand} begrip={begrip} veld="interpretatie" onbewaard={onbewaard} />}
+    vanLexWaarde={<VanLexBegrip stand={stand} begrip={begrip} veld="waardebereik" onbewaard={onbewaard} />} />;
   const voorbeelden = <VoorbeeldenBlok stand={stand} begrip={begrip} weergave={weergave} onbewaard={onbewaard} onOnbewaard={meldVoorbeelden} />;
   const melding = stand.melding && <Melding type={stand.melding.type} compact>{stand.melding.tekst}</Melding>;
 
@@ -248,22 +248,12 @@ function Groep({ titel, nlsbb, children }: { titel: string; nlsbb: string; child
   );
 }
 
-/** De voorstellen van Lex bij één veld, met *Overnemen · Aanpassen · Afwijzen*. Overnemen staat uit zolang er iets
- *  onbewaard openstaat: er wordt niets stil overschreven. */
-function VanLex({ stand, begrip, veld, onbewaard }: { stand: BegripStand; begrip: Begrip; veld: KaartVeld; onbewaard: boolean }) {
-  // Een generiek begrip beslis je op zijn eigen pagina (ADR-006), niet vanuit een werkgebied.
+/** De voorstellen van Lex bij één veld van het begrip (de generieke `VanLex`). Een generiek begrip beslis je op zijn eigen
+ *  pagina (ADR-006), niet vanuit een werkgebied; een opname en een vervangen begrip tonen er geen. */
+function VanLexBegrip({ stand, begrip, veld, onbewaard }: { stand: BegripStand; begrip: Begrip; veld: KaartVeld; onbewaard: boolean }) {
   if (stand.alleenLezen || begrip.status === "vervangen" || generiekHier(stand, begrip)) return null;
-  const open = openPerVeld(stand.voorstellen)[veld];
-  if (!open.length) return null;
-  return (
-    <div className="mt-2 space-y-2" aria-label={`Voorstellen van Lex bij ${veld}`}>
-      {open.map((v) => (
-        <KaartVoorstelKaart key={v.id} v={v} onbewaard={onbewaard} geaccordeerd={begrip.status === "geaccordeerd"}
-          verouderd={stand.verouderd?.voorstelId === v.id ? stand.verouderd : null}
-          onOvernemen={(extra) => stand.overnemen(v, extra)} onAfwijzen={(reden) => stand.afwijzen(v, reden)} />
-      ))}
-    </div>
-  );
+  return <VanLex voorstellen={openPerVeld(stand.voorstellen)[veld]} wat={veld} stand={stand} onbewaard={onbewaard}
+    geaccordeerd={begrip.status === "geaccordeerd"} kaart={(v) => v} />;
 }
 
 interface BlokProps {
@@ -297,7 +287,7 @@ function BetekenisBlok({ stand, begrip, weergave, onbewaard, onOnbewaard }: Blok
   });
   const c = b.concept;
   const zet = (v: Partial<typeof begin>) => b.zet({ ...c, ...v });
-  const vanLex = (veld: KaartVeld) => <VanLex stand={stand} begrip={begrip} veld={veld} onbewaard={onbewaard} />;
+  const vanLex = (veld: KaartVeld) => <VanLexBegrip stand={stand} begrip={begrip} veld={veld} onbewaard={onbewaard} />;
   const door = definitieDoor(begrip.inhoud);
   const termen = i.alternatieve_termen.filter((t) => t.trim());
 
@@ -419,13 +409,13 @@ function VoorbeeldenBlok({ stand, begrip, weergave, onbewaard, onOnbewaard }: Bl
               </Button>
             </fieldset>
           </Groep>
-          <VanLex stand={stand} begrip={begrip} veld="voorbeelden" onbewaard={onbewaard} />
+          <VanLexBegrip stand={stand} begrip={begrip} veld="voorbeelden" onbewaard={onbewaard} />
           <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.gewijzigd} fout={b.fout} />
         </div>
       ) : (
         <>
           {lijst.length ? <VoorbeeldRijen voorbeelden={lijst} /> : <Leeg>Nog geen voorbeelden.</Leeg>}
-          <VanLex stand={stand} begrip={begrip} veld="voorbeelden" onbewaard={onbewaard} />
+          <VanLexBegrip stand={stand} begrip={begrip} veld="voorbeelden" onbewaard={onbewaard} />
         </>
       )}
     </ObjectBlok>

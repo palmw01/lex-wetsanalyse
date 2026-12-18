@@ -174,14 +174,19 @@ const bronselectieRoute: RouteRegel = (pad) => {
 };
 
 // Afleidingsregels (ADR-021 bijlage A): de lijst (en maken), de keten (`hierarchie`), één regel (lezen, wijzigen per
-// blok, verwijderen), zijn revisies en besluiten, zijn passages en zijn poort, en het oordeel over een voorbeeld.
+// blok, verwijderen), zijn revisies en besluiten, zijn passages en zijn poort, het oordeel over een voorbeeld, en de
+// voorstellen van Lex per blok (bijlage B).
 const regelRoute: RouteRegel = (pad) => {
   const [, , , b, c, d] = pad;
   if (pad.length <= 3) return true;
   // De voorstelkaartjes van Lex (ADR-021 §7): *Regel maken* en *Niet nu*.
   if (pad[2] === "voorstellen") return pad.length === 5 && !!b && isEen(c, "overnemen", "afwijzen");
-  if (pad.length === 4) return isEen(b, "accorderen", "heropenen", "afwijzen", "revisies", "passages", "poort", "voorbeelden", "nieuwe-versie");
-  if (pad.length === 6) return b === "voorbeelden" && !!c && d === "oordeel";
+  if (pad.length === 4) return isEen(b, "accorderen", "heropenen", "afwijzen", "revisies", "passages", "poort", "voorbeelden",
+    "nieuwe-versie", "kaart-voorstellen");
+  // Lex werkt de regel uit (bijlage B): voorstellen per blok lezen en besluiten. Een kaartrun en zijn levensloop zijn van
+  // graph-qa, niet van de webapp.
+  if (pad.length === 6) return (b === "voorbeelden" && !!c && d === "oordeel")
+    || (b === "kaart-voorstellen" && !!c && isEen(d, "overnemen", "afwijzen"));
   // `passages/beoordelen` en het ontkoppelen van één passage (ADR-021 bijlage A).
   return pad.length === 5 && b === "passages" && !!c;
 };

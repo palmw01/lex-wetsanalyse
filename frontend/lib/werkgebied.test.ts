@@ -155,6 +155,8 @@ describe("isWerkgebiedRoute", async () => {
     [["w", "regels", "r4", "heropenen"]], [["w", "regels", "r4", "afwijzen"]], [["w", "regels", "r4", "revisies"]],
     [["w", "regels", "r4", "passages"]], [["w", "regels", "r4", "passages", "beoordelen"]], [["w", "regels", "r4", "passages", "k1"]],
     [["w", "regels", "r4", "poort"]], [["w", "regels", "r4", "nieuwe-versie"]], [["w", "regels", "r4", "voorbeelden"]], [["w", "regels", "r4", "voorbeelden", "2", "oordeel"]],
+    [["w", "regels", "r4", "kaart-voorstellen"]], [["w", "regels", "r4", "kaart-voorstellen", "v1", "overnemen"]],
+    [["w", "regels", "r4", "kaart-voorstellen", "v1", "afwijzen"]],
     // De voorstelkaartjes van Lex (ADR-021 §7).
     [["w", "regels", "voorstellen"]], [["w", "regels", "voorstellen", "v1", "overnemen"]],
     [["w", "regels", "voorstellen", "v1", "afwijzen"]],
@@ -169,6 +171,8 @@ describe("isWerkgebiedRoute", async () => {
   it.each([
     [[]], [["w", "onbekend"]], [["w", "regels", "r4", "iets"]], [["w", "regels", "r4", "dragers"]], [["w", "regels", "r4", "passages", "k1", "x"]],
     [["w", "regels", "r4", "voorbeelden", "1", "iets"]],
+    [["w", "regels", "r4", "kaart-runs"]], [["w", "regels", "r4", "kaart-voorstellen", "v1"]],
+    [["w", "regels", "r4", "kaart-voorstellen", "v1", "accorderen"]],
     [["w", "regels", "voorstellen", "v1"]], [["w", "regels", "voorstellen", "v1", "accorderen"]],
     [["w", "regels", "voorstellen", "v1", "dragers", "d1"]],
     [["w", "parameterwaarden", "p1", "x"]], [["w", "open-punten", "o1", "iets"]], [["w", "validatiegevallen", "x"]], [["w", "herleiding", "x"]], [["w", "toets", "x"]], [["w", "scenarios", "s1", "iets"]],

@@ -71,6 +71,7 @@ import type {
 import type {
   ArtefactVersie,
   KaartVoorstellenAntwoord,
+  RegelKaartVoorstellenAntwoord,
   VoorbeeldOordeel,
   Bevestiging,
   AdminBerichtenPaginaOut,
@@ -2239,6 +2240,35 @@ export async function beoordeelVoorbeeld(id: string, regelId: string, nr: number
 export async function verwijderRegel(id: string, regelId: string, verwachteRevisie: number): Promise<void> {
   const qs = new URLSearchParams({ verwachte_revisie: String(verwachteRevisie) });
   await json<unknown>(await bff(`${wg(id, "regels", regelId)}?${qs}`, { method: "DELETE" }));
+}
+
+// Lex werkt een regel uit (ADR-021 bijlage B): voorstellen per blok onder de regelpagina. Lex maakt ze in een kaartrun
+// (graph-qa, via *Bespreek met Lex*); de jurist neemt over, past aan (uitleg, toelichting) of wijst af.
+
+/** De voorstellen van Lex bij een regel (standaard de open) en per actie de laatste run. */
+export async function haalRegelKaartVoorstellen(id: string, regelId: string): Promise<RegelKaartVoorstellenAntwoord> {
+  const uit = await json<RegelKaartVoorstellenAntwoord>(await bff(wg(id, "regels", regelId, "kaart-voorstellen"), { cache: "no-store" }));
+  if (!Array.isArray(uit?.voorstellen)) throw new Error("Onverwacht antwoord van de voorstellen van Lex.");
+  return uit;
+}
+
+/** Een voorstel in de regel: een nieuwe revisie, langs het gewone schrijfpad. `aanpassing` alleen bij uitleg en
+ *  toelichting; met `nu_gezien` vervangt de jurist bewust wat er nu staat (anders 409 `voorstel_verouderd` met toen, nu
+ *  en voorstel). Terug komt de regel, of `null` als het antwoord geen regel is (dan laadt de aanroeper hem). */
+export async function neemRegelKaartVoorstelOver(id: string, regelId: string, voorstelId: string, verwachteRevisie: number,
+  extra: { aanpassing?: string; nu_gezien?: string } = {}): Promise<Regel | null> {
+  const uit = await json<unknown>(await bff(wg(id, "regels", regelId, "kaart-voorstellen", voorstelId, "overnemen"),
+    jsonInit("POST", {
+      verwachte_revisie: verwachteRevisie,
+      ...(extra.aanpassing !== undefined ? { aanpassing: extra.aanpassing } : {}),
+      ...(extra.nu_gezien !== undefined ? { nu_gezien: true } : {}),
+    })));
+  return uit && typeof uit === "object" && "inhoud" in uit && "revisie" in uit ? (uit as Regel) : null;
+}
+
+/** Een voorstel afwijzen, met een optionele reden. */
+export async function wijsRegelKaartVoorstelAf(id: string, regelId: string, voorstelId: string, reden = ""): Promise<void> {
+  await json<unknown>(await bff(wg(id, "regels", regelId, "kaart-voorstellen", voorstelId, "afwijzen"), jsonInit("POST", { reden })));
 }
 
 // De voorstelkaartjes van Lex op de tab Regels (ADR-021 §7, PR 6). Lex legt ze neer; de jurist maakt de regel of zegt

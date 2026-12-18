@@ -1361,7 +1361,8 @@ bestaat los van de gesprekken.
   brondefinitie*, *Geef voorbeelden*, *Wat is het betekenisverschil met …*, *Werk het begrip volledig
   uit*). Er staan geen Lex-knoppen boven de kaart. De rekenkern van een voorstel staat in
   `lib/kaartVoorstel.ts`.
-  - **Een voorstel staat onder zijn veld** (`KaartVoorstelKaart` in `BegripInhoud`): de tekst, de herkomst (`herkomstLabel`), de fragmenten, de aandachtspunten
+  - **Een voorstel staat onder zijn veld** (`VanLex` en `KaartVoorstelKaart`, generiek voor begrip en regel, met het beeld
+    uit `begripBeeld`): de tekst, de herkomst (`herkomstLabel`), de fragmenten, de aandachtspunten
     (`AANDACHTSPUNT_LEX`, gelijk aan graph-qa `kaartacties.TEKST` – de test leest die bron), en
     *Overnemen · Aanpassen · Afwijzen*. Alle knoppen zijn `type="button"` en Enter in het redenveld doet
     `preventDefault`: de kaart staat ín het formulier van het begrip.
@@ -1528,6 +1529,30 @@ jurist maakt, wijzigt en accordeert.
   bij het kiezen van de uitvoer (`soortVoorUitvoer`); kiest de jurist een andere, dan zegt een melding welke past, met
   *Neem over*. De poortredenen over soorten (`soort_past_niet`, `waarde_buiten_bereik`, `soort_regel_past_niet`) staan
   letterlijk in *Beoordeling*, zoals elke reden van de poort.
+- **Lex werkt de regel uit** (ADR-021 bijlage B, PR 7). Onder de gevallen, de uitleg, de toelichting, de
+  interpretatiebronnen en de voorbeeldtabel staat wat Lex voorstelt, zoals onder de velden van een begrip: dezelfde
+  `VanLex` en `KaartVoorstelKaart` (`components/werkgebieden/KaartVoorstel.tsx`), die objectneutraal zijn. De kaart leest
+  een `VoorstelBeeld` (`lib/kaartVoorstel.ts`); `begripBeeld` maakt het bij een begrip, `regelBeeld`
+  (`lib/regelKaartVoorstel.ts`) bij een regel, en een object geeft waar nodig een eigen weergave mee (`KaartWeergave`:
+  `inhoud`, `details`). De regelkant staat in `RegelVoorstellenPerBlok.tsx` (`RegelVanLex`, `regelKaart`).
+  - *Overnemen* bij elk blok, *Aanpassen* alleen bij uitleg en toelichting (gevallen, bronnen en voorbeelden bewerk je
+    daarna op het blok), *Afwijzen* met een optionele reden. Gevallen, uitleg en toelichting vervangen wat er staat; een
+    bron en een voorbeeld (oordeel *open*) voegen toe.
+  - Bij **gevallen** toont het kaartje de zin zoals de api hem maakt (`regeltekst.markdown`) en de poort als het voorstel
+    overgenomen was (*Na overnemen nog nodig om te accorderen*). Bij een **voorbeeld** staan de invoer, de uitvoer volgens
+    Lex en de voorspelling van code naast elkaar; wijken ze af (`wijktAf` uit `lib/regelVoorbeelden.ts`), dan zegt het
+    kaartje het.
+  - Een voorstel dat rust op voorgestelde gevallen (`op_voorstel`, `wacht_op_regel`) zegt dat en neemt niets over tot die
+    gevallen er staan. Een verouderd voorstel (de vlag, of de 409 `voorstel_verouderd`) toont toen, nu en voorstel als
+    tekst (`blokTekst`, gevallen via `gevallenTekst`); *Toch overnemen* stuurt `nu_gezien: true` mee.
+  - Loopt er een kaartrun voor het blok, dan staat er *Lex werkt dit uit…*; een mislukte run zegt waarom (`runZin`).
+  - `useRegel` laadt de voorstellen bij elke revisie (`haalRegelKaartVoorstellen`, `GET …/regels/{r}/kaart-voorstellen`),
+    en `overnemen`/`afwijzen` gaan langs `muteer`: de nieuwe regel staat meteen in beeld (geeft de api geen regel terug,
+    dan laadt hij opnieuw), een 412 laadt opnieuw. De BFF-allowlist (`regelRoute` in `lib/werkgebied.ts`) laat de lijst en
+    `…/kaart-voorstellen/{v}/overnemen|afwijzen` door; een kaartrun en zijn levensloop zijn van graph-qa.
+  - *Bespreek met Lex* op de regelpagina biedt de taak `uitwerken` (graph-qa `agents/regels.py`): *Werk de regel volledig
+    uit* (`regel_uitwerken`) en per blok `regel_gevallen`, `regel_uitleg`, `regel_toelichting`, `regel_voorbeelden`, en
+    *Zoek de interpretatie* (`interpretatie_zoeken`), zoals op de begrippagina.
 - **Passages**: akkoord per passage of alle open in één keer, afwijzen, terugzetten, de markering in de annotatie, en
   ontkoppelen (niet de laatste: dat weigert de api). *Passages toevoegen* gaat naar Afleidingsregels › Markeringen.
 - **Voorbeelden**: de voorbeeldtabel `RegelVoorbeelden` (zie §*De voorbeeldtabel*), in een `ObjectBlok` zoals elk blok.

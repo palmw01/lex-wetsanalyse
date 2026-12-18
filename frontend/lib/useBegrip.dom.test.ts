@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   haalHerbeoordelingen: vi.fn(), verwijderBegrip: vi.fn(), verwijderGeneriek: vi.fn(), wijzigBegrip: vi.fn(),
   wijzigGeneriek: vi.fn(), neemKaartVoorstelOver: vi.fn(), wijsKaartVoorstelAf: vi.fn(),
   haalRegel: vi.fn(), lijstRegels: vi.fn(), haalRegelKeten: vi.fn(),
+  haalRegelKaartVoorstellen: vi.fn(), neemRegelKaartVoorstelOver: vi.fn(), wijsRegelKaartVoorstelAf: vi.fn(),
 }));
 vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("./api")>()), ...api }));
 vi.mock("@/lib/uiSpoor", () => ({ metSpoor: (_n: string, f: () => unknown) => f() }));
@@ -31,6 +32,7 @@ beforeEach(() => {
   api.lijstBegrippen.mockResolvedValue({ begrippen: [] });
   api.haalRegelKeten.mockResolvedValue({ regels: [], volgorde: [], pijlen: [], basisgegevens: [], signalen: [] });
   api.haalKaartVoorstellen.mockResolvedValue({ voorstellen: [] });
+  api.haalRegelKaartVoorstellen.mockResolvedValue({ voorstellen: [] });
   api.haalHerbeoordelingen.mockResolvedValue({ begrippen: [] });
 });
 afterEach(cleanup);
@@ -192,6 +194,59 @@ describe("useRegel", () => {
     api.haalRegel.mockRejectedValue(undefined);
     const tweede = renderHook(() => useRegel({ werkgebiedId: "wg1", regelId: "r2" }));
     await waitFor(() => expect(tweede.result.current.fout).toBe("De afleidingsregel kon niet worden geladen."));
+  });
+
+  it("de voorstellen van Lex: overnemen ververst de regel en de voorstellen (bijlage B)", async () => {
+    api.haalRegel.mockResolvedValue(regel(1));
+    const open = { id: "v1", blok: "uitleg", status: "open" };
+    api.haalRegelKaartVoorstellen.mockResolvedValue({ voorstellen: [open] });
+    const { result } = renderHook(() => useRegel({ werkgebiedId: "wg1", regelId: "r1" }));
+    await waitFor(() => expect(result.current.voorstellen).toHaveLength(1));
+    expect(api.haalRegelKaartVoorstellen).toHaveBeenCalledWith("wg1", "r1");
+
+    api.neemRegelKaartVoorstelOver.mockResolvedValue(regel(2));
+    api.haalRegelKaartVoorstellen.mockResolvedValue({ voorstellen: [] });
+    let ok = false;
+    await act(async () => { ok = await result.current.overnemen(open as never, { aanpassing: "Eigen." }); });
+    expect(ok).toBe(true);
+    expect(api.neemRegelKaartVoorstelOver).toHaveBeenCalledWith("wg1", "r1", "v1", 1, { aanpassing: "Eigen." });
+    expect((result.current.regel as unknown as { revisie: number }).revisie).toBe(2);
+    expect(result.current.melding?.tekst).toMatch(/Overgenomen van Lex/);
+    await waitFor(() => expect(result.current.voorstellen).toHaveLength(0));
+
+    // Geen regel terug: hij laadt opnieuw.
+    api.neemRegelKaartVoorstelOver.mockResolvedValue(null);
+    api.haalRegel.mockResolvedValue(regel(5));
+    await act(async () => { await result.current.overnemen(open as never, {}); });
+    await waitFor(() => expect((result.current.regel as unknown as { revisie: number }).revisie).toBe(5));
+  });
+
+  it("een 409 voorstel_verouderd zet toen, nu en voorstel klaar in plaats van een melding", async () => {
+    api.haalRegel.mockResolvedValue(regel(1));
+    const { result } = renderHook(() => useRegel({ werkgebiedId: "wg1", regelId: "r1" }));
+    await waitFor(() => expect(result.current.regel).not.toBeNull());
+    api.neemRegelKaartVoorstelOver.mockRejectedValueOnce({ status: 409, data: { fout: "voorstel_verouderd",
+      toen: { tekst: "oud" }, nu: { tekst: "nu" }, voorstel: { tekst: "lex" } } });
+    let ok = true;
+    await act(async () => { ok = await result.current.overnemen({ id: "v1", blok: "uitleg" } as never, {}); });
+    expect(ok).toBe(false);
+    expect(result.current.verouderd).toEqual({ voorstelId: "v1", toen: "oud", nu: "nu", voorstel: "lex" });
+    expect(result.current.melding).toBeNull();
+  });
+
+  it("afwijzen laadt de voorstellen opnieuw; een fout wordt een melding", async () => {
+    api.haalRegel.mockResolvedValue(regel(1));
+    const { result } = renderHook(() => useRegel({ werkgebiedId: "wg1", regelId: "r1" }));
+    await waitFor(() => expect(result.current.regel).not.toBeNull());
+    api.wijsRegelKaartVoorstelAf.mockResolvedValueOnce(undefined);
+    let ok = false;
+    await act(async () => { ok = await result.current.afwijzen({ id: "v1" } as never, "nee"); });
+    expect(ok).toBe(true);
+    expect(api.wijsRegelKaartVoorstelAf).toHaveBeenCalledWith("wg1", "r1", "v1", "nee");
+    api.wijsRegelKaartVoorstelAf.mockRejectedValueOnce({ status: 409, detail: "Al besloten." });
+    await act(async () => { ok = await result.current.afwijzen({ id: "v1" } as never, ""); });
+    expect(ok).toBe(false);
+    expect(result.current.melding).toEqual({ type: "waarschuwing", tekst: "Al besloten." });
   });
 
   it("een opname muteert niet", async () => {

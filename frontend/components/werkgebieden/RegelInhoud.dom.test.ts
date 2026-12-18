@@ -51,6 +51,7 @@ function stand(over: Partial<RegelStand> = {}) {
   const wijzig = vi.fn(async () => true);
   return {
     regel: regel(), fout: null, melding: null, bezig: false, laad: vi.fn(), muteer, wijzig, alleenLezen: false, keten: KETEN,
+    lex: null, voorstellen: [], verouderd: null, overnemen: vi.fn(), afwijzen: vi.fn(),
     begrippen: [
       { id: "tb", status: "concept", inhoud: { naam: "termijnbedrag" } },
       { id: "bedrag", status: "geaccordeerd", inhoud: { naam: "bedrag" } },

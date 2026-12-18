@@ -4,8 +4,8 @@
 (`GET …/regels/{r}/kaart-runs/{run}?invoer=true`), meld `…/loopt`, reken, en zet de voorstellen terug
 (`PUT …/uitkomst`); de api toetst ze opnieuw. Het patroon van `begrip_kaart.kaart_stroom`.
 
-- **regel, uitleg, toelichting en voorbeelden** gebruiken het model (`regel_kaartacties.py`), op `LLM_MODEL`: een
-  oordeel over wetgeving. Vooraf de budgetpoort; het verbruik wordt geboekt op `regelkaart-<run>`, ook als de actie
+- **regel, uitleg, toelichting en voorbeelden** gebruiken het model (`regel_kaartacties.py`), op `LLM_MODEL` of de
+  modelkeuze `stap:regel_kaart`: een oordeel over wetgeving. De herkomst en de boeking noemen het model dat draaide. Vooraf de budgetpoort; het verbruik wordt geboekt op `regelkaart-<run>`, ook als de actie
   faalt.
 - **interpretatie** loopt niet hier maar langs de leesronde (`leesronde.plan_regel`, `leesronde.leg_vast`): subagents
   lezen de wetsgeschiedenis en de rechtspraak, na de bevestiging van de jurist, net als bij een begrip.
@@ -20,8 +20,10 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 
+from . import modelkeuze
 from . import regel_kaartacties as rka
 from .config import Settings
+from .llm_stap import Rol
 from .wetsanalyse_api import WetsanalyseApi, WetsanalyseApiFout
 
 logger = logging.getLogger("graph_qa.regel_kaart")
@@ -111,18 +113,21 @@ async def regel_stroom(werkgebied_id: str, regel_id: str, api_run_id: str, run: 
             await mislukt("Het tokenbudget is op.")
             yield {"type": "error", "message": "Je tokenbudget voor deze periode is op.", "soort": "budget"}
             return
+        # Het verzoek vraagt het env-model; `llm_stap` zet daar de keuze van de beheerder voor (`stap:regel_kaart`) en valt
+        # terug als de straat die niet heeft. De herkomst en de boeking noemen het model dat echt draait (review dec 2026, L3).
         model = settings.llm_model
+        gedraaid = modelkeuze.model_voor([f"stap:{Rol.REGEL_KAART.naam}"], model)
         llm = (maak_llm or _anthropic)(settings)
         meting: dict[str, Any] = {"llm_calls": 0}
         try:
             uitkomst = await asyncio.to_thread(rka.reken, actie, llm, model, inv, meting)
         except Exception as fout:
             logger.exception("regelkaartrun mislukt", extra={"categorie": "technisch", "actie": actie})
-            await boek(api, llm, model, "", boeking)
+            await boek(api, llm, gedraaid, "", boeking)
             await mislukt(f"{NAAM.get(actie, actie)} faalde: {type(fout).__name__}")
             yield {"type": "error", "message": "Het model gaf geen antwoord; probeer het opnieuw.", "soort": "model"}
             return
-        tokens = await boek(api, llm, model, "", boeking)
+        tokens = await boek(api, llm, gedraaid, "", boeking)
         if gestopt():
             await mislukt("Gestopt op verzoek.")
             yield {"type": "done"}
@@ -130,7 +135,7 @@ async def regel_stroom(werkgebied_id: str, regel_id: str, api_run_id: str, run: 
         try:
             opgeslagen = await api.zet_regelkaart_uitkomst(werkgebied_id, regel_id, api_run_id, {
                 "invoer_id": data.get("invoer_id") or "", "voorstellen": uitkomst.voorstellen,
-                "melding": uitkomst.melding, "model": model, "promptversie": rka.promptversie(actie),
+                "melding": uitkomst.melding, "model": gedraaid, "promptversie": rka.promptversie(actie),
                 "tokens": tokens, "meting": meting})
         except WetsanalyseApiFout as fout:
             await mislukt(f"Opslaan geweigerd ({fout.status}): {fout.reden}")

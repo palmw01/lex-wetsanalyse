@@ -83,6 +83,8 @@ class Invoer(BaseModel):
     regel_id: str = Field(default="", pattern=r"^[A-Za-z0-9-]{0,64}$")
     # Alleen bij `uitwerken`: welk blok.
     actie: UitwerkActie = "alles"
+    # De regel die de getypte vraag noemt (`regel_beurt.regelterm_uit`); die wint van de focus (review dec 2026, L1).
+    regelterm: str = Field(default="", max_length=200)
 
 
 _ZONDER_WERKGEBIED = ("Over welk werkgebied gaat het? Open het gesprek vanuit een werkgebied, of kies *Vraag Lex* bij "
@@ -93,11 +95,18 @@ async def voer_uit(invoer: Invoer, ctx: Context) -> Uitkomst:
     taak = invoer.taak
     if not invoer.werkgebied_id:
         return geweigerd(taak, _ZONDER_WERKGEBIED)
+    voorzin = ""
+    if taak in (Taak.VOORBEELDEN, Taak.UITWERKEN) and invoer.regelterm:
+        gekozen = await _genoemde_regel(invoer, ctx)
+        if isinstance(gekozen, Uitkomst):
+            return gekozen
+        invoer, voorzin = gekozen
     if taak in (Taak.VOORBEELDEN, Taak.UITWERKEN) and not invoer.regel_id:
         return geweigerd(taak, "Bij welke regel? Kies *Vraag Lex* bij die regel.")
     if taak is Taak.UITWERKEN:
         from ..regel_beurt import uitwerken
-        return await uitwerken(ctx, invoer.werkgebied_id, invoer.regel_id, invoer.actie)
+        u = await uitwerken(ctx, invoer.werkgebied_id, invoer.regel_id, invoer.actie)
+        return _met_voorzin(u, voorzin)
     ctx.melding("leest de regels en het regelskelet van het werkgebied")
     try:
         d, afgekapt = await lees_dossier(ctx.api, invoer.werkgebied_id)
@@ -114,11 +123,47 @@ async def voer_uit(invoer: Invoer, ctx: Context) -> Uitkomst:
     elif taak is Taak.UITSLUITING_TOETSEN:
         u = uitsluiting_toetsen(d)
     else:
-        u = voorbeelden(d, invoer.regel_id)
+        u = _met_voorzin(voorbeelden(d, invoer.regel_id), voorzin)
     if afgekapt and u.status == "ok":
         u.tekst += f"\n\nIk las {MAX_BEPALINGEN} van de {MAX_BEPALINGEN + afgekapt} bepalingen; de rest nog niet."
     u.meting = {**u.meting, "bepalingen": len(d.bepalingen), "afgekapt": afgekapt, "model": False}
     return _als_proef(taak, u)
+
+
+async def _genoemde_regel(invoer: Invoer, ctx: Context) -> tuple[Invoer, str] | Uitkomst:
+    """De regel die de vraag noemt, in plaats van de regel uit het onderwerp of de focus (review dec 2026, L1). Precies
+    één: die. Meer: een keuzekaart, zoals bij een begrip (`kaart_beurt.keuzekaart`). Geen: de focus blijft en Lex zegt
+    welke regel hij neemt; zonder focus vraagt hij het."""
+    from ..kaart_beurt import keuzekaart
+    from ..regel_beurt import welke_regel
+
+    term = invoer.regelterm
+    try:
+        keuze = await welke_regel(ctx, invoer.werkgebied_id, term, invoer.regel_id)
+    except WetsanalyseApiFout as f:
+        if f.status == 404:
+            return geweigerd(invoer.taak, "Dit werkgebied bestaat niet (meer).")
+        raise
+    if keuze.regel_id:
+        return invoer.model_copy(update={"regel_id": keuze.regel_id}), ""
+    if keuze.opties:
+        kaart = keuzekaart(f"regels/{Taak.UITWERKEN.value}", invoer.werkgebied_id, term, keuze.opties, soort="regel",
+                           ander=invoer.actie if invoer.taak is Taak.UITWERKEN else "voorbeelden")
+        return Uitkomst(taak=invoer.taak, status="geweigerd", reden=kaart["vraag"], vraagkaart=kaart)
+    if not invoer.regel_id:
+        return geweigerd(invoer.taak, f"Ik vond geen regel “{term}” in dit werkgebied. Kies *Vraag Lex* bij de regel, "
+                                      "of noem hem zoals hij op de tab Regels heet.")
+    return invoer, (f"Ik vond geen regel “{term}” in dit werkgebied; ik neem de regel waar we het over hadden, "
+                    f"*{keuze.focus_naam}*.")
+
+
+def _met_voorzin(u: Uitkomst, voorzin: str) -> Uitkomst:
+    if voorzin:
+        if u.tekst:
+            u.tekst = f"{voorzin}\n\n{u.tekst}"
+        else:
+            u.reden = f"{voorzin} {u.reden}".strip()
+    return u
 
 
 # --- het dossier ----------------------------------------------------------------------------------------------------

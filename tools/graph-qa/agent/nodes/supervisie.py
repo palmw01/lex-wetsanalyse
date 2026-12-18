@@ -273,15 +273,23 @@ def _agent(writer, state: State, agent: str, taak: str, vraag: str, *, actie: st
 
 
 def _begrip_keuze(writer, state: State) -> dict[str, Any]:
-    """Een klik op de keuzekaart van de begrippen-agent: de taak zoals de kaart hem noemt, zonder model."""
+    """Een klik op de keuzekaart (`kaart_beurt.keuzekaart`): de taak zoals de kaart hem noemt, zonder model. Van de
+    begrippen-agent, of van de regels-agent als de taak `regels/<taak>` heet; dan is het derde deel het blok."""
     actie = state.get("intake_actie") or {}
     keuze = uit_keuze((actie.get("keuzes") or [""])[0] if actie.get("actie") == "antwoord" else "")
-    parameters = {"werkgebied_id": str(actie.get("intake_id", "")).removeprefix(KAARTPREFIX),
-                  "begrip_id": keuze["begrip_id"], "ander_id": keuze["ander_id"]}
-    _stap(writer, "Lex", "verwerkt je keuze", route="begrippen")
-    return {"specialist": "agent_taak", "worker_plan": ["agent_taak"], "worker_idx": 0, "plan": f"begrippen: {keuze['taak']}",
+    agent, _, taak = keuze["taak"].rpartition("/")
+    agent = agent or "begrippen"
+    parameters: dict[str, Any] = {"werkgebied_id": str(actie.get("intake_id", "")).removeprefix(KAARTPREFIX)}
+    if agent == "regels":
+        parameters["regel_id"] = keuze["begrip_id"]
+        if taak == "uitwerken" and keuze["ander_id"]:
+            parameters["actie"] = keuze["ander_id"]
+    else:
+        parameters.update(begrip_id=keuze["begrip_id"], ander_id=keuze["ander_id"])
+    _stap(writer, "Lex", "verwerkt je keuze", route=agent)
+    return {"specialist": "agent_taak", "worker_plan": ["agent_taak"], "worker_idx": 0, "plan": f"{agent}: {taak}",
             "afwijzen": False, "annotaties_lezen": False,
-            "agent_taak": {"agent": "begrippen", "taak": keuze["taak"], "parameters": parameters}}
+            "agent_taak": {"agent": agent, "taak": taak, "parameters": parameters}}
 
 
 #: Zo veel genoemde stukken leest de code hoogstens vooraf; meer is een overzicht, en dat zoekt de agent.

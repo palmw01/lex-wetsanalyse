@@ -468,3 +468,188 @@ def test_vastleggen_bij_een_regel_is_een_kaartrun_interpretatie():
     assert api.gestart == [("interpretatie", None)]
     [v] = api.uitkomsten[0]["voorstellen"]
     assert v["blok"] == "interpretatie" and v["interpretatiebron"] == bron and "kst-1-2" in tekst
+
+
+# --- review dec 2026 ------------------------------------------------------------------------------------------------
+
+# L1: een getypte vraag over een andere regel werkt die regel uit, niet de regel uit de focus.
+
+@pytest.mark.parametrize("vraag, term", [
+    ("werk de regel betalingstermijn uit", "betalingstermijn"),
+    ("Werk de regel betalingstermijn verder uit.", "betalingstermijn"),
+    ("geef voorbeelden bij de regel voor de invorderingsrente", "invorderingsrente"),
+    ("werk bepalen betalingstermijn uit", "bepalen betalingstermijn"),
+    ("schrijf de uitleg van de regel “bepalen invorderingsrente”", "bepalen invorderingsrente"),
+    ("werk deze regel uit", ""), ("werk de regel uit", ""), ("schrijf de uitleg in B1", ""),
+])
+def test_de_regel_uit_de_vraag(vraag, term):
+    assert rb.regelterm_uit(vraag) == term
+
+
+def test_de_parameters_dragen_de_regel_uit_de_vraag_naast_de_focus():
+    focus = {"soort": "regel", "id": "r1", "werkgebied_id": "w1"}
+    p = register.parameters("regels", "uitwerken", vraag="werk de regel invorderingsrente uit", onderwerp=focus)
+    assert p == {"werkgebied_id": "w1", "regel_id": "r1", "actie": "alles", "regelterm": "invorderingsrente"}
+    p = register.parameters("regels", "voorbeelden", vraag="toets de regel invorderingsrente", onderwerp=focus)
+    assert p["regelterm"] == "invorderingsrente"
+    # Een klik draagt geen getypte vraag: daar telt alleen de regel waarop geklikt is.
+    p = register.parameters("regels", "uitwerken", vraag="werk de regel invorderingsrente uit", onderwerp=focus,
+                            actie="regel_uitleg")
+    assert "regelterm" not in p
+
+
+def _rij(i, naam, uitvoer, status="te_doen"):
+    return {"id": i, "naam": naam, "uitvoer": uitvoer, "status": status}
+
+
+class RegelsApi(TaakApi):
+    """Kent meer regels in het werkgebied; `haal_regel` geeft de gevraagde."""
+    def __init__(self, *rijen):
+        super().__init__()
+        self.rijen = {r["id"]: r for r in rijen}
+        self.gehaald: list[str] = []
+
+    async def lijst_regels(self, wg):
+        return list(self.rijen.values())
+
+    async def haal_regel(self, wg, r):
+        self.gehaald.append(r)
+        return {**_regel(), "id": r, "naam": self.rijen[r]["naam"]}
+
+
+R1 = _rij("r1", "bepalen betalingstermijn", "betalingstermijn")
+R2 = _rij("r2", "bepalen invorderingsrente", "invorderingsrente")
+R3 = _rij("r3", "bepalen invorderingsrente bij uitstel", "invorderingsrente bij uitstel")
+R6 = _rij("r6", "bepalen rente bij uitstel", "rente bij uitstel")
+R4 = _rij("r4", "bepalen invorderingsrente", "invorderingsrente", status="vervangen")
+
+
+def _met_term(api, term, actie="regel", regel_id="r1"):
+    invoer = register.invoer("regels", "uitwerken", {"werkgebied_id": "w1", "regel_id": regel_id, "actie": actie,
+                                                     "regelterm": term})
+    return asyncio.run(regels.voer_uit(invoer, _ctx(api)))
+
+
+def test_een_genoemde_regel_wint_van_de_focus():
+    api = RegelsApi(R1, R2, R4)
+    u = _met_term(api, "invorderingsrente")
+    assert api.gehaald == ["r2"] and u.artefact["ref"]["regel_id"] == "r2"
+    # Ook zonder focus: de genoemde regel.
+    api = RegelsApi(R1, R2)
+    u = _met_term(api, "bepalen invorderingsrente", regel_id="")
+    assert api.gehaald == ["r2"] and u.status == "ok"
+
+
+def test_meer_regels_bij_de_term_is_een_keuzekaart():
+    api = RegelsApi(R1, R2, R3, R6)
+    u = _met_term(api, "uitstel", actie="voorbeelden")
+    assert api.gehaald == [] and api.gestart == [] and u.vraagkaart is not None
+    assert u.vraagkaart["intake_id"] == "bk-w1" and "regel" in u.vraagkaart["vraag"]
+    waarden = sorted(o["waarde"] for o in u.vraagkaart["opties"])
+    assert waarden == ["regels/uitwerken:r3:voorbeelden", "regels/uitwerken:r6:voorbeelden"]
+    # Is de regel in de focus een van de kandidaten, dan die (zoals het werkgebied van het gesprek bij een begrip).
+    api = RegelsApi(R1, R3, R6)
+    u = _met_term(api, "uitstel", regel_id="r6")
+    assert api.gehaald == ["r6"] and u.vraagkaart is None
+
+
+def test_een_onbekende_regel_houdt_de_focus_en_lex_zegt_welke():
+    api = RegelsApi(R1, R2)
+    u = _met_term(api, "kwijtschelding")
+    assert api.gehaald == ["r1"] and u.status == "ok"
+    assert u.tekst.startswith("Ik vond geen regel “kwijtschelding”") and "*bepalen betalingstermijn*" in u.tekst
+    # Zonder focus: Lex vraagt welke regel.
+    u = _met_term(RegelsApi(R1, R2), "kwijtschelding", regel_id="")
+    assert u.status == "geweigerd" and "kwijtschelding" in u.reden
+
+
+def test_een_klik_op_de_regelkeuze_gaat_naar_de_regels_agent():
+    from agent.nodes import supervisie
+    state = {"intake_actie": {"intake_id": "bk-w1", "stap": "begrip_kiezen", "actie": "antwoord",
+                              "keuzes": ["regels/uitwerken:r2:voorbeelden"]}}
+    uit = supervisie._begrip_keuze(lambda *_: None, state)
+    assert uit["agent_taak"] == {"agent": "regels", "taak": "uitwerken",
+                                 "parameters": {"werkgebied_id": "w1", "regel_id": "r2", "actie": "voorbeelden"}}
+    register.invoer("regels", "uitwerken", uit["agent_taak"]["parameters"])
+    state["intake_actie"]["keuzes"] = ["voorbeelden:b1:"]
+    assert supervisie._begrip_keuze(lambda *_: None, state)["agent_taak"]["agent"] == "begrippen"
+
+
+# L2: een groep van meer dan 20 voorwaarden laat alleen dat geval wegvallen, niet de hele uitkomst.
+
+def _voorwaarde():
+    return {"niet": False, "termen": [{"term": "b2", "waarde": ""}]}
+
+
+@pytest.mark.parametrize("geval", [
+    {"label": "groot", "verband": "alle", "uitkomst": [{"term": "b3", "waarde": ""}],
+     "delen": [{"verband": "een_van", "voorwaarden": [_voorwaarde() for _ in range(21)]}]},
+    {"label": "breed", "verband": "alle", "uitkomst": [{"term": "b3", "waarde": ""}],
+     "delen": [{"verband": "alle", "voorwaarden": [_voorwaarde()]} for _ in range(41)]},
+])
+def test_een_geval_buiten_de_grenzen_van_het_contract_valt_alleen_zelf_weg(geval):
+    goed = {"label": "gewoon", "verband": "alle", "uitkomst": [{"term": "b3", "waarde": ""}], "delen": []}
+    u = rka.valideer_regel(_inv(), {"gevallen": [geval, goed], "motivatie": "", "twijfel": []})
+    [v] = u.voorstellen
+    assert [g["label"] for g in v["gevallen"]] == ["gewoon"]
+    assert any(p.startswith("Geval 1 van Lex viel weg") for p in v["aandachtspunten"])
+
+
+def test_een_voorbeeld_met_te_veel_waarden_valt_weg():
+    ids = [f"x{i}" for i in range(41)]
+    item = {"motivatie": "", "voorbeelden": [{"waarden": [{"begrip_id": i, "waarde": "1"} for i in ids],
+                                              "uitvoer": "2", "toelichting": ""}]}
+    u = rka.valideer_voorbeelden(_inv(), ids, item)
+    assert u.voorstellen == [] and "viel weg" in u.melding
+
+
+# L4: na het wachten op een lopende run telt Lex de voorstellen die die run opleverde.
+
+class LoptAl(TaakApi):
+    def __init__(self, voorstellen, melding=""):
+        super().__init__()
+        self.lijst, self.melding = voorstellen, melding
+
+    async def start_regelkaart_run(self, wg, r, actie, op=None):
+        return {"id": "run-x", "nieuw": False, "status": "loopt"}
+
+    async def haal_regelkaart_stand(self, wg, r, run):
+        return {"id": run, "status": "klaar", "melding": self.melding}
+
+    async def haal_regelkaart_voorstellen(self, wg, r):
+        return {"voorstellen": self.lijst}
+
+
+def test_na_wachten_telt_lex_de_voorstellen_van_de_run(monkeypatch):
+    monkeypatch.setattr(rb, "PEIL_S", 0)
+    leeg = LoptAl([{"id": "v9", "run_id": "andere-run", "status": "open"}], melding="Lex stelde geen geval voor.")
+    u = asyncio.run(rb.actie_kern(_ctx(leeg), "w1", _regel(), "regel"))
+    assert u.meting["voorstellen"] == 0 and u.voorstellen == []
+    assert "staan nog open" not in u.tekst and "Lex stelde geen geval voor." in u.tekst
+    twee = LoptAl([{"id": "v1", "run_id": "run-x", "status": "open"}, {"id": "v2", "run_id": "run-x", "status": "open"}])
+    u = asyncio.run(rb.actie_kern(_ctx(twee), "w1", _regel(), "regel"))
+    assert u.meting["voorstellen"] == 2 and u.voorstellen == ["run-x"] and "2 voorstellen staan" in u.tekst
+
+
+# L5: stoppen tijdens `alles` zegt dat de beurt gestopt is.
+
+def test_stoppen_tijdens_alles_zegt_dat_de_beurt_gestopt_is(monkeypatch):
+    monkeypatch.setattr("agent.begrippen_pipeline.begrip_b1.standaard_provider", lambda: GeenTaal())
+    api = TaakApi()
+    ctx = _ctx(api)
+    ctx.gestopt = lambda: True
+    u = asyncio.run(regels.voer_uit(register.invoer("regels", "uitwerken", {"werkgebied_id": "w1", "regel_id": "r1"}),
+                                    ctx))
+    assert "gestopt" in u.tekst and "Zonder gevallen" not in u.tekst
+    assert api.gestart == [("regel", None)]
+
+
+# L3: de herkomst en de boeking noemen het model dat de beheerder koos, niet de env-waarde.
+
+def test_de_herkomst_noemt_het_gekozen_model(monkeypatch):
+    from agent import modelkeuze
+    monkeypatch.setattr(modelkeuze, "model_voor",
+                        lambda sleutels, gevraagd: "gekozen-model" if "stap:regel_kaart" in sleutels else gevraagd)
+    api, model = NepApi(), NepModel()
+    asyncio.run(_verloop(api, maak_llm=lambda s: model, budget_toegestaan=_ja))
+    assert api.uitkomst["model"] == "gekozen-model"

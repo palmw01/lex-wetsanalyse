@@ -1336,6 +1336,16 @@ maakt de regel of zegt *Niet nu* – de blauwdruk van de begripvoorstellen. Stij
   (`inhoud_hash`), een overgenomen voorstel blijft zoals het is. Heeft de uitvoer al een geldende regel, dan 409
   `uitvoer_heeft_regel`. Het concept is `RegelInhoud` van contract v2 (ADR-021 bijlage A); soort en uitvoer moeten gelijk
   zijn aan die van het voorstel.
+  **Het kaartje zegt iets** (18 dec 2026): `bron {element_id, label, citaat}` (de bepaling; het citaat letterlijk,
+  hoogstens 600 tekens, afgekapt op een woordgrens met "…"), `uitvoer_vraag {naam, soort, waarom}` (de naam die Lex
+  voorstelt voor het uitvoerbegrip, alleen zolang er geen is; anders 422) en `grondslag` (waarom dit een regel is, in
+  gewone taal; `waarom` blijft voor de audit). Code toetst wat het model formuleert: `uitvoer` is nooit een wetszin (meer
+  dan acht woorden of een leesteken aan het eind is 422, behalve als hij gelijk is aan `bron.label`), elk item van
+  `ontbreekt` ook niet, en `ontbreekt` noemt elk begrip één keer (vergelijkvorm: kleine letters, één/een, zonder lidwoord
+  of rol) en nooit een operator (`jas_operatoren.herken`, ook "waardebereik van termijn na"). Een voorstel mét `bron`
+  laat de open kaartjes zonder `bron` (van vóór die dag) **vervallen** (status `vervallen`, audit
+  `regelvoorstel-vervallen`): ze staan niet naast de nieuwe. Oude rijen zonder de nieuwe velden blijven leesbaar
+  (`bron: null`, `grondslag: ""`). De hash van een voorstel (*Niet nu* komt terug) telt de nieuwe velden niet mee.
 - `GET …/regels/voorstellen` – de open voorstellen (`?alle=1`: ook de besloten), zonder de voorstellen waarvan de uitvoer
   inmiddels een regel heeft. `kan_maken` zegt of er een uitvoerbegrip is.
 - `POST …/regels/voorstellen/{v}/overnemen` – *Regel maken*: de regel ontstaat met dezelfde maakfunctie als
@@ -1348,6 +1358,16 @@ maakt de regel of zegt *Niet nu* – de blauwdruk van de begripvoorstellen. Stij
   `voorstel_besloten` (review A3).
 - `POST …/regels/voorstellen/{v}/afwijzen` – *Niet nu*, met een optionele reden. Beide besluiten staan in de audit van het
   werkgebied (`regelvoorstel-overgenomen`, `regelvoorstel-niet-nu`) en nooit in `agent_toegang.TOEGESTAAN`.
+- `POST …/regels/voorstellen/{v}/uitvoerbegrip` `{naam, soort?}` – *Begrip maken* vanaf het kaartje: het begrip van de
+  uitvoer op de passage van `bron.element_id` (een kaartje zonder `bron`: de eerste markering; zonder markering 422
+  `geen_passage`), met `waardebereik.soort` als die gegeven is. Geen begrip zonder grondslag: de passage gaat door
+  `begrip_store.bewijzen` (422 `element_buiten_werkgebied`) en het begrip ontstaat met `begrip_store.maak_in`, in dezelfde
+  transactie als het kaartje, onder het werkgebiedslot. Heet een geldend begrip in het werkgebied al zo (vergelijkvorm),
+  dan koppelt het kaartje dát begrip (`begrip_nieuw: false`; 409 `uitvoer_heeft_regel` als het al een regel heeft). Het
+  kaartje krijgt `uitvoer_begrip_id`, `uitvoer` = de naam, `kan_maken: true`, het concept dezelfde uitvoer, en de naam
+  verdwijnt uit `ontbreekt` en `uitvoer_vraag`. 409 `voorstel_besloten` als het niet open is, `uitvoerbegrip_bestaat` als
+  het al een uitvoerbegrip heeft. Audit `regelvoorstel-uitvoerbegrip` (met de naam die Lex voorstelde). Antwoord
+  `{voorstel, begrip (kort), begrip_nieuw}`. Niet in `agent_toegang.TOEGESTAAN`.
 
 ## Lex werkt een regel uit
 

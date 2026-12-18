@@ -32,4 +32,12 @@ describe("/api/werkgebieden/[...pad] – wachttijd", () => {
     await POST(new Request("http://x/api/werkgebieden/w1/begrippen", { method: "POST", body: "{}" }), params("w1", "begrippen"));
     expect(verzoeken[0].init?.timeoutMs).toBe(90_000);
   });
+
+  it("*Begrip maken* op een regelvoorstel krijgt 90 s, met de query ongewijzigd", async () => {
+    const pad = ["w1", "regels", "voorstellen", "v1", "uitvoerbegrip"];
+    await POST(new Request(`http://x/api/werkgebieden/${pad.join("/")}?vorm=kort`, { method: "POST", body: "{}" }),
+      params(...pad));
+    expect(verzoeken[0].pad).toBe("/v1/werkgebieden/w1/regels/voorstellen/v1/uitvoerbegrip?vorm=kort");
+    expect(verzoeken[0].init?.timeoutMs).toBe(90_000);
+  });
 });

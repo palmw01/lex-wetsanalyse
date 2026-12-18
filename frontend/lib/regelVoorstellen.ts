@@ -3,8 +3,24 @@
 // of zegt *Niet nu*; Lex schrijft geen regel.
 
 import { aantal } from "@/lib/aantal";
+import type { WaardeSoort } from "@/lib/types";
 
 export type RegelVoorstelSoort = "rekenregel" | "beslisregel" | "specialisatie";
+
+/** De bepaling waar het kaartje op rust: het element, het label ("Invorderingswet 1990, art. 9 lid 5") en de letterlijke
+ * dragertekst (hoogstens 600 tekens, afgekapt met "…"). */
+export interface RegelVoorstelBron {
+  element_id: string;
+  label: string;
+  citaat: string;
+}
+
+/** Er is nog geen begrip voor de uitvoer: de naam die Lex ervoor voorstelt, met de soort als die vaststaat. */
+export interface UitvoerVraag {
+  naam: string;
+  soort: WaardeSoort | null;
+  waarom: string;
+}
 
 export interface RegelVoorstel {
   id: string;
@@ -23,7 +39,13 @@ export interface RegelVoorstel {
   signalen: string[];
   /** Zonder uitvoerbegrip kan de regel nog niet gemaakt worden. */
   kan_maken: boolean;
-  status: "open" | "niet_nu" | "overgenomen";
+  /** De bepaling met citaat; `null` bij een kaartje van vóór 18 dec 2026. */
+  bron?: RegelVoorstelBron | null;
+  /** Alleen zolang er geen uitvoerbegrip is; *Begrip maken* beantwoordt hem. */
+  uitvoer_vraag?: UitvoerVraag | null;
+  /** Waarom dit een regel is, in gewone taal (`waarom` is voor de audit). */
+  grondslag?: string;
+  status: "open" | "niet_nu" | "overgenomen" | "vervallen";
   reden: string;
   regel_id: string | null;
   gemaakt: string;
@@ -35,6 +57,13 @@ export interface RegelVoorstelOvername {
   regel: { id: string; [k: string]: unknown };
   concept_overgenomen: boolean;
   melding: string;
+}
+
+/** Na *Begrip maken*: het kaartje rust op het begrip; `begrip_nieuw: false` als een begrip met die naam al bestond. */
+export interface RegelVoorstelUitvoerbegrip {
+  voorstel: RegelVoorstel;
+  begrip: { id: string; status: string; revisie: number; [k: string]: unknown };
+  begrip_nieuw: boolean;
 }
 
 const SOORT: Record<RegelVoorstelSoort, string> = {

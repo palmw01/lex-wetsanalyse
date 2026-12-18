@@ -268,7 +268,8 @@ Deel = {soort: "tekst", tekst}
 | `POST /{r}/accorderen`, `/heropenen`, `/afwijzen` | zoals nu | levensloop |
 | `POST /{r}/nieuwe-versie` | `{verwachte_revisie, reden?}` | maakt in één transactie een opvolger met een kopie van de inhoud en de passages, en zet deze regel op `vervangen` (als *Nieuwe betekenis* bij een begrip); geeft de opvolger terug |
 | `GET /voorstellen`, `POST /voorstellen/{v}/overnemen`, `POST /voorstellen/{v}/afwijzen` | | de voorstelkaartjes van Lex (PR 6) |
-| `POST /voorstellen` | `{sleutel, uitvoer_begrip_id, soort, element_ids[], concept: RegelInhoudDeel, invoer: [begrip_id], ontbreekt: [...]}` | alleen het agent-token: Lex legt een kaartje neer (upsert op `sleutel`); `invoer` zijn de invoerbegrippen uit het skelet, ter informatie op het kaartje, want een concept kan nog zonder termen zijn |
+| `POST /voorstellen/{v}/uitvoerbegrip` | `{naam, soort?}` | *Begrip maken* op een kaartje (18 dec 2026): de api maakt het begrip van de uitvoer op de passage van `bron` (of koppelt een geldend begrip met die naam) en zet `uitvoer_begrip_id`; 409 als het kaartje niet open is of al een uitvoerbegrip heeft |
+| `POST /voorstellen` | `{sleutel, uitvoer_begrip_id, soort, element_ids[], concept: RegelInhoudDeel, invoer: [begrip_id], ontbreekt: [...]}` | alleen het agent-token: Lex legt een kaartje neer (upsert op `sleutel`); `invoer` zijn de invoerbegrippen uit het skelet, ter informatie op het kaartje, want een concept kan nog zonder termen zijn. Sinds 18 dec 2026 ook `bron {element_id, label, citaat}`, `uitvoer_vraag {naam, soort, waarom} \| null` en `grondslag`; `uitvoer` en elk item van `ontbreekt` zijn een korte naam (≤ 8 woorden, geen leesteken aan het eind; anders 422), `ontbreekt` zonder dubbele en zonder operatoren |
 
 Het agent-token mag geen regel schrijven; alleen voorstellen (PR 6).
 

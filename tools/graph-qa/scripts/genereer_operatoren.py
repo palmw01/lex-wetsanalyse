@@ -138,6 +138,9 @@ def frontend_bron(v: dict) -> str:
                         f"{json.dumps(w['bewerking'])},\n    soorten_in: {json.dumps(w['soorten_in'], separators=(', ', ': '))},"
                         f"\n    soort_uit: {json.dumps(w['soort_uit'])},\n  }}," for code, w in v["woorden"].items())
     codes = "".join(f"\n  | {json.dumps(c)}" for c in v["woorden"])
+    operatoren = "\n".join(f"  {{\n    code: {json.dumps(code)},\n    bewerking: {json.dumps(o['bewerking'])},\n    patronen: "
+                            f"{json.dumps(o['patronen'], ensure_ascii=False, separators=(', ', ': '))},\n  }},"
+                            for code, o in v["operatoren"].items())
     return ("// Gegenereerd uit .claude/skills/wetsanalyse/operatoren.json; niet handmatig bewerken.\n"
             "// Draai tools/graph-qa/scripts/genereer_operatoren.py.\n"
             "// De woorden van een afleidingsregel (ADR-021 §3): vaste taal, vet in de regel, geen begrip.\n\n"
@@ -148,7 +151,12 @@ def frontend_bron(v: dict) -> str:
             f"export const REGEL_WOORDEN: readonly RegelWoord[] = [\n{regels}\n];\n\n"
             "export const WOORD_LABEL: Record<WoordCode, string> = Object.fromEntries(\n"
             "  REGEL_WOORDEN.map((w) => [w.code, w.label]),\n"
-            ") as Record<WoordCode, string>;\n")
+            ") as Record<WoordCode, string>;\n\n"
+            "// De operatoren (operatorbegrippen): een begrip waarvan de naam of een alternatieve term precies een patroon is\n"
+            "// (zonder hoofdletters en dubbele spaties), of de code met spaties, rekent met deze bewerking (api\n"
+            "// `jas_operatoren.herken`). De terminvoer behandelt het als een woord met dezelfde bewerking.\n\n"
+            "export type RegelOperator = {\n  code: string;\n  bewerking: string;\n  patronen: readonly string[];\n};\n\n"
+            f"export const REGEL_OPERATOREN: readonly RegelOperator[] = [\n{operatoren}\n];\n")
 
 
 def genereer(bron: Path = BRON) -> dict[Path, str]:

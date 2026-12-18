@@ -258,7 +258,7 @@ export function StartActiviteiten({ alleenLezen = false }: { alleenLezen?: boole
               </ul>
             </fieldset>
           ))}
-          <BewerkVoet onAnnuleer={bewerk.annuleer} onOpslaan={() => void bewerk.slaOp()} bezig={bewerk.bezig}
+          <BewerkVoet conflict={bewerk.conflict} onAnnuleer={bewerk.annuleer} onOpslaan={() => void bewerk.slaOp()} bezig={bewerk.bezig}
             gewijzigd={bewerk.gewijzigd} fout={bewerk.fout} />
         </div>
       )}

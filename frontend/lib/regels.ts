@@ -4,7 +4,7 @@
 // de frontend typt hem nooit na, zodat kaart, paneel en export dezelfde tekst tonen.
 
 import type { RegelVoorbeeld, RegelVoorbeeldOordeel } from "@/lib/regelVoorbeelden";
-import { REGEL_WOORDEN as WOORDEN } from "@/lib/regelWoorden";
+import { REGEL_OPERATOREN, REGEL_WOORDEN as WOORDEN } from "@/lib/regelWoorden";
 import type { Stand } from "@/lib/status";
 import type { Term, TermKeuze } from "@/lib/termen";
 import type { Interpretatiebron, Waardebereik } from "@/lib/types";
@@ -264,13 +264,39 @@ export function termKeuzes(begrippen: readonly { id: string; status: string; inh
 // ontbreken zegt de poort), en een soort die de frontend niet kent ook niet.
 
 
-/** Welke soorten een woord verbindt en wat eruit komt (`zelfde`: de soort van de linkerterm), uit het register. */
-export const WOORD_SOORTEN: Readonly<Record<string, { soorten_in: readonly string[]; soort_uit: string }>> =
-  Object.fromEntries(WOORDEN.map((w) => [w.code, { soorten_in: w.soorten_in, soort_uit: w.soort_uit }]));
+/** Welke soorten een woord verbindt en wat eruit komt (`zelfde`: volgens de rekenregels, `soortNa`), uit het register. */
+export const WOORD_SOORTEN: Readonly<Record<string, { bewerking: string; soorten_in: readonly string[]; soort_uit: string }>> =
+  Object.fromEntries(WOORDEN.map((w) => [w.code, { bewerking: w.bewerking, soorten_in: w.soorten_in, soort_uit: w.soort_uit }]));
+
+/** Het woord bij een bewerking (het eerste in het register): daarmee rekent een operatorbegrip mee. */
+const WOORD_BIJ_BEWERKING: ReadonlyMap<string, (typeof WOORD_SOORTEN)[string]> =
+  new Map([...Object.values(WOORD_SOORTEN)].reverse().map((w) => [w.bewerking, w]));
+
+const NUMERIEK = ["getal", "bedrag", "aantal", "percentage"];
 
 /** Soorten die je met elkaar vergelijkt: getallen onderling, een datum met een tijdstip. */
-const familie = (soort: string) =>
-  ["getal", "bedrag", "aantal", "percentage"].includes(soort) ? "getal" : soort === "tijdstip" ? "datum" : soort;
+const familie = (soort: string) => (NUMERIEK.includes(soort) ? "getal" : soort === "tijdstip" ? "datum" : soort);
+
+/** De soort na een rekenbewerking met `soort_uit` *zelfde*, zoals de api rekent (`regel_rekenen.bewerk`, review F2):
+ *  een datum plus of min een duur is een datum, een datum min een datum een duur, *na* een datum; twee getallen van
+ *  dezelfde soort (of één kaal getal) houden hun soort; bij maal en gedeeld door schaalt een aantal, percentage of getal
+ *  de andere. `null` als code het niet rekent of de soort niet vastligt. Ligt één kant niet vast, dan telt de andere. */
+export function soortNa(bewerking: string, a: string | null, b: string | null): string | null {
+  if (bewerking === "termijn_na") return "datum";
+  if (a === null || b === null) return a ?? b;
+  if (bewerking === "som" || bewerking === "verschil") {
+    if (a === "datum" && b === "duur") return "datum";
+    if (bewerking === "som" && a === "duur" && b === "datum") return "datum";
+    if (bewerking === "verschil" && a === "datum" && b === "datum") return "duur";
+    if (!NUMERIEK.includes(a) || !NUMERIEK.includes(b)) return null;
+    return a === b || b === "getal" ? a : a === "getal" ? b : null;
+  }
+  if (bewerking === "product" || bewerking === "quotient") {
+    if (!NUMERIEK.includes(a) || !NUMERIEK.includes(b)) return null;
+    return [a, b].find((x) => !["aantal", "percentage", "getal"].includes(x)) ?? (a === b ? a : "getal");
+  }
+  return null;
+}
 
 /** De vaste waarden van een bereik: WAAR/ONWAAR, of de waarden van een opsomming. */
 export function bereikWaarden(b: Waardebereik | null | undefined): string[] {
@@ -288,19 +314,59 @@ export function soortVanWaarde(w: string): string | null {
   return null;
 }
 
-/** Wat de terminvoer over een begrip weet: uit de relaties van de regel en uit de begrippen van het werkgebied. */
-export type BegripBereiken = ReadonlyMap<string, { klasse?: string; waardebereik?: Waardebereik | null }>;
+/** Een operatorbegrip (review F3): een begrip met klasse Operator, of waarvan de naam of een alternatieve term precies
+ *  een patroon van een operator is (of de code met spaties), zonder hoofdletters en dubbele spaties; zoals de api
+ *  (`regel_store.is_operator`, `jas_operatoren.herken`). `bewerking: null`: een operator die code niet rekent. `null`:
+ *  geen operatorbegrip. */
+export function bewerkingVanBegrip(b: { naam: string; alternatieve_termen?: readonly string[]; klasse?: string | null }):
+  { bewerking: string | null } | null {
+  const normaal = (t: string) => t.toLocaleLowerCase("nl").split(/\s+/).filter(Boolean).join(" ");
+  for (const t of [b.naam, ...(b.alternatieve_termen ?? [])].map(normaal)) {
+    const o = REGEL_OPERATOREN.find((x) => x.patronen.includes(t) || x.code.replace(/_/g, " ") === t);
+    if (o) return { bewerking: o.bewerking };
+  }
+  return b.klasse === "Operator" ? { bewerking: null } : null;
+}
+
+/** Wat de terminvoer over een begrip weet: uit de relaties van de regel en uit de begrippen van het werkgebied.
+ *  `operator`: het begrip is een operatorbegrip (`bewerkingVanBegrip`). */
+export type BegripBereiken = ReadonlyMap<string, { klasse?: string; waardebereik?: Waardebereik | null; operator?: { bewerking: string | null } }>;
 
 export function begripBereiken(
   regel: Pick<Regel, "relaties"> | null,
-  begrippen: readonly { id: string; klasse?: { klasse?: string; gekozen?: string } | null; inhoud: { waardebereik?: unknown } }[],
+  begrippen: readonly { id: string; klasse?: { klasse?: string; gekozen?: string } | null;
+    inhoud: { naam?: string; alternatieve_termen?: readonly string[]; waardebereik?: unknown } }[],
 ): BegripBereiken {
-  const uit = new Map<string, { klasse?: string; waardebereik?: Waardebereik | null }>();
+  type Info = { klasse?: string; waardebereik?: Waardebereik | null; operator?: { bewerking: string | null } };
+  const uit = new Map<string, Info>();
+  const metOperator = (x: Info, naam: string, termen?: readonly string[]): Info => {
+    const operator = bewerkingVanBegrip({ naam, alternatieve_termen: termen, klasse: x.klasse });
+    return operator ? { ...x, operator } : x;
+  };
   for (const b of begrippen) {
-    uit.set(b.id, { klasse: b.klasse?.gekozen || b.klasse?.klasse, waardebereik: (b.inhoud.waardebereik as Waardebereik | null) ?? null });
+    uit.set(b.id, metOperator({ klasse: b.klasse?.gekozen || b.klasse?.klasse, waardebereik: (b.inhoud.waardebereik as Waardebereik | null) ?? null },
+      b.inhoud.naam ?? "", b.inhoud.alternatieve_termen));
   }
-  if (regel) for (const [id, b] of begrippenVan(regel)) uit.set(id, { klasse: b.klasse ?? uit.get(id)?.klasse, waardebereik: b.waardebereik ?? uit.get(id)?.waardebereik ?? null });
+  if (regel) {
+    for (const [id, b] of begrippenVan(regel)) {
+      const oud = uit.get(id);
+      const x = { klasse: b.klasse ?? oud?.klasse, waardebereik: b.waardebereik ?? oud?.waardebereik ?? null };
+      uit.set(id, oud?.operator ? { ...x, operator: oud.operator } : metOperator(x, b.naam));
+    }
+  }
   return uit;
+}
+
+type Bewerking = (typeof WOORD_SOORTEN)[string];
+
+/** De bewerking van een term of keuze: een woord of een operatorbegrip met zijn soorten; `"vrij"` voor een woord of
+ *  operator die de frontend niet kent (die filtert niets); `null` voor een operand. */
+function bewerkingVan(t: Term | TermKeuze, bereiken: BegripBereiken): Bewerking | "vrij" | null {
+  if (t.soort === "woord") return WOORD_SOORTEN[t.woord] ?? "vrij";
+  if (t.soort !== "begrip") return null;
+  const o = bereiken.get(t.begrip_id)?.operator;
+  if (!o) return null;
+  return (o.bewerking && WOORD_BIJ_BEWERKING.get(o.bewerking)) || "vrij";
 }
 
 function soortVanTerm(t: Term, bereiken: BegripBereiken): string | null {
@@ -309,60 +375,81 @@ function soortVanTerm(t: Term, bereiken: BegripBereiken): string | null {
   return null;
 }
 
-/** De soort van een reeks termen, van links naar rechts: een woord maakt van de linkerterm en de rechterterm zijn
- *  `soort_uit`. `null` als ze niet vastligt. */
+/** Wat een bewerking oplevert met deze twee soorten. */
+const uitkomstVan = (w: Bewerking, links: string | null, rechts: string | null) =>
+  (w.soort_uit === "zelfde" ? soortNa(w.bewerking, links, rechts) : w.soort_uit);
+
+/** De soort van een reeks termen, van links naar rechts: een woord of operatorbegrip maakt van de linkerterm en de
+ *  rechterterm zijn uitkomst (`soort_uit`, of bij *zelfde* de rekenregels van `soortNa`). `null` als ze niet vastligt. */
 export function soortVanReeks(termen: readonly Term[], bereiken: BegripBereiken): string | null {
   let soort: string | null = null;
-  let woord: string | null = null;
+  let bezig: Bewerking | "vrij" | null = null;
   for (const t of termen) {
-    if (t.soort === "woord") { woord = t.woord; continue; }
-    if (woord) {
-      const uit = WOORD_SOORTEN[woord]?.soort_uit;
-      soort = uit === "zelfde" ? soort : (uit ?? null);
-      woord = null;
-    } else soort = soortVanTerm(t, bereiken);
+    const w = bewerkingVan(t, bereiken);
+    if (w) { bezig = w; continue; }
+    const rechts = soortVanTerm(t, bereiken);
+    soort = bezig === null ? rechts : bezig === "vrij" ? null : uitkomstVan(bezig, soort, rechts);
+    bezig = null;
   }
-  return woord ? null : soort;
+  return bezig ? null : soort;
 }
 
-/** Waar een reeks staat: de uitkomst van een geval (met het waardebereik van de uitvoer) of een voorwaarde. */
-export type TermPlek = { rol: "uitkomst"; uitvoer: Waardebereik | null } | { rol: "voorwaarde" };
+/** Waar een reeks staat: de uitkomst van een geval (met het waardebereik van de uitvoer) of een voorwaarde.
+ *  `uitsluiten`: begrippen die hier nooit staan, de uitvoer en het regelbegrip van de regel (review F6; de api weigert ze). */
+export type TermPlek = ({ rol: "uitkomst"; uitvoer: Waardebereik | null } | { rol: "voorwaarde" }) & { uitsluiten?: readonly string[] };
+
+/** Leidt een operand van soort `s` via één woord tot een uitkomst van de familie `doel`? Ook als het de soort zelf is. */
+function leidtTot(s: string, doel: string): boolean {
+  if (familie(s) === doel) return true;
+  return Object.values(WOORD_SOORTEN).some((w) => w.soorten_in.includes(s)
+    && w.soorten_in.some((x) => { const u = uitkomstVan(w, s, x); return u !== null && familie(u) === doel; }));
+}
 
 /** De keuzes die passen na de termen `ervoor` (de cursorplek), uit alle keuzes van de terminvoer.
- *  - Aan het begin: in een voorwaarde de begrippen; in een uitkomst de begrippen van de soort van de uitvoer en de vaste
- *    waarden van haar bereik (WAAR/ONWAAR, de opsomming).
- *  - Na een begrip of waarde: de woorden die die soort verbinden. Een begrip waar/onwaar is in een voorwaarde op zichzelf
- *    een hele voorwaarde (met *niet*): daarna komt niets.
- *  - Na een woord: de begrippen van een soort die het woord aanneemt (bij een vergelijking: die bij de linkerterm past),
- *    de vaste waarden van de linkerterm, en *onbekend*. */
+ *  - Aan het begin: in een voorwaarde de begrippen; in een uitkomst de begrippen die (zelf, of via een woord: een datum
+ *    min een datum is een duur) tot de soort van de uitvoer leiden, en de vaste waarden van haar bereik (WAAR/ONWAAR, de
+ *    opsomming). Een operatorbegrip staat nooit aan het begin.
+ *  - Na een begrip of waarde: de woorden en operatorbegrippen die die soort verbinden. Een begrip waar/onwaar is in een
+ *    voorwaarde op zichzelf een hele voorwaarde (met *niet*): daarna komt niets.
+ *  - Na een woord of operatorbegrip: de begrippen van een soort die het aanneemt en die bij de linkerterm past (bij een
+ *    vergelijking dezelfde familie, bij rekenen wat code ermee rekent), de vaste waarden van de linkerterm, en *onbekend*.
+ *  De uitvoer en het regelbegrip (`plek.uitsluiten`) staan er nooit bij. */
 export function keuzesNa(ervoor: readonly Term[], alle: readonly TermKeuze[], bereiken: BegripBereiken, plek: TermPlek): TermKeuze[] {
+  const weg = new Set(plek.uitsluiten ?? []);
+  const kan = alle.filter((k) => k.soort !== "begrip" || !weg.has(k.begrip_id));
   const soortVan = (k: TermKeuze) => (k.soort === "begrip" ? bereiken.get(k.begrip_id)?.waardebereik?.soort ?? null : null);
+  const isOperand = (k: TermKeuze) => k.soort === "begrip" && !bereiken.get(k.begrip_id)?.operator;
   const begrippen = (past: (soort: string) => boolean) =>
-    alle.filter((k) => k.soort === "begrip" && (soortVan(k) === null || past(soortVan(k)!)));
+    kan.filter((k) => isOperand(k) && (soortVan(k) === null || past(soortVan(k)!)));
   const waarden = (b: Waardebereik | null | undefined, onbekend: boolean): TermKeuze[] => [
     ...bereikWaarden(b).map((waarde): TermKeuze => ({ soort: "waarde", waarde, hulp: b?.soort === "waar_onwaar" ? "waar of onwaar" : "uit de opsomming" })),
-    ...(onbekend ? alle.filter((k) => k.soort === "waarde") : []),
+    ...(onbekend ? kan.filter((k) => k.soort === "waarde") : []),
   ];
   const laatste = ervoor.at(-1);
 
   if (!laatste) {
     if (plek.rol === "voorwaarde" || !plek.uitvoer) return begrippen(() => true);
     const doel = familie(plek.uitvoer.soort);
-    return [...begrippen((s) => familie(s) === doel), ...waarden(plek.uitvoer, false)];
+    return [...begrippen((s) => leidtTot(s, doel)), ...waarden(plek.uitvoer, false)];
   }
-  if (laatste.soort === "woord") {
-    const w = WOORD_SOORTEN[laatste.woord];
-    if (!w) return [...alle];
+  const w = bewerkingVan(laatste, bereiken);
+  if (w === "vrij") return kan;
+  if (w) {
     const links = soortVanReeks(ervoor.slice(0, -1), bereiken);
     const vergelijkt = w.soort_uit === "waar_onwaar";
-    const past = (s: string) => w.soorten_in.includes(s) && (!vergelijkt || links === null || familie(s) === familie(links));
+    // Een vergelijking: dezelfde familie als links; een rekenwoord: alleen wat code met links kan rekenen (`soortNa`).
+    const past = (s: string) => w.soorten_in.includes(s) && (links === null
+      || (vergelijkt ? familie(s) === familie(links) : uitkomstVan(w, links, s) !== null));
     const linkerTerm = ervoor.at(-2);
     const bereik = linkerTerm?.soort === "begrip" ? bereiken.get(linkerTerm.begrip_id)?.waardebereik : null;
     return [...begrippen(past), ...waarden(vergelijkt ? bereik : null, true)];
   }
   const soort = soortVanReeks(ervoor, bereiken);
   if (plek.rol === "voorwaarde" && ervoor.length === 1 && soort === "waar_onwaar") return [];
-  return alle.filter((k) => k.soort === "woord" && (soort === null || (WOORD_SOORTEN[k.woord]?.soorten_in.includes(soort) ?? true)));
+  return kan.filter((k) => {
+    const b = k.soort === "woord" || (k.soort === "begrip" && !isOperand(k)) ? bewerkingVan(k, bereiken) : null;
+    return b !== null && (b === "vrij" || soort === null || b.soorten_in.includes(soort));
+  });
 }
 
 /** De soort die code voor een regel voorstelt uit haar uitvoer (bijlage A): waar/onwaar of een opsomming maakt een

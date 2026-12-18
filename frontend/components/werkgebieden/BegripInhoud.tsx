@@ -328,7 +328,7 @@ function BetekenisBlok({ stand, begrip, weergave, onbewaard, onOnbewaard }: Blok
             </Field>
             {vanLex("context")}
           </Groep>
-          <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan} fout={b.fout} />
+          <BewerkVoet conflict={b.conflict} onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan} fout={b.fout} />
         </div>
       ) : (
         <Regels data-begrip-lees>
@@ -410,7 +410,7 @@ function VoorbeeldenBlok({ stand, begrip, weergave, onbewaard, onOnbewaard }: Bl
             </fieldset>
           </Groep>
           <VanLexBegrip stand={stand} begrip={begrip} veld="voorbeelden" onbewaard={onbewaard} />
-          <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.gewijzigd} fout={b.fout} />
+          <BewerkVoet conflict={b.conflict} onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.gewijzigd} fout={b.fout} />
         </div>
       ) : (
         <>

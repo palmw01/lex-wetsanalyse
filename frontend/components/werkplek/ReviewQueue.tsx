@@ -149,7 +149,7 @@ function InlineVeld({
         placeholder={placeholder}
         className="min-h-[24px] w-full rounded-field border border-lint bg-paper px-2 py-1 text-xs text-ink focus:outline-none coarse:min-h-[44px]"
       />
-      <BewerkVoet onAnnuleer={bw.annuleer} onOpslaan={() => void bw.slaOp()} bezig={bw.bezig} gewijzigd={bw.gewijzigd} fout={bw.fout} />
+      <BewerkVoet conflict={bw.conflict} onAnnuleer={bw.annuleer} onOpslaan={() => void bw.slaOp()} bezig={bw.bezig} gewijzigd={bw.gewijzigd} fout={bw.fout} />
     </div>
   );
 }

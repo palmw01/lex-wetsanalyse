@@ -36,6 +36,7 @@ import {
   type TermKeuze,
 } from "@/lib/regels";
 import { KLASSEN_MET_WAARDEBEREIK, waardebereikZin } from "@/lib/begrippen";
+import { voorbeeldenNaGevallen } from "@/lib/regelVoorbeelden";
 import type { RegelKaartBlok, Waardebereik } from "@/lib/types";
 import { useOnbewaardPerBlok } from "@/lib/useOnbewaardBewaker";
 import { regelKeuzes, type RegelStand } from "@/lib/useRegel";
@@ -69,6 +70,7 @@ export function RegelInhoud({ stand, weergave, onOnbewaard }: {
   const meldRegel = melder("regel");
   const meldKenmerken = melder("kenmerken");
   const meldBronnen = melder("interpretatiebronnen");
+  const meldVoorbeelden = melder("voorbeelden");
   // Een open punt uit de voorbeeldtabel (*Open punt maken* bij *nee*): de lijst open punten laadt dan opnieuw.
   const [puntenTeller, setPuntenTeller] = useState(0);
 
@@ -101,7 +103,7 @@ export function RegelInhoud({ stand, weergave, onOnbewaard }: {
       onOpslaan={(voorbeelden) => stand.wijzig({ voorbeelden })}
       onOordeel={(nr, oordeel, toelichting) =>
         stand.muteer((r) => beoordeelVoorbeeld(regel.werkgebied_id, regel.id, nr, r, oordeel, toelichting))}
-      onOpenPunt={() => setPuntenTeller((n) => n + 1)} vanLex={vanLex("voorbeelden")} />
+      onOpenPunt={() => setPuntenTeller((n) => n + 1)} vanLex={vanLex("voorbeelden")} onOnbewaard={meldVoorbeelden} />
     <PassagesBlok {...blok} />
   </>;
   if (stand.alleenLezen) {
@@ -144,13 +146,15 @@ interface BlokProps {
 
 /** De keuzes van de terminvoer (de begrippen van het werkgebied, en die de regel zelf noemt als de lijst er nog niet is:
  *  daaruit komen ook de namen van de termen), en per plek de keuzes die bij het waardebereik passen (`keuzesNa`). De
- *  uitkomst volgt het bereik van de uitvoer. */
+ *  uitkomst volgt het bereik van de uitvoer; de uitvoer en het regelbegrip zelf staan nergens in het menu. */
 function useTermen(stand: RegelStand, regel: Regel, uitvoerId = regel.inhoud.uitvoer_begrip_id) {
   const keuzes = regelKeuzes(regel, stand.begrippen);
   const bereiken = begripBereiken(regel, stand.begrippen);
   const uitvoer = bereiken.get(uitvoerId)?.waardebereik ?? null;
+  // De uitvoer en het regelbegrip zijn geen invoer van hun eigen regel (de api weigert ze; review F6).
+  const uitsluiten = [uitvoerId, regel.inhoud.regelbegrip_id].filter(Boolean);
   const filter: KeuzesNa = (ervoor, rol) =>
-    keuzesNa(ervoor, keuzes, bereiken, rol === "uitkomst" ? { rol, uitvoer } : { rol });
+    keuzesNa(ervoor, keuzes, bereiken, rol === "uitkomst" ? { rol, uitvoer, uitsluiten } : { rol, uitsluiten });
   return { keuzes, keuzesNa: filter };
 }
 
@@ -166,8 +170,13 @@ function RegelBlok({ stand, regel, weergave, bewerkbaar, onOnbewaard, vanLex }: 
   const begin = { naam: regel.naam, gevallen: i.gevallen, uitleg: i.uitleg ?? "", toelichting: i.toelichting ?? "" };
   const b = useBewerken({
     begin, onOnbewaard,
-    opslaan: (c) => stand.wijzig({ gevallen: c.gevallen.map(gevalOmTeBewaren), uitleg: c.uitleg, toelichting: c.toelichting },
-      c.naam.trim() !== regel.naam ? c.naam.trim() : undefined),
+    opslaan: (c) => {
+      const gevallen = c.gevallen.map(gevalOmTeBewaren);
+      // Een voorbeeld noemt zijn geval bij het label: een hernoemd label gaat mee, een verdwenen label wordt leeg (F1).
+      const voorbeelden = voorbeeldenNaGevallen(i.voorbeelden, i.gevallen, gevallen);
+      return stand.wijzig({ gevallen, uitleg: c.uitleg, toelichting: c.toelichting, ...(voorbeelden ? { voorbeelden } : {}) },
+        c.naam.trim() !== regel.naam ? c.naam.trim() : undefined);
+    },
     kan: (c) => !!c.naam.trim() && c.gevallen.length > 0,
   });
   const { keuzes, keuzesNa: filter } = useTermen(stand, regel);
@@ -196,7 +205,7 @@ function RegelBlok({ stand, regel, weergave, bewerkbaar, onOnbewaard, vanLex }: 
           <Field label="Toelichting" hint="de grenzen en de keuzes van de regel">
             <AutoTextarea value={c.toelichting} onChange={(e) => zet({ toelichting: e.target.value })} rows={2} maxLength={8000} />
           </Field>
-          <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan} fout={b.fout} />
+          <BewerkVoet conflict={b.conflict} onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan} fout={b.fout} />
         </div>
       ) : (
         <div className="space-y-3">
@@ -311,7 +320,7 @@ function KenmerkenBlok({ stand, regel, weergave, bewerkbaar, onOnbewaard }: Blok
             </Select>
           </Field>
           <GeldigheidVelden waarde={c} zet={zet} wat="de regel" />
-          <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan}
+          <BewerkVoet conflict={b.conflict} onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan}
             fout={b.fout ?? (geldigheidOmgekeerd(c) ? GELDIGHEID_OMGEKEERD : undefined)} />
         </div>
       ) : (

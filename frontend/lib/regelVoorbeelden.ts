@@ -86,12 +86,39 @@ export function invoerRijen(regel: VoorbeeldRegel): InvoerRij[] {
   return rijen;
 }
 
-/** De labels van de gevallen waaruit je per voorbeeld kiest; leeg bij een regel met één geval (dan is er niets te kiezen).
- *  Een geval zonder label heet naar zijn plek ("geval 2"), zoals het contract het label optioneel laat. */
-export function gevalKeuzes(regel: VoorbeeldRegel): { waarde: string; label: string }[] {
+/** De gevallen waaruit je per voorbeeld kiest; leeg bij een regel met één geval (dan is er niets te kiezen). De api kent
+ *  een geval alleen aan zijn label (`regel_contracts.RegelInhoud._samenhang`), dus een geval zonder label is niet te
+ *  kiezen (`kiesbaar: false`, waarde leeg): de jurist geeft het eerst een label in het blok Regel (review F1, 18 dec
+ *  2026). Een plekwaarde als "2" gaf bij opslaan een 422. */
+export function gevalKeuzes(regel: VoorbeeldRegel): { waarde: string; label: string; kiesbaar: boolean }[] {
   const g = regel.inhoud.gevallen;
   if (g.length < 2) return [];
-  return g.map((x, i) => ({ waarde: x.label || String(i + 1), label: x.label || `geval ${i + 1}` }));
+  return g.map((x, i) => {
+    const label = x.label.trim();
+    return label ? { waarde: label, label, kiesbaar: true } : { waarde: "", label: `geval ${i + 1} (nog zonder label)`, kiesbaar: false };
+  });
+}
+
+/** De nummers (vanaf 1) van de gevallen zonder label, bij een regel met meer gevallen: daar kies je nog geen voorbeeld bij. */
+export function gevallenZonderLabel(regel: VoorbeeldRegel): number[] {
+  return gevalKeuzes(regel).flatMap((g, i) => (g.kiesbaar ? [] : [i + 1]));
+}
+
+/** De voorbeelden na een wijziging van de gevallen (review F1): een voorbeeld noemt zijn geval bij het label, dus een
+ *  hernoemd label gaat mee en een label dat wegvalt maakt het geval van het voorbeeld leeg (anders weigert de api de
+ *  hele wijziging met een 422). Bij hetzelfde aantal gevallen volgt het voorbeeld de plek (de gevallen verschuiven niet
+ *  in de bewerking); anders blijft een label staan zolang het bestaat. `null`: er verandert niets. */
+export function voorbeeldenNaGevallen(voorbeelden: readonly RegelVoorbeeld[], oud: readonly { label: string }[],
+  nieuw: readonly { label: string }[]): RegelVoorbeeld[] | null {
+  const labels = new Set(nieuw.map((g) => g.label.trim()).filter(Boolean));
+  const plek = new Map(oud.map((g, i) => [g.label.trim(), i]));
+  const naar = (geval: string): string => {
+    if (!geval) return "";
+    if (oud.length === nieuw.length && plek.has(geval)) return nieuw[plek.get(geval)!].label.trim();
+    return labels.has(geval) ? geval : "";
+  };
+  const uit = voorbeelden.map((v) => ({ ...v, geval: naar(v.geval) }));
+  return uit.some((v, i) => v.geval !== voorbeelden[i].geval) ? uit : null;
 }
 
 export function waardeVan(v: RegelVoorbeeld, begripId: string): string {
@@ -217,7 +244,7 @@ export function gevallenZonderJa(regel: VoorbeeldRegel): string[] {
   const ja = regel.inhoud.voorbeelden.filter((v) => v.oordeel === "ja");
   const keuzes = gevalKeuzes(regel);
   if (!keuzes.length) return ja.length ? [] : [""];
-  return keuzes.filter((g) => !ja.some((v) => v.geval === g.waarde)).map((g) => g.label);
+  return keuzes.filter((g) => !g.kiesbaar || !ja.some((v) => v.geval === g.waarde)).map((g) => g.label);
 }
 
 /** De vraag van het open punt bij een voorbeeld op *nee*. */

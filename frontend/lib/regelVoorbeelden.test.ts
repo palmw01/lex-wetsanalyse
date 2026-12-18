@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  MAX_VOORBEELDEN, eenheidVan, toonWaarde, veldVoor, voorbeeldSignalen, voorspellingTekst, gevalKeuzes, gevallenZonderJa, verwijderKolom, invoerRijen, kolommen, nieuwVoorbeeld, openPuntVraag,
+  MAX_VOORBEELDEN, eenheidVan, toonWaarde, veldVoor, voorbeeldSignalen, voorspellingTekst, gevalKeuzes, gevallenZonderJa, gevallenZonderLabel, voorbeeldenNaGevallen, verwijderKolom, invoerRijen, kolommen, nieuwVoorbeeld, openPuntVraag,
   redenenNietRekenen, teOpslaan, voegKolomToe, voorspellingVan, waardeVan, wijktAf, zetVeld, zetWaarde,
   type RegelVoorbeeld, type RegelVoorspelling, type VoorbeeldRegel,
 } from "./regelVoorbeelden";
@@ -45,10 +45,38 @@ describe("gevalKeuzes", () => {
   it("is leeg bij één geval", () => {
     expect(gevalKeuzes(regel())).toEqual([]);
   });
-  it("noemt de gevallen, zonder label naar hun plek", () => {
+  it("noemt de gevallen; een geval zonder label is niet te kiezen, want de api kent alleen labels (review F1)", () => {
     expect(gevalKeuzes(regel({}, { gevallen: [{ label: "lid 1" }, { label: "" }] }))).toEqual([
-      { waarde: "lid 1", label: "lid 1" }, { waarde: "2", label: "geval 2" },
+      { waarde: "lid 1", label: "lid 1", kiesbaar: true }, { waarde: "", label: "geval 2 (nog zonder label)", kiesbaar: false },
     ]);
+    // Nooit een plekwaarde als "2": die geeft bij opslaan een 422.
+    expect(gevalKeuzes(regel({}, { gevallen: [{ label: "" }, { label: "" }] })).map((g) => g.waarde)).toEqual(["", ""]);
+  });
+  it("zegt welke gevallen nog een label nodig hebben", () => {
+    expect(gevallenZonderLabel(regel({}, { gevallen: [{ label: "lid 1" }, { label: "" }, { label: " " }] }))).toEqual([2, 3]);
+    expect(gevallenZonderLabel(regel())).toEqual([]);
+  });
+});
+
+describe("voorbeeldenNaGevallen (review F1: een label hernoemen of verwijderen)", () => {
+  const vbn = [vb({ geval: "lid 1", oordeel: "ja" }), vb({ geval: "lid 2" }), vb({ geval: "" })];
+  it("laat de voorbeelden staan als de labels niet veranderen", () => {
+    expect(voorbeeldenNaGevallen(vbn, [{ label: "lid 1" }, { label: "lid 2" }], [{ label: "lid 1" }, { label: "lid 2" }])).toBeNull();
+  });
+  it("volgt een hernoemd label op dezelfde plek", () => {
+    const uit = voorbeeldenNaGevallen(vbn, [{ label: "lid 1" }, { label: "lid 2" }], [{ label: "eerste lid" }, { label: "lid 2" }]);
+    expect(uit?.map((v) => v.geval)).toEqual(["eerste lid", "lid 2", ""]);
+    expect(uit?.[0].oordeel).toBe("ja");
+  });
+  it("maakt het geval leeg als het label wegvalt of het geval verdwijnt", () => {
+    expect(voorbeeldenNaGevallen(vbn, [{ label: "lid 1" }, { label: "lid 2" }], [{ label: "lid 1" }, { label: "" }])?.map((v) => v.geval))
+      .toEqual(["lid 1", "", ""]);
+    expect(voorbeeldenNaGevallen(vbn, [{ label: "lid 1" }, { label: "lid 2" }], [{ label: "lid 2" }])?.map((v) => v.geval))
+      .toEqual(["", "lid 2", ""]);
+  });
+  it("volgt bij hetzelfde aantal gevallen de plek, ook als labels doorschuiven", () => {
+    expect(voorbeeldenNaGevallen(vbn, [{ label: "lid 1" }, { label: "lid 2" }], [{ label: "lid 2" }, { label: "lid 3" }])?.map((v) => v.geval))
+      .toEqual(["lid 2", "lid 3", ""]);
   });
 });
 

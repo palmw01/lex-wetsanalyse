@@ -157,7 +157,7 @@ function KenmerkenFormulier({ b, begrip, andere }: {
               {andere.map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}
             </Select>
           </Field>
-          <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig}
+          <BewerkVoet conflict={b.conflict} onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig}
             gewijzigd={b.magOpslaan}
             fout={b.fout ?? (omgekeerd ? GELDIGHEID_OMGEKEERD : undefined)} />
         </div>

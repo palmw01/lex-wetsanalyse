@@ -182,7 +182,7 @@ function DeelvragenBewerken({ bw, oud, werkgebiedId }: {
         className="focus-ring mt-2 rounded text-sm font-medium text-lint hover:underline">
         + Nog een deelvraag
       </button>
-      <BewerkVoet submit onAnnuleer={bw.annuleer} bezig={bw.bezig}
+      <BewerkVoet submit conflict={bw.conflict} onAnnuleer={bw.annuleer} bezig={bw.bezig}
         gewijzigd={bw.gewijzigd && !fout && deelvraagStappen(oud, regels).length > 0} fout={bw.fout ?? (bw.gewijzigd ? fout : null)} />
     </form>
   );

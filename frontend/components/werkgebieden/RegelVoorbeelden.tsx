@@ -16,7 +16,7 @@ import { ObjectBlok, type ObjectWeergaveVorm } from "@/components/werkgebieden/O
 import { foutTekst, maakOpenPunt } from "@/lib/api";
 import { nieuwePuntInhoud } from "@/lib/openPunten";
 import {
-  MAX_VOORBEELDEN, ONBEKEND, OORDEEL_LABEL, OORDEEL_TOON, gevalKeuzes, gevallenZonderJa, verwijderKolom, invoerRijen, kolommen,
+  MAX_VOORBEELDEN, ONBEKEND, OORDEEL_LABEL, OORDEEL_TOON, gevalKeuzes, gevallenZonderJa, gevallenZonderLabel, verwijderKolom, invoerRijen, kolommen,
   openPuntVraag, redenenNietRekenen, teOpslaan, toonWaarde, veldVoor, voegKolomToe, voorbeeldSignalen, voorspellingTekst,
   voorspellingVan, waardeVan, wijktAf, zetVeld, zetWaarde,
   type InvoerRij, type VoorbeeldBereik, type Kolom, type RegelVoorbeeld, type RegelVoorbeeldOordeel, type VoorbeeldRegel,
@@ -34,7 +34,7 @@ const CEL = "px-2 py-1.5 align-top";
  *  waarden invullen; de PATCH met `voorbeelden` doet de aanroeper (`onOpslaan`). Het oordeel geef je per kolom
  *  (`onOordeel`); bij *nee* maakt *Open punt maken* een open punt aan de regel (of aan het gekozen geval). De rekenkern
  *  staat in `lib/regelVoorbeelden.ts`. */
-export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, weergave, onNaarBegrip, onOpenPunt, vanLex }: {
+export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, weergave, onNaarBegrip, onOpenPunt, vanLex, onOnbewaard }: {
   regel: VoorbeeldRegel;
   /** De PATCH met het deel `voorbeelden`; mag gooien (de fout blijft bij de tabel). */
   onOpslaan: (voorbeelden: RegelVoorbeeld[]) => Promise<unknown> | unknown;
@@ -49,10 +49,12 @@ export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, wee
   onOpenPunt?: () => void;
   /** De voorstellen van Lex onder de tabel (bijlage B): een rij met de voorspelling van code naast de uitvoer van Lex. */
   vanLex?: React.ReactNode;
+  /** Meldt bij de bewaker of de tabel onbewaarde wijzigingen heeft, zoals elk ander blok (review F5). */
+  onOnbewaard?: (onbewaard: boolean) => void;
 }) {
   const voorbeelden = regel.inhoud.voorbeelden;
   const begin = useMemo(() => kolommen(voorbeelden), [voorbeelden]);
-  const b = useBewerken<Kolom[]>({ begin, opslaan: (k) => onOpslaan(teOpslaan(k, voorbeelden)) });
+  const b = useBewerken<Kolom[]>({ begin, onOnbewaard, opslaan: (k) => onOpslaan(teOpslaan(k, voorbeelden)) });
   const rijen = useMemo(() => invoerRijen(regel), [regel]);
   const gevallen = gevalKeuzes(regel);
   const k = b.open ? b.concept : begin;
@@ -82,6 +84,7 @@ export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, wee
   const redenen = b.open ? [] : redenenNietRekenen(regel);
   const signalen = voorbeeldSignalen(regel);
   const zonderJa = gevallenZonderJa(regel);
+  const zonderLabel = gevallenZonderLabel(regel);
   const voetnoten = k.map((x, i) => ({ nr: i + 1, tekst: x.voorbeeld.toelichting.trim() })).filter((x) => x.tekst);
 
   return (
@@ -91,6 +94,12 @@ export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, wee
       acties={!alleenLezen && !b.open ? <BewerkKnop wat="Voorbeelden" onClick={b.start} /> : undefined}>
       {redenen.map((r) => <Melding key={r} type="uitleg" compact>Code rekent de uitvoer niet mee: {r}</Melding>)}
       {signalen.map((s) => <Melding key={`${s.code}:${s.melding}`} type="waarschuwing" compact data-signaal={s.code}>{s.melding}</Melding>)}
+      {b.open && zonderLabel.length > 0 && (
+        <Melding type="uitleg" compact data-geval-zonder-label>
+          Een voorbeeld hoort bij een geval via zijn label. Geef {zonderLabel.map((n) => `geval ${n}`).join(", ")} eerst een
+          label in het blok Regel; dan kun je {zonderLabel.length === 1 ? "het" : "ze"} hier kiezen.
+        </Melding>
+      )}
       {k.length === 0 ? (
         <Leeg klein={weergave === "paneel"}>Nog geen voorbeelden.</Leeg>
       ) : (
@@ -124,7 +133,7 @@ export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, wee
                         <Select aria-label={`Geval, voorbeeld ${i + 1}`} value={x.voorbeeld.geval}
                           onChange={(e) => b.zet(zetVeld(b.concept, i, "geval", e.target.value))}>
                           <option value="">–</option>
-                          {gevallen.map((g) => <option key={g.waarde} value={g.waarde}>{g.label}</option>)}
+                          {gevallen.map((g, n) => <option key={n} value={g.waarde} disabled={!g.kiesbaar}>{g.label}</option>)}
                         </Select>
                       ) : (x.voorbeeld.geval || "–")}
                     </td>
@@ -205,7 +214,7 @@ export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, wee
               onClick={() => b.zet(voegKolomToe(b.concept))} data-voorbeeld-toevoegen>Voorbeeld toevoegen</Button>
           </ButtonRow>
           <p className="mt-1 text-xs text-muted">Kies <em>{ONBEKEND}</em> als een waarde niet bekend is; een waarde buiten het bereik mag. Een gewijzigd voorbeeld krijgt weer het oordeel open.</p>
-          <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan} fout={b.fout} />
+          <BewerkVoet conflict={b.conflict} onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan} fout={b.fout} />
         </>
       )}
       {!b.open && vanLex}

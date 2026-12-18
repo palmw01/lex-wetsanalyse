@@ -1237,7 +1237,8 @@ dezelfde bouwstenen (`begrip_store.bewijzen`, `actualiteit`, `in_werkgebied`, `w
   `jas_regelgaten.py` (`tools/graph-qa/scripts/genereer_regelgaten.py`, `tests/poort/test_regelgaten.py`). Elk gat is
   `{code, plek, tekst}` (`jas_regelgaten.gat`). Eén toets op drie plekken, geen tweede berekening:
   - **skelet**: `regelskelet.gaten` in `GET weergave?vorm=skelet` (uitvoer, invoer, volgorde, rechtsobject, een voorwaarde
-    die alleen aan de rechtsbetrekking hangt, "in afwijking van" zonder `uitzondering_op`);
+    die alleen aan de rechtsbetrekking hangt, "in afwijking van" zonder `uitzondering_op`, en `dubbele_uitvoer`: de
+    markering ligt binnen een andere afleidingsregel met dezelfde `afleidt`, `regelskelet.dubbel_gat`);
   - **regel**: `regel_store.regel_gaten`, als `gaten` op elke regel. Het gaat om de uitvoerformulering zonder begrip, een
     regelbegrip zonder "bepalen" of met "bepalen van de/het …" (`regelbegrip_bepalen_van`, met de naam in de vorm
     "bepalen <uitvoer>" als voorstel; besluit 5b van het plan lessen Termijnen-bibliotheek), een parameter zonder tijdvak of met een waarde in de definitie, een contextbron, een

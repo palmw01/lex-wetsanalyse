@@ -205,7 +205,7 @@ def _soortredenen(inhoud: dict, begrippen: dict[str, dict]) -> list[dict]:
     ook = inhoud["soort"] == "specialisatie" and regel_rekenen.soort_van_begrip(uitvoer or {}) == "waar_onwaar"
     if past and past != inhoud["soort"] and not ook:
         redenen.append(_melding("soort_regel_past_niet", f"Een {inhoud['soort']} past niet bij de uitvoer "
-                                f"{uitvoer['naam']} ({_SOORTNAAM.get(regel_rekenen.soort_van_begrip(uitvoer) or '', 'zonder waardebereik')}): "
+                                f"{uitvoer['naam']} ({SOORTNAAM.get(regel_rekenen.soort_van_begrip(uitvoer) or '', 'zonder waardebereik')}): "
                                 f"dat is een {past}."))
     return redenen
 

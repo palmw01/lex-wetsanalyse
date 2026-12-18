@@ -442,3 +442,39 @@ def test_een_opsomming_ja_nee_is_een_signaal():
     bg = {"u": {"naam": "keuze", "waardebereik": {"soort": "opsomming", "waarden": ["Ja", "Nee"]}}}
     inhoud = {"soort": "beslisregel", "regelbegrip_id": "r", "uitvoer_begrip_id": "u", "gevallen": [{"uitkomst": []}]}
     assert [s["code"] for s in signalen(inhoud, [], begrippen=bg)] == ["opsomming_waar_onwaar"]
+
+
+async def test_een_beslisregel_met_waar_onwaar_tijdstip_en_getal(client):
+    """De soorten van de begripskant (besluit gebruiker 18 dec 2026) via het contract: een uitvoer waar/onwaar, een
+    tijdstip en een getal als invoer. Ja wordt waar; geldt geen geval, dan is de uitvoer ONWAAR."""
+    ids = await _annoteer()
+    wg = (await _bron(client, await _nieuw(client), bron_iri=ART))["werkgebied"]
+    b = {"regel": await _begrip(client, wg, "bepalen recht op uitstel", ids["ar"]),
+         "uit": await _begrip(client, wg, "recht op uitstel", ids["var"], waardebereik={"soort": "waar_onwaar"}),
+         "in": await _begrip(client, wg, "tijdstip van indienen", ids["rs"],
+                             waardebereik={"soort": "tijdstip", "maximum": "2026-12-31T23:59"}),
+         "factor": await _begrip(client, wg, "factor", ids["ar"], rol="context",
+                                 waardebereik={"soort": "getal", "decimalen": 2})}
+    vw = {"delen": [{"termen": [b_(b["in"]), {"soort": "woord", "woord": "eerder_dan"},
+                                {"soort": "waarde", "waarde": "2026-05-01T12:00"}]},
+                    {"termen": [b_(b["factor"]), {"soort": "woord", "woord": "groter_dan"},
+                                {"soort": "waarde", "waarde": "0,5"}]}]}
+    inhoud = {"soort": "beslisregel", "regelbegrip_id": b["regel"]["id"], "uitvoer_begrip_id": b["uit"]["id"],
+              "gevallen": [{"uitkomst": [], "voorwaarden": vw}],
+              "voorbeelden": [
+                  {"uitvoer": "ja", "waarden": [{"begrip_id": b["in"]["id"], "waarde": "2026-04-30 09:00"},
+                                                {"begrip_id": b["factor"]["id"], "waarde": "0,75"}]},
+                  {"uitvoer": "onwaar", "waarden": [{"begrip_id": b["in"]["id"], "waarde": "2026-05-02T08:00"},
+                                                    {"begrip_id": b["factor"]["id"], "waarde": "0,75"}]},
+                  {"uitvoer": "WAAR", "waarden": [{"begrip_id": b["in"]["id"], "waarde": "2027-01-02T08:00"},
+                                                  {"begrip_id": b["factor"]["id"], "waarde": "0,755"}]}]}
+    regel = await _maak(client, wg, inhoud, [ids["ar"]])
+    assert [x["uitvoer"] for x in regel["inhoud"]["voorbeelden"]] == ["WAAR", "ONWAAR", "WAAR"]
+    assert [(x["uitvoer"], x["wijkt_af"]) for x in regel["voorspellingen"]][:2] == [("WAAR", None), ("ONWAAR", None)]
+    # Geen soortfout en geen ontbrekend waardebereik: alleen de begrippen zijn nog geen akkoord.
+    assert not {"soort_past_niet", "soort_regel_past_niet", "waardebereik_ontbreekt", "uitkomst_ontbreekt",
+                "waarde_buiten_bereik"} & set(_codes(regel))
+    # Het derde voorbeeld valt buiten beide bereiken: een signaal per waarde.
+    buiten = next(s["melding"] for s in regel["signalen"] if s["code"] == "waarde_buiten_bereik")
+    assert "Voorbeeld 3" in buiten and "tijdstip" in buiten
+    assert "recht op uitstel is waar indien" in regel["regeltekst"]["gevallen"][0]["tekst"]

@@ -257,7 +257,8 @@ class RegelMaken(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     uitvoer_begrip_id: str = Field(pattern=_ID)
-    soort: RegelSoort
+    # Zonder soort stelt code haar voor uit het waardebereik van de uitvoer (`regel_store.voorgestelde_soort`).
+    soort: RegelSoort | None = None
     element_ids: list[str] = Field(min_length=1, max_length=60)
     naam: str = Field(default="", max_length=200)
     herkomst: Herkomst = "jurist"
@@ -339,6 +340,12 @@ class Afwijzing(Revisie):
     # De regel die deze vervangt: de status wordt dan `vervangen`, met `vervangen_door`, en de opvolger draagt
     # `opvolger_van`.
     opvolger_id: str = Field(default="", max_length=64)
+
+
+class NieuweVersie(Revisie):
+    """*Nieuwe versie* (ADR-021 bijlage A): een opvolger met een kopie van de inhoud en de passages; deze regel wordt
+    vervangen. `reden` komt in de audit."""
+    reden: str = _reden()
 
 
 class Accordering(Revisie):

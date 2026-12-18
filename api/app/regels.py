@@ -11,7 +11,7 @@ from . import regel_store as store, weergavestatus, werkgebied_store
 from .agent_toegang import AGENT_CLIENT
 from .auth import huidige_client, require_client
 from .regel_contracts import (
-    Accordering, Afwijzing, ParameterWaardeInvoer, PassagesBeoordelen, PassagesKoppelen, RegelAanmaak, RegelMaken,
+    Accordering, Afwijzing, NieuweVersie, ParameterWaardeInvoer, PassagesBeoordelen, PassagesKoppelen, RegelAanmaak, RegelMaken,
     RegelWijziging, Revisie, VoorbeeldBeoordeling,
 )
 from .routers.auth import actieve_userid
@@ -52,7 +52,8 @@ async def post_regel(werkgebied_id: str, req: RegelMaken | RegelAanmaak, vorm: V
     _geen_agent()
     werkgebied = await werkgebied_store.haal(werkgebied_id)
     if isinstance(req, RegelMaken):
-        return _vorm(await store.maak_leeg(werkgebied, req.uitvoer_begrip_id, req.soort.value, req.element_ids, actor,
+        soort = req.soort.value if req.soort else None
+        return _vorm(await store.maak_leeg(werkgebied, req.uitvoer_begrip_id, soort, req.element_ids, actor,
                                            resolve_bron, naam=req.naam, herkomst=req.herkomst), vorm)
     return _vorm(await store.maak(werkgebied, req, actor, resolve_bron), vorm)
 
@@ -159,6 +160,15 @@ async def post_heropenen(werkgebied_id: str, regel_id: str, req: Revisie, vorm: 
 async def post_afwijzen(werkgebied_id: str, regel_id: str, req: Afwijzing, vorm: Vorm = "volledig",
                         actor: str = Depends(actieve_userid)):
     return _vorm(await store.wijs_af(werkgebied_id, regel_id, req, actor), vorm)
+
+
+@router.post("/regels/{regel_id}/nieuwe-versie", status_code=201)
+async def post_nieuwe_versie(werkgebied_id: str, regel_id: str, req: NieuweVersie, vorm: Vorm = "volledig",
+                             actor: str = Depends(actieve_userid)):
+    """Een opvolger met een kopie van inhoud en passages, in één transactie; deze regel wordt vervangen. Geeft de
+    opvolger."""
+    _geen_agent()
+    return _vorm(await store.nieuwe_versie(werkgebied_id, regel_id, req.verwachte_revisie, req.reden, actor), vorm)
 
 
 @router.get("/regels/{regel_id}/revisies")

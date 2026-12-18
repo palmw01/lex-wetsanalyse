@@ -1157,12 +1157,21 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
 - **Een regel noemt alleen bestaande begrippen** (422 `begrip_onbekend`), geen vervangen begrip (409), en de uitvoer is
   geen term en niet ook het regelbegrip, onderwerp of tijdsbegrip (422). Een waarde in een voorbeeld hoort bij een
   begrip dat de regel noemt (422 `waarde_geen_invoer`).
-- **Regel maken** (ADR-021 §7, `regel_store.maak_leeg`): `POST …/regels {uitvoer_begrip_id, soort, element_ids, naam?,
+- **Regel maken** (ADR-021 §7, `regel_store.maak_leeg`): `POST …/regels {uitvoer_begrip_id, soort?, element_ids, naam?,
   herkomst?}` maakt in één transactie het regelbegrip "bepalen ‹uitvoer›" (of `naam`) en een regel met één leeg geval;
   de elementen worden passages. Een begrip met die naam in het werkgebied (niet vervangen) wordt hergebruikt; een nieuw
   regelbegrip duidt de markeringen van de klasse Afleidingsregel die nog geen begrip duiden, en rust anders als context
   op de eerste passage (geen begrip zonder grondslag). Met een hele inhoud (`RegelAanmaak {inhoud, element_ids,
-  herkomst}`) legt de import een regel in één keer vast.
+  herkomst}`) legt de import een regel in één keer vast. Zonder `soort` stelt code haar voor uit de uitvoer
+  (`voorgestelde_soort`: waar/onwaar of een opsomming → beslisregel, een getal, bedrag, aantal, percentage, datum,
+  tijdstip of duur → rekenregel, een rechtssubject of rechtsobject zonder waardebereik → specialisatie; de revisie noemt
+  `soort_voorgesteld`); zegt de uitvoer niets, dan 422 `soort_ontbreekt`. De jurist mag de soort daarna wijzigen; past
+  ze niet bij de uitvoer, dan houdt de poort tegen (`soort_regel_past_niet`).
+- **Nieuwe versie** (`regel_store.nieuwe_versie`, als *Nieuwe betekenis* bij een begrip): `POST …/regels/{id}/nieuwe-versie
+  {verwachte_revisie, reden?}` maakt in één transactie een opvolger als concept, met een kopie van de inhoud en de
+  passages (met hun beoordeling) en `opvolger_van`, en zet deze regel op `vervangen` met `vervangen_door` (audit
+  `regel-vervangen`, met de reden). Geeft de opvolger (201). Een vervangen of afgewezen regel krijgt er geen (409);
+  het agent-token krijgt een 403.
 - **Wijzigen per deel** (`regel_store.wijzig`): `PATCH …/regels/{id} {verwachte_revisie, inhoud?: RegelInhoudDeel,
   naam?, akkoord?}` legt alleen de meegestuurde velden over de bewaarde inhoud en toetst het geheel (422 `contract` als de
   samenhang breekt). `naam` hernoemt het regelbegrip, met zijn eigen revisie, in dezelfde transactie; `akkoord` houdt een

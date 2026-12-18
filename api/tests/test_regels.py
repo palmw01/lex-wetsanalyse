@@ -570,3 +570,47 @@ async def test_de_functies_voor_het_overnemen_van_een_voorstel(client):
     regel = await regel_store.wijzig(werkgebied, regel["id"], regel["revisie"],
                                      {"lidwoord": "het", "gevallen": _inhoud(b)["gevallen"]}, "jurist-a")
     assert regel["regeltekst"]["tekst"] == "Het termijnbedrag moet berekend worden als 1200 gedeeld door aantal termijnen."
+
+
+async def test_de_soort_komt_uit_de_uitvoer_als_ze_ontbreekt(client):
+    """ADR-021 bijlage A: zonder soort stelt code haar voor uit het waardebereik van de uitvoer; de jurist mag haar
+    wijzigen. Zegt het waardebereik niets, dan 422 `soort_ontbreekt`."""
+    wg, ids, b = await _opzet(client)
+    r = await client.post(_url(wg), json={"uitvoer_begrip_id": b["uit"]["id"], "element_ids": [ids["ar"]]})
+    assert r.status_code == 201, r.text
+    regel = r.json()
+    assert regel["inhoud"]["soort"] == "rekenregel"
+    revs = (await client.get(_url(wg, regel["id"], "revisies"))).json()["revisies"]
+    assert revs[0]["detail"]["soort_voorgesteld"] == "rekenregel"
+    regel = (await client.patch(_url(wg, regel["id"]), json={"verwachte_revisie": regel["revisie"],
+                                                             "inhoud": {"soort": "beslisregel"}})).json()
+    assert regel["inhoud"]["soort"] == "beslisregel"
+    assert "soort_regel_past_niet" in _codes(regel)
+    zonder = await _begrip(client, wg, "termijn", ids["var"], rol="context")
+    r = await client.post(_url(wg), json={"uitvoer_begrip_id": zonder["id"], "element_ids": [ids["ar"]]})
+    assert r.status_code == 422 and r.json()["detail"]["fout"] == "soort_ontbreekt"
+
+
+async def test_een_nieuwe_versie_van_een_regel(client):
+    """`POST …/nieuwe-versie`: een opvolger met een kopie van inhoud en passages, en de regel vervangen, in één
+    transactie. Een vervangen of afgewezen regel krijgt er geen; het agent-token mag het niet."""
+    wg, ids, b = await _opzet(client)
+    regel = await _maak(client, wg, _inhoud(b), [ids["ar"]])
+    r = await client.post(_url(wg, regel["id"], "nieuwe-versie"), json={"verwachte_revisie": regel["revisie"],
+                                                                        "reden": "Wet gewijzigd"})
+    assert r.status_code == 201, r.text
+    nieuw = r.json()
+    assert nieuw["id"] != regel["id"] and nieuw["status"] == "concept" and nieuw["opvolger_van"] == regel["id"]
+    assert nieuw["inhoud"] == regel["inhoud"]
+    assert [p["element_id"] for p in nieuw["passages"]] == [p["element_id"] for p in regel["passages"]]
+    oud = (await client.get(_url(wg, regel["id"]))).json()
+    assert (oud["status"], oud["vervangen_door"]) == ("vervangen", nieuw["id"])
+    revs = (await client.get(_url(wg, regel["id"], "revisies"))).json()["revisies"]
+    assert revs[0]["actie"] == "regel-vervangen" and revs[0]["detail"]["reden"] == "Wet gewijzigd"
+    r = await client.post(_url(wg, regel["id"], "nieuwe-versie"), json={"verwachte_revisie": oud["revisie"]})
+    assert r.status_code == 409
+    weg = await _maak(client, wg, _inhoud(b), [ids["ar"]])
+    weg = (await client.post(_url(wg, weg["id"], "afwijzen"), json={"verwachte_revisie": weg["revisie"],
+                                                                    "reden": ""})).json()
+    r = await client.post(_url(wg, weg["id"], "nieuwe-versie"), json={"verwachte_revisie": weg["revisie"]})
+    assert r.status_code == 409 and r.json()["detail"]["fout"] == "afgewezen"

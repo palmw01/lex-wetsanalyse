@@ -970,11 +970,12 @@ async def _regelbegrip(conn, werkgebied: dict, naam: str, bewijs: dict[str, dict
     return bid, True
 
 
-async def maak_leeg(werkgebied: dict, uitvoer_begrip_id: str, soort: str, element_ids: list[str], actor: str,
+async def maak_leeg(werkgebied: dict, uitvoer_begrip_id: str, soort: str | None, element_ids: list[str], actor: str,
                     resolve: Resolver, *, naam: str | None = None, herkomst: str = "jurist") -> dict:
     """*Regel maken* (ADR-021 §7, bijlage A): het regelbegrip "bepalen ‹uitvoer›" (of `naam`), gemaakt of hergebruikt,
     en een regel met één leeg geval die op de elementen rust. Alles in één transactie: een fout laat geen half
-    regelbegrip achter. Lex komt hier via het overnemen van een voorstel (PR 6), met herkomst `lex`."""
+    regelbegrip achter. Lex komt hier via het overnemen van een voorstel (PR 6), met herkomst `lex`. Zonder `soort` stelt code
+    haar voor uit de uitvoer (`voorgestelde_soort`); lukt dat niet, dan 422 `soort_ontbreekt`."""
     bewijs = await begrip_store.bewijzen(werkgebied, element_ids, resolve)
     wid, rid, nu = werkgebied["id"], str(uuid.uuid4()), db.utcnow()
     async with db.get_engine().begin() as conn:
@@ -984,6 +985,11 @@ async def maak_leeg(werkgebied: dict, uitvoer_begrip_id: str, soort: str, elemen
             raise HTTPException(422, {"fout": "begrip_onbekend", "begrip_ids": [uitvoer_begrip_id],
                                       "melding": "Een regel noemt alleen begrippen die er zijn: maak het begrip eerst "
                                                  "op Begrippen."})
+        voorgesteld = not soort
+        soort = soort or voorgestelde_soort(uitvoer)
+        if not soort:
+            raise HTTPException(422, {"fout": "soort_ontbreekt", "melding": "Kies de soort van de regel: het "
+                                      f"waardebereik van {uitvoer['naam']} zegt haar niet."})
         regelnaam = (naam or "").strip() or regelbegrip_naam(uitvoer["naam"])
         regelbegrip_id, nieuw_begrip = await _regelbegrip(conn, werkgebied, regelnaam, bewijs, actor)
         try:
@@ -997,7 +1003,8 @@ async def maak_leeg(werkgebied: dict, uitvoer_begrip_id: str, soort: str, elemen
             aangemaakt_door=actor, aangemaakt=nu, gewijzigd=nu))
         passages = await _voeg_dragers_toe(conn, wid, rid, element_ids, bewijs, actor)
         detail = {"regelbegrip_id": regelbegrip_id, "uitvoer_begrip_id": uitvoer_begrip_id, "element_ids": passages,
-                  "herkomst": herkomst, "regelbegrip_nieuw": nieuw_begrip}
+                  "herkomst": herkomst, "regelbegrip_nieuw": nieuw_begrip,
+                  **({"soort_voorgesteld": soort} if voorgesteld else {})}
         await _revisieregel(conn, rid, 1, "regel-aangemaakt", detail, "concept", inhoud, actor, nu)
         await werkgebied_audit(conn, wid, actor, "regel-aangemaakt", {**detail, "regel_id": rid, "regel_revisie": 1})
     return await haal(wid, rid)
@@ -1220,6 +1227,39 @@ async def naar_concept_door_open_punt(conn, werkgebied_id: str, regel_ids: set[s
                                {**detail, "regel_id": row.id, "regel_revisie": nieuw})
         terug.append(row.id)
     return terug
+
+
+async def nieuwe_versie(werkgebied_id: str, regel_id: str, verwacht: int, reden: str, actor: str) -> dict:
+    """*Nieuwe versie* (ADR-021 bijlage A, als *Nieuwe betekenis* bij een begrip): in één transactie een opvolger als
+    concept met een kopie van de inhoud en de passages (met hun beoordeling), en deze regel `vervangen` met
+    `vervangen_door`. Open punten blijven hier hangen en tellen in de poort van de opvolger tot ze zijn omgehangen. Een
+    afgewezen regel krijgt geen nieuwe versie (409). Geeft de opvolger."""
+    r, d = db.regels, db.regel_dragers
+    rid, nu = str(uuid.uuid4()), db.utcnow()
+    reden = reden.strip()
+    detail = {"opvolger_id": rid, **({"reden": reden} if reden else {})}
+    async with db.get_engine().begin() as conn:
+        async with _gewijzigd_in(conn, werkgebied_id, regel_id, verwacht, actor, "regel-vervangen", detail) as (row,
+                                                                                                                stand):
+            if row.status == "afgewezen":
+                raise HTTPException(409, {"fout": "afgewezen", "melding": "Een afgewezen regel krijgt geen nieuwe "
+                                          "versie: heropen hem of maak een nieuwe regel."})
+            await conn.execute(insert(r).values(
+                id=rid, werkgebied_id=werkgebied_id, status="concept", revisie=1, inhoud=row.inhoud,
+                herkomst=row.herkomst, opvolger_van=regel_id, aangemaakt_door=actor, aangemaakt=nu, gewijzigd=nu))
+            for x in (await conn.execute(select(d).where(d.c.regel_id == regel_id, d.c.verwijderd.is_(None))
+                                         .order_by(d.c.toegevoegd, d.c.id))).all():
+                await conn.execute(insert(d).values(
+                    {**{k: v for k, v in x._mapping.items() if k not in ("id", "regel_id")}, "id": str(uuid.uuid4()),
+                     "regel_id": rid}))
+            nieuw = {"regelbegrip_id": row.inhoud.get("regelbegrip_id", ""), "opvolger_van": regel_id,
+                     "herkomst": row.herkomst}
+            await _revisieregel(conn, rid, 1, "regel-aangemaakt", nieuw, "concept", row.inhoud, actor, nu)
+            await werkgebied_audit(conn, werkgebied_id, actor, "regel-aangemaakt",
+                                   {**nieuw, "regel_id": rid, "regel_revisie": 1})
+            stand["status"] = "vervangen"
+            stand["waarden"] = {"vervangen_door": rid}
+    return await haal(werkgebied_id, rid)
 
 
 async def heropen(werkgebied_id: str, regel_id: str, verwacht: int, actor: str) -> dict:

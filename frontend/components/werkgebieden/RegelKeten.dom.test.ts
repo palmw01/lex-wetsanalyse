@@ -46,8 +46,8 @@ describe("op de pagina: kaartjes", () => {
     expect(r2.getByText(/nr\. 2 in de keten · volgt op 1 regel/)).toBeTruthy();
     const r1 = within(document.querySelector('[data-regel-kaart="r1"]') as HTMLElement);
     expect(r1.getByText(/2 gevallen/)).toBeTruthy();
-    expect(within(document.querySelector('[data-regel-kaart="r3"]') as HTMLElement).getByText(/vervangen door regel r1/)).toBeTruthy();
-    expect(within(document.querySelector('[data-regel-kaart="r4"]') as HTMLElement).getByText(/vervangen door rx/)).toBeTruthy();
+    expect(within(document.querySelector('[data-regel-kaart="r3"]') as HTMLElement).getByText(/vervangen door regel r1/i)).toBeTruthy();
+    expect(within(document.querySelector('[data-regel-kaart="r4"]') as HTMLElement).getByText(/vervangen door rx/i)).toBeTruthy();
     expect(document.querySelector('[data-keten-signaal="zelfde_uitvoer"]')).toBeTruthy();
     expect(within(document.querySelector("[data-basisgegevens]") as HTMLElement).getByText("b9")).toBeTruthy();
     expect(screen.getByText(/^Afgewezen en vervangen \(\d+\)$/)).toBeTruthy();

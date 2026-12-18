@@ -30,6 +30,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy import delete, insert, select, update
+from sqlalchemy.exc import IntegrityError
 
 from . import db
 from . import documenten_store as docs
@@ -179,12 +180,18 @@ def regeling_van(bron: RegelingBron) -> tuple[dict[str, str], str, str]:
 
 
 async def document_van(conn, bron: DocumentBron, userid: str) -> tuple[dict[str, str], str, str, dict[str, Any]]:
-    """De gegevens van een document als bron: het moet leesbaar zijn voor de indiener (eigen of gedeeld), klaar, en nog
-    niet in de kennisbank staan (dan vond Lex het niet: een zoekprobleem, geen voorstel). De sleutel is de sha256."""
+    """De gegevens van een document als bron: het moet van de indiener zijn, klaar, en nog niet in de kennisbank staan
+    (dan vond Lex het niet: een zoekprobleem, geen voorstel). De sleutel is de sha256.
+
+    Alleen wie het document uploadde, geeft het vrij voor de kennisbank (AD5): een document dat een ander in een
+    werkgebied deelde, mag hij lezen, maar niet buiten dat werkgebied brengen (403 `niet_eigenaar`)."""
     rij = await docs._leesbaar(conn, bron.document_id, userid)
     if rij["scope"] == docs.PLATFORM:
         raise _fout(409, "Dit stuk staat al in de kennisbank. Dat Lex het niet vond, is een bevinding voor het zoeken, "
                          "geen voorstel.", "al_in_kennisbank")
+    if rij["eigenaar"] != userid:
+        raise _fout(403, "Alleen wie dit document uploadde, kan het voorstellen voor de kennisbank. Vraag het aan "
+                         "hem of haar.", "niet_eigenaar")
     if rij["status"] != "klaar":
         raise _fout(409, "Dit document is nog niet klaar om te lezen.", "niet_klaar", stand=rij["status"])
     if bron.pagina > (rij["paginas"] or 0):
@@ -200,19 +207,23 @@ async def document_van(conn, bron: DocumentBron, userid: str) -> tuple[dict[str,
 async def _vrijgegeven(voorstel_id: str, door: str) -> tuple[str, str]:
     """Het document van een voorstel dat de beheerder na de vrijgave mag lezen (K9: daarvoor niet): een documentvoorstel
     dat niet is teruggetrokken. De eerste lezing per beheerder staat in de audit. Geeft (document-id, eigenaar)."""
-    a = db.kennisvoorstel_audit.c
     async with db.get_engine().begin() as conn:
-        rij = await _rij(conn, voorstel_id)
-        if rij["bronsoort"] != "document" or rij["status"] == "teruggetrokken":
-            raise _fout(404, "Bij dit voorstel is geen document te lezen.", "geen_document")
-        doc = rij["gegevens"]["document_id"]
-        eigenaar = (await conn.execute(select(db.documenten.c.eigenaar).where(db.documenten.c.id == doc))).scalar()
-        if eigenaar is None:
-            raise _fout(409, "Het document van dit voorstel bestaat niet meer.", "document_weg")
-        gelezen = (await conn.execute(select(a.id).where(a.voorstel_id == voorstel_id, a.actie == "document-gelezen",
-                                                         a.door == door))).first()
-        if gelezen is None:
-            await _audit(conn, voorstel_id, "document-gelezen", door, document_id=doc)
+        return await _vrijgegeven_in(conn, await _rij(conn, voorstel_id), door)
+
+
+async def _vrijgegeven_in(conn, rij, door: str) -> tuple[str, str]:
+    a = db.kennisvoorstel_audit.c
+    voorstel_id = rij["id"]
+    if rij["bronsoort"] != "document" or rij["status"] == "teruggetrokken":
+        raise _fout(404, "Bij dit voorstel is geen document te lezen.", "geen_document")
+    doc = rij["gegevens"]["document_id"]
+    eigenaar = (await conn.execute(select(db.documenten.c.eigenaar).where(db.documenten.c.id == doc))).scalar()
+    if eigenaar is None:
+        raise _fout(409, "Het document van dit voorstel bestaat niet meer.", "document_weg")
+    gelezen = (await conn.execute(select(a.id).where(a.voorstel_id == voorstel_id, a.actie == "document-gelezen",
+                                                     a.door == door))).first()
+    if gelezen is None:
+        await _audit(conn, voorstel_id, "document-gelezen", door, document_id=doc)
     return doc, eigenaar
 
 
@@ -235,7 +246,8 @@ async def regeling_in_graaf(bwb_id: str) -> bool | None:
     try:
         async with httpx.AsyncClient(timeout=10) as client:
             return await graaf_client.sparql_ask(client, f"ASK {{ GRAPH ?g {{ <urn:bwb:{bwb_id}> ?p ?o }} }}")
-    except (ConnectionError, httpx.HTTPError):
+    except (ConnectionError, httpx.HTTPError, ValueError):
+        # ValueError: een antwoord dat geen JSON is (een proxy, een storing; AD12).
         return None
 
 
@@ -247,31 +259,61 @@ def _herkomst_dict(r) -> dict[str, Any]:
             "passage": r["passage"], "door": r["door"], "op": db.aware(r["op"]).isoformat()}
 
 
+#: Wat een ander dan de eerste indiener niet ziet van een document als bron (AD9): het document en de bestandsnaam
+#: zijn van de eerste indiener, en een samengevoegd voorstel mag ze niet aan een ander tonen.
+_PRIVE_GEGEVENS = ("document_id", "bestandsnaam", "sha256")
+
+
 def _voorstel(rij, herkomst: list, *, alleen_van: str | None = None) -> dict[str, Any]:
     """Het voorstel zoals de api het toont. `alleen_van`: de herkomst van één gebruiker (zijn eigen gesprekken), met het
-    totaal erbij; zonder alleen_van alles (de beheerder, na de vrijgave)."""
+    totaal erbij, zonder wie de anderen zijn en zonder het document van een ander (AD9); zonder alleen_van alles (de
+    beheerder, na de vrijgave)."""
     eigen = [h for h in herkomst if alleen_van is None or h["door"] == alleen_van]
+    gegevens = dict(rij["gegevens"] or {})
+    indieners = sorted({h["door"] for h in herkomst} | {rij["ingediend_door"]})
+    ingediend_door = rij["ingediend_door"]
+    if alleen_van is not None:
+        indieners = [i for i in indieners if i == alleen_van]
+        if ingediend_door != alleen_van:
+            ingediend_door = ""
+            gegevens = {k: v for k, v in gegevens.items() if k not in _PRIVE_GEGEVENS}
     return {
         "id": rij["id"], "bronsoort": rij["bronsoort"], "status": rij["status"], "titel": rij["titel"],
-        "gegevens": rij["gegevens"] or {}, "besluit": rij["besluit"],
-        "ingediend_door": rij["ingediend_door"], "ingediend_op": db.aware(rij["ingediend_op"]).isoformat(),
+        "gegevens": gegevens, "besluit": rij["besluit"],
+        "ingediend_door": ingediend_door, "ingediend_op": db.aware(rij["ingediend_op"]).isoformat(),
         "bijgewerkt_op": db.aware(rij["bijgewerkt_op"]).isoformat(),
-        "indieners": sorted({h["door"] for h in herkomst} | {rij["ingediend_door"]}),
+        "indieners": indieners,
         "aantal_toetsen": len(herkomst),
         "herkomst": [_herkomst_dict(h) for h in eigen],
     }
 
 
+_HERKOMST_KOLOMMEN = ("voorstel_id", "gesprek_id", "run_id", "nr", "citaat", "oordeel", "peildatum", "toelichting",
+                      "passage", "door", "op")
+
+
 async def _herkomst_van(conn, ids: list[str]) -> dict[str, list]:
+    """De herkomst per voorstel, ook die in het archief (AD8: een bevinding die na een besluit opnieuw is ingediend)."""
     if not ids:
         return {}
-    h = db.kennisvoorstel_herkomst.c
-    rijen = (await conn.execute(select(db.kennisvoorstel_herkomst).where(h.voorstel_id.in_(ids))
-                                .order_by(h.op, h.id))).mappings().all()
+    rijen = []
+    for tabel in (db.kennisvoorstel_herkomst, db.kennisvoorstel_herkomst_archief):
+        rijen += (await conn.execute(select(*(tabel.c[k] for k in _HERKOMST_KOLOMMEN)).where(
+            tabel.c.voorstel_id.in_(ids)).order_by(tabel.c.op, tabel.c.id))).mappings().all()
     uit: dict[str, list] = {i: [] for i in ids}
-    for r in rijen:
+    for r in sorted(rijen, key=lambda r: db.aware(r["op"])):
         uit[r["voorstel_id"]].append(r)
     return uit
+
+
+async def _archiveer(conn, herkomst, door: str) -> None:
+    """De herkomst van een besloten voorstel naar het archief, zodat dezelfde bevinding een nieuw voorstel kan dragen
+    (de unieke index op de bevinding blijft gelden voor `kennisvoorstel_herkomst`)."""
+    await conn.execute(insert(db.kennisvoorstel_herkomst_archief).values(
+        **{k: herkomst[k] for k in _HERKOMST_KOLOMMEN}, gearchiveerd_op=db.utcnow()))
+    await conn.execute(delete(db.kennisvoorstel_herkomst).where(db.kennisvoorstel_herkomst.c.id == herkomst["id"]))
+    await _audit(conn, herkomst["voorstel_id"], "herkomst-gearchiveerd", door, gesprek_id=herkomst["gesprek_id"],
+                 run_id=herkomst["run_id"], nr=herkomst["nr"], stand=herkomst["status"])
 
 
 async def _rij(conn, voorstel_id: str, *, slot: bool = False):
@@ -290,14 +332,17 @@ async def _audit(conn, voorstel_id: str, actie: str, door: str, **details) -> No
 async def mijn(userid: str, *, gesprek_id: str | None = None, run_id: str | None = None) -> list[dict[str, Any]]:
     """De voorstellen waar deze gebruiker een herkomst in heeft, nieuwste eerst; met een gesprek en run alleen die van
     die toets (het paneel van de contenttoets)."""
-    h = db.kennisvoorstel_herkomst.c
-    q = select(h.voorstel_id).where(h.door == userid)
-    if gesprek_id:
-        q = q.where(h.gesprek_id == gesprek_id)
-    if run_id:
-        q = q.where(h.run_id == run_id)
     async with db.get_engine().connect() as conn:
-        ids = sorted({r[0] for r in (await conn.execute(q)).all()})
+        ids_set: set[str] = set()
+        for tabel in (db.kennisvoorstel_herkomst, db.kennisvoorstel_herkomst_archief):
+            h = tabel.c
+            q = select(h.voorstel_id).where(h.door == userid)
+            if gesprek_id:
+                q = q.where(h.gesprek_id == gesprek_id)
+            if run_id:
+                q = q.where(h.run_id == run_id)
+            ids_set |= {r[0] for r in (await conn.execute(q)).all()}
+        ids = sorted(ids_set)
         if not ids:
             return []
         k = db.kennisvoorstellen.c
@@ -368,27 +413,33 @@ async def dien_in(userid: str, invoer: Indienen) -> dict[str, Any]:
     nu = db.utcnow()
     k, h = db.kennisvoorstellen.c, db.kennisvoorstel_herkomst.c
     passage: dict[str, Any] | None = None
+    if isinstance(invoer.bron, RegelingBron):
+        gegevens, sleutel, titel = regeling_van(invoer.bron)
+        # Een regeling die al in de graaf staat, is geen importverzoek: Lex vond de bepaling niet, en dat is een
+        # zoekprobleem (plan §De stroom, stap 2; meting T1 op acceptatie, 4 dec 2026: de Awb). Vóór de transactie
+        # (AD12): een trage graaf houdt geen rij-sloten vast.
+        if gegevens["bwb_id"] and await regeling_in_graaf(gegevens["bwb_id"]):
+            raise _fout(409, f"{titel} staat al in de kennisgraaf. Dan vond Lex de bepaling niet: dat is een "
+                             "zoekprobleem, geen importverzoek. Vraag Lex gericht naar die regeling, of meld het "
+                             "aan de beheerder.", "al_in_graaf")
     async with db.get_engine().begin() as conn:
         if isinstance(invoer.bron, DocumentBron):
             gegevens, sleutel, titel, passage = await document_van(conn, invoer.bron, userid)
-        else:
-            gegevens, sleutel, titel = regeling_van(invoer.bron)
-            # Een regeling die al in de graaf staat, is geen importverzoek: Lex vond de bepaling niet, en dat is een
-            # zoekprobleem (plan §De stroom, stap 2; meting T1 op acceptatie, 4 dec 2026: de Awb).
-            if gegevens["bwb_id"] and await regeling_in_graaf(gegevens["bwb_id"]):
-                raise _fout(409, f"{titel} staat al in de kennisgraaf. Dan vond Lex de bepaling niet: dat is een "
-                                 "zoekprobleem, geen importverzoek. Vraag Lex gericht naar die regeling, of meld het "
-                                 "aan de beheerder.", "al_in_graaf")
         rij, toets, bevinding = await _bericht(conn, invoer.herkomst, userid)
         if bevinding.get("oordeel") != "niet_in_de_bron":
             raise _fout(422, "Behouden op beleid kan alleen bij een bewering die niet in de bron staat.",
                         "niet_in_de_bron_alleen")
-        bestaand = (await conn.execute(select(h.voorstel_id).where(
+        bestaand = (await conn.execute(select(db.kennisvoorstel_herkomst, k.status).join(
+            db.kennisvoorstellen, k.id == h.voorstel_id).where(
             h.gesprek_id == invoer.herkomst.gesprek_id, h.run_id == invoer.herkomst.run_id,
-            h.nr == invoer.herkomst.nr))).first()
-        if bestaand is not None:
+            h.nr == invoer.herkomst.nr))).mappings().first()
+        if bestaand is not None and bestaand["status"] in OPEN_STATUSSEN:
             raise _fout(409, "Bij deze bewering staat al een voorstel. Trek het eerst terug.", "al_voorgesteld",
-                        voorstel_id=bestaand[0])
+                        voorstel_id=bestaand["voorstel_id"])
+        if bestaand is not None:
+            # Over het vorige voorstel is besloten (bijvoorbeeld afgewezen): de bevinding mag opnieuw (AD8). De oude
+            # herkomst gaat naar het archief, zodat het besloten voorstel haar blijft tonen.
+            await _archiveer(conn, bestaand, userid)
         open_ = (await conn.execute(select(db.kennisvoorstellen).where(
             k.sleutel == sleutel, k.status.in_(OPEN_STATUSSEN)).with_for_update())).mappings().first()
         if open_ is None:
@@ -490,47 +541,58 @@ def _opname(gegevens: dict[str, Any], invoer: Besluit) -> dict[str, str]:
     return kennis
 
 
+class _Weigering(Exception):
+    """De kopie haalt de controle van de kennisbank niet: de transactie draait terug, en daarna de auditregel."""
+
+    def __init__(self, bestandsnaam: str, weigering: docs.Weigering):
+        super().__init__(weigering[1])
+        self.bestandsnaam, self.weigering = bestandsnaam, weigering
+
+
 async def neem_op(voorstel_id: str, door: str, invoer: Besluit, background: BackgroundTasks) -> dict[str, Any]:
     """Een document opnemen in de kennisbank (T3): een **kopie** met eigenaar `@kennisbank` en een verwijzing naar het
     voorstel; het privédocument van de indiener blijft van hem. Met `vervangt` een nieuwe versie van een geldend stuk
-    (de vorige wordt ingetrokken zodra de nieuwe klaar is, 5f). Eerst de toetsen, dan de upload in de pijplijn van de
-    kennisbank, en dan het besluit; is het voorstel intussen besloten, dan 409 (de kopie blijft dan staan, met de
-    verwijzing)."""
-    from . import kennisbank
+    (de vorige wordt ingetrokken zodra de nieuwe klaar is, 5f).
 
-    async with db.get_engine().connect() as conn:
-        rij = await _rij(conn, voorstel_id)
-        herkomst = (await _herkomst_van(conn, [voorstel_id]))[voorstel_id]
-    if door in {rij["ingediend_door"], *(x["door"] for x in herkomst)}:
-        raise _fout(403, "Over een voorstel dat je zelf indiende, beslist een andere beheerder.", "vier_ogen")
-    if rij["status"] not in OPEN_STATUSSEN:
-        raise _fout(409, "Over dit voorstel is al besloten.", "besloten", stand=rij["status"])
-    gegevens = rij["gegevens"] or {}
-    kennis = _opname(gegevens, invoer)
-    if invoer.vervangt:
-        await kennisbank._toets_vorige(invoer.vervangt)
-    doc, eigenaar = await _vrijgegeven(voorstel_id, door)
-    inhoud, naam, mimetype = await docs.bestand(doc, eigenaar)
-    stuk = docs.Kennisstuk(door=door, versie=kennis["versie"], datum=kennis["datum"],
-                           geldig_tot=kennis.get("geldig_tot", ""), soort=kennis.get("soort", "beleid"),
-                           vervangt=invoer.vervangt, voorstel=voorstel_id, eigenaar=kennis.get("vaststeller", ""))
-    document, nieuw = await docs.ontvang(docs.KENNISBANK, naam, mimetype, inhoud, invoer.titel or rij["titel"], kennis=stuk)
+    Alles in één transactie, onder het rij-slot van het voorstel (AD6): eerst de toetsen (vier ogen, nog open), dan de
+    kopie via `documenten_store.bewaar`, dan het besluit. Is het voorstel al besloten, dan 409 en geen kopie; haalt de
+    kopie de controle niet, dan draait alles terug en staat de weigering in de audit van de documenten."""
+    try:
+        async with db.get_engine().begin() as conn:
+            rij = await _rij(conn, voorstel_id, slot=True)
+            herkomst = (await _herkomst_van(conn, [voorstel_id]))[voorstel_id]
+            if door in {rij["ingediend_door"], *(x["door"] for x in herkomst)}:
+                raise _fout(403, "Over een voorstel dat je zelf indiende, beslist een andere beheerder.", "vier_ogen")
+            if rij["status"] not in OPEN_STATUSSEN:
+                raise _fout(409, "Over dit voorstel is al besloten.", "besloten", stand=rij["status"])
+            kennis = _opname(rij["gegevens"] or {}, invoer)
+            doc, eigenaar = await _vrijgegeven_in(conn, rij, door)
+            inhoud, naam, mimetype = await docs.bestand_in(conn, doc, eigenaar)
+            stuk = docs.Kennisstuk(door=door, versie=kennis["versie"], datum=kennis["datum"],
+                                   geldig_tot=kennis.get("geldig_tot", ""), soort=kennis.get("soort", "beleid"),
+                                   vervangt=invoer.vervangt, voorstel=voorstel_id, eigenaar=kennis.get("vaststeller", ""))
+            document, nieuw, weigering = await docs.bewaar(conn, docs.KENNISBANK, naam, mimetype, inhoud,
+                                                           invoer.titel or rij["titel"], stuk)
+            if weigering is not None:
+                raise _Weigering(naam, weigering)
+            nu = db.utcnow()
+            besluit = {"besluit": "opgenomen", "waar": "kennisbank", "kennisbank_id": document["id"],
+                       "vervangt": invoer.vervangt, "kennis": kennis, "reden": invoer.reden, "door": door,
+                       "op": db.aware(nu).isoformat()}
+            await conn.execute(update(db.kennisvoorstellen).where(db.kennisvoorstellen.c.id == voorstel_id).values(
+                status="opgenomen", besluit=besluit, bijgewerkt_op=nu))
+            await _audit(conn, voorstel_id, "opgenomen", door, kennisbank_id=document["id"], vervangt=invoer.vervangt,
+                         al_in_kennisbank=not nieuw, reden=invoer.reden)
+            rij = await _rij(conn, voorstel_id)
+    except _Weigering as w:
+        status, code, melding, details = w.weigering
+        raise await docs.weiger_vooraf(docs.KENNISBANK, w.bestandsnaam, status, code, melding, actor=door,
+                                       rol="beheerder", voorstel=voorstel_id, **details) from None
+    except IntegrityError:
+        raise _fout(409, "Dit stuk werd tegelijk al in de kennisbank opgenomen. Probeer het opnieuw.",
+                    "gelijktijdig") from None
     if nieuw:
         background.add_task(docs.verwerk, document["id"], get_settings().documenten_extractie_timeout_s)
-    async with db.get_engine().begin() as conn:
-        rij = await _rij(conn, voorstel_id, slot=True)
-        if rij["status"] not in OPEN_STATUSSEN:
-            raise _fout(409, "Over dit voorstel is intussen besloten.", "besloten", stand=rij["status"],
-                        kennisbank_id=document["id"])
-        nu = db.utcnow()
-        besluit = {"besluit": "opgenomen", "waar": "kennisbank", "kennisbank_id": document["id"],
-                   "vervangt": invoer.vervangt, "kennis": kennis, "reden": invoer.reden, "door": door,
-                   "op": db.aware(nu).isoformat()}
-        await conn.execute(update(db.kennisvoorstellen).where(db.kennisvoorstellen.c.id == voorstel_id).values(
-            status="opgenomen", besluit=besluit, bijgewerkt_op=nu))
-        await _audit(conn, voorstel_id, "opgenomen", door, kennisbank_id=document["id"], vervangt=invoer.vervangt,
-                     al_in_kennisbank=not nieuw, reden=invoer.reden)
-        rij = await _rij(conn, voorstel_id)
     return _voorstel(rij, herkomst)
 
 

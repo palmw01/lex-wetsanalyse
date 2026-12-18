@@ -189,3 +189,74 @@ describe("bewerken ter plekke", () => {
     expect(onOpslaan.mock.calls[0][0][0]).toMatchObject({ geval: "lid 2", oordeel: "open" });
   });
 });
+
+describe("invoervelden per soort van het waardebereik", () => {
+  const metBereik = (over: Partial<VoorbeeldRegel> = {}) => regel({
+    relaties: {
+      uitvoer: { id: "u", naam: "heeft recht", waardebereik: { soort: "waar_onwaar" } },
+      invoer: [
+        { id: "a", naam: "aanslagbedrag", waardebereik: { soort: "bedrag", decimalen: 2 } },
+        { id: "t", naam: "dagtekening", waardebereik: { soort: "datum" } },
+        { id: "m", naam: "moment", waardebereik: { soort: "tijdstip" } },
+        { id: "o", naam: "maand", waardebereik: { soort: "opsomming", waarden: ["april", "mei"] } },
+      ],
+      parameters: [{ id: "p", naam: "rentepercentage", waardebereik: { soort: "percentage" } }],
+    },
+    voorspellingen: [{ nr: 1, uitvoer: "ONWAAR", kan: true, reden: "" }, { nr: 2, uitvoer: "", kan: false, reden: "geen geval van toepassing" }],
+    signalen: [{ code: "waarde_buiten_bereik", melding: "Voorbeeld 1: maand juni valt buiten het bereik." }],
+    ...over,
+  }, { voorbeelden: [vb({ waarden: [{ begrip_id: "a", waarde: "1000" }, { begrip_id: "p", waarde: "4" }, { begrip_id: "o", waarde: "juni" }], uitvoer: "WAAR" })] });
+
+  it("leest met de eenheid, toont de signalen en de voorspelling", () => {
+    toon({ regel: metBereik() });
+    expect(screen.getByText("1000 euro")).toBeTruthy();
+    expect(screen.getByText("4 %")).toBeTruthy();
+    expect(screen.getByText("Voorbeeld 1: maand juni valt buiten het bereik.")).toBeTruthy();
+    expect(screen.getByText("code: ONWAAR")).toBeTruthy();
+    expect(document.querySelector("[data-afwijking]")).toBeTruthy();
+  });
+
+  it("toont 'geen geval van toepassing' in de kolom, niet boven de tabel", () => {
+    const r = metBereik();
+    r.inhoud.voorbeelden.push(vb({ uitvoer: "WAAR" }));
+    toon({ regel: r });
+    expect(screen.getByText("code: geen geval van toepassing")).toBeTruthy();
+    expect(screen.queryByText(/Code rekent de uitvoer niet mee/)).toBeNull();
+  });
+
+  it("geeft elk veld zijn soort; onbekend kan altijd; waar of onwaar als keuze", async () => {
+    const { onOpslaan } = toon({ regel: metBereik() });
+    fireEvent.click(screen.getByLabelText("Voorbeelden bewerken"));
+    expect((screen.getByLabelText("aanslagbedrag, voorbeeld 1") as HTMLInputElement).type).toBe("number");
+    expect((screen.getByLabelText("aanslagbedrag, voorbeeld 1") as HTMLInputElement).step).toBe("0.01");
+    expect(screen.getByText("euro")).toBeTruthy();
+    expect((screen.getByLabelText("dagtekening, voorbeeld 1") as HTMLInputElement).type).toBe("date");
+    expect((screen.getByLabelText("moment, voorbeeld 1") as HTMLInputElement).type).toBe("datetime-local");
+    const maand = screen.getByLabelText("maand, voorbeeld 1") as HTMLInputElement;
+    expect(maand.type).toBe("text");
+    expect(maand.value).toBe("juni");
+    const uitvoer = screen.getByLabelText("Uitvoer, voorbeeld 1") as HTMLSelectElement;
+    expect([...uitvoer.options].map((o) => o.value)).toEqual(["", "WAAR", "ONWAAR", "onbekend"]);
+
+    fireEvent.change(screen.getByLabelText("dagtekening, voorbeeld 1"), { target: { value: "2026-07-01" } });
+    fireEvent.click(screen.getByLabelText("aanslagbedrag, voorbeeld 1: onbekend"));
+    expect((screen.getByLabelText("aanslagbedrag, voorbeeld 1") as HTMLInputElement).disabled).toBe(true);
+    fireEvent.change(uitvoer, { target: { value: "ONWAAR" } });
+    fireEvent.click(screen.getByText("Opslaan"));
+    await waitFor(() => expect(onOpslaan).toHaveBeenCalled());
+    const [v] = onOpslaan.mock.calls[0][0] as RegelVoorbeeld[];
+    expect(v.uitvoer).toBe("ONWAAR");
+    expect(v.waarden).toEqual([{ begrip_id: "a", waarde: "onbekend" }, { begrip_id: "p", waarde: "4" },
+      { begrip_id: "o", waarde: "juni" }, { begrip_id: "t", waarde: "2026-07-01" }]);
+  });
+
+  it("onbekend weer uitzetten maakt het veld leeg", () => {
+    toon({ regel: metBereik() });
+    fireEvent.click(screen.getByLabelText("Voorbeelden bewerken"));
+    const vink = screen.getByLabelText("rentepercentage, voorbeeld 1: onbekend") as HTMLInputElement;
+    fireEvent.click(vink);
+    expect(vink.checked).toBe(true);
+    fireEvent.click(vink);
+    expect((screen.getByLabelText("rentepercentage, voorbeeld 1") as HTMLInputElement).value).toBe("");
+  });
+});

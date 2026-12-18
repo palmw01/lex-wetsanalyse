@@ -1633,7 +1633,17 @@ importeert het). De regelpagina bouwt hem in; de component weet niets van `useRe
   ook met een komma of euroteken), en de rij *juridisch juist?*. De toelichting per voorbeeld staat als voetnoot onder
   de tabel. Rekent code niet, dan staat de reden één keer boven de tabel. In het paneel scrolt de tabel horizontaal
   (`scrollVlak`).
-- ***Onbekend*** is een gewone waarde: het invoerveld biedt het aan (een `datalist`) en de tabel toont het cursief.
+- **Een invoerveld per soort van het waardebereik** (besluiten gebruiker 18 dec 2026; `veldVoor`), voor de invoer én
+  de uitvoer: bij `waar_onwaar` een keuze WAAR of ONWAAR, bij een opsomming een vrij veld met de waarden als keuzelijst,
+  een datumveld, bij `tijdstip` datum en tijd (JJJJ-MM-DDTHH:MM), bij `bedrag`, `getal`, `aantal` en `percentage` een
+  getal met de eenheid erbij (de stap uit de decimalen), en anders tekst. Het waardebereik komt uit `regel.relaties`.
+  Een waarde buiten het bereik mag (tabel 3.4 toetst bewust met onmogelijke invoer); de api meldt haar als signaal, en
+  de tabel toont die signalen (`voorbeeldSignalen`) erboven.
+- ***Onbekend*** kan altijd: als optie in de keuze, anders met het vinkje *onbekend* onder het veld; de tabel toont het
+  cursief.
+- **De voorspelling** komt in vaste vorm (WAAR/ONWAAR, JJJJ-MM-DD) en de tabel vergelijkt daarop (ja/nee, D-M-JJJJ en
+  een decimale komma tellen als dezelfde waarde). Geeft code "geen geval van toepassing" (een uitvoer die niet waar of
+  onwaar is), dan staat die tekst in de kolom, en noemt het voorbeeld toch een uitvoer, dan wijkt het af.
 - **Bewerken** gaat ter plekke met `BewerkKnop`/`BewerkVoet`/`useBewerken`: kolommen toevoegen en verwijderen, waarden,
   uitvoer, toelichting en bij een regel met meer gevallen het geval per voorbeeld. Opslaan geeft de hele lijst aan
   `onOpslaan` (de PATCH met `inhoud.voorbeelden`, door de aanroeper). Een voorbeeld waarvan invoer, uitvoer of geval

@@ -27,8 +27,22 @@ export interface RegelVoorbeeld {
  *  te rekenen is, met de `reden`. */
 export interface RegelVoorspelling { nr: number; uitvoer: string; kan: boolean; reden: string }
 
+/** Het waardebereik van een begrip, zoals de api het in `relaties` meegeeft (`Waardebereik` in `lib/types.ts`). De soort
+ *  staat hier als tekst: `waar_onwaar`, `opsomming`, `datum`, `tijdstip`, `bedrag`, `getal`, `aantal`, `percentage`,
+ *  `duur`, `tekst` (bijlage A, besluiten gebruiker 18 dec 2026). */
+export interface VoorbeeldBereik {
+  soort: string;
+  eenheid?: string;
+  decimalen?: number | null;
+  minimum?: string;
+  maximum?: string;
+  waarden?: string[];
+}
+
 /** Een begrip zoals de api het in `relaties` noemt. */
-export interface RegelBegripVerwijzing { id: string; naam: string; status?: string }
+export interface RegelBegripVerwijzing {
+  id: string; naam: string; status?: string; klasse?: string; waardebereik?: VoorbeeldBereik | null;
+}
 
 /** Het deel van een regel (leesvorm, bijlage A) dat de tabel nodig heeft. De `Regel` van `lib/regels.ts` past erin. */
 export interface VoorbeeldRegel {
@@ -38,6 +52,7 @@ export interface VoorbeeldRegel {
   inhoud: { voorbeelden: RegelVoorbeeld[]; gevallen: { label: string }[] };
   relaties: { uitvoer?: RegelBegripVerwijzing | null; invoer: RegelBegripVerwijzing[]; parameters: RegelBegripVerwijzing[] };
   voorspellingen?: RegelVoorspelling[];
+  signalen?: { code: string; melding: string }[];
 }
 
 export const ONBEKEND = "onbekend";
@@ -51,7 +66,9 @@ export const OORDEEL_TOON: Record<RegelVoorbeeldOordeel, "groen" | "rood" | "neu
 
 /** Een rij van de tabel: een invoerbegrip, een parameter, of een begrip dat alleen nog in een voorbeeld staat (`los`: de
  *  regel noemt het niet meer, maar de waarde gaat niet stil verloren). */
-export interface InvoerRij { begrip_id: string; naam: string; soort: "invoer" | "parameter" | "los" }
+export interface InvoerRij {
+  begrip_id: string; naam: string; soort: "invoer" | "parameter" | "los"; bereik: VoorbeeldBereik | null;
+}
 
 /** De rijen met invoervariabelen: eerst de invoer, dan de parameters (elk begrip één keer), dan wat alleen nog in een
  *  voorbeeld staat. */
@@ -61,7 +78,7 @@ export function invoerRijen(regel: VoorbeeldRegel): InvoerRij[] {
   const neem = (b: RegelBegripVerwijzing, soort: InvoerRij["soort"]) => {
     if (gezien.has(b.id)) return;
     gezien.add(b.id);
-    rijen.push({ begrip_id: b.id, naam: b.naam || b.id, soort });
+    rijen.push({ begrip_id: b.id, naam: b.naam || b.id, soort, bereik: b.waardebereik ?? null });
   };
   for (const b of regel.relaties.invoer) neem(b, "invoer");
   for (const b of regel.relaties.parameters) neem(b, "parameter");
@@ -145,25 +162,52 @@ export function voorspellingVan(regel: VoorbeeldRegel, nr: number): RegelVoorspe
   return regel.voorspellingen?.find((p) => p.nr === nr);
 }
 
-/** Een waarde om te vergelijken: getrimd, kleine letters, één spatie, en als het een getal is (ook met een
- *  decimale komma, een euroteken of een punt als duizendtal) het getal. */
+const WAAR = new Set(["waar", "ja", "true"]);
+const ONWAAR = new Set(["onwaar", "nee", "false"]);
+
+/** Een waarde om te vergelijken met de vaste vorm van de voorspelling (WAAR/ONWAAR, JJJJ-MM-DD): getrimd, kleine
+ *  letters, één spatie; ja/nee en true/false als waar/onwaar; een datum D-M-JJJJ als JJJJ-MM-DD; en als het een getal
+ *  is (ook met een decimale komma, een euroteken, een procentteken of een punt als duizendtal) het getal. */
 function vergelijkbaar(s: string): string | number {
   const t = s.trim().toLowerCase().replace(/\s+/g, " ");
-  const kaal = t.replace(/^€\s?/, "").replace(/\s/g, "");
+  if (WAAR.has(t)) return "waar";
+  if (ONWAAR.has(t)) return "onwaar";
+  const d = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(t);
+  if (d) return `${d[3]}-${d[2].padStart(2, "0")}-${d[1].padStart(2, "0")}`;
+  const kaal = t.replace(/^€\s?/, "").replace(/\s?%$/, "").replace(/\s/g, "");
   if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(kaal)) return Number(kaal.replace(/\./g, "").replace(",", "."));
   if (/^-?\d+([.,]\d+)?$/.test(kaal)) return Number(kaal.replace(",", "."));
   return t;
 }
 
-/** Wijkt wat code voorspelt af van de ingevulde uitvoer? Alleen als code kan rekenen en beide er zijn. */
+const GEEN_GEVAL = /geen geval van toepassing/i;
+
+/** Zegt de voorspelling dat geen geval van toepassing is? Bij een beslisregel met uitvoer waar/onwaar is dat ONWAAR (dan
+ *  rekent code gewoon); bij een andere uitvoer geeft code geen waarde en zegt dit (ADR-021 bijlage A). */
+function geenGeval(p: RegelVoorspelling | undefined): boolean {
+  return !!p && (GEEN_GEVAL.test(p.uitvoer) || (!p.kan && GEEN_GEVAL.test(p.reden)));
+}
+
+/** Wat de tabel als voorspelling toont: de uitkomst van code, of "geen geval van toepassing"; anders niets. */
+export function voorspellingTekst(p: RegelVoorspelling | undefined): string | null {
+  if (!p) return null;
+  if (geenGeval(p)) return "geen geval van toepassing";
+  return p.kan && p.uitvoer.trim() ? p.uitvoer.trim() : null;
+}
+
+/** Wijkt wat code voorspelt af van de ingevulde uitvoer? Alleen als beide er zijn. Geldt er volgens code geen geval
+ *  terwijl het voorbeeld een uitvoer noemt, dan wijkt het ook af: de regel is dan onvolledig (boek 4a, tabel 3.4). */
 export function wijktAf(v: RegelVoorbeeld, p: RegelVoorspelling | undefined): boolean {
-  if (!p?.kan || !p.uitvoer.trim() || !v.uitvoer.trim()) return false;
+  if (!v.uitvoer.trim()) return false;
+  if (geenGeval(p)) return true;
+  if (!p?.kan || !p.uitvoer.trim()) return false;
   return vergelijkbaar(p.uitvoer) !== vergelijkbaar(v.uitvoer);
 }
 
-/** De redenen waarom code niet rekent, elk één keer (boven de tabel, niet in elke kolom). */
+/** De redenen waarom code niet rekent, elk één keer (boven de tabel, niet in elke kolom). "Geen geval van toepassing"
+ *  is geen reden maar een uitkomst: die staat in de kolom. */
 export function redenenNietRekenen(regel: VoorbeeldRegel): string[] {
-  const r = (regel.voorspellingen ?? []).filter((p) => !p.kan && p.reden.trim()).map((p) => p.reden.trim());
+  const r = (regel.voorspellingen ?? []).filter((p) => !p.kan && p.reden.trim() && !geenGeval(p)).map((p) => p.reden.trim());
   return [...new Set(r)];
 }
 
@@ -180,4 +224,58 @@ export function gevallenZonderJa(regel: VoorbeeldRegel): string[] {
 export function openPuntVraag(nr: number, v: RegelVoorbeeld): string {
   const uit = v.uitvoer.trim() ? ` (uitvoer ${v.uitvoer.trim()})` : "";
   return `Voorbeeld ${nr}${uit} is juridisch niet juist: wat ontbreekt er in de regel of de begrippen?`;
+}
+
+// --- Invoervelden per soort van het waardebereik (besluiten gebruiker 18 dec 2026) ----------------------------------
+
+/** De vaste waarden van de soort `waar_onwaar`, zoals de voorspelling ze schrijft. */
+export const WAAR_ONWAAR = ["WAAR", "ONWAAR"] as const;
+
+/** Welk invoerveld een cel krijgt. `keuze`: alleen deze waarden (waar of onwaar); `tekst` met `suggesties`: vrij, met
+ *  de waarden van een opsomming als keuzelijst, zodat een waarde buiten het bereik ook kan (tabel 3.4 toetst bewust met
+ *  onmogelijke invoer); `getal` met de stap uit de decimalen en de eenheid erbij. *Onbekend* kan bij elk veld. */
+export type Veld =
+  | { soort: "keuze"; opties: readonly string[] }
+  | { soort: "datum" }
+  | { soort: "tijdstip" }
+  | { soort: "getal"; stap: string; eenheid: string }
+  | { soort: "tekst"; suggesties: readonly string[] };
+
+const GETALSOORTEN = new Set(["bedrag", "getal", "aantal", "percentage"]);
+
+/** De eenheid achter een getal: de eenheid van het bereik, anders euro bij een bedrag en % bij een percentage. */
+export function eenheidVan(b: VoorbeeldBereik | null | undefined): string {
+  if (!b) return "";
+  if (b.eenheid?.trim()) return b.eenheid.trim();
+  return b.soort === "bedrag" ? "euro" : b.soort === "percentage" ? "%" : "";
+}
+
+export function veldVoor(b: VoorbeeldBereik | null | undefined): Veld {
+  const soort = b?.soort ?? "";
+  if (soort === "waar_onwaar") return { soort: "keuze", opties: WAAR_ONWAAR };
+  if (soort === "datum") return { soort: "datum" };
+  if (soort === "tijdstip") return { soort: "tijdstip" };
+  if (GETALSOORTEN.has(soort)) {
+    const d = soort === "aantal" ? 0 : b?.decimalen;
+    return { soort: "getal", stap: typeof d === "number" && d >= 0 ? (d === 0 ? "1" : `0.${"0".repeat(d - 1)}1`) : "any", eenheid: eenheidVan(b) };
+  }
+  if (soort === "opsomming") return { soort: "tekst", suggesties: b?.waarden ?? [] };
+  return { soort: "tekst", suggesties: [] };
+}
+
+/** Een waarde om te lezen: met de eenheid erachter bij een getal ("1250 euro", "4 %"); *onbekend* en een lege waarde
+ *  laat de tabel zelf zien. */
+export function toonWaarde(waarde: string, b: VoorbeeldBereik | null | undefined): string {
+  const w = waarde.trim();
+  const e = eenheidVan(b);
+  if (!w || w.toLowerCase() === ONBEKEND || !e || !GETALSOORTEN.has(b?.soort ?? "")) return w;
+  return `${w} ${e}`;
+}
+
+/** De signalen van de api die over de voorbeelden gaan (een voorbeeldwaarde buiten het bereik blijft een signaal, geen
+ *  poortreden). De andere signalen staan in de beoordeling van de regel. */
+export const VOORBEELD_SIGNALEN: readonly string[] = ["waarde_buiten_bereik"];
+
+export function voorbeeldSignalen(regel: VoorbeeldRegel): { code: string; melding: string }[] {
+  return (regel.signalen ?? []).filter((s) => VOORBEELD_SIGNALEN.includes(s.code) || s.code.startsWith("voorbeeld"));
 }

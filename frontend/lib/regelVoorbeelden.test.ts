@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  MAX_VOORBEELDEN, gevalKeuzes, gevallenZonderJa, verwijderKolom, invoerRijen, kolommen, nieuwVoorbeeld, openPuntVraag,
+  MAX_VOORBEELDEN, eenheidVan, toonWaarde, veldVoor, voorbeeldSignalen, voorspellingTekst, gevalKeuzes, gevallenZonderJa, verwijderKolom, invoerRijen, kolommen, nieuwVoorbeeld, openPuntVraag,
   redenenNietRekenen, teOpslaan, voegKolomToe, voorspellingVan, waardeVan, wijktAf, zetVeld, zetWaarde,
   type RegelVoorbeeld, type RegelVoorspelling, type VoorbeeldRegel,
 } from "./regelVoorbeelden";
@@ -13,7 +13,7 @@ const regel = (over: Partial<VoorbeeldRegel> = {}, inhoud: Partial<VoorbeeldRege
   inhoud: { voorbeelden: [], gevallen: [{ label: "" }], ...inhoud },
   relaties: {
     uitvoer: { id: "u", naam: "verschuldigde rente" },
-    invoer: [{ id: "a", naam: "aanslagbedrag" }, { id: "d", naam: "dagen" }],
+    invoer: [{ id: "a", naam: "aanslagbedrag", waardebereik: { soort: "bedrag" } }, { id: "d", naam: "dagen" }],
     parameters: [{ id: "p", naam: "rentepercentage" }, { id: "a", naam: "aanslagbedrag" }],
   },
   voorspellingen: [],
@@ -23,15 +23,15 @@ const regel = (over: Partial<VoorbeeldRegel> = {}, inhoud: Partial<VoorbeeldRege
 describe("invoerRijen", () => {
   it("geeft eerst de invoer, dan de parameters, elk begrip één keer", () => {
     expect(invoerRijen(regel())).toEqual([
-      { begrip_id: "a", naam: "aanslagbedrag", soort: "invoer" },
-      { begrip_id: "d", naam: "dagen", soort: "invoer" },
-      { begrip_id: "p", naam: "rentepercentage", soort: "parameter" },
+      { begrip_id: "a", naam: "aanslagbedrag", soort: "invoer", bereik: { soort: "bedrag" } },
+      { begrip_id: "d", naam: "dagen", soort: "invoer", bereik: null },
+      { begrip_id: "p", naam: "rentepercentage", soort: "parameter", bereik: null },
     ]);
   });
 
   it("houdt een begrip dat alleen nog in een voorbeeld staat, als losse rij", () => {
     const r = regel({}, { voorbeelden: [vb({ waarden: [{ begrip_id: "x", waarde: "3" }, { begrip_id: "a", waarde: "1" }] })] });
-    expect(invoerRijen(r).at(-1)).toEqual({ begrip_id: "x", naam: "x", soort: "los" });
+    expect(invoerRijen(r).at(-1)).toEqual({ begrip_id: "x", naam: "x", soort: "los", bereik: null });
     expect(invoerRijen(r)).toHaveLength(4);
   });
 
@@ -142,6 +142,10 @@ describe("voorspelling en afwijking", () => {
     expect(wijktAf(vb({ uitvoer: "5,0" }), p({ uitvoer: "5" }))).toBe(false);
     expect(wijktAf(vb({ uitvoer: "€ 1.250,50" }), p({ uitvoer: "1250.5" }))).toBe(false);
     expect(wijktAf(vb({ uitvoer: " Onbekend " }), p({ uitvoer: "onbekend" }))).toBe(false);
+    expect(wijktAf(vb({ uitvoer: "ja" }), p({ uitvoer: "WAAR" }))).toBe(false);
+    expect(wijktAf(vb({ uitvoer: "false" }), p({ uitvoer: "ONWAAR" }))).toBe(false);
+    expect(wijktAf(vb({ uitvoer: "1-7-2026" }), p({ uitvoer: "2026-07-01" }))).toBe(false);
+    expect(wijktAf(vb({ uitvoer: "4 %" }), p({ uitvoer: "4" }))).toBe(false);
   });
 
   it("zegt niets als code niet rekent of een kant leeg is", () => {
@@ -175,5 +179,68 @@ describe("openPuntVraag", () => {
   it("noemt het voorbeeld en zo mogelijk de uitvoer", () => {
     expect(openPuntVraag(2, vb({ uitvoer: "5" }))).toMatch(/^Voorbeeld 2 \(uitvoer 5\) is juridisch niet juist/);
     expect(openPuntVraag(3, vb())).toMatch(/^Voorbeeld 3 is juridisch niet juist/);
+  });
+});
+
+describe("geen geval van toepassing", () => {
+  const p = (over: Partial<RegelVoorspelling> = {}): RegelVoorspelling => ({ nr: 1, uitvoer: "", kan: true, reden: "", ...over });
+
+  it("toont de tekst als voorspelling, uit de uitvoer of de reden", () => {
+    expect(voorspellingTekst(p({ uitvoer: "geen geval van toepassing" }))).toBe("geen geval van toepassing");
+    expect(voorspellingTekst(p({ kan: false, reden: "Geen geval van toepassing" }))).toBe("geen geval van toepassing");
+    expect(voorspellingTekst(p({ uitvoer: " ONWAAR " }))).toBe("ONWAAR");
+    expect(voorspellingTekst(p({ kan: false, reden: "geen uitkomst" }))).toBeNull();
+    expect(voorspellingTekst(undefined)).toBeNull();
+  });
+
+  it("wijkt af als het voorbeeld toch een uitvoer noemt", () => {
+    expect(wijktAf(vb({ uitvoer: "100" }), p({ kan: false, reden: "geen geval van toepassing" }))).toBe(true);
+    expect(wijktAf(vb({ uitvoer: "" }), p({ uitvoer: "geen geval van toepassing" }))).toBe(false);
+  });
+
+  it("is geen reden om niet te rekenen", () => {
+    expect(redenenNietRekenen(regel({ voorspellingen: [p({ kan: false, reden: "geen geval van toepassing" })] }))).toEqual([]);
+  });
+});
+
+describe("invoerveld per soort", () => {
+  it("waar of onwaar is een keuze", () => {
+    expect(veldVoor({ soort: "waar_onwaar" })).toEqual({ soort: "keuze", opties: ["WAAR", "ONWAAR"] });
+  });
+  it("datum en tijdstip", () => {
+    expect(veldVoor({ soort: "datum" })).toEqual({ soort: "datum" });
+    expect(veldVoor({ soort: "tijdstip" })).toEqual({ soort: "tijdstip" });
+  });
+  it("een getal met de stap uit de decimalen en de eenheid", () => {
+    expect(veldVoor({ soort: "bedrag", decimalen: 2 })).toEqual({ soort: "getal", stap: "0.01", eenheid: "euro" });
+    expect(veldVoor({ soort: "getal", decimalen: 1 })).toEqual({ soort: "getal", stap: "0.1", eenheid: "" });
+    expect(veldVoor({ soort: "aantal", eenheid: "dagen" })).toEqual({ soort: "getal", stap: "1", eenheid: "dagen" });
+    expect(veldVoor({ soort: "percentage" })).toEqual({ soort: "getal", stap: "any", eenheid: "%" });
+    expect(veldVoor({ soort: "getal", decimalen: 0 })).toMatchObject({ stap: "1" });
+  });
+  it("een opsomming is tekst met de waarden als suggestie; duur, tekst en geen bereik zijn tekst", () => {
+    expect(veldVoor({ soort: "opsomming", waarden: ["april", "mei"] })).toEqual({ soort: "tekst", suggesties: ["april", "mei"] });
+    expect(veldVoor({ soort: "opsomming" })).toEqual({ soort: "tekst", suggesties: [] });
+    expect(veldVoor({ soort: "duur" })).toEqual({ soort: "tekst", suggesties: [] });
+    expect(veldVoor(null)).toEqual({ soort: "tekst", suggesties: [] });
+  });
+  it("de eenheid en de leesvorm", () => {
+    expect(eenheidVan(undefined)).toBe("");
+    expect(eenheidVan({ soort: "bedrag", eenheid: " EUR " })).toBe("EUR");
+    expect(toonWaarde("1250", { soort: "bedrag" })).toBe("1250 euro");
+    expect(toonWaarde("4", { soort: "percentage" })).toBe("4 %");
+    expect(toonWaarde("onbekend", { soort: "bedrag" })).toBe("onbekend");
+    expect(toonWaarde("", { soort: "bedrag" })).toBe("");
+    expect(toonWaarde("3", { soort: "duur", eenheid: "dagen" })).toBe("3");
+    expect(toonWaarde("3", null)).toBe("3");
+  });
+});
+
+describe("voorbeeldSignalen", () => {
+  it("neemt alleen de signalen over de voorbeelden", () => {
+    const r = regel({ signalen: [{ code: "waarde_buiten_bereik", melding: "Voorbeeld 2: -5 valt buiten het bereik." },
+      { code: "voorbeeld_x", melding: "x" }, { code: "waardebereik_ontbreekt", melding: "y" }] });
+    expect(voorbeeldSignalen(r).map((s) => s.code)).toEqual(["waarde_buiten_bereik", "voorbeeld_x"]);
+    expect(voorbeeldSignalen(regel())).toEqual([]);
   });
 });

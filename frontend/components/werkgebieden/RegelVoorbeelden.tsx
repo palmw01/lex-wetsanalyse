@@ -17,8 +17,9 @@ import { foutTekst, maakOpenPunt } from "@/lib/api";
 import { nieuwePuntInhoud } from "@/lib/openPunten";
 import {
   MAX_VOORBEELDEN, ONBEKEND, OORDEEL_LABEL, OORDEEL_TOON, gevalKeuzes, gevallenZonderJa, verwijderKolom, invoerRijen, kolommen,
-  openPuntVraag, redenenNietRekenen, teOpslaan, voegKolomToe, voorspellingVan, waardeVan, wijktAf, zetVeld, zetWaarde,
-  type InvoerRij, type Kolom, type RegelVoorbeeld, type RegelVoorbeeldOordeel, type VoorbeeldRegel,
+  openPuntVraag, redenenNietRekenen, teOpslaan, toonWaarde, veldVoor, voegKolomToe, voorbeeldSignalen, voorspellingTekst,
+  voorspellingVan, waardeVan, wijktAf, zetVeld, zetWaarde,
+  type InvoerRij, type VoorbeeldBereik, type Kolom, type RegelVoorbeeld, type RegelVoorbeeldOordeel, type VoorbeeldRegel,
 } from "@/lib/regelVoorbeelden";
 import { scrollVlak } from "@/lib/scrollVlak";
 import { begripPad } from "@/lib/werkgebiedPaden";
@@ -53,7 +54,6 @@ export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, wee
   const rijen = useMemo(() => invoerRijen(regel), [regel]);
   const gevallen = gevalKeuzes(regel);
   const k = b.open ? b.concept : begin;
-  const lijstId = useId();
   const [fout, setFout] = useState<string | null>(null);
   const [bezig, setBezig] = useState<number | null>(null);
   const [punten, setPunten] = useState<Record<number, "bezig" | "gemaakt">>({});
@@ -76,7 +76,9 @@ export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, wee
     }
   };
 
+  const uitvoerBereik = regel.relaties.uitvoer?.waardebereik ?? null;
   const redenen = b.open ? [] : redenenNietRekenen(regel);
+  const signalen = voorbeeldSignalen(regel);
   const zonderJa = gevallenZonderJa(regel);
   const voetnoten = k.map((x, i) => ({ nr: i + 1, tekst: x.voorbeeld.toelichting.trim() })).filter((x) => x.tekst);
 
@@ -86,6 +88,7 @@ export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, wee
       toelichting={toelichtingTekst(voorbeelden.length, zonderJa, gevallen.length > 0)}
       acties={!alleenLezen && !b.open ? <BewerkKnop wat="Voorbeelden" onClick={b.start} /> : undefined}>
       {redenen.map((r) => <Melding key={r} type="uitleg" compact>Code rekent de uitvoer niet mee: {r}</Melding>)}
+      {signalen.map((s) => <Melding key={`${s.code}:${s.melding}`} type="waarschuwing" compact data-signaal={s.code}>{s.melding}</Melding>)}
       {k.length === 0 ? (
         <Leeg klein={weergave === "paneel"}>Nog geen voorbeelden.</Leeg>
       ) : (
@@ -136,9 +139,9 @@ export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, wee
                   {k.map((x, i) => (
                     <td key={i} className={CEL}>
                       {b.open ? (
-                        <Input aria-label={`${r.naam}, voorbeeld ${i + 1}`} list={lijstId} value={waardeVan(x.voorbeeld, r.begrip_id)}
-                          onKeyDown={b.toetsen(true)} onChange={(e) => b.zet(zetWaarde(b.concept, i, r.begrip_id, e.target.value))} />
-                      ) : <Waarde tekst={waardeVan(x.voorbeeld, r.begrip_id)} />}
+                        <WaardeVeld label={`${r.naam}, voorbeeld ${i + 1}`} bereik={r.bereik} waarde={waardeVan(x.voorbeeld, r.begrip_id)}
+                          onKeyDown={b.toetsen(true)} onWaarde={(w) => b.zet(zetWaarde(b.concept, i, r.begrip_id, w))} />
+                      ) : <Waarde tekst={toonWaarde(waardeVan(x.voorbeeld, r.begrip_id), r.bereik)} />}
                     </td>
                   ))}
                 </tr>
@@ -146,7 +149,7 @@ export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, wee
               <tr data-rij="uitvoer">
                 <th scope="row" className={KOP}>
                   {regel.relaties.uitvoer
-                    ? <BegripNaam regel={regel} rij={{ begrip_id: regel.relaties.uitvoer.id, naam: regel.relaties.uitvoer.naam, soort: "invoer" }}
+                    ? <BegripNaam regel={regel} rij={{ begrip_id: regel.relaties.uitvoer.id, naam: regel.relaties.uitvoer.naam, soort: "invoer", bereik: uitvoerBereik }}
                       onNaarBegrip={onNaarBegrip} />
                     : "uitvoer"}
                   <span className="block text-xs font-normal text-muted">uitvoer (voorspelling)</span>
@@ -154,8 +157,8 @@ export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, wee
                 {k.map((x, i) => (
                   <td key={i} className={CEL}>
                     {b.open ? (
-                      <Input aria-label={`Uitvoer, voorbeeld ${i + 1}`} list={lijstId} value={x.voorbeeld.uitvoer}
-                        onKeyDown={b.toetsen(true)} onChange={(e) => b.zet(zetVeld(b.concept, i, "uitvoer", e.target.value))} />
+                      <WaardeVeld label={`Uitvoer, voorbeeld ${i + 1}`} bereik={uitvoerBereik} waarde={x.voorbeeld.uitvoer}
+                        onKeyDown={b.toetsen(true)} onWaarde={(w) => b.zet(zetVeld(b.concept, i, "uitvoer", w))} />
                     ) : <Uitvoer regel={regel} nr={i + 1} v={x.voorbeeld} />}
                   </td>
                 ))}
@@ -183,7 +186,6 @@ export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, wee
               )}
             </tbody>
           </table>
-          <datalist id={lijstId}><option value={ONBEKEND} /></datalist>
         </div>
       )}
       {!b.open && voetnoten.length > 0 && (
@@ -200,7 +202,7 @@ export function RegelVoorbeelden({ regel, onOpslaan, onOordeel, alleenLezen, wee
             <Button type="button" size="sm" variant="secondary" disabled={b.concept.length >= MAX_VOORBEELDEN}
               onClick={() => b.zet(voegKolomToe(b.concept))} data-voorbeeld-toevoegen>Voorbeeld toevoegen</Button>
           </ButtonRow>
-          <p className="mt-1 text-xs text-muted">Vul <em>{ONBEKEND}</em> in als een waarde niet bekend is. Een gewijzigd voorbeeld krijgt weer het oordeel open.</p>
+          <p className="mt-1 text-xs text-muted">Kies <em>{ONBEKEND}</em> als een waarde niet bekend is; een waarde buiten het bereik mag. Een gewijzigd voorbeeld krijgt weer het oordeel open.</p>
           <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan} fout={b.fout} />
         </>
       )}
@@ -229,6 +231,46 @@ function BegripNaam({ regel, rij, onNaarBegrip }: {
   return <Link href={begripPad(regel.werkgebied_id, rij.begrip_id)} className="focus-ring rounded text-lint underline">{rij.naam}</Link>;
 }
 
+/** Het invoerveld van één cel, naar de soort van het waardebereik (`veldVoor`): een keuze WAAR/ONWAAR, een datum, een
+ *  tijdstip, een getal met de eenheid erbij, of tekst (bij een opsomming met de waarden als keuzelijst, maar vrij, want
+ *  een waarde buiten het bereik mag). *Onbekend* kan altijd: in de keuze als optie, anders met het vinkje eronder. */
+function WaardeVeld({ label, bereik, waarde, onWaarde, onKeyDown }: {
+  label: string; bereik: VoorbeeldBereik | null; waarde: string; onWaarde: (w: string) => void;
+  onKeyDown: (e: React.KeyboardEvent) => void;
+}) {
+  const lijstId = useId();
+  const veld = veldVoor(bereik);
+  const onbekend = waarde.trim().toLowerCase() === ONBEKEND;
+  if (veld.soort === "keuze") {
+    return (
+      <Select aria-label={label} value={onbekend ? ONBEKEND : waarde.toUpperCase()} onChange={(e) => onWaarde(e.target.value)}
+        data-veld="keuze">
+        <option value="">–</option>
+        {veld.opties.map((o) => <option key={o} value={o}>{o}</option>)}
+        <option value={ONBEKEND}>{ONBEKEND}</option>
+      </Select>
+    );
+  }
+  const type = veld.soort === "datum" ? "date" : veld.soort === "tijdstip" ? "datetime-local" : veld.soort === "getal" ? "number" : "text";
+  const suggesties = veld.soort === "tekst" ? veld.suggesties : [];
+  return (
+    <span className="flex flex-col gap-1">
+      <span className="flex items-center gap-1.5">
+        <Input aria-label={label} type={type} value={onbekend ? "" : waarde} disabled={onbekend} onKeyDown={onKeyDown}
+          step={veld.soort === "getal" ? veld.stap : undefined} list={suggesties.length ? lijstId : undefined}
+          onChange={(e) => onWaarde(e.target.value)} data-veld={veld.soort} />
+        {veld.soort === "getal" && veld.eenheid && <span className="shrink-0 text-xs text-muted">{veld.eenheid}</span>}
+      </span>
+      {suggesties.length > 0 && <datalist id={lijstId}>{suggesties.map((o) => <option key={o} value={o} />)}</datalist>}
+      <label className="inline-flex min-h-[24px] items-center gap-1.5 text-xs text-muted coarse:min-h-[44px]">
+        <input type="checkbox" checked={onbekend} onChange={(e) => onWaarde(e.target.checked ? ONBEKEND : "")}
+          aria-label={`${label}: onbekend`} />
+        onbekend
+      </label>
+    </span>
+  );
+}
+
 function Waarde({ tekst }: { tekst: string }) {
   if (!tekst) return <span className="text-muted">–</span>;
   if (tekst.trim().toLowerCase() === ONBEKEND) return <em className="text-muted">{ONBEKEND}</em>;
@@ -239,12 +281,11 @@ function Waarde({ tekst }: { tekst: string }) {
 function Uitvoer({ regel, nr, v }: { regel: VoorbeeldRegel; nr: number; v: RegelVoorbeeld }) {
   const p = voorspellingVan(regel, nr);
   const af = wijktAf(v, p);
+  const tekst = voorspellingTekst(p);
   return (
     <span className="flex flex-col items-start gap-1" data-afwijking={af || undefined}>
-      <Waarde tekst={v.uitvoer} />
-      {p?.kan && p.uitvoer.trim() && (
-        <span className="text-xs text-muted" data-voorspelling={p.uitvoer}>code: {p.uitvoer}</span>
-      )}
+      <Waarde tekst={toonWaarde(v.uitvoer, regel.relaties.uitvoer?.waardebereik)} />
+      {tekst && <span className="text-xs text-muted" data-voorspelling={tekst}>code: {tekst}</span>}
       {af && <StatusLabel klein toon="geel" uitleg="Wat code uitrekent, verschilt van de ingevulde uitvoer.">wijkt af</StatusLabel>}
     </span>
   );

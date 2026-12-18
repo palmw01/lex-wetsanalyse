@@ -53,6 +53,10 @@ buiten deze skill.
 - Een formulering die twee waarden oplevert ("zoveel gelijke termijnen als …" levert het aantal én het bedrag per
   termijn), draagt twee regels. In activiteit 2 zijn dat twee markeringen als Afleidingsregel, elk op het kleinste stuk
   tekst dat de eigen afleiding draagt. Die markeringen mogen overlappen.
+- **Een afleidingsregel-markering zegt wat zij afleidt** (`afleidt`: "aantal termijnen", "termijnbedrag"). Ligt een
+  markering binnen een andere, dan moet zij iets anders afleiden; leidt zij hetzelfde af, dan is het één regel en houd je
+  de markering die de hele afleiding draagt (het gat `dubbele_uitvoer`). Een stuk van een afleiding is zelf geen
+  afleidingsregel.
 
 ## Ontleden in kleine regels
 

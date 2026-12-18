@@ -24,6 +24,14 @@ def test_de_skill_noemt_dezelfde_operatoren_in_dezelfde_volgorde():
     assert re.findall(r"^- `([a-z_]+)`:", deel, re.M) == list(DATA["operatoren"])
 
 
+def test_de_skill_noemt_dezelfde_woorden_met_label_in_dezelfde_volgorde():
+    """De woorden van contract v2 (ADR-021 bijlage A) staan in de skill met hun label, zoals in het register."""
+    deel = UITLEG[UITLEG.index("### Woorden"):]
+    deel = deel[:deel.index("\n## ", 5)]
+    genoemd = re.findall(r"^- `([a-z_]+)` \(([^)]+)\):", deel, re.M)
+    assert genoemd == [(code, w["label"]) for code, w in DATA["woorden"].items()]
+
+
 def test_elke_operator_rust_op_een_bron_uit_het_register():
     for code, o in DATA["operatoren"].items():
         for b in o["bron"]:

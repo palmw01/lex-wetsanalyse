@@ -445,9 +445,9 @@ def test_de_run_draagt_de_uitkomst_van_de_taakagent():
     resultaat: dict = {}
 
     async def alles():
-        return [e async for e in answer_stream("Stel regels op", "kind-1", settings=make_settings(enable_planning=True),
+        return [e async for e in answer_stream("Stel regels voor", "kind-1", settings=make_settings(enable_planning=True),
                                                llm=FakeLLM([]), graph=FakeGraph(), werkgebied_id=WG,
-                                               actie="regels_opstellen", resultaat=resultaat)]
+                                               actie="regels_voorstellen", resultaat=resultaat)]
 
     asyncio.run(alles())
     assert resultaat["agent_uitkomst"]["status"] == "fout"

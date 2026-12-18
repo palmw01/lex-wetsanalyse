@@ -54,7 +54,7 @@ async def _regel(client, wg, ids, geval: str = "") -> dict:
     if geval:
         inhoud["gevallen"][0]["label"] = geval
     r = await client.post(f"{WG}/{wg['id']}/regels", json={"inhoud": inhoud,
-                                                           "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})
+                                                           "element_ids": [ids["ar"]]})
     assert r.status_code == 201, r.text
     return r.json()
 

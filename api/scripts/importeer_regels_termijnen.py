@@ -22,7 +22,10 @@ onderzoekspunten en de gaten) en de parameterwaarden. R8 volgt de methode (plan 
   het over; een tweede run maakt niets.
 - **De regels blijven concept.** Het team accordeerde ze in zijn logboek, maar een regel in Lex gaat door de poort: elk
   geval heeft een beoordeeld voorbeeld nodig (activiteit 4, niet gedaan), en het te signaleren uitvoeringsbeleid staat
-  open. De dragers zijn open: die beoordeelt de jurist in Lex.
+  open. De passages zijn open: die beoordeelt de jurist in Lex.
+- **Contract v2 (ADR-021).** Een uitkomst en een voorwaarde bestaan uit termen: begrippen, woorden en waarden. Wat het
+  verslag alleen in vrije tekst zegt, staat woordelijk in de `uitleg` van de regel; het script verzint er geen begrip
+  voor.
 - **De keuzes zijn genomen**, zoals de jurist van het team ze nam (§4), met de motivering uit het verslag. De methode
   van de interpretatie staat er niet bij: het verslag noemt haar niet.
 - **Het regelbegrip van R8** bestaat nog niet. Het script maakt het als concept, op de Rechtsbetrekking met de rol
@@ -54,31 +57,26 @@ HERKOMST = ("Overgenomen uit het logboek van het team van 19 november 2026 ({bro
 # Een begrip is "b:<8 tekens>", een markering "e:<12 tekens>". `oplossen` maakt er de volle id's van.
 
 def b(kort: str) -> dict:
+    """Een term die een begrip noemt."""
     return {"soort": "begrip", "begrip_id": f"b:{kort}"}
 
 
-def t(tekst: str) -> dict:
-    return {"soort": "tekst", "tekst": tekst}
+def w(code: str) -> dict:
+    """Een term uit het woordenregister (`operatoren.json`, sectie `woorden`)."""
+    return {"soort": "woord", "woord": code}
 
 
-def vw(tekst: str, *elementen: str, niet: bool = False) -> dict:
-    return {"tekst": tekst, "element_ids": [f"e:{e}" for e in elementen], "niet": niet}
+def v(waarde: str) -> dict:
+    """Een term met een vaste waarde."""
+    return {"soort": "waarde", "waarde": waarde}
+
+
+def vw(*termen: dict, niet: bool = False) -> dict:
+    return {"termen": list(termen), "niet": niet}
 
 
 def alle(*delen: dict) -> dict:
     return {"verband": "alle", "delen": list(delen)}
-
-
-def een_van(*delen: dict) -> dict:
-    return {"verband": "een_van", "delen": list(delen)}
-
-
-def d(element: str, rol: str, geval: str = "") -> dict:
-    return {"element_id": f"e:{element}", "rol": rol, "geval": geval}
-
-
-def inv(kort: str, rol: str = "invoer") -> dict:
-    return {"begrip_id": f"b:{kort}", "rol": rol}
 
 
 IW = "urn:bwb:BWBR0004770:artikel:9:lid:{}"
@@ -175,72 +173,49 @@ MARKERINGEN: dict[str, tuple[str, str, str]] = {
 AKKOORD_TEAM = ("In het logboek {status} door de jurist en de gegevensspecialist. In Lex gaat de regel door de poort: "
                 "elk geval vraagt een beoordeeld voorbeeld (activiteit 4, nog niet gedaan).")
 
+#: Contract v2 (ADR-021): een uitkomst en een voorwaarde bestaan uit termen (begrip, woord, waarde). Wat het verslag in
+#: vrije tekst zegt en nog geen begrip heeft (het tellen van maanden, de soort aanslag, derdenbeslag), staat in de
+#: `uitleg`, woordelijk zoals het team het schreef, en niet als verzonnen begrip: de jurist maakt er in Lex termen van.
+#: Een geval zonder uitdrukbare uitkomst blijft leeg; de poort vraagt hem dan (`uitkomst_ontbreekt`).
 REGELS: list[dict] = [
     {
         "sleutel": "R1",
         "toelichting": "Onderste regel. Er is geen operatorbegrip voor het tellen van de maanden (open punt). De "
                        "voorwaarden van lid 5 volgen lezing C van art. 72 Mijnbouwwet (open punt K1).",
         "status_team": "geaccordeerd",
-        "inhoud": {
-            "soort": "rekenregel", "regelbegrip_id": "b:f87474ca", "uitvoer_begrip_id": "b:de1bae54", "lidwoord": "het",
-            "invoer": [inv("0337495b"), inv("11c714db"), inv("c25b97af")],
-            "gevallen": [
-                {"label": "lid 5", "voorwaarden": alle(
-                    vw("de aanslag is een voorlopige aanslag in de inkomstenbelasting of de vennootschapsbelasting, "
-                       "een voorlopige conserverende aanslag, of via art. 72 Mijnbouwwet een voorlopige aanslag "
-                       "winstaandeel (lezing C)"),
-                    vw("de dagtekening van het aanslagbiljet ligt in het jaar"),
-                    vw("het bedrag van de belastingaanslag is niet negatief")),
-                 "uitkomst": [t("het aantal maanden van het"), b("0337495b"), t("dat overblijft na de maand van de"),
-                              b("11c714db")]},
-                {"label": "lid 6", "voorwaarden": alle(
-                    vw("het is een aanslag als bedoeld in lid 5 die een uit te betalen bedrag behelst", "02c651028863"),
-                    vw("de dagtekening van het aanslagbiljet ligt in het jaar")),
-                 "uitkomst": [t("het aantal maanden van het"), b("0337495b"),
-                              t("dat overblijft, met inbegrip van de maand van de"), b("11c714db")]},
-                {"label": "lid 7", "voorwaarden": alle(
-                    vw("de dagtekening van het aanslagbiljet ligt vóór het jaar (elke voorlopige aanslag)")),
-                 "uitkomst": [t("het aantal maanden van het"), b("0337495b")]},
-            ],
-        },
-        "dragers": [d("1cb47880a331", "grondslag", "lid 5"), d("e65b6e0f8d78", "grondslag", "lid 6"),
-                    d("747ecbc0a10e", "grondslag", "lid 7"), d("02c651028863", "voorwaarde", "lid 6")],
+        "uitleg": "Lid 5: bij een voorlopige aanslag in de inkomstenbelasting of de vennootschapsbelasting, een "
+                  "voorlopige conserverende aanslag, of via art. 72 Mijnbouwwet een voorlopige aanslag winstaandeel "
+                  "(lezing C), met de dagtekening van het aanslagbiljet in het jaar en een bedrag dat niet negatief "
+                  "is: het aantal maanden van het jaar dat overblijft na de maand van de dagtekening. Lid 6: bij een "
+                  "aanslag als bedoeld in lid 5 die een uit te betalen bedrag behelst, met de dagtekening in het jaar: "
+                  "het aantal maanden van het jaar dat overblijft, met inbegrip van de maand van de dagtekening. Lid "
+                  "7: bij een dagtekening vóór het jaar (elke voorlopige aanslag): het aantal maanden van het jaar.",
+        "inhoud": {"soort": "rekenregel", "regelbegrip_id": "b:f87474ca", "uitvoer_begrip_id": "b:de1bae54",
+                   "lidwoord": "het", "gevallen": [{"label": "lid 5"}, {"label": "lid 6"}, {"label": "lid 7"}]},
+        "passages": ["1cb47880a331", "e65b6e0f8d78", "747ecbc0a10e", "02c651028863"],
     },
     {
         "sleutel": "R2",
-        "toelichting": "Volgt op R1 en sluit R4 uit: alleen bij geen termijnen, of niet meer dan één termijn. Er is "
-                       "geen operatorbegrip voor tijdsduur na tijdstip (open punt). Een aanslag van lid 6 met één "
-                       "termijn valt níét terug op lid 1 (keuze K6).",
+        "toelichting": "Volgt op R1 en sluit R4 uit: alleen bij geen termijnen, of niet meer dan één termijn. Een "
+                       "aanslag van lid 6 met één termijn valt níét terug op lid 1 (keuze K6).",
         "status_team": "geaccordeerd",
-        "inhoud": {
-            "soort": "rekenregel", "regelbegrip_id": "b:6bce8f07", "uitvoer_begrip_id": "b:08ffc11c",
-            "invoer": [inv("11c714db"), inv("de1bae54"), inv("855cd256", "parameter")],
-            "gevallen": [
-                {"voorwaarden": een_van(
-                    vw("de aanslag is niet in termijnen invorderbaar"),
-                    vw("de termijnregeling leidt niet tot meer dan één termijn", "1d46b64dc6aa")),
-                 "uitkomst": [t("het tijdstip dat de"), b("855cd256"), t("na de"), b("11c714db"), t("ligt")]},
-            ],
-        },
-        "dragers": [d("8263fa226caa", "grondslag"), d("1d46b64dc6aa", "grondslag")],
+        "uitleg": "Als de aanslag niet in termijnen invorderbaar is, of de termijnregeling niet tot meer dan één "
+                  "termijn leidt: de vervaldag ligt de wettelijke betalingstermijn na de dagtekening van het "
+                  "aanslagbiljet.",
+        "inhoud": {"soort": "rekenregel", "regelbegrip_id": "b:6bce8f07", "uitvoer_begrip_id": "b:08ffc11c",
+                   "gevallen": [{"uitkomst": [b("855cd256"), w("na"), b("11c714db")]}]},
+        "passages": ["8263fa226caa", "1d46b64dc6aa"],
     },
     {
         "sleutel": "R3",
         "toelichting": "Beleidsregel (Leidraad Invordering 2008, 9.5). Levert de eerste vervaldag voor geval lid 5 van "
                        "R4. De betalingstermijn is één maand (parameterwaarde).",
         "status_team": "geaccordeerd als beleidsregel",
-        "inhoud": {
-            "soort": "rekenregel", "brontype": "beleid", "regelbegrip_id": "b:a9afb082",
-            "uitvoer_begrip_id": "b:08ffc11c",
-            "invoer": [inv("11c714db"), inv("e48826ff", "parameter")],
-            "gevallen": [
-                {"voorwaarden": alle(
-                    vw("de dagtekening van het aanslagbiljet valt niet op de laatste dag van de kalendermaand",
-                       "398711121c90")),
-                 "uitkomst": [t("het tijdstip dat de"), b("e48826ff"), t("na de"), b("11c714db"), t("ligt")]},
-            ],
-        },
-        "dragers": [d("398711121c90", "grondslag")],
+        "uitleg": "Als de dagtekening van het aanslagbiljet niet op de laatste dag van de kalendermaand valt: de "
+                  "vervaldag ligt de betalingstermijn na de dagtekening.",
+        "inhoud": {"soort": "rekenregel", "regelbegrip_id": "b:a9afb082", "uitvoer_begrip_id": "b:08ffc11c",
+                   "gevallen": [{"uitkomst": [b("e48826ff"), w("na"), b("11c714db")]}]},
+        "passages": ["398711121c90"],
     },
     {
         "sleutel": "R4",
@@ -248,97 +223,59 @@ REGELS: list[dict] = [
                        "regel gebruikt er ook geen. Geval lid 5 volgt R3. \"Eind van de maand\" is de laatste dag van "
                        "de kalendermaand (keuze K7).",
         "status_team": "geaccordeerd",
-        "inhoud": {
-            "soort": "rekenregel", "regelbegrip_id": "b:225d18a3", "uitvoer_begrip_id": "b:08ffc11c",
-            "invoer": [inv("11c714db"), inv("0337495b"), inv("de1bae54")],
-            "gevallen": [
-                {"label": "lid 5", "voorwaarden": alle(vw("het aantal termijnen is bepaald volgens art. 9 lid 5")),
-                 "uitkomst": [t("de eerste vervaldag een maand na de"), b("11c714db"),
-                              t("(Leidraad 9.5), en daarna telkens een maand later, totdat er evenveel vervaldagen "
-                                "zijn als het"), b("de1bae54")]},
-                {"label": "lid 6", "voorwaarden": alle(vw("het aantal termijnen is bepaald volgens art. 9 lid 6")),
-                 "uitkomst": [t("de eerste vervaldag op de"), b("f0a7053f"), t("van de maand van de"), b("11c714db"),
-                              t(", en daarna telkens een maand later, totdat er evenveel vervaldagen zijn als het"),
-                              b("de1bae54")]},
-                {"label": "lid 7", "voorwaarden": alle(vw("het aantal termijnen is bepaald volgens art. 9 lid 7")),
-                 "uitkomst": [t("de eerste vervaldag op de"), b("f0a7053f"), t("van de eerste maand van het"),
-                              b("0337495b"),
-                              t(", en daarna telkens een maand later, totdat er evenveel vervaldagen zijn als het"),
-                              b("de1bae54")]},
-            ],
-        },
-        "dragers": [d("e9f2f0428ec5", "grondslag", "lid 5"), d("c8429eaa55cb", "grondslag", "lid 6"),
-                    d("8cfe37e92e8d", "grondslag", "lid 7")],
+        "uitleg": "Lid 5: de eerste vervaldag een maand na de dagtekening van het aanslagbiljet (Leidraad 9.5), en "
+                  "daarna telkens een maand later, totdat er evenveel vervaldagen zijn als het aantal termijnen. Lid "
+                  "6: de eerste vervaldag op de laatste dag van de kalendermaand van de maand van de dagtekening, en "
+                  "daarna telkens een maand later. Lid 7: de eerste vervaldag op de laatste dag van de kalendermaand "
+                  "van de eerste maand van het jaar, en daarna telkens een maand later.",
+        "inhoud": {"soort": "rekenregel", "regelbegrip_id": "b:225d18a3", "uitvoer_begrip_id": "b:08ffc11c",
+                   "gevallen": [{"label": "lid 5"}, {"label": "lid 6"}, {"label": "lid 7"}]},
+        "passages": ["e9f2f0428ec5", "c8429eaa55cb", "8cfe37e92e8d"],
     },
     {
         "sleutel": "R5",
         "toelichting": "Het termijnbedrag is zonder teken: met teken wordt het termijnbedrag van een teruggaaf negatief, "
                        "en voldoet het in R6 altijd aan \"ten hoogste € 49\". De wet noemt het bedrag per termijn zelf "
-                       "niet; de uitvoer rust op het termijnbedrag in Leidraad 9.3. Er is geen operatorbegrip voor "
-                       "gedeeld door (open punt).",
+                       "niet; de uitvoer rust op het termijnbedrag in Leidraad 9.3.",
         "status_team": "geaccordeerd (na herindiening)",
-        "inhoud": {
-            "soort": "rekenregel", "regelbegrip_id": "b:27426263", "uitvoer_begrip_id": "b:cbc694db",
-            "lidwoord": "het",
-            "invoer": [inv("c25b97af"), inv("de1bae54")],
-            "gevallen": [
-                {"label": "lid 5", "voorwaarden": alle(
-                    vw("het bedrag van de belastingaanslag is een positief bedrag (art. 13 lid 1 AWR)",
-                       "dc43143ba8c4")),
-                 "uitkomst": [t("het"), b("c25b97af"), t("zonder teken, gedeeld door het"), b("de1bae54")]},
-                {"label": "lid 6", "voorwaarden": alle(
-                    vw("het bedrag van de belastingaanslag is een uit te betalen bedrag", "6eec78b767f3")),
-                 "uitkomst": [t("het"), b("c25b97af"), t("zonder teken, gedeeld door het"), b("de1bae54")]},
-                {"label": "lid 7", "voorwaarden": alle(vw("het aantal termijnen is bepaald volgens art. 9 lid 7")),
-                 "uitkomst": [t("het"), b("c25b97af"), t("zonder teken, gedeeld door het"), b("de1bae54")]},
-            ],
-        },
-        "dragers": [d("52525d2b22c8", "grondslag", "lid 5"), d("264c4001bc2d", "grondslag", "lid 6"),
-                    d("d963056fc488", "grondslag", "lid 7"), d("70ca61bc3d45", "uitvoer"),
-                    d("dc43143ba8c4", "invoer", "lid 5"), d("6eec78b767f3", "invoer", "lid 6")],
+        "uitleg": "Lid 5: bij een positief bedrag (art. 13 lid 1 AWR); lid 6: bij een uit te betalen bedrag; lid 7: "
+                  "als het aantal termijnen volgens art. 9 lid 7 is bepaald. Telkens het bedrag van de "
+                  "belastingaanslag zonder teken, gedeeld door het aantal termijnen.",
+        "inhoud": {"soort": "rekenregel", "regelbegrip_id": "b:27426263", "uitvoer_begrip_id": "b:cbc694db",
+                   "lidwoord": "het",
+                   "gevallen": [{"label": f"lid {lid}", "uitkomst": [b("c25b97af"), w("gedeeld_door"), b("de1bae54")]}
+                                for lid in (5, 6, 7)]},
+        "passages": ["52525d2b22c8", "264c4001bc2d", "d963056fc488", "70ca61bc3d45", "dc43143ba8c4", "6eec78b767f3"],
     },
     {
         "sleutel": "R6",
         "toelichting": "Beleidsregel (Leidraad Invordering 2008, 9.3). De wijze van uitbetaling kent twee waarden; volgens "
                        "Leidraad 9.3 is die lijst volledig. De drempel is € 49 per maand (parameterwaarde).",
         "status_team": "geaccordeerd als beleidsregel (na herindiening)",
-        "inhoud": {
-            "soort": "beslisregel", "brontype": "beleid", "regelbegrip_id": "b:d23d063b",
-            "uitvoer_begrip_id": "b:ef13d661",
-            "invoer": [inv("cbc694db"), inv("82165e28", "parameter")],
-            "gevallen": [
-                {"label": "in één keer", "voorrang": 1, "voorwaarden": alle(
-                    vw("het gaat om een voorlopige teruggaaf"),
-                    vw("het termijnbedrag is ten hoogste de drempel voor uitbetaling in één keer", "d7d4d9913a3d"),
-                    vw("er ligt derdenbeslag", "9735579d6282", niet=True)),
-                 "uitkomst": [t("in één keer")]},
-                {"label": "anders", "uitkomst": [t("in maandelijkse termijnen")]},
-            ],
-        },
-        "dragers": [d("0fb9888eeb85", "grondslag"), d("d7d4d9913a3d", "voorwaarde", "in één keer"),
-                    d("9735579d6282", "voorwaarde", "in één keer"), d("3f1c4b922310", "uitvoer", "in één keer"),
-                    d("f6df5e32bb29", "uitvoer", "anders")],
+        "uitleg": "In één keer: bij een voorlopige teruggaaf, met een termijnbedrag van ten hoogste de drempel, en "
+                  "zonder derdenbeslag. Anders in maandelijkse termijnen.",
+        "inhoud": {"soort": "beslisregel", "regelbegrip_id": "b:d23d063b", "uitvoer_begrip_id": "b:ef13d661",
+                   "gevallen": [
+                       {"label": "in één keer", "uitkomst": [v("in één keer")],
+                        "voorwaarden": alle(vw(b("cbc694db"), w("ten_hoogste"), b("82165e28")))},
+                       {"label": "anders", "uitkomst": [v("in maandelijkse termijnen")],
+                        "voorwaarden": alle(vw(b("cbc694db"), w("groter_dan"), b("82165e28")))},
+                   ]},
+        "passages": ["0fb9888eeb85", "d7d4d9913a3d", "9735579d6282", "3f1c4b922310", "f6df5e32bb29"],
     },
     {
         "sleutel": "R7",
         "toelichting": "Rij 2 gaat voor (de uitzondering_op van volzin 7 op volzin 6). Geval rij 2 volgt de keuze K4 (ook "
                        "een positieve aanslag van lid 7), geval rij 1 de keuze K5.",
         "status_team": "geaccordeerd",
-        "inhoud": {
-            "soort": "rekenregel", "regelbegrip_id": "b:ef9a1c46", "uitvoer_begrip_id": "b:6334736f",
-            "lidwoord": "het",
-            "invoer": [inv("08ffc11c"), inv("11c714db")],
-            "gevallen": [
-                {"label": "rij 2", "voorrang": 1, "voorwaarden": alle(
-                    vw("het betreft een termijn van een voorlopige aanslag als bedoeld in art. 9 lid 6 of 7, ook een "
-                       "positieve aanslag van lid 7")),
-                 "uitkomst": [t("de"), b("08ffc11c"), t("van die termijn")]},
-                {"label": "rij 1",
-                 "uitkomst": [t("de"), b("11c714db"), t("van de aanslag waaruit het te betalen bedrag blijkt")]},
-            ],
-        },
-        "dragers": [d("43f4f3f1798d", "grondslag", "rij 1"), d("c5d1c19d1503", "grondslag", "rij 2"),
-                    d("e41c96f34c84", "invoer", "rij 1")],
+        "uitleg": "Rij 2: bij een termijn van een voorlopige aanslag als bedoeld in art. 9 lid 6 of 7, ook een "
+                  "positieve aanslag van lid 7: de vervaldag van die termijn. Rij 1, in de andere gevallen: de "
+                  "dagtekening van de aanslag waaruit het te betalen bedrag blijkt.",
+        "inhoud": {"soort": "rekenregel", "regelbegrip_id": "b:ef9a1c46", "uitvoer_begrip_id": "b:6334736f",
+                   "lidwoord": "het",
+                   "gevallen": [{"label": "rij 2", "uitkomst": [b("08ffc11c")]},
+                                {"label": "rij 1", "uitkomst": [b("11c714db")]}]},
+        "passages": ["43f4f3f1798d", "c5d1c19d1503", "e41c96f34c84"],
     },
     {
         "sleutel": "R8",
@@ -347,21 +284,12 @@ REGELS: list[dict] = [
                        "regelbegrip is bij de import als concept gemaakt en wacht op de gegevensspecialist.",
         "status_team": "afgewezen als afleidingsregel",
         "regelbegrip": "bepalen van de bevoegdheid tot verrekening vóór het verstrijken van de betalingstermijn",
-        "inhoud": {
-            "soort": "beslisregel", "regelbegrip_id": "regelbegrip:R8", "uitvoer_begrip_id": "b:fb9f3866",
-            "gevallen": [
-                {"voorwaarden": alle(
-                    vw("de termijn, bedoeld in artikel 9, is nog niet verstreken", "f2f5a4beb58e"),
-                    een_van(
-                        vw("het betreft een belastingaanslag als bedoeld in artikel 9, vijfde of zevende lid",
-                           "4c520bdbace7", niet=True),
-                        vw("de belastingaanslagen hebben betrekking op dezelfde belasting en hetzelfde tijdvak",
-                           "f9e23c7cf2d6"))),
-                 "uitkomst": [t("aanwezig")]},
-            ],
-        },
-        "dragers": [d("0f01cda739e9", "grondslag"), d("f2f5a4beb58e", "voorwaarde"), d("4c520bdbace7", "voorwaarde"),
-                    d("f9e23c7cf2d6", "voorwaarde")],
+        "uitleg": "Aanwezig als de termijn, bedoeld in artikel 9, nog niet is verstreken, en het niet een "
+                  "belastingaanslag als bedoeld in artikel 9, vijfde of zevende lid, betreft, of de "
+                  "belastingaanslagen betrekking hebben op dezelfde belasting en hetzelfde tijdvak.",
+        "inhoud": {"soort": "beslisregel", "regelbegrip_id": "regelbegrip:R8", "uitvoer_begrip_id": "b:fb9f3866",
+                   "gevallen": [{"uitkomst": [v("aanwezig")]}]},
+        "passages": ["0f01cda739e9", "f2f5a4beb58e", "4c520bdbace7", "f9e23c7cf2d6"],
     },
 ]
 
@@ -570,7 +498,8 @@ def regel_aanmaak(r: dict) -> dict:
     toelichting = " ".join([SLEUTEL.format(r["sleutel"]), HERKOMST.format(bron=BRON, waar=waar),
                             AKKOORD_TEAM.format(status=r["status_team"]) if r["status_team"].startswith("geaccordeerd")
                             else f"In het logboek {r['status_team']}.", r["toelichting"]])
-    return {"inhoud": {**r["inhoud"], "toelichting": toelichting}, "dragers": r["dragers"], "herkomst": "import"}
+    return {"inhoud": {**r["inhoud"], "uitleg": r["uitleg"], "toelichting": toelichting},
+            "element_ids": [f"e:{e}" for e in r["passages"]], "herkomst": "import"}
 
 
 def open_punt_aanmaak(p: dict) -> dict:
@@ -595,7 +524,7 @@ def regelbegrip_aanmaak(r: dict) -> dict:
                        "context": f"Het regelbegrip van {r['sleutel']}, gemaakt bij de import van de afleidingsregels "
                                   f"van het team ({BRON}). Het rust op de Rechtsbetrekking van art. 24 lid 2 "
                                   "Invorderingswet 1990, die al de uitvoer aanduidt."},
-            "element_ids": [r["dragers"][0]["element_id"]], "rol": "context"}
+            "element_ids": [f"e:{r['passages'][0]}"], "rol": "context"}
 
 
 def heeft_sleutel(tekst: str, sleutel: str) -> bool:

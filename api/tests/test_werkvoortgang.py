@@ -8,7 +8,7 @@ import pytest
 from app import agent_toegang, auth
 from app.werkvoortgang_contracts import BEOORDEELD_AFGELEID, Soort
 from gedeelde_bron import ART, _bron, _nieuw, client, database, graaf  # noqa: F401
-from test_regels import _inhoud, _klaar_voor_accorderen, _opzet, _url as _regel_url
+from test_regels import _inhoud, _klaar, _opzet, _url as _regel_url
 
 
 def _url(wg, *rest) -> str:
@@ -92,7 +92,7 @@ async def test_bij_regels_volgt_beoordeeld_uit_het_accorderen(client):
     uitvoer = b["uit"]["id"]
     await client.post(_url(wg, "regels", uitvoer, "stap"), json={"actie": "starten"})
     await client.post(_url(wg, "regels", uitvoer, "stap"), json={"actie": "afronden", "verwachte_revisie": 1})
-    regel = await _klaar_voor_accorderen(client, wg, ids, b)
+    regel = await _klaar(client, wg, ids, b)
     r = await client.post(_regel_url(wg, regel["id"], "accorderen"),
                           json={"verwachte_revisie": regel["revisie"], "reden": "Getoetst"})
     assert r.status_code == 200, r.text
@@ -119,7 +119,7 @@ async def test_bij_regels_volgt_beoordeeld_uit_het_accorderen(client):
 async def test_een_stap_op_een_geaccordeerde_uitvoer_vraagt_eerst_een_heropening(client):
     wg, ids, b = await _opzet(client)
     uitvoer = b["uit"]["id"]
-    regel = await _klaar_voor_accorderen(client, wg, ids, b)
+    regel = await _klaar(client, wg, ids, b)
     r = await client.post(_regel_url(wg, regel["id"], "accorderen"),
                           json={"verwachte_revisie": regel["revisie"], "reden": "Getoetst"})
     assert r.status_code == 200, r.text
@@ -131,7 +131,7 @@ async def test_een_stap_op_een_geaccordeerde_uitvoer_vraagt_eerst_een_heropening
 
 async def test_een_geaccordeerde_uitvoer_zonder_rij_staat_er_ook(client):
     wg, ids, b = await _opzet(client)
-    regel = await _klaar_voor_accorderen(client, wg, ids, b)
+    regel = await _klaar(client, wg, ids, b)
     await client.post(_regel_url(wg, regel["id"], "accorderen"),
                       json={"verwachte_revisie": regel["revisie"], "reden": "Getoetst"})
     stand = await _stand(client, wg, b["uit"]["id"])
@@ -148,47 +148,15 @@ async def test_het_agent_token_zet_de_stap_maar_besluit_niet(client, monkeypatch
     assert r.status_code == 403
 
 
-async def test_het_agent_token_stelt_een_regel_alleen_voor(client, monkeypatch):
-    """`regel_voorstellen` (bijlage A §3.2): alleen met herkomst lex, en niet naast een regel met dezelfde uitvoer.
-    Accorderen blijft dicht."""
+async def test_het_agent_token_maakt_geen_regel(client, monkeypatch):
+    """ADR-021 §7: Lex stelt een regel voor (PR 6, `…/regels/voorstellen`); hij maakt er geen, ook niet met herkomst lex.
+    Accorderen blijft dicht, lezen mag."""
     wg, ids, b = await _opzet(client)
-    dragers = [{"element_id": ids["ar"], "rol": "grondslag"}]
     monkeypatch.setattr(auth, "authenticate", lambda *_a, **_k: agent_toegang.AGENT_CLIENT)
-    r = await client.post(_regel_url(wg), json={"inhoud": _inhoud(b), "dragers": dragers})
-    assert r.status_code == 403 and r.json()["detail"]["fout"] == "herkomst"
-    r = await client.post(_regel_url(wg), json={"inhoud": _inhoud(b), "dragers": dragers, "herkomst": "lex"})
-    assert r.status_code == 201, r.text
-    regel = r.json()
-    assert (regel["status"], regel["herkomst"]) == ("concept", "lex")
-    r = await client.post(_regel_url(wg), json={"inhoud": _inhoud(b), "dragers": dragers, "herkomst": "lex"})
-    assert r.status_code == 409 and r.json()["detail"]["fout"] == "uitvoer_heeft_regel"
-    r = await client.post(_regel_url(wg, regel["id"], "accorderen"), json={"verwachte_revisie": 1, "reden": "x"})
-    assert r.status_code == 403
+    for herkomst in ("lex", "jurist"):
+        r = await client.post(_regel_url(wg), json={"inhoud": _inhoud(b), "element_ids": [ids["ar"]],
+                                                    "herkomst": herkomst})
+        # De toegangslaag weigert: `POST …/regels` staat in BESLISSINGEN en dus nooit in `agent_toegang.TOEGESTAAN`.
+        assert r.status_code == 403 and r.json()["detail"] == "Deze route is niet voor deze client."
     r = await client.get(_regel_url(wg, "hierarchie"))
     assert r.status_code == 200
-
-
-async def test_twee_voorstellen_tegelijk_voor_dezelfde_uitvoer_geven_een_regel(client, monkeypatch):
-    """Review api (8 dec 2026): de toets "geen tweede regel voor dezelfde uitvoer" liep buiten de transactie en het
-    werkgebiedslot. Een tweede run die tussen de toets en het aanmaken zijn regel vastlegt, gaf twee regels. Hier legt een
-    andere run zijn regel vast op het moment dat dit verzoek het werkgebied leest; daarna geldt de toets onder het slot."""
-    from app import regel_store, regels, werkgebied_store
-    from app.regel_contracts import RegelAanmaak
-
-    wg, ids, b = await _opzet(client)
-    dragers = [{"element_id": ids["ar"], "rol": "grondslag"}]
-    origineel, gedaan = werkgebied_store.haal, []
-
-    async def haal_en_ander_run_ertussen(werkgebied_id, *a, **k):
-        werkgebied = await origineel(werkgebied_id, *a, **k)
-        if not gedaan:
-            gedaan.append(True)
-            andere = RegelAanmaak.model_validate({"inhoud": _inhoud(b), "dragers": dragers, "herkomst": "lex"})
-            await regel_store.maak(werkgebied, andere, "andere-run", regels.resolve_bron, enige_uitvoer=True)
-        return werkgebied
-
-    monkeypatch.setattr(werkgebied_store, "haal", haal_en_ander_run_ertussen)
-    monkeypatch.setattr(auth, "authenticate", lambda *_a, **_k: agent_toegang.AGENT_CLIENT)
-    r = await client.post(_regel_url(wg), json={"inhoud": _inhoud(b), "dragers": dragers, "herkomst": "lex"})
-    assert r.status_code == 409 and r.json()["detail"]["fout"] == "uitvoer_heeft_regel", r.text
-    assert len(await regel_store.lijst(wg["id"])) == 1

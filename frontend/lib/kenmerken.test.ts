@@ -1,5 +1,4 @@
-// Klasse, waardebereik en eigenaar van een begrip, en de voorbeeldtabel van een regel (plan lessen
-// Termijnen-bibliotheek, V2–V4).
+// Klasse, waardebereik en eigenaar van een begrip (plan lessen Termijnen-bibliotheek, V2–V4).
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -8,7 +7,6 @@ import { describe, expect, it } from "vitest";
 import {
   geldigheidZin, KLASSEN_MET_WAARDEBEREIK, klasseZin, vraagtWaardebereik, waardebereikUit, waardebereikZin,
 } from "./begrippen";
-import { voorbeeldTabel, type Regel } from "./regels";
 
 const leeg = { soort: "", eenheid: "", decimalen: "", minimum: "", maximum: "", waarden: "", toelichting: "" };
 
@@ -16,16 +14,27 @@ describe("waardebereik", () => {
   it("zegt het bereik in één regel", () => {
     expect(waardebereikZin({ soort: "bedrag", eenheid: "euro", decimalen: 0, minimum: "0" })).toBe("bedrag in euro, 0 decimalen, vanaf 0");
     expect(waardebereikZin({ soort: "opsomming", waarden: ["april", "mei"] })).toBe("een van: april, mei");
-    expect(waardebereikZin({ soort: "ja_nee", toelichting: "situatie" })).toBe("ja of nee (situatie)");
+    expect(waardebereikZin({ soort: "waar_onwaar", toelichting: "situatie" })).toBe("waar of onwaar (situatie)");
+    expect(waardebereikZin({ soort: "tijdstip", minimum: "1-1-2026 09:00" })).toBe("tijdstip (datum en tijd), vanaf 1-1-2026 09:00");
     expect(waardebereikZin(null)).toBe("");
   });
 
   it("komt uit het formulier, zonder soort niet", () => {
     expect(waardebereikUit(leeg)).toBeNull();
     expect(waardebereikUit({ ...leeg, soort: "aantal", decimalen: "0", minimum: " 1 " }))
-      .toEqual({ soort: "aantal", eenheid: "", decimalen: 0, minimum: "1", maximum: "", toelichting: "", waarden: [] });
+      .toEqual({ soort: "aantal", eenheid: "", decimalen: null, minimum: "1", maximum: "", toelichting: "", waarden: [] });
     expect(waardebereikUit({ ...leeg, soort: "opsomming", waarden: "april\n\n mei " })?.waarden).toEqual(["april", "mei"]);
     expect(waardebereikUit({ ...leeg, soort: "datum", waarden: "x" })?.waarden).toEqual([]);
+  });
+
+  it("laat weg wat niet bij de soort hoort (een andere soort gekozen na het invullen)", () => {
+    const vol = { ...leeg, eenheid: "euro", decimalen: "2", minimum: "0", maximum: "10" };
+    expect(waardebereikUit({ ...vol, soort: "waar_onwaar" }))
+      .toEqual({ soort: "waar_onwaar", eenheid: "", decimalen: null, minimum: "", maximum: "", toelichting: "", waarden: [] });
+    expect(waardebereikUit({ ...vol, soort: "aantal" })).toMatchObject({ eenheid: "euro", decimalen: null, minimum: "0" });
+    expect(waardebereikUit({ ...vol, soort: "duur" })).toMatchObject({ eenheid: "euro", decimalen: null, minimum: "0" });
+    expect(waardebereikUit({ ...vol, soort: "getal" })).toMatchObject({ eenheid: "euro", decimalen: 2, maximum: "10" });
+    expect(waardebereikUit({ ...vol, soort: "datum" })).toMatchObject({ eenheid: "", decimalen: null, minimum: "0" });
   });
 });
 
@@ -55,29 +64,6 @@ describe("klasse", () => {
     expect(klasseZin({ klasse: "Tijdsaanduiding", afgeleid: "Tijdsaanduiding", uit_passages: { Tijdsaanduiding: 1 },
       subtype: "verbijzondert parameter", gekozen: "", reden: "" }))
       .toEqual({ klasse: "Tijdsaanduiding (verbijzondert parameter)", herkomst: "" });
-  });
-});
-
-describe("voorbeeldtabel", () => {
-  const regel = {
-    inhoud: {
-      voorbeelden: [
-        { geval: "", invoer: "a", uitkomst: "8", oordeel: "juist", waarden: [{ begrip_id: "m", waarde: "april" }] },
-        { geval: "", invoer: "b", uitkomst: "1", oordeel: "open", waarden: [{ begrip_id: "m", waarde: "december" }, { begrip_id: "j", waarde: "ja" }] },
-      ],
-    },
-    begrippen: { m: { id: "m", naam: "maand", status: "geaccordeerd", definitie: "" }, j: { id: "j", naam: "in het jaar", status: "concept", definitie: "" } },
-  } as unknown as Regel;
-
-  it("zet een kolom per voorbeeld en een rij per invoerbegrip", () => {
-    expect(voorbeeldTabel(regel, regel.inhoud.voorbeelden)).toEqual({
-      kolommen: [1, 2],
-      rijen: [{ begrip: "maand", waarden: ["april", "december"] }, { begrip: "in het jaar", waarden: ["", "ja"] }],
-    });
-  });
-
-  it("is er niet zonder waarden per begrip", () => {
-    expect(voorbeeldTabel(regel, [{ ...regel.inhoud.voorbeelden[0], waarden: [] }])).toBeNull();
   });
 });
 

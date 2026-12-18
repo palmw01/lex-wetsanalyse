@@ -1,4 +1,4 @@
-"""Afleidingsregels-API (activiteit 3b, ADR-018), onder `/v1/werkgebieden/{id}/regels` en `…/parameterwaarden`.
+"""Afleidingsregels-API (activiteit 3b, ADR-018, ADR-021), onder `/v1/werkgebieden/{id}/regels` en `…/parameterwaarden`.
 Gedeeld zoals de begrippen; elke route vraagt een actieve gebruiker, die als actor in de revisies en de audit komt.
 Stijl C: de store gooit de fouten, de router is dun."""
 from __future__ import annotations
@@ -11,9 +11,8 @@ from . import regel_store as store, weergavestatus, werkgebied_store
 from .agent_toegang import AGENT_CLIENT
 from .auth import huidige_client, require_client
 from .regel_contracts import (
-    Accordering, Afwijzing, DragersToevoegen, DragerVerversing, DragerWijziging, ParameterWaardeInvoer, RegelAanmaak,
-    RegelWijziging,
-    Revisie, VoorbeeldBeoordeling,
+    Accordering, Afwijzing, NieuweVersie, ParameterWaardeInvoer, PassagesBeoordelen, PassagesKoppelen, RegelAanmaak, RegelMaken,
+    RegelWijziging, Revisie, VoorbeeldBeoordeling,
 )
 from .routers.auth import actieve_userid
 from .werkgebieden import resolve_bron
@@ -23,14 +22,14 @@ router = APIRouter(prefix="/werkgebieden/{werkgebied_id}", tags=["afleidingsrege
 #: De regels over werkgebieden heen, alleen lezen: het overzicht in de zijbalk (zoals `GET /v1/begrippen`).
 overzicht_router = APIRouter(prefix="/regels", tags=["afleidingsregels"], dependencies=[Depends(require_client)])
 
-RegelStatusFilter = Literal["concept", "geaccordeerd", "geaccordeerd_als_beleidsregel", "afgewezen", "vervangen"]
-#: `kort` (of `stand`, de naam bij de begrippen): alleen de stand (revisie, status, poort, signalen; bij een drager ook
-#: die drager), B1. De standaard blijft de kaart, want de werkplek leest die.
+RegelStatusFilter = Literal["concept", "geaccordeerd", "afgewezen", "vervangen"]
+#: `kort` (of `stand`, de naam bij de begrippen): alleen de stand (revisie, status, poort, signalen; bij een passage ook
+#: die passage). De standaard blijft de kaart, want de werkplek leest die.
 Vorm = Literal["volledig", "kort", "stand"]
 
 
-def _vorm(regel: dict, vorm: str, drager_id: str | None = None) -> dict:
-    return store.kort(regel, drager_id) if vorm in ("kort", "stand") else regel
+def _vorm(regel: dict, vorm: str) -> dict:
+    return store.kort(regel) if vorm in ("kort", "stand") else regel
 
 
 @overzicht_router.get("")
@@ -46,21 +45,25 @@ async def get_lijst(werkgebied_id: str, vorm: Vorm = "volledig", actor: str = De
 
 
 @router.post("/regels", status_code=201)
-async def post_regel(werkgebied_id: str, req: RegelAanmaak, vorm: Vorm = "volledig", actor: str = Depends(actieve_userid)):
-    agent = huidige_client.get() == AGENT_CLIENT
-    if agent:
-        _toets_voorstel_van_lex(req)
-    return _vorm(await store.maak(await werkgebied_store.haal(werkgebied_id), req, actor, resolve_bron,
-                                  enige_uitvoer=agent), vorm)
+async def post_regel(werkgebied_id: str, req: RegelMaken | RegelAanmaak, vorm: Vorm = "volledig",
+                     actor: str = Depends(actieve_userid)):
+    """*Regel maken* (`RegelMaken`): het regelbegrip en een regel met één leeg geval. Met een hele inhoud
+    (`RegelAanmaak`) legt de import een regel in één keer vast."""
+    _geen_agent()
+    werkgebied = await werkgebied_store.haal(werkgebied_id)
+    if isinstance(req, RegelMaken):
+        soort = req.soort.value if req.soort else None
+        return _vorm(await store.maak_leeg(werkgebied, req.uitvoer_begrip_id, soort, req.element_ids, actor,
+                                           resolve_bron, naam=req.naam, herkomst=req.herkomst), vorm)
+    return _vorm(await store.maak(werkgebied, req, actor, resolve_bron), vorm)
 
 
-def _toets_voorstel_van_lex(req: RegelAanmaak) -> None:
-    """De begrenzing van het agent-token (ADR-018 bijlage A §3.2, `regel_voorstellen`): Lex maakt alleen een voorstel
-    (herkomst `lex`, dus een concept dat de jurist accordeert), en niet naast een regel die er al is voor dezelfde
-    uitvoer. Dat laatste toetst `store.maak` onder het werkgebiedslot (`enige_uitvoer`), net als de dragers en de
-    grondslag."""
-    if req.herkomst != "lex":
-        raise HTTPException(403, {"fout": "herkomst", "melding": "Lex maakt alleen een regel met herkomst lex."})
+def _geen_agent() -> None:
+    """Lex schrijft geen regel (ADR-021 §7): hij stelt alleen voor, en de jurist maakt de regel. Het agent-token krijgt
+    hier een 403, ook als de route in `agent_toegang.TOEGESTAAN` staat."""
+    if huidige_client.get() == AGENT_CLIENT:
+        raise HTTPException(403, {"fout": "alleen_voorstellen",
+                                  "melding": "Lex maakt geen regel: hij stelt een regel voor, en de jurist maakt hem."})
 
 
 # Vóór `/regels/{regel_id}`, anders leest de router "hierarchie" als een regel-id.
@@ -77,38 +80,39 @@ async def get_regel(werkgebied_id: str, regel_id: str, vorm: Vorm = "volledig", 
 
 @router.get("/regels/{regel_id}/poort")
 async def get_poort(werkgebied_id: str, regel_id: str, actor: str = Depends(actieve_userid)):
-    """Wat er openstaat voor accorderen, zonder de kaart (B1): de stand, de poort, de signalen en de gaten."""
-    regel = await store.haal(werkgebied_id, regel_id)
-    return {**store.stand(regel), "gaten": regel["gaten"]}
+    """Wat er openstaat voor accorderen, zonder de kaart: de stand, de poort en de signalen."""
+    return store.stand(await store.haal(werkgebied_id, regel_id))
 
 
 @router.get("/regels/{regel_id}/voorbeelden")
 async def get_voorbeelden(werkgebied_id: str, regel_id: str, actor: str = Depends(actieve_userid)):
-    """De voorbeelden smal, met hun nummer voor `…/voorbeelden/{nr}/oordeel` (vervolgronde 20 nov 2026)."""
+    """De voorbeelden smal, met hun nummer voor `…/voorbeelden/{nr}/oordeel` en de voorspelling van Lex."""
     regel = await store.haal(werkgebied_id, regel_id)
     return {"id": regel["id"], "revisie": regel["revisie"], "status": regel["status"],
             "voorbeelden": store.smalle_voorbeelden(regel)}
 
 
-@router.get("/regels/{regel_id}/dragers")
-async def get_dragers(werkgebied_id: str, regel_id: str, actor: str = Depends(actieve_userid)):
-    """De dragers smal (B1): per drager rol, geval, oordeel, actualiteit, klasse, tekst en vindplaats, zonder ankers."""
+@router.get("/regels/{regel_id}/passages")
+async def get_passages(werkgebied_id: str, regel_id: str, actor: str = Depends(actieve_userid)):
+    """De passages van een regel, met hun beoordeling en de weg naar de wettekst."""
     regel = await store.haal(werkgebied_id, regel_id)
-    return {"id": regel["id"], "revisie": regel["revisie"], "status": regel["status"],
-            "dragers": [store.smalle_drager(d) for d in regel["dragers"]]}
+    return {"id": regel["id"], "revisie": regel["revisie"], "status": regel["status"], "passages": regel["passages"]}
 
 
 @router.patch("/regels/{regel_id}")
 async def patch_regel(werkgebied_id: str, regel_id: str, req: RegelWijziging, vorm: Vorm = "volledig",
                       actor: str = Depends(actieve_userid)):
+    """Wijzigt alleen de meegestuurde velden; `naam` hernoemt het regelbegrip, `akkoord` houdt een geaccordeerde regel
+    geaccordeerd als de poort het toelaat."""
     werkgebied = await werkgebied_store.haal(werkgebied_id)
-    return _vorm(await store.wijzig(werkgebied, regel_id, req, actor, resolve_bron), vorm)
+    return _vorm(await store.wijzig(werkgebied, regel_id, req.verwachte_revisie, req.deel(), actor, naam=req.naam,
+                                    akkoord=req.akkoord), vorm)
 
 
 @router.post("/regels/{regel_id}/voorbeelden/{nr}/oordeel")
 async def post_voorbeeld_oordeel(werkgebied_id: str, regel_id: str, nr: int, req: VoorbeeldBeoordeling,
                                  vorm: Vorm = "volledig", actor: str = Depends(actieve_userid)):
-    """Het oordeel over voorbeeld `nr` (vanaf 1). De PATCH van de regel zet nooit een oordeel (B4)."""
+    """Het oordeel over voorbeeld `nr` (vanaf 1): open, ja of nee. De PATCH van de regel zet nooit een oordeel."""
     return _vorm(await store.beoordeel_voorbeeld(werkgebied_id, regel_id, nr, req, actor), vorm)
 
 
@@ -118,32 +122,26 @@ async def delete_regel(werkgebied_id: str, regel_id: str, verwachte_revisie: int
     return await store.verwijder(werkgebied_id, regel_id, verwachte_revisie, actor)
 
 
-@router.post("/regels/{regel_id}/dragers")
-async def post_dragers(werkgebied_id: str, regel_id: str, req: DragersToevoegen, vorm: Vorm = "volledig",
-                       actor: str = Depends(actieve_userid)):
-    await store.haal(werkgebied_id, regel_id)          # 404 vóór de graaf wordt gevraagd
-    return _vorm(await store.voeg_dragers_toe(await werkgebied_store.haal(werkgebied_id), regel_id, req, actor,
-                                              resolve_bron), vorm)
+@router.post("/regels/{regel_id}/passages")
+async def post_passages(werkgebied_id: str, regel_id: str, req: PassagesKoppelen, vorm: Vorm = "volledig",
+                        actor: str = Depends(actieve_userid)):
+    """Passages koppelen (ADR-021 §6); met `akkoord` meteen beoordeeld."""
+    return _vorm(await store.koppel_passages(await werkgebied_store.haal(werkgebied_id), regel_id, req, actor,
+                                             resolve_bron), vorm)
 
 
-@router.patch("/regels/{regel_id}/dragers/{drager_id}")
-async def patch_drager(werkgebied_id: str, regel_id: str, drager_id: str, req: DragerWijziging, vorm: Vorm = "volledig",
-                       actor: str = Depends(actieve_userid)):
-    return _vorm(await store.wijzig_drager(werkgebied_id, regel_id, drager_id, req, actor), vorm, drager_id)
+@router.post("/regels/{regel_id}/passages/beoordelen")
+async def post_passages_beoordelen(werkgebied_id: str, regel_id: str, req: PassagesBeoordelen, vorm: Vorm = "volledig",
+                                   actor: str = Depends(actieve_userid)):
+    """Dezelfde beoordeling op meer passages, in één revisie: alles of niets."""
+    return _vorm(await store.beoordeel_passages(werkgebied_id, regel_id, req, actor), vorm)
 
 
-@router.post("/regels/{regel_id}/dragers/{drager_id}/verversen")
-async def post_ververs_drager(werkgebied_id: str, regel_id: str, drager_id: str, req: DragerVerversing,
-                              vorm: Vorm = "volledig", actor: str = Depends(actieve_userid)):
-    """Een drager op de stand van nu: de markering is gewijzigd, de drager draagt het bewijs van toen."""
-    return _vorm(await store.ververs_drager(await werkgebied_store.haal(werkgebied_id), regel_id, drager_id, req, actor,
-                                            resolve_bron), vorm, drager_id)
-
-
-@router.delete("/regels/{regel_id}/dragers/{drager_id}")
-async def delete_drager(werkgebied_id: str, regel_id: str, drager_id: str, verwachte_revisie: int = Query(ge=1),
-                        vorm: Vorm = "volledig", actor: str = Depends(actieve_userid)):
-    return _vorm(await store.verwijder_drager(werkgebied_id, regel_id, drager_id, verwachte_revisie, actor), vorm)
+@router.delete("/regels/{regel_id}/passages/{koppeling_id}")
+async def delete_passage(werkgebied_id: str, regel_id: str, koppeling_id: str, verwachte_revisie: int = Query(ge=1),
+                         vorm: Vorm = "volledig", actor: str = Depends(actieve_userid)):
+    """Een passage ontkoppelen; de laatste geeft 409 `laatste_passage`."""
+    return _vorm(await store.ontkoppel_passage(werkgebied_id, regel_id, koppeling_id, verwachte_revisie, actor), vorm)
 
 
 @router.post("/regels/{regel_id}/accorderen")
@@ -162,6 +160,15 @@ async def post_heropenen(werkgebied_id: str, regel_id: str, req: Revisie, vorm: 
 async def post_afwijzen(werkgebied_id: str, regel_id: str, req: Afwijzing, vorm: Vorm = "volledig",
                         actor: str = Depends(actieve_userid)):
     return _vorm(await store.wijs_af(werkgebied_id, regel_id, req, actor), vorm)
+
+
+@router.post("/regels/{regel_id}/nieuwe-versie", status_code=201)
+async def post_nieuwe_versie(werkgebied_id: str, regel_id: str, req: NieuweVersie, vorm: Vorm = "volledig",
+                             actor: str = Depends(actieve_userid)):
+    """Een opvolger met een kopie van inhoud en passages, in één transactie; deze regel wordt vervangen. Geeft de
+    opvolger."""
+    _geen_agent()
+    return _vorm(await store.nieuwe_versie(werkgebied_id, regel_id, req.verwachte_revisie, req.reden, actor), vorm)
 
 
 @router.get("/regels/{regel_id}/revisies")

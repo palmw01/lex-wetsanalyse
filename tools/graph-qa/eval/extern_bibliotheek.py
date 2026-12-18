@@ -470,7 +470,7 @@ def vergelijk_begrippen(referentie: dict[str, Any], werkgebied: Any, begrippen: 
         "telling": dict(Counter(u["uitkomst"] for u in uitkomsten)),
         "per_klasse": {k: dict(Counter(u["uitkomst"] for u in uitkomsten if (u["klasse"] or "(leeg)").lower() == k))
                        for k in sorted({(u["klasse"] or "(leeg)").lower() for u in uitkomsten})},
-        "ja_nee": dict(Counter(u["uitkomst"] for u in uitkomsten if u["waarde"].lower() == "boolean")),
+        "waar_onwaar": dict(Counter(u["uitkomst"] for u in uitkomsten if u["waarde"].lower() == "boolean")),
         "alleen_in_lex": sorted(_naam_van(per_id[x]) for x in per_id if x not in gekoppeld),
         "regelbegrippen": len(regelbegrippen),
         "begrippen": uitkomsten,
@@ -538,7 +538,7 @@ def _gevallen(tekst: str) -> int:
 
 
 def vorm(referentie: dict[str, Any]) -> dict[str, Any]:
-    """De vorm van de referentie, zonder inhoud: hoe groot zijn regels, hoeveel begrippen zijn ja/nee of afgeleid."""
+    """De vorm van de referentie, zonder inhoud: hoe groot zijn regels, hoeveel begrippen zijn waar/onwaar of afgeleid."""
     regels = referentie.get("regels", [])
     begrippen = referentie.get("begrippen", [])
     return {
@@ -547,7 +547,7 @@ def vorm(referentie: dict[str, Any]) -> dict[str, Any]:
         "formuleringen": len(referentie.get("formuleringen", [])),
         "klassen": dict(Counter((b["klasse"] or "(leeg)").lower() for b in begrippen)),
         "met_waarde": sum(1 for b in begrippen if b["waarde"]),
-        "ja_nee": sum(1 for b in begrippen if b["waarde"].lower() == "boolean"),
+        "waar_onwaar": sum(1 for b in begrippen if b["waarde"].lower() == "boolean"),
         "met_bron": sum(1 for b in begrippen if b["bron"]),
         "met_interpretatie": sum(1 for b in begrippen if b["interpretatie"]),
         "regels_per_gevallen": dict(Counter(_gevallen(r["tekst"]) for r in regels)),
@@ -580,8 +580,8 @@ def manifest(naam: str, mappen: list[Path]) -> dict[str, Any]:
 def _print(r: dict[str, Any]) -> None:
     v = r["vorm"]
     print(f"Referentie: {v['begrippen']} begrippen, {v['regels']} regels, {v['formuleringen']} formuleringen")
-    print(f"  ja/nee {v['ja_nee']}, met waarde {v['met_waarde']}, regels per aantal gevallen {v['regels_per_gevallen']}")
-    print(f"Begrippen: {r['begrippen']['telling']}  (ja/nee: {r['begrippen']['ja_nee']})")
+    print(f"  waar/onwaar {v['waar_onwaar']}, met waarde {v['met_waarde']}, regels per aantal gevallen {v['regels_per_gevallen']}")
+    print(f"Begrippen: {r['begrippen']['telling']}  (waar/onwaar: {r['begrippen']['waar_onwaar']})")
     print(f"  alleen in het werkgebied: {len(r['begrippen']['alleen_in_lex'])}")
     if "regels" in r:
         g = r["regels"]

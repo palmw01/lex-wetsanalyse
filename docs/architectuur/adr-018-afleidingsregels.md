@@ -9,6 +9,8 @@ richting, §13 het bouwplan, R0), [ADR-011](adr-011-relaties-tussen-markeringen.
 [`references/afleidingsregels.md`](../../.claude/skills/wetsanalyse/references/afleidingsregels.md) (PR #1766),
 `plan-lessen-e2e-termijnen.md` (PR #1764).
 
+**Deels vervangen door [ADR-021](adr-021-afleidingsregels-terug-naar-de-basis.md) (18 dec 2026):** besluit 3 (voorrang), 4 (de invoerlijst), 5 (taalpatronen), 7 (voorbeelden), 8 (poort) en de dragerrollen. ADR-021 gaat voor waar ze verschillen.
+
 **Stand 12 dec 2026:** R1 de regel als object in de api (#1768; `api/app/regel_store.py`), R2 de regelkaart, de keten
 en het overzicht (#1770), R3 open punten op de regel (#1774) en R4 het importscript voor Termijnen (#1781) zijn
 gebouwd. R5, de regels-agent zonder model met `werkvoortgang`, kwam in #2207 en is in #2212 bijgesteld; de taak

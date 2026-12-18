@@ -2,8 +2,7 @@
 om een uitvoeringssysteem of een eigen toets mee te voeden.
 
 `GET /v1/werkgebieden/{id}/validatiegevallen?formaat=json|csv`. Alleen lezen, uit Postgres, zonder graaf. Een geval is
-een voorbeeld waarover de jurist oordeelde: bij een regel `juist`, `onjuist` of `kan_niet` (een invoer die zich niet
-voordoet). Elk geval draagt de status van zijn regel; `goedgekeurd` betekent dat die geaccordeerd is.
+een voorbeeld waarover de jurist oordeelde: is de uitvoer juridisch juist, `ja` of `nee` (ADR-021 §5). Elk geval draagt de status van zijn regel; `goedgekeurd` betekent dat die geaccordeerd is.
 
 Alleen regels (besluit gebruiker 17 dec 2026, na de Handleiding §3.6.2 en §3.9c en de Leidraad): validatiegevallen zijn de
 voorbeeldreeksen van activiteit 4. De concrete voorbeelden bij een begrip toetsen de definitie (activiteit 3) en horen bij
@@ -30,7 +29,7 @@ router = APIRouter(prefix="/werkgebieden/{werkgebied_id}", tags=["validatiegeval
                    dependencies=[Depends(require_client)])
 
 SCHEMA = "validatiegevallen-v2"
-REGEL_OORDELEN = ("juist", "onjuist", "kan_niet")
+REGEL_OORDELEN = ("ja", "nee")
 KOLOMMEN = ("soort", "id", "naam", "status", "goedgekeurd", "nr", "geval", "invoer", "waarden", "uitkomst", "oordeel",
             "beoordeeld_door", "reden", "berekend")
 
@@ -53,10 +52,11 @@ def regelgevallen(regels: list[dict]) -> list[dict]:
                         "invoer": v["invoer"],
                         "waarden": [{"begrip": namen.get(w.get("begrip_id", ""), w.get("begrip_id", "")),
                                      "waarde": w.get("waarde", "")} for w in v["waarden"]],
-                        "uitkomst": v["uitkomst"], "oordeel": v["oordeel"],
-                        "beoordeeld_door": v["beoordeeld_door"] or "", "reden": v["reden"] or "",
+                        "uitkomst": v["uitvoer"], "oordeel": v["oordeel"],
+                        "beoordeeld_door": v["beoordeeld_door"] or "", "reden": v["toelichting"] or "",
                         # Wat Lex uitrekent (G16 stap 2): een voorspelling naast het oordeel, niet bewaard.
-                        "berekend": v["berekend"], "berekend_wijkt_af": v["berekend_wijkt_af"]})
+                        "berekend": v["voorspelling"],
+                        "berekend_wijkt_af": bool((v["voorspelling"] or {}).get("wijkt_af"))})
     return uit
 
 
@@ -69,14 +69,12 @@ async def verzamel(werkgebied_id: str) -> dict:
 
 
 def berekend_tekst(b: dict | None) -> str:
-    """Wat Lex uitrekent, als één cel: de uitkomst met het geval, of waarom niet."""
+    """Wat Lex uitrekent, als één cel: de uitvoer, of waarom niet (een voorspelling uit `regel_rekenen.voorspellingen`)."""
     if not b:
         return ""
-    if b["stand"] == "berekend":
-        if b.get("geval") is None:
-            return "geen geval geldt"
-        return (b.get("uitkomst") or "") + (f" (geval {b['geval']})" if b.get("geval") else "")
-    return ("niet te rekenen: " if b["stand"] == "niet_te_rekenen" else "geen invoer: ") + (b.get("reden") or "")
+    if b.get("kan"):
+        return b.get("uitvoer") or ""
+    return "niet te rekenen: " + (b.get("reden") or "")
 
 
 def csv_export(data: dict) -> bytes:

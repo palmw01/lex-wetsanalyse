@@ -1,7 +1,7 @@
 // Het overzicht van de afleidingsregels over werkgebieden heen (ADR-018, de zijbalk), in de vorm van het
 // begrippenoverzicht (`lib/begrippenOverzicht.ts`): een leesingang die zoekt, filtert en doorklikt naar de regel in zijn
 // werkgebied. Zoeken doet de api (`GET /v1/regels`); hier staan de URL-stand van de filters en de labels.
-import { type Regel, type RegelSoort, type RegelStatus } from "./regels";
+import { uitvoerNaam, type Regel, type RegelSoort, type RegelStatus } from "./regels";
 import {
   ALLE, filterUitParam, parseStand, pastBijStatus, statusFilters, zetStatusParam, type Stand, type StandTelling, type StatusFilter,
 } from "./status";
@@ -15,7 +15,6 @@ export interface RegelOverzichtRij {
   status: RegelStatus;
   revisie: number;
   soort: RegelSoort;
-  brontype: "wet" | "beleid";
   gevallen: number;
   /** De regel in het taalpatroon, afgeleid door de api. */
   regeltekst: string;
@@ -68,10 +67,10 @@ export function regelParamsVan(f: RegelFilters, voor: "pagina" | "api"): URLSear
 /** Een regel van een werkgebied in de vorm van het overzicht, voor hetzelfde kaartje (`RegelOverzichtKaart`). */
 export function overzichtRijVan(r: Regel, werkgebiedNaam = ""): RegelOverzichtRij {
   return {
-    id: r.id, werkgebied_id: r.werkgebied_id, werkgebied_naam: werkgebiedNaam, naam: r.naam, uitvoer: r.uitvoer,
-    status: r.status, revisie: r.revisie, soort: r.inhoud.soort, brontype: r.inhoud.brontype === "beleid" ? "beleid" : "wet",
+    id: r.id, werkgebied_id: r.werkgebied_id, werkgebied_naam: werkgebiedNaam, naam: r.naam, uitvoer: uitvoerNaam(r),
+    status: r.status, revisie: r.revisie, soort: r.inhoud.soort,
     gevallen: r.inhoud.gevallen.length, regeltekst: r.regeltekst.tekst,
-    herkomst: r.herkomst === "regelspecialist" ? "jurist" : r.herkomst, gewijzigd: r.gewijzigd, stand: parseStand(r.stand),
+    herkomst: r.herkomst, gewijzigd: r.gewijzigd, stand: parseStand(r.stand),
   };
 }
 
@@ -81,8 +80,8 @@ export const KETEN_KEUZES = statusFilters("regel");
 export type KetenFilter = StatusFilter<(typeof KETEN_KEUZES)[number]["waarde"]>;
 
 /** Past de regel bij de chip en de zoekterm (naam, uitvoer, regeltekst; woord voor woord)? */
-export function regelPast(r: Pick<Regel, "stand" | "naam" | "uitvoer" | "regeltekst">, filter: KetenFilter, term: string): boolean {
-  const hooiberg = [r.naam, r.uitvoer, r.regeltekst.tekst].join(" ").toLowerCase();
+export function regelPast(r: Pick<Regel, "stand" | "naam" | "relaties" | "regeltekst">, filter: KetenFilter, term: string): boolean {
+  const hooiberg = [r.naam, uitvoerNaam(r), r.regeltekst.tekst].join(" ").toLowerCase();
   const woorden = term.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return woorden.every((w) => hooiberg.includes(w))
     && pastBijStatus(filter, parseStand(r.stand));
@@ -91,7 +90,7 @@ export function regelPast(r: Pick<Regel, "stand" | "naam" | "uitvoer" | "regelte
 /** De lege toestand van de regels van een werkgebied: niets te doen, niets bij deze keuze, of nog geen regels. */
 export function legeKetenTekst(filter: KetenFilter, term: string): string {
   const zoekt = term.trim() !== "";
-  if (filter === ALLE && !zoekt) return "Nog geen afleidingsregels. Vraag Lex in het gesprek om ze op te stellen.";
+  if (filter === ALLE && !zoekt) return "Nog geen afleidingsregels. Vraag Lex in het gesprek om ze voor te stellen.";
   if (filter === "te_doen" && !zoekt) return "Niets te doen: elke regel is beoordeeld.";
   return "Geen afleidingsregels bij deze keuze.";
 }

@@ -1,0 +1,235 @@
+# ADR-021 — Afleidingsregels terug naar de basis, op de blauwdruk van de begrippen
+
+Status: **aangenomen (gebruiker, 18 dec 2026)** · Datum: 2026-12-18 · Vervangt delen van
+[ADR-018](adr-018-afleidingsregels.md) (besluit 3 voorrang, 4 invoerlijst, 5 taalpatronen, 7 voorbeelden, 8 poort en
+de dragerrollen) · Hoort bij: [ADR-003](adr-003-nl-sbb-begrippencontract.md), [ADR-006](adr-006-generieke-begrippen.md),
+[ADR-010](adr-010-agentarchitectuur.md), [ADR-011](adr-011-relaties-tussen-markeringen.md),
+[ADR-016](adr-016-centrale-agent-en-werkplaats.md), skill
+[`references/afleidingsregels.md`](../../.claude/skills/wetsanalyse/references/afleidingsregels.md).
+
+## Context
+
+Voor begrippen (3a) staat de werkwijze: Lex stelt voor, de jurist maakt een begrip uit markeringen, laat het uitwerken
+of bewerkt het ter plekke, en accordeert. Eén scherm, één vorm, generieke componenten.
+
+Voor afleidingsregels (3b) is dat niet zo. Het regelobject van ADR-018 is dichtgegroeid: een aparte invoerlijst naast
+de begrippen in de regel, voorwaarden als vrije tekst, voorrang tussen gevallen, verwijzingen naar gevallen van andere
+regels, dragers met zes rollen per geval en een poort met zes soorten redenen. En de jurist kan geen regel maken of
+bewerken: alleen Lex (een proef; in de meting van 8 dec klopte de invoer in 17%) en de import schrijven regels.
+
+Op 18 dec 2026 zijn de bronnen opnieuw naast de code gelegd, in deze volgorde van gezag: het boek *Wetsanalyse* (stap
+3b, h.4 klasse 6, h.6), de handleiding 1.0 (§3.5 b, p. 38–42, §3.6 c, §3.6.2 b), de afleidingsregelbibliotheek die
+juristen en regelanalisten voor Termijnen opstelden (als meetlat, niet als norm; manifest in
+`docs/wetsanalyse/referentieset-bibliotheek/`), en daarna de skill. De vergelijking staat in het plan van die dag; de
+besluiten hieronder zijn van de gebruiker.
+
+## Besluit
+
+### 1. Eén object: de regel met zijn naam
+
+Het boek maakt bij een afleidingsregel eerst een begrip "bepalen …" dat aard en functie aangeeft, en stelt dan de
+regel op met de begrippen die er al zijn. In de bibliotheek is de regelpagina een begrippagina met de regel op de plek
+van de definitie. In Lex zijn regel en regelbegrip daarom **één object in de UI**: de naam "bepalen ‹uitvoer›" is de
+titel van de regelpagina en wordt daar bewerkt. Het regelbegrip blijft in de data (graaf, NL-SBB), maar krijgt geen
+eigen kaartje of pagina. De werkwoordsvorm is **"bepalen"** (boek, handleiding), niet "bepaal".
+
+### 2. Drie soorten, met de zinnen van de handleiding
+
+| Soort | Zin (de api leidt hem af) |
+|---|---|
+| rekenregel | De ‹uitvoer› [van een ‹onderwerp›] [in een ‹tijd›] **moet berekend worden als** ‹uitkomst› [indien …] |
+| beslisregel | ‹onderwerp› **heeft** ‹uitvoer› [in een ‹tijd›] indien …; zonder onderwerp: De ‹uitvoer› **is** ‹uitkomst› indien … |
+| specialisatie | Een ‹onderwerp› **is** ‹uitvoer› indien … |
+
+Onderwerp en tijdsaanduiding zijn optioneel bij **elke** soort. Eén voorwaarde staat in de zin; meer worden een lijst
+onder "indien aan alle volgende voorwaarden is voldaan:" of "indien aan één van de volgende voorwaarden is voldaan:".
+Er is geen herhaling ("voor elke … tot en met …"): de gebruiker neemt die vorm uit de bibliotheek niet over.
+
+### 3. Een regel bestaat uit termen, niet uit vrije tekst
+
+Een geval heeft een **uitkomst** en optioneel **voorwaarden**, allebei als reeks termen:
+- `begrip`: een bestaand begrip van het werkgebied, ook een operatorbegrip (*min*, *plus*: een rekenoperator die in de
+  wet staat krijgt een begrip, boek 3b);
+- `woord`: vaste taal uit `operatoren.json`, zoals een vergelijking ("kleiner dan", "groter of gelijk aan") of een
+  logisch woord; die is geen begrip (boek h.6);
+- `waarde`: een getal, datum, duur, *onbekend* of een waarde uit een waardebereik; een vaste waarde als nihil is geen
+  begrip, een parameter wel.
+
+Een regel noemt **alleen bestaande begrippen**; wie er een mist, maakt het eerst op Begrippen. Voorwaarden zijn hooguit
+**twee lagen** (een lijst met daarin één groep, handleiding p. 50), met `alle` of `een_van`, en een ontkenning als
+`niet` per voorwaarde. Een regel heeft **precies één uitvoer**; meer gevallen met dezelfde uitvoer staan als blokken
+onder elkaar (een optioneel label, zoals "lid 2"), zonder voorrang.
+
+De invoer, de parameters, het brontype en de keten leidt code af uit de termen en de grondslag; ze worden niet
+ingevuld.
+
+### 4. Dezelfde velden en blokken als een begrip
+
+| Begrip | Regel |
+|---|---|
+| Betekenis: term, definitie, uitleg, toelichting | **Regel**: naam, de regel (gevallen), uitleg (gewone taal), toelichting (grenzen, keuzes) |
+| Kenmerken: klasse, waardebereik, eigenaar, geldigheid | **Kenmerken**: soort, uitvoer, onderwerp, tijd, eigenaar, geldigheid |
+| Interpretatiebronnen | **Interpretatiebronnen**, hetzelfde type |
+| Voorbeelden | **Voorbeelden** als tabel (besluit 5) |
+| Passages | **Passages**: de grondslag |
+| zij: Beoordeling, Relaties, Regels, Open punten, Historie | zij: Beoordeling, **Relaties** (naar invoer-, uitvoer-, onderwerp- en tijdbegrip, afgeleid uit de regel), Open punten, Historie |
+
+De componenten zijn dezelfde (het blok met `BewerkKnop`/`BewerkVoet`, de kenmerken, de interpretatiebronnen, de
+relaties, open punten, historie); een vormtest bewaakt dat. Het overzicht (Regels · Markeringen · Samenhang, balk en
+kaartjes) blijft zoals het is.
+
+### 5. Voorbeelden: de tabel van het boek
+
+Per voorbeeld (een kolom) een waarde per **invoervariabele** (een rij per invoerbegrip, uit de regel), de **uitvoer**
+als voorspelling en één oordeel: **juridisch juist?** (ja, nee, open), met een toelichting als voetnoot. *Onbekend* is
+een geldige waarde. Code rekent de uitvoer mee waar het kan. Bij *nee* kan de jurist een open punt maken (het boek laat
+zien dat een fout voorbeeld tot een extra begrip of regel leidt). Elk geval een voorbeeld op *ja* maakt een
+geaccordeerde regel **Gevalideerd** (handleiding 4b).
+
+### 6. Grondslag als bij begrippen, een smalle poort
+
+De grondslag is de lijst **gekoppelde passages** (markeringen), net als bij een begrip; de klasse van de markering zegt
+wat zij draagt. De dragerrollen per geval, het verversen en beoordelen per drager vervallen; koppelingen worden beoordeeld
+zoals bij een begrip. Accorderen vraagt alleen:
+1. naam, uitvoer en alle begrippen in de regel bestaan en zijn geaccordeerd;
+2. minstens één passage;
+3. geen blokkerend open punt;
+4. geen voorbeeld met oordeel *nee*.
+
+De gaten uit `regelgaten.json` blijven **signalen**. Statussen volgen het ene statusmodel (Te doen · Geaccordeerd ·
+Gevalideerd · Afgewezen · Vervangen). Iedere ingelogde gebruiker mag een regel wijzigen, zoals een begrip; een wijziging
+zet een geaccordeerde regel terug op Te doen.
+
+### 7. Twee routes, hetzelfde resultaat
+
+- **Met de hand**: *Regel maken* (op Markeringen of Regels) vraagt de uitvoer en de soort; de api maakt het
+  regelbegrip en een regel met een leeg geval in de zin van die soort, met de gekozen markeringen als passages, en de
+  UI opent de regelpagina. Daar bewerkt de jurist elk blok ter plekke; een geval met een terminvoer waarin `/` de
+  begrippen, woorden en waarden toont.
+- **Via Lex**: Lex **stelt alleen voor**. Op de tab Regels legt hij voorstelkaartjes neer (per uitvoer zonder regel,
+  zoals bij begrippen); *Regel maken* op een kaartje is de handmatige stap met zijn voorstel. *Bespreek met Lex* werkt
+  een regel uit met voorstellen per blok (regel, uitleg, interpretatiebronnen, voorbeelden) die de jurist overneemt of
+  afwijst. Het model kiest termen uit de lijst die code meegeeft; de zin komt van de api. Lex schrijft geen regel
+  zelf.
+
+### 8. Migratie
+
+Op Azure staat alleen proefdata: de regels, revisies en dragers worden bij de uitrol gewist, en het importscript voor
+Termijnen schrijft het nieuwe contract. De wijziging van de skilltekst tussen de methodemarkers komt als laatste, met
+een meting (ADR-010).
+
+## Gevolgen
+
+- De api wordt kleiner: geen invoerlijst, voorrang, gevalverwijzingen, dragerrollen of brede poort; `regel_rekenen`
+  rekent op begrip-woord-waarde.
+- De UI van een regel is die van een begrip, met de regel waar de definitie staat en een tabel als voorbeelden.
+- Lex verliest de taak die regels schrijft (`opstellen`); er komen voorstel- en kaarttaken voor in de plaats, met een
+  meting op de referentieset van de bibliotheek.
+
+## Bouwvolgorde
+
+| PR | Wat |
+|---|---|
+| 0 | dit besluit |
+| 1a | api: contract, regeltekst, rekenen, projectie, import |
+| 1b | api: passages in plaats van dragers, smalle poort, relaties afgeleid |
+| 2 | frontend: generieke terminvoer met `/` |
+| 3 | api: maken met een leeg geval, wijzigen per blok |
+| 4 | frontend: regelpagina als begrippagina, bewerken |
+| 5 | frontend: voorbeeldtabel |
+| 6–7 | Lex: voorstelkaartjes, uitwerken per blok, meting |
+| 8 | skill bijwerken, meting |
+
+PR 0–5 gaan als één bundel naar acceptatie.
+
+## Bijlage A — het contract (v2)
+
+Dit is het gedeelde contract waarop de PR's tegelijk gebouwd worden. Wie ervan afwijkt, past eerst deze bijlage aan.
+
+### Inhoud van een regel (`RegelInhoud`, `api/app/regel_contracts.py`)
+
+```
+Term          = {soort: "begrip", begrip_id}                 # een bestaand begrip van het werkgebied (ook een operatorbegrip)
+              | {soort: "woord",  woord: WoordCode}          # vaste taal (zie Woorden), vet in de regel
+              | {soort: "waarde", waarde: str (1..200)}      # getal, datum (JJJJ-MM-DD), tijdstip (JJJJ-MM-DDTHH:MM), duur,
+                                                             # "waar"/"onwaar", "onbekend", waarde uit een opsomming
+Voorwaarde    = {termen: Term[1..20], niet: bool = false}
+Groep         = {verband: "alle" | "een_van", voorwaarden: Voorwaarde[1..20]}             # de tweede laag
+Voorwaarden   = {verband: "alle" | "een_van", delen: (Voorwaarde | Groep)[1..40]}         # de eerste laag
+Geval         = {label: str = "" (≤80), uitkomst: Term[0..40], voorwaarden: Voorwaarden | null}
+RegelVoorbeeld= {waarden: {begrip_id, waarde}[0..40], uitvoer: str = "", oordeel: "open" | "ja" | "nee",
+                 toelichting: str = "", geval: str = ""}       # oordeel/door/beoordeeld_* zet de server
+RegelInhoud   = {soort: "rekenregel" | "beslisregel" | "specialisatie",
+                 regelbegrip_id, uitvoer_begrip_id,
+                 onderwerp_begrip_id = "", tijd_begrip_id = "", lidwoord: "de" | "het" | "" = "de",
+                 gevallen: Geval[1..20], voorbeelden: RegelVoorbeeld[0..100],
+                 uitleg = "", toelichting = "", eigenaar = "", geldig_vanaf = "", geldig_tot = "",
+                 interpretatiebronnen: Interpretatiebron[]}   # hetzelfde type als bij een begrip
+```
+
+Weg uit v1: `invoer[]`, `Invoer`, `voorrang`, `GevalVerwijzing`/`geval_van`/`van_geval`, `Term{soort:"tekst"}`,
+`Voorwaarde.tekst`/`element_ids`, `brontype`, `DragerRol`, `DragerInvoer`, de oordelen `juist`/`onjuist`/`kan_niet`.
+Een lege uitkomst mag in een concept; de poort vraagt hem. Een voorbeeld `waarde` mag `"onbekend"` zijn.
+
+**Woorden** (`WoordCode`): één register, gegenereerd uit `.claude/skills/wetsanalyse/operatoren.json` (sectie
+`woorden`, met label en bewerking) naar `api/app/jas_operatoren.py` en `frontend/lib/regelWoorden.ts`, met een
+drift-test: `plus`, `min`, `maal`, `gedeeld_door`, `gelijk_aan`, `ongelijk_aan`, `groter_dan`, `kleiner_dan`,
+`ten_minste`, `ten_hoogste`, `eerder_dan`, `later_dan`, `na`. Per woord staan `soorten_in` en `soort_uit` (welke
+waardebereiksoorten het verbindt en wat eruit komt: `min` getal/bedrag → dezelfde soort, `kleiner_dan` getal/datum →
+`waar_onwaar`); de UI filtert de `/`-keuzes daarop en de api toetst ermee.
+
+**Waardebereik** (besluiten gebruiker 18 dec 2026, onderzoek in de coördinatienotitie). De booleaanse soort heet
+`waar_onwaar` (was `ja_nee`; eenmalig omgezet bij de start, de code leest één naam), met de waarden WAAR/ONWAAR; de
+soorten `getal` en `tijdstip` komen erbij; de controle `past_in(waarde, waardebereik)` staat in `api/app/waardebereik.py`.
+Code stelt de soort van een regel voor uit het waardebereik van de uitvoer (waar/onwaar of opsomming → beslisregel;
+getal, bedrag, aantal, percentage, datum, tijdstip, duur → rekenregel; rechtssubject of rechtsobject → specialisatie);
+de jurist mag haar wijzigen. Een beslisregel met uitvoer waar/onwaar is ONWAAR als geen geval van toepassing is; bij
+een andere uitvoer geeft code dan geen waarde ("geen geval van toepassing").
+
+Poortredenen erbij (§6): `waardebereik_ontbreekt` (een variabele of parameter in de regel zonder waardebereik; niet bij
+de uitvoer van een specialisatie), `soort_past_niet` (een bewerking of vergelijking tussen soorten die niet passen, of
+een uitkomst van een andere soort dan de uitvoer), `waarde_buiten_bereik` (een vaste waarde in de regel) en
+`soort_regel_past_niet` (de soort van de regel past niet bij de uitvoer). Een voorbeeldwaarde buiten het bereik blijft
+een **signaal** (tabel 3.4 toetst bewust met onmogelijke invoer).
+
+### Wat de api afleidt bij het lezen (`GET …/regels/{id}`)
+
+```
+Regel = {id, werkgebied_id, revisie, status, stand, naam,            # naam = naam van het regelbegrip
+         inhoud: RegelInhoud,
+         regeltekst: {tekst, markdown, gevallen: [{label, tekst}]},
+         passages: [{koppeling_id, element_id, klasse, tekst, vindplaats, bronreferentie, beoordeling, actueel}],
+         relaties: {uitvoer, onderwerp?, tijd?, invoer: [begrip], parameters: [begrip],
+                    afgeleid_door: [regel], invoer_van: [regel]},    # begrip = {id, naam, status, klasse, waardebereik?}; regel = {id, naam}
+         voorspellingen: [{nr, uitvoer, kan: bool, reden}],         # code rekent mee; uitvoer in vaste vorm (WAAR/ONWAAR, JJJJ-MM-DD)
+         poort: {mag, redenen: [{code, melding}]}, signalen: [{code, melding}],
+         herkomst, opvolger_van, vervangen_door, aangemaakt*, gewijzigd, geaccordeerd*}
+```
+
+### Routes (onder `/v1/werkgebieden/{id}/regels`, gespiegeld aan de begrippen)
+
+| Route | Body | Wat |
+|---|---|---|
+| `POST ""` | `{uitvoer_begrip_id, soort, element_ids[], naam?, herkomst?}` | maakt (of hergebruikt) het regelbegrip "bepalen ‹uitvoer›" en een regel met één leeg geval; de elementen worden passages |
+| `PATCH /{r}` | `{verwachte_revisie, naam?, inhoud: RegelInhoudDeel, akkoord?}` | wijzigt alleen de meegestuurde velden; `naam` hernoemt het regelbegrip; `akkoord` accordeert opnieuw als de poort het toelaat |
+| `POST /{r}/passages` | `{verwachte_revisie, element_ids[], akkoord?}` | passages koppelen (als `…/koppelingen` bij een begrip) |
+| `POST /{r}/passages/beoordelen` | `{verwachte_revisie, koppeling_ids[], beoordeling}` | in bulk beoordelen |
+| `DELETE /{r}/passages/{koppeling_id}` | `?verwachte_revisie=` | ontkoppelen; de laatste passage geeft 409 |
+| `POST /{r}/voorbeelden/{nr}/oordeel` | `{verwachte_revisie, oordeel: open/ja/nee, toelichting?}` | het oordeel |
+| `POST /{r}/accorderen`, `/heropenen`, `/afwijzen` | zoals nu | levensloop |
+| `POST /{r}/nieuwe-versie` | `{verwachte_revisie, reden?}` | maakt in één transactie een opvolger met een kopie van de inhoud en de passages, en zet deze regel op `vervangen` (als *Nieuwe betekenis* bij een begrip); geeft de opvolger terug |
+| `GET /voorstellen`, `POST /voorstellen/{v}/overnemen`, `POST /voorstellen/{v}/afwijzen` | | de voorstelkaartjes van Lex (PR 6) |
+| `POST /voorstellen` | `{sleutel, uitvoer_begrip_id, soort, element_ids[], concept: RegelInhoudDeel, invoer: [begrip_id], ontbreekt: [...]}` | alleen het agent-token: Lex legt een kaartje neer (upsert op `sleutel`); `invoer` zijn de invoerbegrippen uit het skelet, ter informatie op het kaartje, want een concept kan nog zonder termen zijn |
+
+Het agent-token mag geen regel schrijven; alleen voorstellen (PR 6).
+
+### Wie bouwt wat (bestanden per PR, zodat sessies niet botsen)
+
+| PR | Eigenaar van |
+|---|---|
+| 1a/1b/3 (api) | `api/app/regel_*.py`, `regels.py`, `regeltekst.py`, `weergavestatus.py` (`van_regel`), de regeltabellen in `db.py`, `api/scripts/importeer_regels_termijnen.py`, `shapes/regels-wa.ttl`, `operatoren.json` + generator + `jas_operatoren.py` + `frontend/lib/regelWoorden.ts`, `api/tests/test_regel*`, `docs/componenten/api.md` |
+| 2 (frontend) | `frontend/components/ui/TermInvoer*`, `frontend/lib/termen.ts`, `lib/commandos.ts`, `CommandoMenu.tsx`, `WerkplekClient.tsx` |
+| 4 (frontend) | `frontend/lib/regels.ts`, de regelfuncties in `lib/api.ts`, `lib/useRegel.ts`, `RegelInhoud.tsx`, `RegelPagina.tsx`, `RegelMarkeringen.tsx` (*Regel maken*, na #2355), het generieke blok (`BegripInhoud.tsx`, `BegripKenmerken.tsx`), het regeldeel van `WerkgebiedArtefactPaneel.tsx`, `docs/componenten/frontend.md` §regel |
+| 5 (frontend) | `frontend/components/werkgebieden/RegelVoorbeelden.tsx`, `frontend/lib/regelVoorbeelden.ts` (het type `RegelVoorbeeld` staat hier; `lib/regels.ts` importeert het) |
+| waardebereik (begripskant) | `ja_nee` → `waar_onwaar`, `getal`, `tijdstip`: `begrip_contracts.py`, `begrip_store`/`begrip_voorstel*`, `begrip_projectie`, de startmigratie in `db.py`, `api/app/waardebereik.py` (nieuw, `past_in`), `frontend/lib/types.ts`/`begrippen.ts`, de soortenlijst in `BegripKenmerken.tsx` (alleen daar; het generieke blok is van PR 4), `kaartacties.py`, skill `begrippen.md` |
+| 6 (Lex + api + frontend) | `tools/graph-qa/**`, `api/app/regel_voorstellen*.py` (nieuw) en hun router, `api/app/agent_toegang.py`, `frontend/components/regels/RegelVoorstellen.tsx` (nieuw), `RegelKeten.tsx`, `lib/vraagLex.ts`, de meting |

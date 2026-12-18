@@ -1,6 +1,7 @@
 """Het importscript van R4 (`scripts/importeer_regels_termijnen.py`): elk verzoek past in het contract van de api, de
 sleutels uit het verslag worden op inhoud opgelost (een begrip op naam, een markering op bepaling, klasse en tekst) of
-de import stopt, en een tweede run maakt niets."""
+de import stopt, en een tweede run maakt niets. Contract v2 (ADR-021): termen in plaats van vrije tekst, passages
+zonder rol."""
 from __future__ import annotations
 
 import importlib.util
@@ -25,7 +26,8 @@ WID = "wg-termijnen"
 
 def _korte_ids() -> tuple[set[str], set[str]]:
     tekst = repr((imp.REGELS, imp.OPEN_PUNTEN, imp.PARAMETERWAARDEN))
-    return set(re.findall(r"'b:([0-9a-f]{8})'", tekst)), set(re.findall(r"'e:([0-9a-f]{12})'", tekst))
+    passages = {e for r in imp.REGELS for e in r["passages"]}
+    return set(re.findall(r"'b:([0-9a-f]{8})'", tekst)), set(re.findall(r"'e:([0-9a-f]{12})'", tekst)) | passages
 
 
 class NepBff:
@@ -161,13 +163,13 @@ def test_de_volle_ids_gaan_mee_niet_de_sleutels():
     imp.importeer(bff, WID, uitvoeren=True, log=lambda _: None)
     tekst = repr(bff.regels)
     assert "'b:" not in tekst and "'e:" not in tekst
-    assert any(d["element_id"].startswith("el") for r in bff.regels for d in r["dragers"])
+    assert all(e.startswith("el") for r in bff.regels for e in r["element_ids"])
 
 
 def test_r8_is_een_beslisregel_op_de_rechtsbetrekking():
     r8 = imp.regel_aanmaak(imp.REGELS[7])
     assert r8["inhoud"]["soort"] == "beslisregel"
-    assert r8["dragers"][0] == {"element_id": "e:0f01cda739e9", "rol": "grondslag", "geval": ""}
+    assert r8["element_ids"][0] == "e:0f01cda739e9"
     assert r8["inhoud"]["uitvoer_begrip_id"] == "b:fb9f3866"
 
 
@@ -182,3 +184,12 @@ def test_geen_omgevingsgegevens_in_het_script():
     tekst = _PAD.read_text(encoding="utf-8")
     assert "wa_pat_" not in tekst.replace("`wa_pat_…`", "")
     assert not re.search(r"https://[a-z0-9.-]+\.[a-z]{2,}", tekst)
+
+
+def test_wat_geen_begrip_heeft_staat_in_de_uitleg_niet_in_de_termen():
+    """ADR-021: een term is een begrip, een woord of een waarde. Wat het verslag alleen in tekst zegt, staat in de uitleg."""
+    for r in imp.REGELS:
+        inhoud = imp.regel_aanmaak(r)["inhoud"]
+        assert inhoud["uitleg"] and "invoer" not in inhoud and "brontype" not in inhoud
+        termen = [t for g in inhoud["gevallen"] for t in g.get("uitkomst", [])]
+        assert all(t["soort"] in ("begrip", "woord", "waarde") for t in termen)

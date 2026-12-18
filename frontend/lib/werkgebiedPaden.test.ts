@@ -88,9 +88,9 @@ describe("artefactKaarten", () => {
     expect(artefactKaarten(wg(), { openPunten: [] })[6].status).toBeNull();
   });
 
-  it("telt de afleidingsregels zonder afgewezen en vervangen; een beleidsregel telt als geaccordeerd", () => {
+  it("telt de afleidingsregels zonder afgewezen en vervangen", () => {
     const k = artefactKaarten(wg(), {
-      regels: [{ status: "geaccordeerd" }, { status: "geaccordeerd_als_beleidsregel" }, { status: "concept" },
+      regels: [{ status: "geaccordeerd" }, { status: "geaccordeerd" }, { status: "concept" },
         { status: "afgewezen" }, { status: "vervangen" }] as never,
     });
     expect(k[5]).toMatchObject({ versie: "3 regels", status: { tekst: "2 van 3 geaccordeerd", toon: "geel" } });

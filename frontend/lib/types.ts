@@ -1276,8 +1276,11 @@ interface KenmerkVoorstel {
   via_element_id: string;
 }
 
-/** De soorten waarde, gelijk aan `WaardeSoort` in `api/app/begrip_contracts.py`. */
-export const WAARDE_SOORTEN = ["ja_nee", "datum", "bedrag", "aantal", "duur", "tekst", "opsomming", "percentage"] as const;
+/** De soorten waarde, gelijk aan `WaardeSoort` in `api/app/waardebereik.py` (boek h.4 klasse 7–10, handleiding §3.5 a;
+ *  besluit gebruiker 18 dec 2026: waar of onwaar, getal en tijdstip). */
+export const WAARDE_SOORTEN = [
+  "waar_onwaar", "datum", "tijdstip", "bedrag", "getal", "aantal", "percentage", "duur", "tekst", "opsomming",
+] as const;
 export type WaardeSoort = (typeof WAARDE_SOORTEN)[number];
 
 export interface Waardebereik {

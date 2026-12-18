@@ -22,8 +22,10 @@
   "wa": {
     "historie": {
       "3.0.0": "e72c7ca5a1644ef9e9708d20316a5a58a39b151d28008af82214ee1c655aa85e",
-      "3.1.0": "d9b66e1f79244f972f117c03ae9de3749bd3a54c1cf251587adfc054fc08b6db"
+      "3.1.0": "d9b66e1f79244f972f117c03ae9de3749bd3a54c1cf251587adfc054fc08b6db",
+      "3.2.0": "82dcdcafb3b2587e6166380a627ab125a0cafdf376a31c6cab0018fd8854bfdd",
+      "4.0.0": "31b0dfb14f6bcbd10634aa0f31933192777102cb9ac136c6dc66eb2140b63ddd"
     },
-    "versie": "3.1.0"
+    "versie": "4.0.0"
   }
 }

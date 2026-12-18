@@ -89,12 +89,12 @@ export function termenVoorBegrip(dekking: Dekking | null, groepen: GroepenAntwoo
 /** De afleidingsregel-markeringen zonder regel (de tab *Markeringen* van de afleidingsregels; handleiding 3b: een
  *  formulering die je als afleidingsregel classificeert, krijgt eerst een begrip "bepalen <uitvoer>" en dan de regel met
  *  de begrippen als invoer en uitvoer). Elk akkoord bevonden element van het blok *Regels* dat niet onder *Geen begrip*
- *  staat en geen drager is van een regel die nog geldt (niet afgewezen of vervangen). */
+ *  staat en geen passage is van een regel die nog geldt (niet afgewezen of vervangen). */
 export function termenZonderRegel(dekking: Dekking | null,
-  regels: readonly { status: string; dragers: readonly { element_id: string }[] }[]): TermRij[] {
+  regels: readonly { status: string; passages: readonly { element_id: string }[] }[]): TermRij[] {
   if (!dekking) return [];
   const gedragen = new Set(regels.filter((r) => r.status !== "afgewezen" && r.status !== "vervangen")
-    .flatMap((r) => r.dragers.map((d) => d.element_id)));
+    .flatMap((r) => r.passages.map((d) => d.element_id)));
   return perTerm(dekking.elementen.filter((e) => blokVan(e.klasse) === "regels" && e.stand !== "buiten_behandeling"
     && e.beoordeeld !== false && !gedragen.has(e.element_id)), uitvoerVan);
 }

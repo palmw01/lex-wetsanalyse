@@ -10,7 +10,7 @@ import { Input, Select } from "@/components/ui/Field";
 import { BeslisKnop } from "@/components/ui/BeslisKnop";
 import { Lijst, LijstRij, Voorstel } from "@/components/ui/Lijst";
 import { Melding } from "@/components/ui/Melding";
-import { BegripBlok, type BegripWeergaveVorm } from "@/components/werkgebieden/BegripBlok";
+import { ObjectBlok, type ObjectWeergaveVorm } from "@/components/werkgebieden/ObjectBlok";
 import {
   bevestigRelatie, foutTekst, haalRelaties, legRelatieVast, verwijderRelatie, wijsRelatieAf, wijsVastgelegdeRelatieAf,
 } from "@/lib/api";
@@ -30,7 +30,7 @@ export function BegripRelaties({ id, begrip, andere, onGewijzigd, onNaarBegrip, 
   andere: readonly BegripSamenvatting[];
   onGewijzigd: () => void;
   onNaarBegrip?: (begripId: string) => void;
-  weergave: BegripWeergaveVorm;
+  weergave: ObjectWeergaveVorm;
 }) {
   const [data, setData] = useState<RelatiesAntwoord | null>(null);
   const [fout, setFout] = useState<string | null>(null);
@@ -67,7 +67,7 @@ export function BegripRelaties({ id, begrip, andere, onGewijzigd, onNaarBegrip, 
   const voorstellen = !vervangen ? data?.voorstellen ?? [] : [];
 
   return (
-    <BegripBlok weergave={weergave} titel="Relaties" telling={vastgelegd.length} aria-label="Relaties" data-blok="relaties"
+    <ObjectBlok weergave={weergave} titel="Relaties" telling={vastgelegd.length} aria-label="Relaties" data-blok="relaties"
       acties={!vervangen && kandidaten.length > 0 && !toevoegen && (
         <Button size="sm" variant="secondary" onClick={() => setToevoegen(true)}>Relatie toevoegen</Button>
       )}>
@@ -129,7 +129,7 @@ export function BegripRelaties({ id, begrip, andere, onGewijzigd, onNaarBegrip, 
           onVastleggen={(keuze, ander, toelichting) => doe(
             () => legRelatieVast(id, relatieInvoer(keuze, begrip.id, ander, toelichting)), "Relatie vastgelegd.")} />
       )}
-    </BegripBlok>
+    </ObjectBlok>
   );
 }
 

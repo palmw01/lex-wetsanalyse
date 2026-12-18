@@ -93,9 +93,11 @@ def test_termijnen_haalt_wat_de_proeflijst_zegt():
     from agent.agents import regels
 
     goed = m.meet(m.laad(TERMIJNEN))["goed_genoeg"]
-    taak = {"inventaris": regels.Taak.INVENTARISEREN, "opstellen": regels.Taak.OPSTELLEN,
-            "volledigheidstoets": regels.Taak.VOLLEDIGHEIDSTOETS}
-    assert {taak[s] for s, ja in goed.items() if not ja} == set(regels.PROEF) - {regels.Taak.UITSLUITING_TOETSEN}
+    # Het concept (`opstellen`) is sinds ADR-021 §7 een voorstelkaartje dat de jurist overneemt of weglegt: geen proef
+    # meer, wel gemeten (`docs/architectuur/metingen/regels-voorstellen-2026-12-18/`).
+    taak = {"inventaris": regels.Taak.INVENTARISEREN, "volledigheidstoets": regels.Taak.VOLLEDIGHEIDSTOETS}
+    assert {taak[s] for s, ja in goed.items() if not ja and s in taak} == set(regels.PROEF) - {
+        regels.Taak.UITSLUITING_TOETSEN}
 
 
 def test_termijnen_zonder_terugval_op_tekst():
@@ -110,3 +112,14 @@ def test_termijnen_zonder_terugval_op_tekst():
     [w] = [c for c in u["opstellen"]["concepten"] if c["uitvoer"] == "wijze van uitbetaling"]
     assert (w["soort"], w["gevallen"], w["invoer"]) == ("beslisregel", 2, ["termijnbedrag",
                                                                            "drempel voor uitbetaling in één keer"])
+
+
+def test_de_voorstellen_op_termijnen():
+    """ADR-021 §7: elk verwacht uitvoer krijgt een kaartje; het kaartje noemt de invoer van het skelet, het concept
+    alleen wat de tekst letterlijk noemt (precisie 1)."""
+    uitslag = m.meet(m.laad(TERMIJNEN))
+    u = uitslag["voorstellen"]
+    assert u["uitvoer"]["recall"] == 1.0 and u["soort"]["recall"] == 1.0
+    concept, kaartje = u["invoerbegrippen"]["concept"], u["invoerbegrippen"]["kaartje"]
+    assert concept["precisie"] == 1.0 and kaartje["recall"] >= concept["recall"] > 0
+    assert "## Voorstellen (ADR-021 §7)" in m.rapport(uitslag)

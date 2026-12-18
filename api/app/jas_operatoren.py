@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 #: De eerste twaalf tekens van de sha256 van de bron.
-OPERATOREN_VERSIE = 'bbd48988ceeb'
+OPERATOREN_VERSIE = '42f4f56ad07f'
 
 #: bewerking → wat ze uitrekent, in woorden.
 BEWERKINGEN = {'som': 'a plus b; beide een bedrag, aantal of percentage van dezelfde soort',
@@ -14,7 +14,11 @@ BEWERKINGEN = {'som': 'a plus b; beide een bedrag, aantal of percentage van deze
  'kleiner_dan': 'ja als a kleiner is dan b; twee getallen van dezelfde soort of twee datums',
  'ten_hoogste': 'ja als a kleiner is dan of gelijk aan b; twee getallen van dezelfde soort of twee datums',
  'termijn_na': 'het tijdstip een duur na een datum; een dag die in de doelmaand niet bestaat, rekent het '
-               'platform niet'}
+               'platform niet',
+ 'product': 'a maal b; twee getallen, of een bedrag maal een aantal of percentage',
+ 'quotient': 'a gedeeld door b; twee getallen, b niet nul',
+ 'gelijk': 'ja als a gelijk is aan b; twee waarden van dezelfde soort',
+ 'ongelijk': 'ja als a niet gelijk is aan b; twee waarden van dezelfde soort'}
 
 #: code → bewerking en taalpatronen.
 OPERATOREN = {'som': {'bewerking': 'som',
@@ -48,6 +52,75 @@ OPERATOREN = {'som': {'bewerking': 'som',
                  'patronen': ['ten hoogste bedraagt', 'ten hoogste', 'maximaal', 'niet meer dan']},
  'termijn_na': {'bewerking': 'termijn_na', 'patronen': ['na', 'later']}}
 
+#: De woorden van een afleidingsregel (ADR-021 §3): code → label, bewerking en soorten (`soort_uit` `zelfde`: die van de operanden).
+WOORDEN = {'plus': {'label': 'plus',
+          'bewerking': 'som',
+          'soorten_in': ['getal', 'bedrag', 'aantal', 'percentage', 'duur', 'datum'],
+          'soort_uit': 'zelfde'},
+ 'min': {'label': 'min',
+         'bewerking': 'verschil',
+         'soorten_in': ['getal', 'bedrag', 'aantal', 'percentage', 'duur', 'datum'],
+         'soort_uit': 'zelfde'},
+ 'maal': {'label': 'maal',
+          'bewerking': 'product',
+          'soorten_in': ['getal', 'bedrag', 'aantal', 'percentage'],
+          'soort_uit': 'zelfde'},
+ 'gedeeld_door': {'label': 'gedeeld door',
+                  'bewerking': 'quotient',
+                  'soorten_in': ['getal', 'bedrag', 'aantal', 'percentage'],
+                  'soort_uit': 'zelfde'},
+ 'gelijk_aan': {'label': 'gelijk aan',
+                'bewerking': 'gelijk',
+                'soorten_in': ['getal',
+                               'bedrag',
+                               'aantal',
+                               'percentage',
+                               'datum',
+                               'tijdstip',
+                               'duur',
+                               'waar_onwaar',
+                               'opsomming',
+                               'tekst'],
+                'soort_uit': 'waar_onwaar'},
+ 'ongelijk_aan': {'label': 'ongelijk aan',
+                  'bewerking': 'ongelijk',
+                  'soorten_in': ['getal',
+                                 'bedrag',
+                                 'aantal',
+                                 'percentage',
+                                 'datum',
+                                 'tijdstip',
+                                 'duur',
+                                 'waar_onwaar',
+                                 'opsomming',
+                                 'tekst'],
+                  'soort_uit': 'waar_onwaar'},
+ 'groter_dan': {'label': 'groter dan',
+                'bewerking': 'groter_dan',
+                'soorten_in': ['getal', 'bedrag', 'aantal', 'percentage', 'datum', 'tijdstip', 'duur'],
+                'soort_uit': 'waar_onwaar'},
+ 'kleiner_dan': {'label': 'kleiner dan',
+                 'bewerking': 'kleiner_dan',
+                 'soorten_in': ['getal', 'bedrag', 'aantal', 'percentage', 'datum', 'tijdstip', 'duur'],
+                 'soort_uit': 'waar_onwaar'},
+ 'ten_minste': {'label': 'groter of gelijk aan',
+                'bewerking': 'ten_minste',
+                'soorten_in': ['getal', 'bedrag', 'aantal', 'percentage', 'datum', 'tijdstip', 'duur'],
+                'soort_uit': 'waar_onwaar'},
+ 'ten_hoogste': {'label': 'kleiner of gelijk aan',
+                 'bewerking': 'ten_hoogste',
+                 'soorten_in': ['getal', 'bedrag', 'aantal', 'percentage', 'datum', 'tijdstip', 'duur'],
+                 'soort_uit': 'waar_onwaar'},
+ 'eerder_dan': {'label': 'eerder dan',
+                'bewerking': 'kleiner_dan',
+                'soorten_in': ['datum', 'tijdstip'],
+                'soort_uit': 'waar_onwaar'},
+ 'later_dan': {'label': 'later dan',
+               'bewerking': 'groter_dan',
+               'soorten_in': ['datum', 'tijdstip'],
+               'soort_uit': 'waar_onwaar'},
+ 'na': {'label': 'na', 'bewerking': 'termijn_na', 'soorten_in': ['datum', 'duur'], 'soort_uit': 'datum'}}
+
 
 def normaal(tekst: str) -> str:
     """Een naam of term zoals de tabel hem vergelijkt: zonder hoofdletters en dubbele spaties."""
@@ -60,6 +133,10 @@ PATROON = {p: code for code, o in OPERATOREN.items() for p in o["patronen"]}
 #: de naam van een operatorbegrip (de code met spaties: "termijn na") → code. Een groep operatoren krijgt die naam
 #: (`landing.operatornaam`), dus een geaccordeerd operatorbegrip rekent ook zonder alternatieve termen.
 NAAM = {code.replace("_", " "): code for code in OPERATOREN}
+
+
+#: label van een woord → code (de terminvoer en het model kiezen op het label).
+WOORD_VAN_LABEL = {w["label"]: code for code, w in WOORDEN.items()}
 
 
 def herken(*termen: str) -> str | None:

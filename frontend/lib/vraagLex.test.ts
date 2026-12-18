@@ -64,7 +64,7 @@ describe("een object stuurt alleen soort en id's", () => {
     const s = suggestiesVan(werkgebied);
     expect(s.map((x) => x.actie)).toEqual(["dossier_aanvullen", "dossier_aanvullen", "deelvragen_voorstellen", "bronselectie", "bepaling_toevoegen",
       "deelvragen_annoteren", "werkgebied_annoteren", "begrippen_voorstellen", "begrippen_meedenken", "regie_begrippen", undefined, "regie_uitwerken", "scenario_aanvullen", "kies_lezing", "dekking",
-      "regels_inventariseren", "regels_opstellen", "regels_toetsen", "regels_uitsluiting"]);
+      "regels_inventariseren", "regels_voorstellen", "regels_toetsen", "regels_uitsluiting"]);
     // Spoor J: geen losse zoekknop meer; zoeken hoort bij de bronselectie.
     expect(s.some((x) => x.actie === "bronnen_zoeken")).toBe(false);
     expect(actieVerzoek(werkgebied as Extract<Onderwerp, { soort: "werkgebied" }>, "bronnen_zoeken")).toEqual({
@@ -120,7 +120,7 @@ describe("een object stuurt alleen soort en id's", () => {
       expect(verzoekVan(o)).toEqual({ onderwerp: { soort: "artefact", werkgebied_id: "wg1", id: soort, label: ARTEFACT_LABEL[soort] } });
       expect(onderwerpUitUrl(new URL(`http://x${vraagUrl(o)!}`).searchParams)).toEqual(o);
     }
-    expect(suggestiesVan(artefactOnderwerp("wg1", "regels")).map((x) => x.actie)).toContain("regels_opstellen");
+    expect(suggestiesVan(artefactOnderwerp("wg1", "regels")).map((x) => x.actie)).toContain("regels_voorstellen");
     // Streng: alleen een bekend artefact.
     expect(onderwerpUitUrl(new URLSearchParams("werkgebied=wg1&vraag=artefact:iets"))).toBeNull();
   });

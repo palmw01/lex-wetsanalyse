@@ -21,6 +21,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import jas_operatoren
+
 #: De drie soorten dragers van een regel volgens de methode (`references/afleidingsregels.md`, *Waarop een regel rust*).
 DRAGERSOORTEN = ("afleidingsregel", "rechtsbetrekking", "tijdsaanduiding")
 #: Een Tijdsaanduiding leidt een tijdstip af als er een Operator in haar tekst staat met operanden ("zes weken *na* de
@@ -176,6 +178,15 @@ class Dossier:
     def begrip_van_element(self, element_id: str, tekst: str = "") -> dict[str, Any] | None:
         """Het begrip van een formulering: wat zij primair aanduidt, anders het begrip dat zo heet."""
         return self.begrip_van(element_id) or (self.begrip_op_naam(tekst) if tekst else None)
+
+    def waardebereik(self, begrip_id: str) -> dict[str, Any] | None:
+        """Het waardebereik van een begrip (`Waardebereik` van de api), of None als het er niet is."""
+        b = next((b for b in self.begrippen if b.get("id") == begrip_id), None)
+        wb = (b or {}).get("waardebereik")
+        return wb if isinstance(wb, dict) and wb.get("soort") else None
+
+    def naam(self, begrip_id: str) -> str:
+        return next((b.get("naam") or "" for b in self.begrippen if b.get("id") == begrip_id), "") or begrip_id
 
     def keuzewaarden(self, begrip_id: str) -> list[dict[str, Any]]:
         """De waarden van een uitvoer die een keuze is: twee of meer formuleringen die het begrip aanduiden, elk met een
@@ -377,6 +388,9 @@ def regel_bij(d: Dossier, dragers: list[Drager]) -> dict[str, Any] | None:
             return r
         if any(dr.get("element_id") in ids and dr.get("rol") == "grondslag" for dr in r.get("dragers") or []):
             return r
+        # Contract v2 (ADR-021 §6): de grondslag is de lijst passages.
+        if any(p.get("element_id") in ids for p in r.get("passages") or []):
+            return r
     return None
 
 
@@ -439,8 +453,19 @@ def lidwoord(d: Dossier, dragers: list[Drager]) -> str:
     return ""
 
 
+#: De soort van een regel uit het waardebereik van zijn uitvoer (ADR-021 bijlage A, besluit gebruiker 18 dec 2026).
+#: `ja_nee` is de oude naam van `waar_onwaar`; de api zet hem bij de start om, tot dan lezen we beide.
+SOORT_VAN_BEREIK = {"waar_onwaar": "beslisregel", "ja_nee": "beslisregel", "opsomming": "beslisregel",
+                    **{s: "rekenregel" for s in ("getal", "bedrag", "aantal", "percentage", "datum", "tijdstip", "duur")}}
+WAAR_ONWAAR = frozenset({"waar_onwaar", "ja_nee"})
+
+
 def regelsoort(d: Dossier, x: Drager) -> tuple[str, str]:
-    """De waarschijnlijkste soort, met waarom (bijlage A §2.2: is de soort onzeker, dan zegt de taak waarom)."""
+    """De waarschijnlijkste soort, met waarom (bijlage A §2.2: is de soort onzeker, dan zegt de taak waarom). Heeft de
+    uitvoer een waardebereik, dan beslist dat (bijlage A); anders de dragers en het skelet."""
+    wb = d.waardebereik(x.begrip_id) if x.begrip_id else None
+    if wb and (soort := SOORT_VAN_BEREIK.get(wb["soort"])):
+        return soort, f"het waardebereik van de uitvoer is {wb['soort'].replace('_', '/')}"
     if x.soort == "rechtsbetrekking":
         return "beslisregel", "de regel rust op een recht, plicht of bevoegdheid met voorwaarden"
     if x.soort == "tijdsaanduiding":
@@ -708,6 +733,183 @@ def _term(d: Dossier, deel: dict[str, Any], *, operator: bool = False) -> dict[s
     if b:
         return {"soort": "operator" if operator else "begrip", "begrip_id": b["id"]}
     return {"soort": "tekst", "tekst": (deel.get("tekst") or "…")[:MAX_TEKSTDEEL]}
+
+
+# --- voorstellen (ADR-021 §7) --------------------------------------------------------------------------------------
+# Lex schrijft geen regel meer: hij legt per uitvoer zonder regel een voorstelkaartje neer met het concept hierboven,
+# omgezet naar contract v2 (bijlage A): een geval is een uitkomst en voorwaarden van termen (begrip, woord, waarde). Een
+# term mag alleen een bestaand begrip noemen; wat geen begrip, woord of waarde is, valt weg en staat in `ontbreekt`.
+
+#: De operatoren van de evaluator (`jas_operatoren.OPERATOREN`) als woord van contract v2 (`WoordCode`). Een operator
+#: zonder eigen begrip wordt zo vaste taal in de regel; met een begrip blijft hij een begrip (boek 3b).
+WOORD_VAN_OPERATOR = {"som": "plus", "verschil": "min", "meer_dan": "groter_dan", "ten_minste": "ten_minste",
+                      "minder_dan": "kleiner_dan", "ten_hoogste": "ten_hoogste", "termijn_na": "na"}
+#: De tijdelijke tekst van het concept bij een beslisregel of specialisatie: geen uitkomst, maar de zin van de soort.
+_PLAATSHOUDER = frozenset({"van toepassing", "ja", "te bepalen", "…", "voorwaarde"})
+_WAARDE = re.compile(r"^(?:onbekend|nihil|nul|\d{4}-\d{2}-\d{2}|[-+]?\d+(?:[.,]\d+)?\s*(?:%|procent|euro|dagen|dag|"
+                     r"weken|week|maanden|maand|jaren|jaar)?)$")
+
+
+#: De woorden van contract v2 die de evaluator (nog) niet rekent, met hun vormen in de wet. Komt het register van de
+#: woorden (`operatoren.json`, sectie `woorden`) in graph-qa, dan vervangt het deze lijst.
+EXTRA_WOORDEN = {"maal": ("maal", "vermenigvuldigd met", "te vermenigvuldigen met", "te vermenigvuldigen"),
+                 "gedeeld_door": ("gedeeld door", "te delen door", "gedeeld"),
+                 "eerder_dan": ("eerder dan", "voor", "vóór"), "later_dan": ("later dan",)}
+
+
+def woord(tekst: str) -> str:
+    """De woordcode van een operator in gewone taal ("verminderd met" → `min`), of leeg."""
+    from .jas_operatoren import OPERATOREN
+    t = normaal(tekst)
+    for code, op in OPERATOREN.items():
+        if t in {normaal(p) for p in op.get("patronen") or []}:
+            return WOORD_VAN_OPERATOR.get(code, "")
+    return next((w for w, vormen in EXTRA_WOORDEN.items() if t in {normaal(v) for v in vormen}), "")
+
+
+def is_waarde(tekst: str) -> bool:
+    """Een vaste waarde (een getal, datum, duur, *onbekend*, *nihil*): een term `waarde`, geen begrip."""
+    return bool(_WAARDE.match(normaal(tekst)))
+
+
+def term_v2(term: dict[str, Any], ontbreekt: list[str], *, keuze: bool = False) -> dict[str, Any] | None:
+    """Eén term van het concept (v1) in contract v2, of None als hij wegvalt (dan staat in `ontbreekt` waarom). Een
+    keuzewaarde (de uitkomst van een beslisregel met een waardebereik) is een `waarde`."""
+    if term.get("soort") in ("begrip", "operator") and term.get("begrip_id"):
+        return {"soort": "begrip", "begrip_id": term["begrip_id"]}
+    tekst = (term.get("tekst") or "").strip()
+    if not tekst or normaal(tekst) in _PLAATSHOUDER:
+        return None
+    if w := woord(tekst):
+        return {"soort": "woord", "woord": w}
+    if keuze or is_waarde(tekst):
+        return {"soort": "waarde", "waarde": tekst[:200]}
+    melding = f"een begrip voor “{tekst[:80]}”"
+    if melding not in ontbreekt:
+        ontbreekt.append(melding)
+    return None
+
+
+def _voorwaarde_v2(d: Dossier, blad: dict[str, Any], ontbreekt: list[str]) -> dict[str, Any] | None:
+    """Een voorwaarde van het concept (een markering) als voorwaarde van termen: het begrip dat de markering aanduidt.
+    Zonder begrip valt ze weg en staat ze in `ontbreekt`: Lex verzint geen begrip."""
+    tekst = blad.get("tekst") or ""
+    for eid in blad.get("element_ids") or []:
+        if b := d.begrip_van_element(eid, tekst):
+            return {"termen": [{"soort": "begrip", "begrip_id": b["id"]}], "niet": False}
+    melding = f"een begrip voor de voorwaarde “{tekst[:80]}”"
+    if melding not in ontbreekt:
+        ontbreekt.append(melding)
+    return None
+
+
+def _invoer_in_tekst(uitkomst: list[dict[str, Any]], invoer: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """De invoerbegrippen van het skelet die letterlijk in de tekst van een uitkomst staan, in de volgorde van de tekst.
+    Zo wordt een berekening in vrije tekst ("… na de maand die in de dagtekening van het aanslagbiljet is vermeld …")
+    geen lege uitkomst: de termen staan er, de jurist zet de woorden ertussen. Alleen wat de tekst noemt, niets erbij."""
+    tekst = normaal(" ".join(x.get("tekst") or "" for x in uitkomst if x.get("soort") == "tekst"))
+    plekken = []
+    for i in invoer:
+        naam = normaal(i.get("naam") or "")
+        if i.get("begrip_id") and naam and (plek := tekst.find(naam)) >= 0:
+            plekken.append((plek, i["begrip_id"]))
+    return [{"soort": "begrip", "begrip_id": b} for _, b in sorted(plekken)]
+
+
+def _binnen_bereik(term: dict[str, Any], bereik: dict[str, Any] | None, ontbreekt: list[str]) -> dict[str, Any] | None:
+    """Een vaste waarde als uitkomst van een beslisregel, alleen binnen het bereik van de uitvoer: bij waar/onwaar
+    `waar`/`onwaar` (anders leeg: de uitkomst is dan standaard WAAR), bij een opsomming een van haar waarden. Lex stelt
+    geen waarde buiten het bereik voor; wat wegvalt, staat in `ontbreekt`."""
+    if term.get("soort") != "waarde" or not bereik:
+        return term
+    w = normaal(term["waarde"])
+    if bereik["soort"] in WAAR_ONWAAR:
+        return {"soort": "waarde", "waarde": w} if w in ("waar", "onwaar") else None
+    waarden = {normaal(x): x for x in bereik.get("waarden") or []}
+    if bereik["soort"] == "opsomming" and waarden:
+        if w in waarden:
+            return {"soort": "waarde", "waarde": waarden[w]}
+        melding = f"een waarde binnen het bereik van de uitvoer in plaats van “{term['waarde'][:60]}”"
+        if melding not in ontbreekt:
+            ontbreekt.append(melding)
+        return None
+    return term
+
+
+def _woord_past(d: Dossier, termen: list[dict[str, Any]], ontbreekt: list[str]) -> list[dict[str, Any]]:
+    """Alleen woorden waarvan `soorten_in` past bij de waardebereiken van de begrippen ernaast (bijlage A, de woorden
+    in `operatoren.json`)."""
+    tabel: dict[str, Any] = jas_operatoren.WOORDEN
+    soorten = {wb["soort"] for t in termen if t["soort"] == "begrip" and (wb := d.waardebereik(t["begrip_id"]))}
+    uit = []
+    for t in termen:
+        sin = set((tabel.get(t.get("woord", "")) or {}).get("soorten_in") or [])
+        if t["soort"] == "woord" and sin and soorten and not soorten <= sin:
+            melding = f"een woord dat past bij {', '.join(sorted(soorten))} in plaats van “{t['woord']}”"
+            if melding not in ontbreekt:
+                ontbreekt.append(melding)
+            continue
+        uit.append(t)
+    return uit
+
+
+def geval_v2(d: Dossier, geval: dict[str, Any], soort: str, ontbreekt: list[str],
+             invoer: list[dict[str, Any]] | None = None, bereik: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Een geval van het concept in contract v2: label, uitkomst en voorwaarden (één laag, `alle`). Levert de uitkomst
+    van een berekening geen begrip op, dan nemen we de invoerbegrippen die de tekst letterlijk noemt (`_invoer_in_tekst`)."""
+    uitkomst = geval.get("uitkomst") or []
+    keuze = soort == "beslisregel" and len(uitkomst) == 1 and uitkomst[0].get("soort") == "tekst"
+    termen = [t for t in (term_v2(x, ontbreekt, keuze=keuze) for x in uitkomst) if t]
+    if soort == "rekenregel" and not any(t["soort"] == "begrip" for t in termen):
+        termen = [*termen, *_invoer_in_tekst(uitkomst, invoer or [])]
+    if soort == "beslisregel":
+        termen = [t for t in (_binnen_bereik(t, bereik, ontbreekt) for t in termen) if t]
+    termen = _woord_past(d, termen, ontbreekt)
+    if soort == "rekenregel" and not termen:
+        melding = "de berekening: geen operator of begrip in de tekst"
+        if melding not in ontbreekt:
+            ontbreekt.append(melding)
+    delen = [v for v in (_voorwaarde_v2(d, b, ontbreekt) for b in (geval.get("voorwaarden") or {}).get("delen") or [])
+             if v]
+    return {"label": (geval.get("label") or "")[:80], "uitkomst": termen[:40],
+            "voorwaarden": {"verband": "alle", "delen": delen[:40]} if delen else None}
+
+
+def _begrippen_in(gevallen: list[dict[str, Any]], uitvoer: str) -> list[str]:
+    """De begrippen van een concept: de uitvoer (als die er is) en elk begrip in een uitkomst of voorwaarde."""
+    ids = [uitvoer] if uitvoer else []
+    for g in gevallen:
+        delen = (g.get("voorwaarden") or {}).get("delen") or []
+        ids += [t["begrip_id"] for t in [*g["uitkomst"], *(t for dl in delen for t in dl["termen"])]
+                if t["soort"] == "begrip"]
+    return list(dict.fromkeys(ids))
+
+
+def voorstel(d: Dossier, dragers: list[Drager]) -> dict[str, Any]:
+    """Het voorstelkaartje voor één uitvoer (`POST …/regels/voorstellen`, `VoorstelInvoer`): de uitvoer, de soort, de
+    markeringen waarop de regel rust en het concept in contract v2. Code beslist, zonder model. Het regelbegrip ontbreekt
+    nooit: dat maakt de api bij *Regel maken* (ADR-021 §1)."""
+    c = concept(d, dragers)
+    ontbreekt = [o for o in c.ontbreekt if not o.startswith("het regelbegrip")]
+    bereik = d.waardebereik(c.uitvoer_begrip_id) if c.uitvoer_begrip_id else None
+    gevallen = [geval_v2(d, g, c.soort, ontbreekt, c.invoer, bereik) for g in c.gevallen[:20]] or [
+        {"label": "", "uitkomst": [], "voorwaarden": None}]
+    # Een begrip in de regel zonder waardebereik staat op het kaartje (bij de jurist de poortreden
+    # `waardebereik_ontbreekt`); niet de uitvoer van een specialisatie, die is een rechtssubject of -object.
+    for b in _begrippen_in(gevallen, c.uitvoer_begrip_id if c.soort != "specialisatie" else ""):
+        melding = f"het waardebereik van “{d.naam(b)[:80]}”"
+        if not d.waardebereik(b) and melding not in ontbreekt:
+            ontbreekt.append(melding)
+    elementen = list(dict.fromkeys([*c.grondslag, *(dr["element_id"] for dr in c.dragers)]))
+    return {"sleutel": c.sleutel[:200], "uitvoer": c.uitvoer[:200], "uitvoer_begrip_id": c.uitvoer_begrip_id,
+            "soort": c.soort, "waarom": c.waarom[:500], "element_ids": elementen[:100],
+            "concept": {"soort": c.soort, "uitvoer_begrip_id": c.uitvoer_begrip_id, "lidwoord": c.lidwoord,
+                        "gevallen": gevallen},
+            # De invoer van het skelet staat op het kaartje, ook wat de gevallen nog niet noemen: de jurist zet het
+            # in een uitkomst of voorwaarde (contract v2 kent geen apart invoerveld).
+            "invoer": list({i["begrip_id"]: {"begrip_id": i["begrip_id"], "naam": (i.get("naam") or "")[:200]}
+                            for i in c.invoer if i.get("begrip_id")}.values())[:40],
+            "ontbreekt": ontbreekt[:40], "signalen": c.signalen[:40]}
 
 
 # --- volledigheidstoets ---------------------------------------------------------------------------------------------

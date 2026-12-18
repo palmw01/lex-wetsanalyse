@@ -16,7 +16,7 @@ export const VERWIJDER_UITLEG: Record<VerwijderSoort, string> = {
   annotatie: "Zet alle markeringen en beoordelingen van deze bepaling in de prullenbak en verwijdert ze uit de kennisgraaf. Terugzetten kan zolang er geen nieuwe annotatie staat.",
   werkgebied: "Verwijdert het werkgebied met zijn bronselecties, deelvragen en begrippen, ook uit de kennisgraaf. De annotaties blijven staan.",
   begrip: "Verwijdert het begrip met zijn koppelingen en relaties, ook uit de kennisgraaf. De annotaties blijven staan.",
-  regel: "Verwijdert de afleidingsregel met zijn revisies en dragers. De begrippen en annotaties blijven staan.",
+  regel: "Verwijdert de afleidingsregel met zijn revisies en de koppelingen met zijn passages. De begrippen en annotaties blijven staan.",
   scenario: "Verwijdert het juridisch scenario met zijn revisies. Het praktijkvoorbeeld, de begrippen en de annotaties blijven staan.",
   // Een groep gesprekken in één keer (instellingen → Gesprekken).
   gesprekken: "Verwijdert de gesprekken en het geheugen van Lex erover. Annotaties, begrippen en werkgebieden blijven bestaan.",

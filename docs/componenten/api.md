@@ -551,17 +551,29 @@ spoor D (*Werkgebied als node*).
   door de `analist`, geen definitie heeft geen herkomst. Letterlijk wordt een definitie alleen door een
   overgenomen brondefinitie (kaartvoorstel of het akkoord op een groep).
 - **Klasse, waardebereik en eigenaar** (plan lessen Termijnen-bibliotheek, V2/V4; besluit gebruiker 24 nov 2026: P15
-  bijgesteld). `BegripInhoud` draagt optioneel `waardebereik` (`Waardebereik`: soort `ja_nee|datum|bedrag|aantal|duur|
-  tekst|opsomming`, eenheid, decimalen, minimum, maximum, waarden alleen bij een opsomming), `klasse_keuze` (een JAS-klasse
+  bijgesteld). `BegripInhoud` draagt optioneel `waardebereik` (`Waardebereik`: soort, eenheid, decimalen, minimum,
+  maximum, waarden alleen bij een opsomming; de soorten en hun toetsen staan in `app/waardebereik.py`, zie hieronder), `klasse_keuze` (een JAS-klasse
   met een optionele reden) en `eigenaar`. Elke kaart draagt `klasse` (`begrip_store.klasse_van`): afgeleid uit de klassen van
   de dragende passages (meest voorkomend, bij gelijk in JAS-volgorde), en de keuze wint. De poort vraagt ze niet. Leeg en
   afwezig tellen bij een wijziging als gelijk (`_wijzig_inhoud`), zodat een begrip van vóór deze velden geen revisie krijgt.
   De lijst zegt per begrip `regelbegrip` (V11: het benoemt een regel). Een regel draagt optioneel `eigenaar` (niet
   bewaard als hij leeg is, `inhoud_van`), en een waarde in een voorbeeld die niet in het waardebereik van haar begrip past,
-  is een signaal (`regel_store.past_in`, `_waarden_buiten_bereik`; een voorbeeld op `kan_niet` telt niet). De projectie
+  is een signaal (`waardebereik.past_in`, `_waarden_buiten_bereik`; *onbekend* past altijd). De projectie
   naar NL-SBB neemt van deze velden alleen de soort van het waardebereik mee (`wa:waardesoort`, G6 hieronder). Tests: `tests/test_begrip_waardebereik.py`.
+- **Het waardebereik** (`app/waardebereik.py`; boek h.4 klasse 7–10, handleiding §3.5 a en §3.6.2 b; besluit gebruiker 18
+  dec 2026, ADR-021 bijlage A). De soorten: `waar_onwaar` (de booleaanse waarde, met de waarden *waar* en *onwaar*; als
+  invoer telt ook ja/nee), `datum`, `tijdstip` (datum met tijd), `bedrag`, `getal` (met decimalen, geen geld), `aantal`
+  (geheel), `percentage` (0 tot en met 100), `duur`, `tekst` en `opsomming`. Wat bij welke soort hoort, toetst
+  `grens_fout` in het contract (422): decimalen bij een bedrag, getal of percentage; een eenheid bij een getal of duur;
+  een minimum en maximum bij een getal, datum, tijdstip of duur (bij een duur een getal in de eenheid), als waarde van de
+  soort en niet omgekeerd; een opsomming van alleen waar en onwaar is `waar_onwaar`. `past_in(waarde, waardebereik)`
+  toetst vorm, decimalen, grenzen en toegestane waarden (`None` bij *onbekend*, tekst, of een duur in een andere
+  eenheid); de regels gebruiken hem ook. De start zet een oud waardebereik eenmalig om (`db._waardebereik_omzetten`, via
+  `waardebereik.omgezet`): `ja_nee` wordt `waar_onwaar` en wat niet bij de soort past valt weg, in de begrippen, hun
+  revisies en de voorstellen van Lex; geen nieuwe revisie, en de projectie volgt via de hash. De code leest alleen de
+  nieuwe vorm.
 - **De begripskenmerken van de methode** (G6, plan methode-gaten fase 3a, `tests/test_begrip_kenmerken.py`):
-  - **`percentage`** is een `WaardeSoort`: minimum en maximum tussen 0 en 100, `regel_store.past_in` weigert 120%.
+  - **`percentage`** is een `WaardeSoort`: minimum en maximum tussen 0 en 100, `waardebereik.past_in` weigert 120%.
   - **`kenmerk_van`** (een begrip-id in `BegripInhoud`) wijst naar een ander begrip dat het werkgebied in beeld heeft: niet
     zichzelf (422 `kenmerk_van_zelf`), niet onbekend of vervangen (422 `kenmerk_van_onbekend`), geen kring (409
     `kenmerk_van_kring`). De kaart draagt `kenmerk_van: {begrip_id, naam}` en `kenmerk_van_voorstellen`: uit een
@@ -1121,176 +1133,175 @@ werkgebieden. Een verwijderd begrip of werkgebied is gewist en bestaat hier dus 
 
 ## Afleidingsregels
 
-`regels.py`, `regel_store.py`, `regel_contracts.py`, `regeltekst.py`; het ontwerp is ADR-018 en
-`docs/architectuur/plan-afleidingsregels-in-lex.md` (bouwplan R1). Stijl C. Het patroon is dat van de begrippen, met
-dezelfde bouwstenen (`begrip_store.bewijzen`, `actualiteit`, `in_werkgebied`, `werkgebied_store.toets_revisie`).
+`regels.py`, `regel_store.py`, `regel_contracts.py`, `regeltekst.py`, `regel_rekenen.py`, `regel_projectie.py`; het
+ontwerp is ADR-018, en sinds 18 dec 2026 ADR-021 (*terug naar de basis*, contract v2 in bijlage A). Stijl C. Het patroon
+is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actualiteit`, `in_werkgebied`,
+`werkgebied_store.toets_revisie`).
 
-- **Tabellen**: `regels` (inhoud als JSON: soort, regelbegrip, uitvoer, lidwoord, invoer, gevallen, voorbeelden,
-  toelichting, brontype), `regel_revisies` (volledige kopie per revisie), `regel_dragers` (element, rol, geval, bewijs,
-  beoordeling; zonder foreign key, zoals `begrip_koppelingen`) en `parameter_waarden` (de waarde van een parameter in een
-  tijdvak; de kolommen heten bewust niet `begrip_id`). Alles staat in `WERKGEBIED_TABELLEN`; de revisies gaan via hun ouder.
-- **Een regel heeft altijd één of meer gevallen**; bij meer heeft elk een uniek label. De uitkomst van een geval is een
-  reeks termen: een begrip, een operatorbegrip of vaste tekst (het taalpatroon, een tijdsaanduiding). Voorwaarden zijn
-  een boom van `alle` en `een_van`, met per blad een omschrijving en de markeringen.
-- **Elk genoemd begrip bestaat in het werkgebied** (422 `begrip_onbekend`), en een vervangen begrip noemt een regel niet
-  (409). De uitvoer is geen invoer van dezelfde regel (422).
-- **De grondslag is verplicht** (ADR-018 §2): een drager met rol `grondslag` op een Afleidingsregel, Rechtsbetrekking of
-  Tijdsaanduiding, of op een passage die het uitvoerbegrip aanduidt (een niet-afgewezen `duiding`). Anders 422
-  `geen_grondslag`. De laatste grondslag weghalen is 409 `laatste_grondslag`.
+- **Tabellen**: `regels` (inhoud als JSON, zie hieronder), `regel_revisies` (volledige kopie per revisie),
+  `regel_dragers` (de passages: element, bewijs, beoordeling; de kolommen `rol` en `geval` staan er nog, met
+  `grondslag` en leeg, maar zeggen niets meer) en `parameter_waarden` (de waarde van een parameter in een tijdvak). Alles
+  staat in `WERKGEBIED_TABELLEN`; de revisies gaan via hun ouder.
+- **De regels van vóór ADR-021 worden gewist** bij de start (`db.wis_regels_v1`, in `bouw_schema`): een inhoud met een
+  invoerlijst is v1, en gaat weg met haar revisies en passages. Op Azure stond alleen proefdata; idempotent.
+- **De inhoud** (`RegelInhoud`): `soort` (rekenregel, beslisregel, specialisatie), `regelbegrip_id`, `uitvoer_begrip_id`,
+  optioneel `onderwerp_begrip_id` en `tijd_begrip_id` (bij elke soort), `lidwoord`, `gevallen`, `voorbeelden`, en de
+  velden van een begrip: `uitleg`, `toelichting`, `eigenaar`, `geldig_vanaf`/`geldig_tot`, `interpretatiebronnen`
+  (`interpretatiebron.Interpretatiebron`, gedeeld met het begrip). Er is geen invoerlijst en geen brontype.
+- **Termen** (ADR-021 §3): een uitkomst en een voorwaarde zijn reeksen termen: een `begrip`, een `woord` of een
+  `waarde`. De woorden staan in het register: `.claude/skills/wetsanalyse/operatoren.json`, sectie `woorden` (code, label,
+  bewerking, `soorten_in` en `soort_uit`: welke waardebereiksoorten het woord verbindt en wat eruit komt), gegenereerd naar `jas_operatoren.WOORDEN` en `frontend/lib/regelWoorden.ts`
+  (`tools/graph-qa/scripts/genereer_operatoren.py`, drift-test `tests/test_regel_woorden_drift.py`). Een woord buiten het
+  register is een 422. Een waarde *waar*/*onwaar* bewaart de api als `waar`/`onwaar`; ja/nee en true/false neemt hij aan
+  (`regel_contracts.WAAR_WOORDEN`). Invoer, parameters en operatoren volgen uit de termen (`regel_store.afgeleid`): een begrip met
+  klasse Parameter (en parameterwaarde) is een parameter, een operatorbegrip een operator, de rest invoer.
+- **Gevallen en voorwaarden in twee lagen**: een geval heeft een uitkomst (leeg mag in een concept) en voorwaarden
+  (`alle` of `een_van`, met voorwaarden en hooguit één laag groepen). Meer gevallen met dezelfde uitvoer staan onder
+  elkaar, zonder voorrang; bij meer heeft elk een uniek label.
+- **Een regel noemt alleen bestaande begrippen** (422 `begrip_onbekend`), geen vervangen begrip (409), en de uitvoer is
+  geen term en niet ook het regelbegrip, onderwerp of tijdsbegrip (422). Een waarde in een voorbeeld hoort bij een
+  begrip dat de regel noemt (422 `waarde_geen_invoer`).
+- **Regel maken** (ADR-021 §7, `regel_store.maak_leeg`): `POST …/regels {uitvoer_begrip_id, soort?, element_ids, naam?,
+  herkomst?}` maakt in één transactie het regelbegrip "bepalen ‹uitvoer›" (of `naam`) en een regel met één leeg geval;
+  de elementen worden passages. Een begrip met die naam in het werkgebied (niet vervangen) wordt hergebruikt; een nieuw
+  regelbegrip duidt de markeringen van de klasse Afleidingsregel die nog geen begrip duiden, en rust anders als context
+  op de eerste passage (geen begrip zonder grondslag). Met een hele inhoud (`RegelAanmaak {inhoud, element_ids,
+  herkomst}`) legt de import een regel in één keer vast. Zonder `soort` stelt code haar voor uit de uitvoer
+  (`voorgestelde_soort`: waar/onwaar of een opsomming → beslisregel, een getal, bedrag, aantal, percentage, datum,
+  tijdstip of duur → rekenregel, een rechtssubject of rechtsobject zonder waardebereik → specialisatie; de revisie noemt
+  `soort_voorgesteld`); zegt de uitvoer niets, dan 422 `soort_ontbreekt`. De jurist mag de soort daarna wijzigen; past
+  ze niet bij de uitvoer, dan houdt de poort tegen (`soort_regel_past_niet`).
+- **Nieuwe versie** (`regel_store.nieuwe_versie`, als *Nieuwe betekenis* bij een begrip): `POST …/regels/{id}/nieuwe-versie
+  {verwachte_revisie, reden?}` maakt in één transactie een opvolger als concept, met een kopie van de inhoud en de
+  passages (met hun beoordeling) en `opvolger_van`, en zet deze regel op `vervangen` met `vervangen_door` (audit
+  `regel-vervangen`, met de reden). Geeft de opvolger (201). Een vervangen of afgewezen regel krijgt er geen (409);
+  het agent-token krijgt een 403.
+- **Wijzigen per deel** (`regel_store.wijzig`): `PATCH …/regels/{id} {verwachte_revisie, inhoud?: RegelInhoudDeel,
+  naam?, akkoord?}` legt alleen de meegestuurde velden over de bewaarde inhoud en toetst het geheel (422 `contract` als de
+  samenhang breekt). `naam` hernoemt het regelbegrip, met zijn eigen revisie, in dezelfde transactie; `akkoord` houdt een
+  geaccordeerde regel geaccordeerd als de poort het na de wijziging toelaat. Een gelijke wijziging geeft geen revisie.
+  `RegelInhoudDeel` is afgeleid van `RegelInhoud` (elk veld optioneel), zodat het nooit afwijkt. Het overnemen van een
+  voorstel van Lex (PR 6) roept `maak_leeg` en `wijzig` direct aan.
+- **Lex maakt geen regel** (ADR-021 §7): `POST …/regels` geeft het agent-token een 403 `alleen_voorstellen`. Lex stelt
+  voor; de jurist maakt.
 - **Eén schrijfpad** (`regel_store._gewijzigd_in`): werkgebiedslot, dan het regelslot, `verwachte_revisie` → 412,
   revisie +1, revisiekopie en audit (`regel-*`, `drager-*`). Elke mutatie behalve accorderen maakt een geaccordeerde regel
   weer een concept; een vervangen regel is alleen-lezen (409).
-- **De poort** (`accorderen: {mag, redenen}`, besluit gebruiker 19 nov 2026, aangescherpt na de e2e-run van 20 nov 2026):
-  minstens één invoer (besluit gebruiker 9 dec 2026: een regel zonder invoer leidt niets af); elk genoemd begrip
-  geaccordeerd; per geval een grondslag die akkoord en actueel is (een grondslag zonder geval geldt
-  voor de hele regel, en dan noemt `signalen` de gevallen die alleen daarop rusten); elke dragende drager beoordeeld
-  (`DRAGEND`, alles behalve `context`, zoals de dragende koppelingen van een begrip); geen voorwaarde op een afgewezen
-  drager of op een markering die geen drager is; geen voorbeeld op `open` of `onjuist` (de redenen noemen hun nummers)
-  en een beoordeeld voorbeeld per geval; geen open punt, ook niet op een regel die deze vervangt; de reden is optioneel
-  (`vraagt: []`, besluit gebruiker 10 dec 2026). Wat niet blokkeert, staat in `signalen`.
-- **De grond van accorderen en afwijzen heet `reden`**, zoals bij een begrip; `motivering` (de naam bij een drager en
-  een open punt) is hetzelfde veld (`AliasChoices`). `GET …/regels/{id}/voorbeelden` geeft de voorbeelden smal met hun
-  `nr` voor `…/voorbeelden/{nr}/oordeel`.
-- **Een markering in een voorwaarde is een drager** (`voorwaarde_dragers`): aanmaken en wijzigen voegen haar toe met de
-  rol `voorwaarde` bij haar geval, zodat ze beoordeeld wordt. Alleen een dragende drager telt (`regel_contracts.DRAGEND`,
-  één plek, ook voor de projectie): een contextdrager draagt geen voorwaarde (review regelstapel 20 nov 2026). Het bewijs vraagt de graaf, dus `wijzig` krijgt het
-  werkgebied en de resolver, zoals `maak`.
-- **Maken en beoordelen van een voorbeeld zijn twee handelingen** (`voorbeelden_na`): de POST en de PATCH zetten nooit een
-  oordeel. Een nieuw of gewijzigd voorbeeld (geval, invoer en uitkomst) is `open` en draagt `door`; een gelijk voorbeeld
-  houdt zijn oordeel. Het oordeel gaat via `POST …/regels/{id}/voorbeelden/{nr}/oordeel` (`nr` vanaf 1, met
-  `verwachte_revisie`), dat `beoordeeld_door`, `beoordeeld_op` en de grond (`reden`, of `motivering`) bij het voorbeeld zet.
-  Het moment en de persoon schuiven alleen op als het oordeel verandert; met `reden_aanvullen: true` komt de reden achter
-  de bestaande (met wie), en de vorige tekst staat in de revisie (`reden_voor`). Beoordeelt de maker zijn eigen voorbeeld, dan is dat
-  een signaal, geen weigering: op acceptatie werkt het team onder één account.
-- **Een voorbeeld is narekenbaar** (regels herleidbaar, 20 nov 2026, stap 5): naast de tekst `waarden` (de invoer per
-  invoerbegrip, `{begrip_id, waarde}`; een begrip dat geen invoer is, is 422 `waarde_geen_invoer`) en `van_geval` (welk
-  geval van een regel eronder geldt, getoetst als `geval_van`). `geval` is het gekozen geval, `uitkomst` de verwachte
-  uitkomst. De api rekent niet: `toets_voorbeeld` evalueert de voorwaardenboom driewaardig op `van_geval` (alleen een blad
-  met `geval_van` is te beslissen) en geeft `geval_past_niet` en `ander_geval_gaat_voor` (houden het accorderen tegen,
-  `TEGENSPRAAK`), `invoer_ontbreekt` en `niet_narekenbaar` (een signaal). Andere waarden of gevallen eronder maken een
-  nieuw voorbeeld: het oordeel vervalt. Lege lijsten worden niet bewaard (`inhoud_van`). `GET …/voorbeelden` draagt per
-  voorbeeld `toets`.
-- **De evaluator** (`regel_rekenen.py`, plan methode-gaten fase 5a, besluit V5): voorspelt per voorbeeld wat de regel
-  oplevert, **het oordeel blijft van de jurist**. Puur, zonder opslag: `_lees` zet `rekenen: {kan, redenen, voorbeelden:
-  [{nr, berekend, berekend_wijkt_af}]}` op de kaart; `GET …/voorbeelden` geeft per voorbeeld `berekend: {stand, geval,
-  uitkomst, waarde, stappen, reden?}` en `berekend_wijkt_af`. Hij volgt de voorrang en beslist de boom driewaardig
-  (`alle`, `een_van`, `niet`): een blad met `geval_van`, of een blad waarvan precies één markering een invoerbegrip met
-  waardebereik `ja_nee` draagt (`begrip_van` uit `_gatgegevens`, de koppeling van het gat `voorwaarde_zonder_begrip`). De
-  uitkomst is een begrip of vaste tekst, of invoer-operator-invoer; een operatorbegrip herkent hij aan naam of
-  alternatieve term in de gegenereerde `jas_operatoren.py` (`.claude/skills/wetsanalyse/operatoren.json`,
-  `tools/graph-qa/scripts/genereer_operatoren.py`, `tests/poort/test_operatoren.py`). Waarden leest hij volgens het
-  waardebereik (`past_in`). Alles wat hij niet kan (tekst rond de begrippen, een onbekende operator, werkdagen, een dag
-  die in de doelmaand niet bestaat, een termijn voorbij het jaar 9999, en als vangnet elke reken- of waardefout) is
-  `niet_te_rekenen` met een reden, nooit een gok of een 500 op de leesroutes; een ontbrekende waarde is
-  `geen_invoer`. `berekend_wijkt_af` is een signaal (geval, datum, getal of ja/nee), geen oordeel, en zwijgt bij
-  `kan_niet`. Tests: `tests/test_regel_rekenen.py` en de bevroren set in `tests/test_regels_termijnen.py`.
-- **Lex leest de regels** (stap 7): `GET /v1/werkgebieden/{id}` draagt `regels` (`regel_store.samenvatting`: een telling
-  per status en hoogstens `MAX_SAMENVATTING` regels in het kort, uit het lichte overzicht), en graph-qa leest met
-  `search_regels` (`GET /v1/regels`) en `get_regel` (`GET …/regels/{id}`), beide in `agent_toegang.TOEGESTAAN`. Schrijven
-  doet het agent-token op een regel niet.
-- **Een drager beoordelen met een grond**: `DragerWijziging.motivering` (kolom `regel_dragers.motivering`, in het
-  revisiedetail en de audit).
-- **De regels in de kennisgraaf**: zie §*Begrippen naar de kennisgraaf* (`regel_projectie.py`).
-- **Een drager noemt zijn bron** (`bron`, ook in `smalle_drager`): de bronnode van de markering met de weg naar de
-  wettekst, uit de vastgelegde snapshot in Postgres (`annotatie_v2_store.bronreferenties`, per snapshot-id in het proces
-  bewaard: een snapshot verandert nooit). `soort` is `jci` (de BWB kent er een toe), `anker` (alleen een vindplaats,
-  zoals een Leidraad-divisie) of `geen`. Een jci wordt nooit afgeleid (`bronreferentie`, zie `bwb-import` `bron_url`).
-- **Een voorwaarde kan naar een geval van een andere regel verwijzen** (`Voorwaarde.geval_van: {regel_id, geval}`):
-  een geldende regel in het werkgebied met dat geval (422 `verwijzing_onbekend`; bij meer gevallen is het geval
-  verplicht). De keten maakt er een pijl van (`via: "voorwaarde"`, of het geval bij de pijl via de invoer, in
-  `gevallen`). Een voorwaarde zonder verwijzing bewaart geen `geval_van: null` (`inhoud_van`), zodat een gelijke PATCH
-  van een oudere regel geen revisie geeft.
-- **Een drager verversen** (`POST …/regels/{id}/dragers/{d}/verversen {verwachte_revisie, beoordeling: open|akkoord,
-  motivering}`, `ververs_drager`): veranderde de markering (verlengd, een andere klasse), dan wordt het bewijs de
-  markering van nu (`begrip_store.bewijzen`, dus 422 als ze verworpen of verdwenen is) en het oordeel opnieuw gegeven.
-  Opnieuw toevoegen kon niet: element, rol en geval zijn gelijk. Een dragende passage die niet actueel is, houdt de poort
-  tegen; een contextpassage is een signaal.
-- **Een tekstdeel van een uitkomst is hoogstens `MAX_TEKSTDEEL` (500) tekens**: in het schema (`maxLength`) en in een
-  melding die zegt hoe lang het deel is en wat je doet.
-- **Een genomen keuze op een geval moet dat geval dragen** (een signaal): rust de gekozen lezing op markeringen en is geen
-  daarvan een drager van dat geval (of van de hele regel), dan noemt `signalen` het. Of de keuze in de regeltekst is
-  verwerkt, toetst de api niet: dat is niet zuiver af te leiden.
-- **Compact lezen en schrijven** (B1, het patroon van `begrip_store.begripkort`): `?vorm=kort` (of `stand`) op elke schrijfroute, op
-  `GET …/regels/{id}` en op de lijst geeft `regel_store.kort` (id, revisie, status, `vervangen_door`, poort, signalen,
-  de telling van de open punten; bij een drager ook die drager smal). `GET …/regels/{id}/dragers` geeft de dragers
-  smal (`smalle_drager`, zonder ankers) en `GET …/regels/{id}/poort` de stand met de gaten. De standaard blijft de kaart.
-- **De opvolging met namen** (`opvolging: {vervangen_door: {id, naam} | null, vervangt: [{id, naam}]}`, ook in de korte
-  vorm, met `opvolger_van`): een lezer heeft zo de namen van voorganger en opvolger, niet alleen de id's.
-  `GET …/regels/{id}/revisies?vorm=kort` laat de inhoud per revisie weg.
-- **Een onbekend veld is een 422** op elke schrijfroute van een regel (`Revisie`, `RegelAanmaak`: `extra="forbid"`).
-- **Open punten op de regel** (R3, ADR-018 besluit 7.13): het object en zijn besluitroute zijn van `open_punt_store`
-  (lessenbundel 4, §*Open punten*). `regel_store._open_punten_van` leest alleen: de punten die aan de regel of een geval
-  ervan hangen. **Elk open punt van elke soort houdt het accorderen tegen** (`BLOKKERENDE_STANDEN`: `open`), dus ook
-  een onderzoekspunt of een gat in de annotatie. Dat is het besluit van de gebruiker van 20 nov 2026: "Ja, blokkeren"
-  (ADR-018 besluit 2). Daarvóór blokkeerde alleen een keuze. De reden noemt de soort, het korte id (acht tekens), het geval en de vraag. Een punt
-  dat gekozen, getoetst of gesignaleerd is, of is omgehangen, houdt niet meer tegen. Een regel draagt `open_punten: {open, totaal}`. Een regel met `brontype: beleid` wordt
-  `geaccordeerd_als_beleidsregel`.
-- **De regeltekst rekent de server** (`regeltekst.regeltekst`, puur): `{tekst, markdown, gevallen}` in de taalpatronen
-  van ADR-018 §5. De Markdown geeft lijsten, nooit een tabel. De tekst per geval draagt een lijst voorwaarden regel voor
-  regel (de kop, de voorwaarden, "dan: …"); de werkplek toont hem met regeleinden. Het overzicht (`GET /v1/regels`) draagt
-  per rij dezelfde `opvolging` als de kaart.
+- **De smalle poort** (ADR-021 §6; `poort: {mag, redenen: [{code, melding}], vraagt: []}`): wat accorderen tegenhoudt,
+  is alleen een genoemd begrip dat niet bestaat (`begrip_onbekend`) of niet geaccordeerd is (`begrip_niet_geaccordeerd`),
+  een regelbegrip zonder naam (`naam_ontbreekt`), een geval zonder uitkomst waar de soort er een vraagt
+  (`uitkomst_ontbreekt`; bij een uitvoer waar/onwaar of een beslisregel met onderwerp betekent een lege uitkomst WAAR),
+  een specialisatie zonder onderwerp (`onderwerp_ontbreekt`: anders is "Een … is …" niet af), geen passage die niet is afgewezen (`geen_passage`), een open punt op
+  de regel of op een regel die hij vervangt (`open_punt`, `open_punt_voorganger`) en een voorbeeld op `nee`
+  (`voorbeeld_nee`). Daarbij de vier redenen van het waardebereik (besluiten 18 dec 2026, `regel_store._soortredenen`):
+  een variabele of parameter in de regel zonder waardebereik (`waardebereik_ontbreekt`: de uitvoer, behalve bij een
+  specialisatie, de invoer en de parameters), een soortfout (`soort_past_niet`: een bewerking of vergelijking tussen
+  soorten die niet samengaan, zoals een datum min een bedrag, een voorwaarde die geen waar of onwaar geeft, of een
+  uitkomst van een andere soort dan de uitvoer; `regel_rekenen.soortfouten` toetst met de evaluator zelf, op een
+  proefwaarde per soort), een vaste waarde in de regel die niet in het bereik van haar begrip past
+  (`waarde_buiten_bereik`) en een soort van de regel die niet bij de uitvoer past (`soort_regel_past_niet`, met
+  `voorgestelde_soort`; een specialisatie met een uitvoer waar/onwaar past). Een begrip zonder waardebereik zegt over
+  soorten niets: daar is `waardebereik_ontbreekt` voor. De reden bij accorderen is optioneel.
+- **Signalen** (`signalen: [{code, melding}]`) houden niets tegen: de gaten uit de skill, een opsomming met de waarden ja en nee (`opsomming_waar_onwaar`), een passage die open of niet
+  actueel is, een gesignaleerde keuze of ontbrekend beleid, een waarde buiten het
+  waardebereik in een voorbeeld (`waarde_buiten_bereik`, "Voorbeeld N: …": tabel 3.4 toetst bewust met onmogelijke
+  invoer), een voorspelling die afwijkt en een voorbeeld dat zijn maker zelf beoordeelde.
+- **Voorbeelden** (ADR-021 §5): per invoerbegrip een waarde (`onbekend` mag; waar/onwaar bewaard als WAAR/ONWAAR), de
+  voorspelde `uitvoer` (ook "Geen geval van toepassing", in die schrijfwijze bewaard), het `geval`, en
+  één oordeel: `open`, `ja` of `nee` (is de uitvoer juridisch juist), met `toelichting`. De POST en de PATCH zetten nooit
+  een oordeel (`voorbeelden_na`); dat gaat via `POST …/regels/{id}/voorbeelden/{nr}/oordeel {verwachte_revisie, oordeel,
+  toelichting?}`. Een wijziging van soort, regelbegrip, uitvoer, onderwerp, tijd of gevallen zet de oordelen terug op
+  `open` (`heropen_oordelen`).
+- **De evaluator** (`regel_rekenen.py`): voorspelt per voorbeeld wat de regel oplevert, **het oordeel blijft van de
+  jurist**. Puur, zonder opslag: `voorspellingen: [{nr, uitvoer, kan, reden, wijkt_af}]` op de kaart en `voorspelling`
+  per voorbeeld in `GET …/voorbeelden`. Een reeks termen is een uitdrukking: operanden met woorden ertussen (maal en
+  gedeeld door eerst, hooguit één vergelijking); een operatorbegrip rekent als zijn operator (`jas_operatoren.herken`).
+  *Onbekend* werkt door: een bewerking met onbekend is onbekend, `alle` is onwaar zodra één deel onwaar is, `een_van`
+  waar zodra één deel waar is. Het eerste geval dat geldt, bepaalt de uitvoer; een beslisregel of specialisatie zonder
+  uitkomst is WAAR. De uitvoer staat in vaste vorm (WAAR/ONWAAR, JJJJ-MM-DD, JJJJ-MM-DDTHH:MM). Geldt geen geval, dan
+  is een regel met uitvoer waar/onwaar ONWAAR (`waar_onwaar_uitvoer`: het waardebereik van de uitvoer, of een beslisregel
+  of specialisatie zonder één uitkomst); een andere uitvoer heeft dan geen waarde, met de reden "Geen geval van
+  toepassing." Een voorbeeld dat dat voorspelt, wijkt dan niet af. Wat niet kan (werkdagen, een dag die in de doelmaand niet bestaat, delen door nul, een
+  geval zonder uitkomst) is `kan: false` met een reden, nooit een gok of een 500.
+- **De regeltekst rekent de server** (`regeltekst.regeltekst`, puur, ADR-021 §2): `{tekst, markdown, gevallen}`. Een
+  rekenregel: "De ‹uitvoer› [van een ‹onderwerp›] [in een ‹tijd›] moet berekend worden als ‹uitkomst›"; een
+  beslisregel: "Een ‹onderwerp› heeft (geen) ‹uitvoer›", of "De ‹uitvoer› is ‹uitkomst›" (zonder uitkomst: "is waar"); een specialisatie: "Een
+  ‹onderwerp› is ‹uitvoer›". Eén voorwaarde staat in de zin ("indien …"); meer worden een lijst onder "indien aan alle
+  (één van de) volgende voorwaarden is voldaan:". In de Markdown zijn woorden vet en begrippen cursief; lijsten, nooit een
+  tabel. Meer gevallen staan als blokken onder elkaar, met hun label.
+- **Passages** (ADR-021 §6, zoals de koppelingen van een begrip): een passage draagt de regel als geheel, zonder rol of
+  geval. `POST …/passages {verwachte_revisie, element_ids, akkoord?}` koppelt (wat er al is, slaat het over);
+  `POST …/passages/beoordelen {verwachte_revisie, koppeling_ids, beoordeling}` beoordeelt in bulk, in één revisie en
+  alles of niets (een onbekende passage is 404 `onbekende_passage`); `DELETE …/passages/{koppeling_id}` ontkoppelt, en
+  de laatste passage is 409 `laatste_passage`. Met `akkoord` zijn de nieuwe passages meteen beoordeeld en blijft een
+  geaccordeerde regel geaccordeerd als de poort het toelaat (`_heraccordeer`, in dezelfde transactie); anders maakt een
+  wijziging hem een concept. Verversen en beoordelen per drager zijn vervallen. Een passage op de regel is
+  `{koppeling_id, element_id, klasse, tekst, vindplaats, bronreferentie, beoordeling, actueel}`, met `bron` (uit de
+  vastgelegde snapshot; `soort` `jci`, `anker` of `geen`; een jci wordt nooit afgeleid) en wie hem toevoegde en
+  beoordeelde. `GET …/passages` geeft ze los.
+- **Relaties** (`relaties`, afgeleid bij het lezen): de uitvoer, het onderwerp en de tijd, de invoer en parameters (elk
+  `{id, naam, status, klasse, waardebereik?}`, zodat de regelpagina en Lex de keuzes filteren zonder extra verzoek),
+  de geldende regels die een begrip van deze regel afleiden (`afgeleid_door`) en die zijn uitvoer
+  gebruiken (`invoer_van`, elk `{id, naam}`).
+- **Gevalideerd** (`weergavestatus.van_regel`, `regel_gevalideerd`): geaccordeerd, en elk geval heeft een voorbeeld op
+  `ja` (bij meer gevallen het geval dat het voorbeeld noemt).
+- **Lex leest de regels**: `GET /v1/werkgebieden/{id}` draagt `regels` (`regel_store.samenvatting`), graph-qa leest met
+  `GET /v1/regels` en `GET …/regels/{id}`.
+- **De regels in de kennisgraaf** (`regel_projectie.py`, `shapes/regels-wa.ttl`, WA-vocabulaire 4.0.0): per regel status,
+  soort, regelbegrip, uitvoer, onderwerp en tijd, `wa:gebruiktBegrip` voor de begrippen in de termen (ook per geval en per
+  voorwaarde), uitleg en toelichting, de gevallen met hun regeltekst, de voorwaarden in twee lagen (de tekst afgeleid uit
+  de termen), de voorbeelden met waarden, uitvoer en oordeel (`wav:VoorbeeldShape`: open, ja of nee), en de passages met
+  `wa:rustOp` en `prov:wasDerivedFrom` naar de bronnode. Zie ook §*Begrippen naar de kennisgraaf*.
+- **Compact lezen en schrijven**: `?vorm=kort` (of `stand`) op elke schrijfroute, op `GET …/regels/{id}` en op de lijst
+  geeft `regel_store.kort`; `GET …/regels/{id}/poort` geeft de stand.
+- **De opvolging met namen** (`opvolging: {vervangen_door: {id, naam} | null, vervangt: [{id, naam}]}`), ook in het
+  overzicht. **Vervangen** gaat met `POST …/afwijzen` en `opvolger_id`; de open punten van de voorganger tellen in de poort
+  van de opvolger tot ze zijn omgehangen. **De opvolger wissen herstelt de voorganger** (`_herstel_voorgangers`).
+- **Open punten op de regel**: het object en zijn besluitroute zijn van `open_punt_store`. Elk open punt van elke soort
+  houdt het accorderen tegen (`BLOKKERENDE_STANDEN`); een geaccordeerde regel die er een krijgt, is weer een concept
+  (`naar_concept_door_open_punt`, audit `regel-heropend-door-open-punt`). **Een punt van Lex (herkomst `lex`) doet dat niet**: de AI stelt voor, de mens beoordeelt
+  (review dec 2026, AW4); het agent-token maakt alleen een punt met herkomst `lex` (anders 403 `herkomst`).
+- **Accorderen leest onder een leesslot** (`_leesslot`, `FOR SHARE`): de begrippen en de markeringen van de passages.
 - **De hiërarchie wordt afgeleid** (`GET …/regels/hierarchie`, `regel_store.keten`): pijlen van de regel die een begrip
-  afleidt naar de regel die het gebruikt, de volgorde van onder naar boven, basisgegevens (invoer zonder regel) en
-  signalen (`zelfde_uitvoer`, `kring`). Een afgewezen of vervangen regel doet niet mee.
-- **De volledigheidstoets** (ADR-018 besluit 7.6, lessenbundel 5): de gaten van een regel komen uit de skill
-  (`.claude/skills/wetsanalyse/regelgaten.json`, *Wat een regel mist* in `references/afleidingsregels.md`), gegenereerd in
-  `jas_regelgaten.py` (`tools/graph-qa/scripts/genereer_regelgaten.py`, `tests/poort/test_regelgaten.py`). Elk gat is
-  `{code, plek, tekst}` (`jas_regelgaten.gat`). Eén toets op drie plekken, geen tweede berekening:
-  - **skelet**: `regelskelet.gaten` in `GET weergave?vorm=skelet` (uitvoer, invoer, volgorde, rechtsobject, een voorwaarde
-    die alleen aan de rechtsbetrekking hangt, "in afwijking van" zonder `uitzondering_op`, en `dubbele_uitvoer`: de
-    markering ligt binnen een andere afleidingsregel met dezelfde `afleidt`, `regelskelet.dubbel_gat`);
-  - **regel**: `regel_store.regel_gaten`, als `gaten` op elke regel. Het gaat om de uitvoerformulering zonder begrip, een
-    regelbegrip zonder "bepalen" of met "bepalen van de/het …" (`regelbegrip_bepalen_van`, met de naam in de vorm
-    "bepalen <uitvoer>" als voorstel; besluit 5b van het plan lessen Termijnen-bibliotheek), een parameter zonder tijdvak of met een waarde in de definitie, een contextbron, een
-    operator in de grondslag zonder begrip, een impliciete invoer, en wat op niets rust (`dragen_gaten`): een voorwaarde
-    zonder markering en zonder verwijzing, een verwijzing die niet meer geldt of waarvan de uitvoer geen invoer is, en
-    een begrip in een uitkomst dat geen invoer is, en een voorwaarde waarvan geen markering een invoerbegrip (of het
-    onderwerp) draagt (`voorwaarde_zonder_begrip`, V6 van het plan lessen Termijnen-bibliotheek; `_gatgegevens` levert
-    `begrip_van`). De gegevens leest `_gatgegevens` in een paar
-    queries voor alle regels samen; de operatoren alleen uit de laag van de grondslag;
-  - **keten**: `regel_store.keten` geeft `zelfde_uitvoer` en `regelbegrip_meer_uitvoeren` (L-3a-1), en `voorwaarde_herhaald`
-    (dezelfde markeringen in een voorwaarde van meer regels, V6), met `code`.
-  Een gat is een signaal: `accorderen` en `signalen` veranderen er niet door.
-- **De eenduidigheid van een begrip** (L-3a-2, `begrip_store.eenduidigheid`): de lijst en de kaart van een begrip noemen
-  in `aandachtspunten` een alternatieve term die de naam van een ander begrip in het werkgebied is (een homoniem), en een
-  waarde in de definitie van een begrip dat op een parameter rust. Daarbij noemt `gemengde_klassen` een begrip dat op
-  aanduidende passages (rol `duiding`, niet afgewezen) van meer dan één klasse rust: een begrip hoort bij één klasse
-  (M02; M01 h.6). Splitsen of de klasse kiezen (`klasse_keuze`) is aan de jurist. Een signaal, geen poort.
-- **Afwijzen bewaart** (`POST …/afwijzen`, reden optioneel); **verwijderen is echt wissen**, met een auditregel.
-- **Een geaccordeerde regel die een blokkerend open punt krijgt, is weer een concept** (besluit gebruiker 20 nov 2026,
-  review regelstapel bevinding 3, optie a): `open_punt_store` roept bij aanmaken, heropenen en omhangen naar de regel
-  `regel_store.naar_concept_door_open_punt` aan, in dezelfde transactie, met revisie en audit
-  `regel-heropend-door-open-punt`. **Een punt van Lex (herkomst `lex`) doet dat bij aanmaken niet**: de AI stelt voor,
-  de mens beoordeelt (review dec 2026, AW4). Het agent-token maakt alleen een punt met herkomst `lex` (anders 403
-  `herkomst`, zoals bij scenario's en regels); ook het onderzoekspunt dat Lex bij de bronselectie vastlegt, heet zo, al geeft de analist de tekst (besluit gebruiker
-  17 dec 2026: wat Lex vastlegt heet `lex`; wie de beurt deed staat in de audit).
-- **Een oordeel slaat op een versie van de regel** (`heropen_oordelen`): verandert een geval (voorwaarden, uitkomst,
-  voorrang) of de regel zelf (soort, regelbegrip, uitvoer, onderwerp, invoer), dan gaan de oordelen over de voorbeelden
-  van dat geval terug op `open` (revisiedetail `voorbeelden_heropend`). Per geval telt alleen een voorbeeld op `juist`
-  (besluit gebruiker 20 nov 2026); `kan_niet` telt niet mee. Een voorbeeld op `kan_niet` beschrijft een invoer die zich
-  niet voordoet: de tegenspraak met zijn geval (`TEGENSPRAAK`) en het signaal "niet na te rekenen" slaan het over.
-- **Accorderen leest onder een leesslot** (`_leesslot`, `FOR SHARE`): de begrippen die de regel noemt en de markeringen
-  van zijn dragers, want een generiek begrip en een annotatie schrijven buiten het werkgebiedslot.
-- **De opvolger wissen herstelt de voorganger** (`_herstel_voorgangers`, zoals bij een begrip): de status van vóór de
-  vervanging, `vervangen_door` leeg, revisie `regel-hersteld`.
-- **Vervangen** (`POST …/afwijzen` met `opvolger_id`, A2): de regel krijgt de status `vervangen` en `vervangen_door`, de
-  opvolger `opvolger_van` (de eerste voorganger), en de auditregel heet `regel-vervangen`. De open punten die nog aan de
-  voorganger hangen, tellen in de poort van de opvolger (`open_punten.bij_voorganger`) tot ze zijn omgehangen. Ook een
-  afgewezen regel kan zo alsnog vervangen worden.
-- **De herkomst** (`regel_contracts.Herkomst`): `lex`, `import`, `jurist` of `regelspecialist`. De kolom is 16 tekens.
-- **Het overzicht over werkgebieden heen** (`GET /v1/regels`, `regels.overzicht_router`, `regel_store.overzicht`): de
-  zijbalk van de webapp, in de vorm van `GET /v1/begrippen`. Zoeken in naam, uitvoer en regeltekst (zonder hoofdletters of
-  diakrieten), filteren op status en werkgebied, `mijn` (een revisie van jou), en `per_status` zonder het statusfilter.
-  Een rij draagt `stand` (`weergavestatus.van_regel`: een concept is te doen met de reden, een geaccordeerde regel
-  waarvan elk voorbeeld getoetst is gevalideerd), `stand=` filtert erop en `per_stand` telt, zoals `GET /v1/begrippen`.
+  afleidt naar de regel die het als invoer gebruikt, de volgorde van onder naar boven, basisgegevens en signalen
+  (`zelfde_uitvoer`, `regelbegrip_meer_uitvoeren`, `kring`).
+- **De volledigheidstoets**: `regel_store.regel_gaten` geeft de gaten uit de skill (`regelgaten.json`) die in v2 nog iets
+  zeggen: een regelbegrip zonder "bepalen" of met "bepalen van de/het …", een parameter zonder tijdvak of met een waarde
+  in de definitie, een impliciete invoer, een contextbron en een operator in de grondslag zonder begrip. Wat de termen al
+  uitsluiten, meet hij niet meer. Het skelet (`regelskelet.gaten` in `GET weergave?vorm=skelet`) noemt daarnaast
+  `dubbele_uitvoer`: de markering ligt binnen een andere afleidingsregel met dezelfde `afleidt` (`regelskelet.dubbel_gat`).
+  Een gat is een signaal.
+- **Afwijzen bewaart** (reden optioneel); **verwijderen is echt wissen**, met een auditregel.
+- **Het overzicht over werkgebieden heen** (`GET /v1/regels`): zoeken in naam, uitvoer en regeltekst, filteren op status
+  (`concept`, `geaccordeerd`, `afgewezen`, `vervangen`), werkgebied, `mijn` en `stand`, met `per_status` en `per_stand`.
 - Artefactsoorten: `regel` (ref `werkgebied_id`, `regel_id`) en `regels` (ref `werkgebied_id`), allebei met versies.
-- **Termijnen als eerste bestand** (bouwplan R4, `scripts/importeer_regels_termijnen.py`): zet R1–R8 van het team met hun
-  open punten, keuzes en parameterwaarden in Termijnen, via de BFF met een accounttoken uit de omgeving (herkomst `import`).
-  Droog tenzij `--uitvoeren`, idempotent op een sleutel vooraan in de toelichting. Begrippen en markeringen vindt het op
-  inhoud (tekst, klasse, bronnode), niet op vaste id's, en het stopt bij nul of meer dan één treffer. De regels blijven concept: de poort vraagt voorbeelden (activiteit 4). Tests:
-  `tests/test_importeer_regels_termijnen.py`.
-- Tests: `tests/test_regels.py` en `tests/test_regels_termijnen.py` (de ontwikkelset: R1–R8 van Termijnen passen zonder
-  vrije tekst).
+- **Termijnen als eerste bestand** (`scripts/importeer_regels_termijnen.py`): zet R1–R8 van het team met hun open
+  punten, keuzes en parameterwaarden in Termijnen, via de BFF met een accounttoken uit de omgeving (herkomst `import`), in
+  contract v2. Wat het verslag alleen in vrije tekst zegt (zoals het tellen van maanden), staat woordelijk in de `uitleg`;
+  het script verzint er geen begrip voor. Droog tenzij `--uitvoeren`, idempotent op een sleutel vooraan in de
+  toelichting; begrippen en markeringen vindt het op inhoud.
+- Tests: `tests/test_regels.py`, `test_regeltekst.py`, `test_regel_rekenen.py`, `test_regel_projectie.py`,
+  `test_regelgaten.py`, `test_regel_woorden_drift.py` en `test_importeer_regels_termijnen.py`.
+
+## Regelvoorstellen van Lex
+
+ADR-021 §7 (`regel_voorstellen.py`, `regel_voorstellen_store.py`, `regel_voorstellen_contracts.py`, tabel
+`regel_voorstellen`). Lex maakt geen afleidingsregel; hij legt per uitvoer zonder regel een voorstel neer, en de jurist
+maakt de regel of zegt *Niet nu* – de blauwdruk van de begripvoorstellen. Stijl C.
+
+- `POST /v1/werkgebieden/{id}/regels/voorstellen` – alleen de agent (client `graph-qa`; anders 403 `alleen_lex`).
+  Upsert op `sleutel`: een open voorstel wordt bijgewerkt, een *Niet nu* komt alleen terug als de inhoud verandert
+  (`inhoud_hash`), een overgenomen voorstel blijft zoals het is. Heeft de uitvoer al een geldende regel, dan 409
+  `uitvoer_heeft_regel`. Het concept is `RegelInhoud` van contract v2 (ADR-021 bijlage A); soort en uitvoer moeten gelijk
+  zijn aan die van het voorstel.
+- `GET …/regels/voorstellen` – de open voorstellen (`?alle=1`: ook de besloten), zonder de voorstellen waarvan de uitvoer
+  inmiddels een regel heeft. `kan_maken` zegt of er een uitvoerbegrip is.
+- `POST …/regels/voorstellen/{v}/overnemen` – *Regel maken*: de regel ontstaat met dezelfde maakfunctie als
+  `POST …/regels` (`regel_store.maak_leeg`, herkomst `lex`), daarna vult `regel_store.wijzig` het concept als inhoud.
+  Weigert die het concept (409/412/422), dan blijft de regel leeg en zegt `melding` waarom (`concept_overgenomen: false`).
+  Zonder uitvoerbegrip 409 `begrip_ontbreekt`.
+- `POST …/regels/voorstellen/{v}/afwijzen` – *Niet nu*, met een optionele reden. Beide besluiten staan in de audit van het
+  werkgebied (`regelvoorstel-overgenomen`, `regelvoorstel-niet-nu`) en nooit in `agent_toegang.TOEGESTAAN`.
 
 ## Open punten
 
@@ -1384,12 +1395,12 @@ komt uit de skill (`references/afleidingsregels.md`, *Wat open blijft*):
 ## Validatiegevallen
 
 `validatiegevallen.py` (G16, stap 1): `GET /v1/werkgebieden/{id}/validatiegevallen?formaat=json|csv[&download=true]`
-(schema `validatiegevallen-v2`). De voorbeeldreeksen van de afleidingsregels waarover de jurist oordeelde (`juist`,
-`onjuist` of `kan_niet`), als gevallen om een uitvoeringssysteem mee te toetsen. Een afgewezen of vervangen regel doet niet
+(schema `validatiegevallen-v2`). De voorbeeldreeksen van de afleidingsregels waarover de jurist oordeelde (`ja` of `nee`:
+is de uitvoer juridisch juist, ADR-021 §5), als gevallen om een uitvoeringssysteem mee te toetsen. Een afgewezen of vervangen regel doet niet
 mee. **Alleen regels** (besluit gebruiker 17 dec 2026, na Handleiding §3.6.2 en §3.9c): de concrete voorbeelden bij een
 begrip toetsen de definitie (activiteit 3) en horen bij het begrip; ze zijn geen validatiegeval. De werkplek toont de
-verzameling niet: de voorbeelden staan bij de regel zelf en in het rapport van het werkgebied. Elk geval draagt de status van zijn regel; `goedgekeurd` is geaccordeerd. Een regelgeval draagt `berekend` en
-`berekend_wijkt_af` van de evaluator (§*Afleidingsregels*; in de CSV de kolom `berekend` achteraan, als tekst). CSV met de formuleverdediging van de
+verzameling niet: de voorbeelden staan bij de regel zelf en in het rapport van het werkgebied. Elk geval draagt de status van zijn regel; `goedgekeurd` is geaccordeerd. Een regelgeval draagt `berekend` (de voorspelling
+`{uitvoer, kan, reden, wijkt_af}`) en `berekend_wijkt_af` van de evaluator (§*Afleidingsregels*; in de CSV de kolom `berekend` achteraan, als tekst). CSV met de formuleverdediging van de
 exports (`annotatie_export.cel`). Alleen lezen; niet in `agent_toegang.TOEGESTAAN`. Tests: `tests/test_methode_gaten_fase1.py`.
 
 ## Herleiding

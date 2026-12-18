@@ -211,7 +211,7 @@ def _afleidingsregels(regels: list[dict]) -> dict:
     actief = [r for r in regels if r["status"] not in _WEG_REGEL]
     items = []
     for r in actief:
-        punten = [*r["accorderen"]["redenen"], *(g["tekst"] for g in r["gaten"]),
+        punten = [*(x["melding"] for x in r["poort"]["redenen"]), *(g["tekst"] for g in r["gaten"]),
                   *regel_store._waarden_buiten_bereik(r["inhoud"].get("voorbeelden", []), r["begrippen"])]
         if punten:
             items.append(_item(r["naam"] or r["id"], punten, "regel", r["id"]))

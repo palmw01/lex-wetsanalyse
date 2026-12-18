@@ -36,14 +36,17 @@ BESLISSINGEN = {
     # Waar een open punt aan hangt, en het oordeel over een voorbeeld van een regel (e2e-run 20 nov 2026, A2 en B4).
     ("POST", "/v1/werkgebieden/{}/open-punten/{}/omhangen"),
     ("POST", "/v1/werkgebieden/{}/regels/{}/voorbeelden/{}/oordeel"),
-    ("POST", "/v1/werkgebieden/{}/regels/{}/dragers/{}/verversen"),
-    # Een regel accorderen, heropenen, afwijzen of wissen, en een drager beoordelen (ADR-018 bijlage A §3.2): Lex stelt
+    ("POST", "/v1/werkgebieden/{}/regels/{}/passages/beoordelen"),
+    # Een regel accorderen, heropenen, afwijzen of wissen, en passages beoordelen (ADR-018 bijlage A §3.2): Lex stelt
     # een conceptregel voor, de jurist beslist. En het besluit over de stand van het werk (bijlage A §5.4).
+    # Lex schrijft geen regel (ADR-021 §7): de jurist maakt hem, ook uit een voorstelkaartje, of zegt *Niet nu*.
+    ("POST", "/v1/werkgebieden/{}/regels"),
+    ("POST", "/v1/werkgebieden/{}/regels/voorstellen/{}/overnemen"),
+    ("POST", "/v1/werkgebieden/{}/regels/voorstellen/{}/afwijzen"),
     ("POST", "/v1/werkgebieden/{}/regels/{}/accorderen"),
     ("POST", "/v1/werkgebieden/{}/regels/{}/heropenen"),
     ("POST", "/v1/werkgebieden/{}/regels/{}/afwijzen"),
     ("DELETE", "/v1/werkgebieden/{}/regels/{}"),
-    ("PATCH", "/v1/werkgebieden/{}/regels/{}/dragers/{}"),
     ("POST", "/v1/werkgebieden/{}/werkvoortgang/{}/{}/besluit"),
     # Een juridisch scenario accorderen of heropenen (G10b): Lex stelt op, de jurist beslist (G10c).
     ("POST", "/v1/werkgebieden/{}/scenarios/{}/accorderen"),

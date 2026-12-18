@@ -204,12 +204,13 @@ export function TekstStap({ label, begin = "", placeholder, max = 200, opslaanTe
   );
 }
 
-/** Een stap met een keuze uit een lijst (een begrip, een regel), met eventueel iets eronder (`extra`). */
+/** Een stap met een keuze uit een lijst (een begrip, een regel), met eventueel iets eronder (`extra`); een functie als
+ *  `extra` krijgt de keuze van nu (de soort bij de gekozen uitvoer). */
 export function KeuzeStap({ label, leeg, opties, extra, opslaanTekst, onUitvoeren, onAnnuleer }: {
   label: string;
   leeg: string;
   opties: readonly { id: string; naam: string }[];
-  extra?: React.ReactNode;
+  extra?: React.ReactNode | ((keuze: string) => React.ReactNode);
   opslaanTekst: string;
   onUitvoeren: (id: string, naam: string) => Promise<unknown>;
   onAnnuleer: () => void;
@@ -225,7 +226,7 @@ export function KeuzeStap({ label, leeg, opties, extra, opslaanTekst, onUitvoere
         <option value="">{leeg}</option>
         {opties.map((o) => <option key={o.id} value={o.id}>{o.naam}</option>)}
       </Select>
-      {extra}
+      {typeof extra === "function" ? extra(keuze) : extra}
       <BewerkVoet onAnnuleer={annuleer} bezig={bezig} gewijzigd={!!keuze} opslaanTekst={opslaanTekst} fout={fout}
         onOpslaan={() => void voerUit(() => onUitvoeren(keuze, naam))} />
     </div>

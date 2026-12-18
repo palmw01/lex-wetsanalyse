@@ -31,11 +31,17 @@ def test_een_regel_heeft_een_status():
     assert w.van_regel("concept", open_punten=1)["reden"] == "Accorderen: eerst 1 open punt besluiten."
     assert w.van_regel("concept", poortredenen=["Een drager is open."])["reden"] == "Accorderen: Een drager is open."
     assert w.van_regel("concept", herkomst="lex")["reden"] == "Voorstel van Lex: beoordelen en accorderen."
-    # Gevalideerd: geaccordeerd (ook als beleidsregel) en elk voorbeeld getoetst.
+    # Gevalideerd (ADR-021 §5): geaccordeerd en elk geval heeft een voorbeeld op *ja*.
+    een, twee = [{"label": ""}], [{"label": "jong"}, {"label": "oud"}]
     assert w.van_regel("geaccordeerd")["status"] == "geaccordeerd"
-    assert w.van_regel("geaccordeerd_als_beleidsregel", voorbeelden=[{"oordeel": "juist"}, {"oordeel": "kan_niet"}])[
+    assert w.van_regel("geaccordeerd", gevallen=een, voorbeelden=[{"oordeel": "ja"}, {"oordeel": "open"}])[
         "status"] == "gevalideerd"
-    assert w.van_regel("geaccordeerd", voorbeelden=[{"oordeel": "juist"}, {"oordeel": "open"}])["status"] == "geaccordeerd"
+    assert w.van_regel("geaccordeerd", gevallen=een, voorbeelden=[{"oordeel": "nee"}])["status"] == "geaccordeerd"
+    assert w.van_regel("geaccordeerd", gevallen=twee, voorbeelden=[{"oordeel": "ja", "geval": "jong"}])[
+        "status"] == "geaccordeerd"
+    assert w.van_regel("geaccordeerd", gevallen=twee, voorbeelden=[
+        {"oordeel": "ja", "geval": "jong"}, {"oordeel": "ja", "geval": "oud"}])["status"] == "gevalideerd"
+    assert w.van_regel("concept", gevallen=een, voorbeelden=[{"oordeel": "ja"}])["status"] == "te_doen"
     assert w.regel_kaart({"status": "concept", "herkomst": "jurist", "inhoud": {}, "open_punten": {"open": 0},
                           "accorderen": {"mag": True, "redenen": []}})["reden"] == "Beoordelen en accorderen."
 

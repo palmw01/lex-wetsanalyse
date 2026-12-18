@@ -22,7 +22,7 @@ import { SkeletonCard } from "@/components/ui/Skeleton";
 import { MenuVerwijder } from "@/components/ui/MeerMenu";
 import { StatusLabel } from "@/components/ui/Lijst";
 import { knopKlasse } from "@/components/ui/Button";
-import { foutTekst, verwijderWerkgebied } from "@/lib/api";
+import { foutTekst, verwijderRegel, verwijderWerkgebied } from "@/lib/api";
 import { metSpoor } from "@/lib/uiSpoor";
 import { VERWIJDER_UITLEG, verwijderLabel, verwijderdUit, verwijderdZin, type Verwijderd } from "@/lib/verwijderen";
 import { isRevisieConflict } from "@/lib/werkgebied";
@@ -32,7 +32,7 @@ import type { BronselectieOverzicht } from "@/lib/bronselectie";
 import { STATUS_LABEL } from "@/lib/werkgebied";
 import { useOnbewaardBewaker } from "@/lib/useOnbewaardBewaker";
 import { artefactPad, begripPad, deelvraagPad, projectPad, regelPad, scenarioPad, type ArtefactSoort as ArtefactSoortWg } from "@/lib/werkgebiedPaden";
-import { RegelInhoud, RegelStatus } from "@/components/werkgebieden/RegelInhoud";
+import { RegelInhoud, RegelStatus, useRegelMenu } from "@/components/werkgebieden/RegelInhoud";
 import { RegelKeten } from "@/components/werkgebieden/RegelKeten";
 import { type Regel, type RegelKeten as RegelKetenVorm } from "@/lib/regels";
 import { useRegel } from "@/lib/useRegel";
@@ -194,7 +194,12 @@ function ArtefactSoortInhoud({ doel, opname, naarWerkgebied, onOnbewaard, onVerw
                 deelvraag_id: d.id, titel: d.vraag }) : undefined} />
           ) : doel.soort === "regel" && doel.regel_id ? (
             <RegelPaneel key={opname?.id ?? "nu"} werkgebiedId={doel.werkgebied_id} regelId={doel.regel_id}
-              opname={opname?.inhoud.regel} />
+              opname={opname?.inhoud.regel} onOnbewaard={onOnbewaard}
+              onNaar={(regelId) => onWissel
+                ? onWissel(regelId
+                  ? { soort: "regel", werkgebied_id: doel.werkgebied_id, run_id: "", regel_id: regelId, titel: "" }
+                  : { soort: "regels", werkgebied_id: doel.werkgebied_id, run_id: "", titel: "" })
+                : router.push(regelId ? regelPad(doel.werkgebied_id, regelId) : artefactPad(doel.werkgebied_id, "regels"))} />
           ) : doel.soort === "regels" ? (
             <RegelKeten werkgebiedId={doel.werkgebied_id}
               opname={opname ? { regels: opname.inhoud.regels ?? [], keten: opname.inhoud.hierarchie ?? null } : undefined}
@@ -310,12 +315,25 @@ function WerkgebiedLive({ id, naarWerkgebied, onVerwijderd }: {
   );
 }
 
-/** Eén afleidingsregel naast het gesprek: dezelfde regelkaart als op zijn pagina, onder elkaar, met de stand in de kop. */
-function RegelPaneel({ werkgebiedId, regelId, opname }: { werkgebiedId: string; regelId: string; opname?: Regel }) {
+/** Eén afleidingsregel naast het gesprek: dezelfde inhoud als op zijn pagina, met de stand en het menu ⋯ (*Nieuwe
+ *  versie*, *Verwijderen*) in de kop, zoals `BegripCompact`. `onNaar` opent een andere regel, of zonder id de lijst. */
+function RegelPaneel({ werkgebiedId, regelId, opname, onOnbewaard, onNaar }: {
+  werkgebiedId: string; regelId: string; opname?: Regel;
+  onOnbewaard: (onbewaard: boolean) => void;
+  onNaar: (regelId?: string) => void;
+}) {
   const stand = useRegel({ werkgebiedId, regelId, opname });
   const r = stand.regel;
-  usePaneelKopVulling({ status: r && <RegelStatus regel={r} /> }, r ? `${r.status}|${r.revisie}` : "");
-  return <RegelInhoud stand={stand} />;
+  const menu = useRegelMenu({
+    stand,
+    onVerwijder: async () => {
+      if (r && await stand.muteer((rev) => verwijderRegel(werkgebiedId, r.id, rev))) { onOnbewaard(false); onNaar(); }
+    },
+    onNaarRegel: (id) => { onOnbewaard(false); onNaar(id); },
+  });
+  usePaneelKopVulling(r ? { status: <RegelStatus regel={r} />, menu: menu ?? undefined } : null,
+    r ? `${r.status}|${r.revisie}|${menu ? 1 : 0}` : "");
+  return <RegelInhoud stand={stand} weergave="paneel" onOnbewaard={onOnbewaard} />;
 }
 
 /** Eén juridisch scenario naast het gesprek (G10b): dezelfde tijdlijn als op zijn pagina, met de stand in de kop. */

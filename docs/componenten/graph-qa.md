@@ -2290,19 +2290,27 @@ reeks) en `doelen`.
   (de dragers per soort – afleidingsregel, rechtsbetrekking met voorwaarde, tijdsaanduiding die een tijdstip afleidt (een
   Operator met operanden in haar tekst, want de relatiecatalogus laat geen `invoer` of `operand` naar een Tijdsaanduiding
   toe) – van onder naar boven langs de keten van de api; duidt een drager zelf een regelbegrip aan, "bepalen
-  van het aantal termijnen", dan volgt de uitvoer daaruit, `regelbegrip_kern`), `opstellen` (per uitvoer zonder regel een conceptregel uit het regelskelet, herkomst `lex`, met de
-  stand `starten`/`afronden` bij de api), `volledigheidstoets` (de gaten van de api, niet nagerekend), `uitsluiting_toetsen`
+  van het aantal termijnen", dan volgt de uitvoer daaruit, `regelbegrip_kern`), `voorstellen` (ADR-021 §7: per uitvoer zonder regel een **voorstelkaartje** op de tab Regels via
+  `POST …/regels/voorstellen`, met uitvoer, soort, markeringen en het concept omgezet naar contract v2 – termen zijn
+  alleen bestaande begrippen, een woord of een waarde; wat geen begrip heeft, staat in `ontbreekt` (`regels_kern.voorstel`,
+  `term_v2`, `geval_v2`). De soort volgt uit het waardebereik van de uitvoer (`SOORT_VAN_BEREIK`, bijlage A: waar/onwaar of
+  opsomming → beslisregel, getal, bedrag, aantal, percentage, datum, tijdstip, duur → rekenregel; zonder waardebereik de
+  dragers), een vaste uitkomst blijft binnen het bereik (`_binnen_bereik`), een woord past bij de soorten ernaast
+  (`_woord_past`, op `soorten_in` uit `operatoren.json` zodra die gegenereerd is), en een begrip zonder waardebereik
+  staat in `ontbreekt`. Code beslist, geen model. **Lex schrijft geen regel**: `POST …/regels` staat niet in
+  `agent_toegang.TOEGESTAAN`; de jurist kiest *Regel maken* of *Niet nu* op het kaartje. Hoogstens `MAX_VOORSTELLEN` per
+  beurt; de stand `starten` bij de api), `volledigheidstoets` (de gaten van de api, niet nagerekend), `uitsluiting_toetsen`
   (per paar gevallen: sluiten uit, sluiten niet uit, niet vast te stellen; en kringen in de keten) en `voorbeelden`
   (normaal, niet vervuld en grenswaarden uit de voorwaarden van één regel, uitkomst open). **Hij leest, hij bouwt niet na**:
   de weergaven `lijst` en `skelet`, de begrippen met `primair`, de regels en de hiërarchie komen van de api; de
   weergaven leest `lees_dossier` tegelijk, hoogstens `PARALLEL_LEZEN` (8) aanroepen, in de volgorde van de bronnen
   (review dec 2026, GK7; eerder tot 120 aanroepen na elkaar). Een
-  conceptregel is een voorstel: accorderen doet de jurist, en een ontbrekend begrip maakt de agent niet (het staat in
+  voorstel is geen regel: maken en accorderen doet de jurist, en een ontbrekend begrip maakt de agent niet (het staat in
   `ontbreekt`, ook als de tekst van de invoer begrippen noemt). Een voorwaarde zonder eigen begrip is een signaal, geen
   ontbrekend onderdeel (de api meldt het gat `voorwaarde_zonder_begrip`); de tekst van een Rechtsbetrekking levert geen
   invoer (de partijen zijn geen invoer). Een uitvoer buiten het werkgebied is een signaal, en het lidwoord komt uit de
-  tekst (anders leeg). De stand gaat pas na een geslaagd voorstel naar "in behandeling". Een 409 `uitvoer_heeft_regel` is geen fout. Aanroepen in `agent_toegang.TOEGESTAAN` (zie api §*Werkvoortgang*).
-  In de werkplek: *Stel regels op* en drie andere suggesties bij een werkgebied, `/regels` als lijstcommando; het dossier
+  tekst (anders leeg). De stand gaat pas na een vastgelegd voorstel naar "in behandeling". Een 409 `uitvoer_heeft_regel` (er is al een regel) of `voorstel_besloten` is geen fout; een 422 komt als ontbrekend onderdeel in de tekst. Aanroepen in `agent_toegang.TOEGESTAAN` (zie api §*Werkvoortgang*).
+  In de werkplek: *Stel regels voor* (actie `regels_voorstellen`) en drie andere suggesties bij een werkgebied, `/regels` als lijstcommando; het dossier
   noemt de stand per uitvoer (`werkgebied_context._werkvoortgang`, byte-gelijk zonder). Niet in de regie (4d).
   Tests: `tests/werkgebied/test_regels_agent.py`.
 - **De meting van de regels-agent** (`eval/regels_meting.py`, bijlage A §7.1 en §7.4): op een bevroren set
@@ -2311,7 +2319,9 @@ reeks) en `doelen`.
   uitsluiting met kringen; exit 1 onder de grenzen van §7.4. Verwachte regels met dezelfde uitvoer telt het als één
   (`samengevoegd`), een concept koppelt op de uitvoer of anders op de grondslag, en een kant van een paar mag
   `{regel_id, geval}` zijn. `klein.json` toetst het script; de set van Termijnen komt uit
-  sessie 4c. `uv run python -m eval.regels_meting eval/regelsets/klein.json --naar <map>`;
+  sessie 4c. Het deel *Voorstellen* (`meet_voorstellen`, ADR-021 §7) meet de kaartjes van `voorstellen`: uitvoer, soort,
+  de invoerbegrippen als verzameling (in het concept en op het kaartje) en het aantal voorwaarden per regel
+  (`metingen/regels-voorstellen-2026-12-18/`). `uv run python -m eval.regels_meting eval/regelsets/klein.json --naar <map>`;
   `tests/evals/test_regels_meting.py`.
 - **Uitvoering**: `agent_taak` draait de async agent op de event loop van de beurt
   (`agents/uitvoering.draai`, `Bouw.loop`), events via een thread-veilige wachtrij; stoppen via

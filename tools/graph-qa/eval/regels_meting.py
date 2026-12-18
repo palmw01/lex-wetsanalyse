@@ -217,6 +217,45 @@ def meet_uitsluiting(d: kern.Dossier, verwacht: list[dict[str, Any]], kringen: l
 
 # --- samen ----------------------------------------------------------------------------------------------------------
 
+def _begrippen_v2(v: dict[str, Any], namen: dict[str, str]) -> set[str]:
+    """De begrippen die het concept van een voorstel (contract v2) als term gebruikt, zonder de uitvoer zelf."""
+    ids: list[str] = []
+    for g in v["concept"].get("gevallen") or []:
+        delen = (g.get("voorwaarden") or {}).get("delen") or []
+        for t in [*(g.get("uitkomst") or []), *(t for dl in delen for t in dl.get("termen") or [])]:
+            if t.get("soort") == "begrip":
+                ids.append(t["begrip_id"])
+    return {namen.get(i, i) for i in ids if i != v["uitvoer_begrip_id"]}
+
+
+def meet_voorstellen(d: kern.Dossier, namen: dict[str, str], verwacht: list[dict[str, Any]]) -> dict[str, Any]:
+    """De voorstelkaartjes van `voorstellen` (ADR-021 §7) tegen de verwachte regels: uitvoer en soort, de invoerbegrippen
+    als verzameling (in het concept, en op het kaartje: het concept plus het veld `invoer`), en per regel het aantal
+    voorwaarden. Een voorstel koppelt op de uitvoer; meer verwachte regels met dezelfde uitvoer tellen als één."""
+    verwacht, _ = samengevoegd(verwacht)
+    voorstellen = [kern.voorstel(d, ds) for ds in kern.per_uitvoer(kern.inventaris(d)).values()]
+    tel = {"concept": [0, 0, 0], "kaartje": [0, 0, 0]}
+    soort, per_regel = 0, []
+    for r in verwacht:
+        v = next((x for x in voorstellen if kern.normaal(x["uitvoer"]) == kern.normaal(r["uitvoer"])), None)
+        exp = {kern.normaal(i) for i in r.get("invoer") or []}
+        concept = _begrippen_v2(v, namen) if v else set()
+        kaartje = concept | ({namen.get(i["begrip_id"], kern.normaal(i["naam"])) for i in v["invoer"]} if v else set())
+        for k, s in (("concept", concept), ("kaartje", kaartje)):
+            tel[k] = [tel[k][0] + len(exp & s), tel[k][1] + len(exp), tel[k][2] + len(s)]
+        soort += bool(v and v["soort"] == r.get("soort"))
+        per_regel.append({
+            "uitvoer": r["uitvoer"], "voorstel": v is not None, "soort": v and v["soort"],
+            "invoer": {"verwacht": len(exp), "concept": len(exp & concept), "kaartje": len(exp & kaartje)},
+            "voorwaarden": sum(len((g.get("voorwaarden") or {}).get("delen") or []) for g in v["concept"]["gevallen"])
+            if v else None,
+            "kan_maken": bool(v and v["uitvoer_begrip_id"]), "ontbreekt": len(v["ontbreekt"]) if v else None})
+    gekoppeld = sum(1 for x in per_regel if x["voorstel"])
+    return {"voorstellen": len(voorstellen), "uitvoer": _maat(gekoppeld, len(verwacht), len(voorstellen)),
+            "soort": _maat(soort, len(verwacht), len(voorstellen)),
+            "invoerbegrippen": {k: _maat(*t) for k, t in tel.items()}, "regels": per_regel}
+
+
 def _haalt(maat: dict[str, Any], *, recall: float, precisie: float | None = None) -> bool:
     if maat["verwacht"] == 0:
         return True
@@ -228,6 +267,8 @@ def meet(set_: dict[str, Any]) -> dict[str, Any]:
     v = set_["verwacht"]
     dragers = meet_dragers(d, v.get("dragers") or {})
     concepten = meet_concepten(d, v.get("regels") or [])
+    namen = {b["id"]: kern.normaal(b.get("naam") or "") for b in set_["dossier"].get("begrippen") or []}
+    voorstellen = meet_voorstellen(d, namen, v.get("regels") or [])
     gaten = meet_gaten(d, v.get("gaten") or [])
     uitsluiting = meet_uitsluiting(d, v.get("uitsluiting") or [], v.get("kringen") or [])
     goed_genoeg = {
@@ -235,7 +276,8 @@ def meet(set_: dict[str, Any]) -> dict[str, Any]:
         "opstellen": all(_haalt(m, recall=GRENS_VELD) for m in concepten["velden"].values()),
         "volledigheidstoets": _haalt(gaten, recall=GRENS_GATEN_RECALL, precisie=GRENS_GATEN_PRECISIE),
     }
-    return {"set": set_.get("naam", ""), "model": False, "dragers": dragers, "opstellen": concepten, "gaten": gaten,
+    return {"set": set_.get("naam", ""), "model": False, "dragers": dragers, "opstellen": concepten,
+            "voorstellen": voorstellen, "gaten": gaten,
             "uitsluiting": uitsluiting, "goed_genoeg": goed_genoeg}
 
 
@@ -258,6 +300,15 @@ def rapport(u: dict[str, Any]) -> str:
         regels.append(f"- als één regel gemeten (zelfde uitvoer): {', '.join(s)}")
     if u["opstellen"]["gemist"]:
         regels.append(f"- geen concept voor: {', '.join(u['opstellen']['gemist'])}")
+    vs = u["voorstellen"]
+    regels += ["", "## Voorstellen (ADR-021 §7)", "",
+               f"- kaartjes: {vs['voorstellen']}; uitvoer recall {_getal(vs['uitvoer']['recall'])}, precisie "
+               f"{_getal(vs['uitvoer']['precisie'])}; soort recall {_getal(vs['soort']['recall'])}"]
+    for k, m in vs["invoerbegrippen"].items():
+        regels.append(f"- invoerbegrippen in het {k}: recall {_getal(m['recall'])}, precisie {_getal(m['precisie'])}")
+    for x in vs["regels"]:
+        regels.append(f"  - {x['uitvoer']}: soort {x['soort']}, invoer {x['invoer']['concept']}/{x['invoer']['kaartje']} "
+                      f"van {x['invoer']['verwacht']}, voorwaarden {x['voorwaarden']}, ontbreekt {x['ontbreekt']}")
     g = u["gaten"]
     regels += ["", "## Volledigheidstoets", "", f"- recall {_getal(g['recall'])}, precisie {_getal(g['precisie'])}"]
     p, k = u["uitsluiting"]["paren"], u["uitsluiting"]["kringen"]

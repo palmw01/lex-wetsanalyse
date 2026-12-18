@@ -1,10 +1,11 @@
-"""Afleidingsregels in de api (ADR-018, R1): de grondslag, dragers met bewijsstand, de poort, revisies, de hiërarchie,
-parameterwaarden en het wissen met het werkgebied."""
+"""Afleidingsregels in de api (ADR-021, contract v2): termen in plaats van tekst, de smalle poort met codes, het oordeel
+per voorbeeld (open, ja, nee), passages, revisies, opvolging, open punten, de hiërarchie, parameterwaarden, het wissen met
+het werkgebied en het wissen van de regels van vóór ADR-021."""
 from __future__ import annotations
 
 from sqlalchemy import func, select
 
-from app import annotatie_v2_store as store, db
+from app import annotatie_v2_store as store, db, regels as regels_router
 from app.annotatie_v2_contracts import Beslissing
 from gedeelde_bron import ART, ONE, TWO, element, request, snapshot
 from gedeelde_bron import _bron, _nieuw, client, database, graaf  # noqa: F401
@@ -35,9 +36,10 @@ async def _keur_goed(eid: str):
                        snap, "jurist-a")
 
 
-async def _begrip(client, wg, naam, eid=None, rol="duiding") -> dict:
+async def _begrip(client, wg, naam, eid=None, rol="duiding", waardebereik=None) -> dict:
+    extra = {"waardebereik": waardebereik} if waardebereik else {}
     r = await client.post(f"/v1/werkgebieden/{wg['id']}/begrippen",
-                          json={"inhoud": {"naam": naam, **DEF}, "element_ids": [eid] if eid else [], "rol": rol})
+                          json={"inhoud": {"naam": naam, **DEF, **extra}, "element_ids": [eid] if eid else [], "rol": rol})
     assert r.status_code == 201, r.text
     return r.json()
 
@@ -56,257 +58,329 @@ async def _opzet(client):
     wg = await _nieuw(client)
     wg = (await _bron(client, wg, bron_iri=ART))["werkgebied"]
     begrippen = {"regel": await _begrip(client, wg, "bepalen termijnbedrag", ids["ar"]),
-                 "uit": await _begrip(client, wg, "termijnbedrag", ids["var"]),
-                 "in": await _begrip(client, wg, "aantal termijnen", ids["rs"])}
+                 "uit": await _begrip(client, wg, "termijnbedrag", ids["var"], waardebereik={"soort": "bedrag"}),
+                 "in": await _begrip(client, wg, "aantal termijnen", ids["rs"], waardebereik={"soort": "aantal"})}
     return wg, ids, begrippen
 
 
+def b_(begrip: dict) -> dict:
+    return {"soort": "begrip", "begrip_id": begrip["id"]}
+
+
 def _inhoud(begrippen, **extra) -> dict:
+    """Het termijnbedrag is 1200 gedeeld door het aantal termijnen."""
     return {"soort": "rekenregel", "regelbegrip_id": begrippen["regel"]["id"], "uitvoer_begrip_id": begrippen["uit"]["id"],
-            "lidwoord": "het", "invoer": [{"begrip_id": begrippen["in"]["id"]}],
-            "gevallen": [{"uitkomst": [{"soort": "tekst", "tekst": "het bedrag gedeeld door het"},
-                                       {"soort": "begrip", "begrip_id": begrippen["in"]["id"]}]}], **extra}
+            "lidwoord": "het",
+            "gevallen": [{"uitkomst": [{"soort": "waarde", "waarde": "1200"}, {"soort": "woord", "woord": "gedeeld_door"},
+                                       b_(begrippen["in"])]}], **extra}
 
 
 def _url(wg, *rest) -> str:
     return "/".join([f"/v1/werkgebieden/{wg['id']}/regels", *rest])
 
 
-async def _beoordeel(client, wg, regel, oordeel="juist") -> dict:
-    """Elk open voorbeeld beoordelen, via de eigen route (B4: de PATCH zet geen oordeel)."""
-    for nr, v in enumerate(regel["inhoud"]["voorbeelden"], start=1):
-        if v["oordeel"] == "open":
-            r = await client.post(_url(wg, regel["id"], "voorbeelden", str(nr), "oordeel"),
-                                  json={"verwachte_revisie": regel["revisie"], "oordeel": oordeel})
-            assert r.status_code == 200, r.text
-            regel = r.json()
+async def _maak(client, wg, inhoud, element_ids, **extra) -> dict:
+    r = await client.post(_url(wg), json={"inhoud": inhoud, "element_ids": element_ids, **extra})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+async def _patch(client, wg, regel, inhoud) -> dict:
+    r = await client.patch(_url(wg, regel["id"]), json={"verwachte_revisie": regel["revisie"], "inhoud": inhoud})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def _oordeel(client, wg, regel, nr=1, oordeel="ja", **extra) -> dict:
+    r = await client.post(_url(wg, regel["id"], "voorbeelden", str(nr), "oordeel"),
+                          json={"verwachte_revisie": regel["revisie"], "oordeel": oordeel, **extra})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _codes(regel) -> list[str]:
+    return [x["code"] for x in regel["poort"]["redenen"]]
+
+
+async def _klaar(client, wg, ids, b) -> dict:
+    """Een regel die door de poort mag: begrippen geaccordeerd, een voorbeeld op ja."""
+    for eid in ids.values():
+        await _keur_goed(eid)
+    for x in b.values():
+        await _accordeer_begrip(client, wg, (await client.get(f"/v1/werkgebieden/{wg['id']}/begrippen/{x['id']}")).json())
+    regel = await _maak(client, wg, _inhoud(b), [ids["ar"]])
+    vb = [{"waarden": [{"begrip_id": b["in"]["id"], "waarde": "12"}], "uitvoer": "100"}]
+    regel = await _oordeel(client, wg, await _patch(client, wg, regel, _inhoud(b, voorbeelden=vb)))
+    assert regel["poort"]["mag"], regel["poort"]
     return regel
 
 
-async def test_een_regel_zonder_grondslag_bestaat_niet(client):
+async def _accordeer(client, wg, regel) -> dict:
+    r = await client.post(_url(wg, regel["id"], "accorderen"), json={"verwachte_revisie": regel["revisie"], "reden": ""})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def test_een_regel_noemt_alleen_bestaande_begrippen_en_rust_op_een_passage(client):
     wg, ids, b = await _opzet(client)
-    # Geen drager met rol grondslag.
-    r = await client.post(_url(wg), json={"inhoud": _inhoud(b), "dragers": [{"element_id": ids["ar"], "rol": "context"}]})
-    assert r.status_code == 422 and r.json()["detail"]["fout"] == "geen_grondslag"
-    # Een Rechtssubject dat het uitvoerbegrip niet aanduidt, is geen grondslag.
-    r = await client.post(_url(wg), json={"inhoud": _inhoud(b), "dragers": [{"element_id": ids["rs"], "rol": "grondslag"}]})
-    assert r.status_code == 422 and r.json()["detail"]["element_ids"] == [ids["rs"]]
-    # De passage die het afgeleide begrip aanduidt wel, ook al is ze geen Afleidingsregel (ADR-018 §2).
-    r = await client.post(_url(wg), json={"inhoud": _inhoud(b), "dragers": [{"element_id": ids["var"], "rol": "grondslag"}]})
-    assert r.status_code == 201, r.text
-    # Een begrip dat niet in het werkgebied staat, kan de regel niet noemen.
-    r = await client.post(_url(wg), json={"inhoud": _inhoud(b, uitvoer_begrip_id="bestaat-niet"),
-                                          "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})
+    r = await client.post(_url(wg), json={"inhoud": _inhoud(b, uitvoer_begrip_id="bestaat-niet"), "element_ids": [ids["ar"]]})
     assert r.status_code == 422 and r.json()["detail"]["fout"] == "begrip_onbekend"
+    r = await client.post(_url(wg), json={"inhoud": _inhoud(b), "element_ids": []})
+    assert r.status_code == 422
+    # De uitvoer is geen invoer: het contract weigert hem in de termen.
+    zelf = _inhoud(b, gevallen=[{"uitkomst": [b_(b["uit"])]}])
+    assert (await client.post(_url(wg), json={"inhoud": zelf, "element_ids": [ids["ar"]]})).status_code == 422
+    # Een woord buiten het register bestaat niet.
+    vreemd = _inhoud(b, gevallen=[{"uitkomst": [{"soort": "woord", "woord": "wortel"}]}])
+    assert (await client.post(_url(wg), json={"inhoud": vreemd, "element_ids": [ids["ar"]]})).status_code == 422
+
+
+async def test_lex_maakt_geen_regel(client, monkeypatch):
+    wg, ids, b = await _opzet(client)
+    monkeypatch.setattr(regels_router, "AGENT_CLIENT", "anonymous")
+    r = await client.post(_url(wg), json={"inhoud": _inhoud(b), "element_ids": [ids["ar"]]})
+    assert r.status_code == 403 and r.json()["detail"]["fout"] == "alleen_voorstellen"
 
 
 async def test_van_aanmaken_tot_accorderen(client):
     wg, ids, b = await _opzet(client)
-    r = await client.post(_url(wg), json={"inhoud": _inhoud(b), "herkomst": "lex",
-                                          "dragers": [{"element_id": ids["ar"], "rol": "grondslag"},
-                                                      {"element_id": ids["rs"], "rol": "invoer"}]})
-    assert r.status_code == 201, r.text
-    regel = r.json()
+    regel = await _maak(client, wg, _inhoud(b), [ids["ar"], ids["rs"]], herkomst="lex")
     assert (regel["status"], regel["revisie"], regel["herkomst"]) == ("concept", 1, "lex")
     assert regel["naam"] == "bepalen termijnbedrag" and regel["uitvoer"] == "termijnbedrag"
-    assert regel["regeltekst"]["tekst"] == ("Het termijnbedrag moet berekend worden als het bedrag gedeeld door het "
-                                            "aantal termijnen.")
-    assert {d["rol"]: d["bewijs"]["tekst"] for d in regel["dragers"]} == {"grondslag": "Alfa", "invoer": "Beta"}
-    assert {d["actualiteit"] for d in regel["dragers"]} == {"actueel"}
-
-    # De poort zegt wat er openstaat, ook de dragers die nog niet beoordeeld zijn (B2).
-    redenen = " ".join(regel["accorderen"]["redenen"])
-    for stuk in ("Nog niet geaccordeerd: bepalen termijnbedrag, termijnbedrag, aantal termijnen",
-                 "grondslag is nog niet beoordeeld", "2 dragende formuleringen zijn nog niet beoordeeld",
-                 "geen voorbeeld met een juridisch juiste uitkomst"):
-        assert stuk in redenen, redenen
-    assert regel["signalen"] == []
+    assert regel["regeltekst"]["tekst"] == "Het termijnbedrag moet berekend worden als 1200 gedeeld door aantal termijnen."
+    assert regel["regeltekst"]["markdown"] == ("Het _termijnbedrag_ moet berekend worden als 1200 **gedeeld door** "
+                                               "_aantal termijnen_.")
+    assert regel["afgeleid"] == {"invoer": [b["in"]["id"]], "parameters": [], "operatoren": []}
+    assert sorted(d["tekst"] for d in regel["passages"]) == ["Alfa", "Beta"]
+    assert {(d["klasse"], d["beoordeling"], d["actueel"]) for d in regel["passages"]} >= {("Afleidingsregel", "open", True)}
+    # De smalle poort: alleen de begrippen houden tegen; een open passage is een signaal.
+    assert _codes(regel) == ["begrip_niet_geaccordeerd"]
+    assert regel["poort"]["redenen"][0]["melding"] == ("Nog niet geaccordeerd: bepalen termijnbedrag, termijnbedrag, "
+                                                       "aantal termijnen.")
+    assert [s["code"] for s in regel["signalen"]] == ["passage_open"]
     r = await client.post(_url(wg, regel["id"], "accorderen"), json={"verwachte_revisie": 1, "reden": "Getoetst"})
     assert r.status_code == 409 and r.json()["detail"]["fout"] == "poort"
 
-    # Begrippen accorderen, de grondslag beoordelen, een voorbeeld beoordelen: dan mag het.
-    for eid in ids.values():
-        await _keur_goed(eid)
-    for x in b.values():
-        await _accordeer_begrip(client, wg, (await client.get(f"/v1/werkgebieden/{wg['id']}/begrippen/{x['id']}")).json())
-    for d in regel["dragers"]:
-        regel = (await client.patch(_url(wg, regel["id"], "dragers", d["id"]),
-                                    json={"verwachte_revisie": regel["revisie"], "beoordeling": "akkoord"})).json()
-    # Een oordeel in de PATCH telt niet: het voorbeeld is open tot iemand het beoordeelt (B4).
-    met_vb = _inhoud(b, voorbeelden=[{"invoer": "bedrag 1200, aantal termijnen 12", "uitkomst": "100", "oordeel": "juist"}])
-    regel = (await client.patch(_url(wg, regel["id"]), json={"verwachte_revisie": regel["revisie"],
-                                                             "inhoud": met_vb})).json()
-    assert regel["inhoud"]["voorbeelden"][0]["oordeel"] == "open"
-    assert "Voorbeeld 1 is nog niet beoordeeld." in regel["accorderen"]["redenen"]
-    regel = await _beoordeel(client, wg, regel)
-    assert regel["accorderen"] == {"mag": True, "redenen": [], "vraagt": []}
-    # Accorderen mag zonder reden (besluit gebruiker 10 dec 2026).
-    r = await client.post(_url(wg, regel["id"], "accorderen"), json={"verwachte_revisie": regel["revisie"], "reden": ""})
-    assert r.status_code == 200, r.text
-    regel = r.json()
+    regel = await _accordeer(client, wg, await _klaar(client, wg, ids, b))
     assert (regel["status"], regel["geaccordeerd_door"]) == ("geaccordeerd", "jurist-a")
+    # Gevalideerd: geaccordeerd, en het ene geval heeft een voorbeeld op ja.
+    assert regel["stand"]["status"] == "gevalideerd"
+    assert regel["voorspellingen"] == [{"nr": 1, "uitvoer": "100", "kan": True, "reden": "", "wijkt_af": None}]
 
-    # Een wijziging maakt hem weer een concept; een oude revisie is 412.
-    r = await client.patch(_url(wg, regel["id"]), json={"verwachte_revisie": 1, "inhoud": met_vb})
+    # Een wijziging maakt hem weer een concept en zet het oordeel van een geraakt voorbeeld terug; oud is 412.
+    r = await client.patch(_url(wg, regel["id"]), json={"verwachte_revisie": 1, "inhoud": regel["inhoud"]})
     assert r.status_code == 412
-    beleid = {**met_vb, "brontype": "beleid"}
-    regel = (await client.patch(_url(wg, regel["id"]), json={"verwachte_revisie": regel["revisie"],
-                                                             "inhoud": beleid})).json()
-    assert regel["status"] == "concept"
-    regel = (await client.post(_url(wg, regel["id"], "accorderen"),
-                               json={"verwachte_revisie": regel["revisie"], "reden": "Beleid getoetst"})).json()
-    assert regel["status"] == "geaccordeerd_als_beleidsregel"
+    anders = {**regel["inhoud"], "gevallen": [{"uitkomst": [{"soort": "waarde", "waarde": "600"},
+                                                            {"soort": "woord", "woord": "gedeeld_door"}, b_(b["in"])]}]}
+    regel = await _patch(client, wg, regel, anders)
+    assert regel["status"] == "concept" and regel["inhoud"]["voorbeelden"][0]["oordeel"] == "open"
+    assert regel["voorspellingen"][0]["wijkt_af"] == "Lex rekent 50; het voorbeeld voorspelt 100."
+    assert "voorspelling_wijkt_af" in [s["code"] for s in regel["signalen"]]
 
-    # De revisies bewaren elke stand, de audit noemt de regel.
     revs = (await client.get(_url(wg, regel["id"], "revisies"))).json()["revisies"]
-    assert [x["actie"] for x in revs][-1] == "regel-aangemaakt" and revs[0]["status"] == "geaccordeerd_als_beleidsregel"
+    assert revs[-1]["actie"] == "regel-aangemaakt" and revs[0]["actie"] == "regel-gewijzigd"
     async with db.get_engine().connect() as conn:
         acties = (await conn.execute(select(db.werkgebied_audit.c.actie).where(
             db.werkgebied_audit.c.werkgebied_id == wg["id"]))).scalars().all()
-    assert {"regel-aangemaakt", "drager-beoordeeld", "regel-gewijzigd", "regel-geaccordeerd"} <= set(acties)
+    assert {"regel-aangemaakt", "regel-gewijzigd", "regel-geaccordeerd"} <= set(acties)
 
 
-async def _klaar_voor_accorderen(client, wg, ids, b) -> dict:
-    """Een regel waarvan alles beoordeeld is: begrippen geaccordeerd, grondslag akkoord, een beoordeeld voorbeeld."""
-    regel = (await client.post(_url(wg), json={"inhoud": _inhoud(b),
-                                              "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})).json()
-    for eid in ids.values():
-        await _keur_goed(eid)
-    for x in b.values():
-        await _accordeer_begrip(client, wg, (await client.get(f"/v1/werkgebieden/{wg['id']}/begrippen/{x['id']}")).json())
-    grond = regel["dragers"][0]
-    regel = (await client.patch(_url(wg, regel["id"], "dragers", grond["id"]),
-                                json={"verwachte_revisie": regel["revisie"], "beoordeling": "akkoord"})).json()
-    met_vb = _inhoud(b, voorbeelden=[{"invoer": "1200 en 12", "uitkomst": "100"}])
-    regel = (await client.patch(_url(wg, regel["id"]), json={"verwachte_revisie": regel["revisie"],
-                                                             "inhoud": met_vb})).json()
-    regel = await _beoordeel(client, wg, regel)
-    assert regel["accorderen"]["mag"], regel["accorderen"]
-    return regel
-
-
-async def test_de_poort_telt_de_genomen_keuzes(client):
-    """R3 (ADR-018 besluit 2 en 7.13): een open interpretatiekeuze of ontbrekend beleid op de regel of een van zijn
-    gevallen houdt het accorderen tegen, en sinds 20 nov 2026 ook een open onderzoekspunt ("Ja, blokkeren"). Het besluit valt via de ene route van
-    het open punt (lessenbundel 4), en dan mag het weer."""
+async def test_een_voorbeeld_op_nee_houdt_tegen(client):
     wg, ids, b = await _opzet(client)
-    regel = await _klaar_voor_accorderen(client, wg, ids, b)
-    punten = f"/v1/werkgebieden/{wg['id']}/open-punten"
-    keuze = (await client.post(punten, json={"inhoud": {
-        "soort": "interpretatiekeuze", "vraag": "Telt een gedeeltelijke betaling als termijn?",
-        "hangt_aan": [{"soort": "regel", "id": regel["id"]}],
-        "lezingen": [{"label": "A", "omschrijving": "Ja"}, {"label": "B", "omschrijving": "Nee"}]}})).json()
-    onderzoek = (await client.post(punten, json={"inhoud": {
-        "soort": "onderzoekspunt", "vraag": "Wat zegt de Leidraad?", "hangt_aan": [{"soort": "regel", "id": regel["id"]}],
-        "te_toetsen": [{"bronsoort": "beleid", "omschrijving": "Leidraad Invordering"}]}})).json()
-
-    regel = (await client.get(_url(wg, regel["id"]))).json()
-    assert regel["accorderen"] == {"mag": False, "vraagt": [], "redenen": [
-        f"2 open punten zijn nog niet besloten: interpretatiekeuze {keuze['id'][:8]}: Telt een gedeeltelijke "
-        f"betaling als termijn; onderzoekspunt {onderzoek['id'][:8]}: Wat zegt de Leidraad."]}
-    assert regel["open_punten"] == {"open": 2, "totaal": 2, "bij_voorganger": 0}
-    r = await client.post(_url(wg, regel["id"], "accorderen"), json={"verwachte_revisie": regel["revisie"], "reden": "x"})
-    assert r.status_code == 409 and "open punten zijn nog niet besloten" in r.json()["detail"]["melding"]
-    # De punten op deze regel, ook die op een geval ervan.
-    lijst = (await client.get(punten, params={"aan": "regel", "aan_id": regel["id"]})).json()
-    assert {p["id"] for p in (lijst["open_punten"] if isinstance(lijst, dict) else lijst)} == {keuze["id"], onderzoek["id"]}
-
-    # De jurist kiest; het onderzoekspunt houdt het accorderen nog tegen tot het ook besloten is (20 nov 2026).
-    r = await client.post(f"{punten}/{keuze['id']}/besluit", json={"verwachte_revisie": keuze["revisie"], "gekozen": "B",
-                                                                   "motivering": "Volgt uit lid 2.", "methode": "grammaticaal"})
-    assert r.status_code == 200, r.text
-    regel = (await client.get(_url(wg, regel["id"]))).json()
-    assert regel["accorderen"]["redenen"] == [
-        f"1 open punt is nog niet besloten: onderzoekspunt {onderzoek['id'][:8]}: Wat zegt de Leidraad."]
-    assert regel["open_punten"] == {"open": 1, "totaal": 2, "bij_voorganger": 0}
-    r = await client.post(f"{punten}/{onderzoek['id']}/besluit",
-                          json={"verwachte_revisie": onderzoek["revisie"], "motivering": "De Leidraad zegt niets anders."})
-    assert r.status_code == 200, r.text
-    regel = (await client.get(_url(wg, regel["id"]))).json()
-    assert regel["accorderen"] == {"mag": True, "redenen": [], "vraagt": []}
-    assert regel["open_punten"] == {"open": 0, "totaal": 2, "bij_voorganger": 0}
-    r = await client.post(_url(wg, regel["id"], "accorderen"), json={"verwachte_revisie": regel["revisie"], "reden": "Getoetst"})
-    assert r.status_code == 200 and r.json()["status"] == "geaccordeerd"
+    regel = await _klaar(client, wg, ids, b)
+    regel = await _oordeel(client, wg, regel, oordeel="nee", toelichting="Het is 99, door afronding.")
+    assert _codes(regel) == ["voorbeeld_nee"]
+    assert regel["inhoud"]["voorbeelden"][0]["toelichting"] == "Het is 99, door afronding."
+    assert regel["inhoud"]["voorbeelden"][0]["beoordeeld_door"] == "jurist-a"
+    regel = await _oordeel(client, wg, regel, oordeel="open")
+    assert regel["poort"]["mag"] and regel["inhoud"]["voorbeelden"][0]["beoordeeld_door"] in ("", None)
+    r = await client.post(_url(wg, regel["id"], "voorbeelden", "9", "oordeel"),
+                          json={"verwachte_revisie": regel["revisie"], "oordeel": "ja"})
+    assert r.status_code == 404
+    r = await client.post(_url(wg, regel["id"], "voorbeelden", "1", "oordeel"),
+                          json={"verwachte_revisie": regel["revisie"], "oordeel": "juist"})
+    assert r.status_code == 422
 
 
-async def test_de_laatste_grondslag_blijft(client):
+async def test_een_lege_uitkomst_en_een_beslisregel(client):
     wg, ids, b = await _opzet(client)
-    regel = (await client.post(_url(wg), json={"inhoud": _inhoud(b),
-                                               "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})).json()
-    [d] = regel["dragers"]
-    r = await client.delete(_url(wg, regel["id"], "dragers", d["id"]), params={"verwachte_revisie": regel["revisie"]})
-    assert r.status_code == 409 and r.json()["detail"]["fout"] == "laatste_grondslag"
-    regel = (await client.post(_url(wg, regel["id"], "dragers"), json={
-        "verwachte_revisie": regel["revisie"], "dragers": [{"element_id": ids["var"], "rol": "grondslag"}]})).json()
-    r = await client.delete(_url(wg, regel["id"], "dragers", d["id"]), params={"verwachte_revisie": regel["revisie"]})
-    assert r.status_code == 200 and len(r.json()["dragers"]) == 1
+    leeg = await _maak(client, wg, _inhoud(b, gevallen=[{"label": "a"}, {"label": "b"}]), [ids["ar"]])
+    # Een lege uitkomst houdt het accorderen tegen: een regel moet kloppen.
+    assert next(x for x in leeg["poort"]["redenen"] if x["code"] == "uitkomst_ontbreekt")["melding"] == \
+        "Nog geen uitkomst bij geval a, b."
+    # Een beslisregel met onderwerp mag zonder uitkomst: dan heeft het onderwerp de uitvoer.
+    besl = await _maak(client, wg, _inhoud(b, soort="beslisregel", onderwerp_begrip_id=b["in"]["id"],
+                                           gevallen=[{}]), [ids["ar"]])
+    assert "uitkomst_ontbreekt" not in _codes(besl)
+    assert besl["regeltekst"]["tekst"] == "Een aantal termijnen heeft termijnbedrag."
+
+
+async def test_passages_koppelen_beoordelen_en_ontkoppelen(client):
+    wg, ids, b = await _opzet(client)
+    regel = await _maak(client, wg, _inhoud(b), [ids["ar"]])
+    r = await client.post(_url(wg, regel["id"], "passages"),
+                          json={"verwachte_revisie": regel["revisie"], "element_ids": [ids["rs"], ids["ar"]]})
+    assert r.status_code == 200, r.text
+    regel = r.json()
+    assert [p["element_id"] for p in regel["passages"]] == [ids["ar"], ids["rs"]]
+    eerste, tweede = (p["koppeling_id"] for p in regel["passages"])
+    # Al gekoppeld: geen nieuwe revisie.
+    zelfde = (await client.post(_url(wg, regel["id"], "passages"),
+                                json={"verwachte_revisie": regel["revisie"], "element_ids": [ids["rs"]]})).json()
+    assert zelfde["revisie"] == regel["revisie"]
+    # In bulk beoordelen; een onbekende passage maakt het geheel een 404.
+    r = await client.post(_url(wg, regel["id"], "passages", "beoordelen"), json={
+        "verwachte_revisie": regel["revisie"], "koppeling_ids": [eerste, "bestaat-niet"], "beoordeling": "afgewezen"})
+    assert r.status_code == 404 and r.json()["detail"]["koppeling_ids"] == ["bestaat-niet"]
+    r = await client.post(_url(wg, regel["id"], "passages", "beoordelen"), json={
+        "verwachte_revisie": regel["revisie"], "koppeling_ids": [eerste, eerste], "beoordeling": "akkoord"})
+    assert r.status_code == 422
+    regel = (await client.post(_url(wg, regel["id"], "passages", "beoordelen"), json={
+        "verwachte_revisie": regel["revisie"], "koppeling_ids": [eerste, tweede], "beoordeling": "afgewezen"})).json()
+    assert {p["beoordeling"] for p in regel["passages"]} == {"afgewezen"}
+    assert "geen_passage" in _codes(regel)
+    nogmaals = (await client.post(_url(wg, regel["id"], "passages", "beoordelen"), json={
+        "verwachte_revisie": regel["revisie"], "koppeling_ids": [eerste], "beoordeling": "afgewezen"})).json()
+    assert nogmaals["revisie"] == regel["revisie"]
+    # Ontkoppelen; de laatste passage blijft.
+    r = await client.delete(_url(wg, regel["id"], "passages", tweede), params={"verwachte_revisie": regel["revisie"]})
+    assert r.status_code == 200, r.text
+    regel = r.json()
+    assert [p["koppeling_id"] for p in regel["passages"]] == [eerste]
+    r = await client.delete(_url(wg, regel["id"], "passages", eerste), params={"verwachte_revisie": regel["revisie"]})
+    assert r.status_code == 409 and r.json()["detail"]["fout"] == "laatste_passage"
+    r = await client.delete(_url(wg, regel["id"], "passages", "weg"), params={"verwachte_revisie": regel["revisie"]})
+    assert r.status_code == 404
+    lijst = (await client.get(_url(wg, regel["id"], "passages"))).json()
+    assert lijst["passages"][0]["element_id"] == ids["ar"] and lijst["passages"][0]["bron"]["soort"] in ("jci", "anker",
+                                                                                                         "geen")
+    revs = (await client.get(_url(wg, regel["id"], "revisies"))).json()["revisies"]
+    assert {"passage-gekoppeld", "passage-beoordeeld", "passage-ontkoppeld"} <= {x["actie"] for x in revs}
+
+
+async def test_akkoord_bij_koppelen_houdt_een_geaccordeerde_regel_geaccordeerd(client):
+    wg, ids, b = await _opzet(client)
+    regel = await _accordeer(client, wg, await _klaar(client, wg, ids, b))
+    regel = (await client.post(_url(wg, regel["id"], "passages"), json={
+        "verwachte_revisie": regel["revisie"], "element_ids": [ids["rs"]], "akkoord": True})).json()
+    assert regel["status"] == "geaccordeerd" and regel["geaccordeerd_revisie"] == regel["revisie"]
+    assert {p["beoordeling"] for p in regel["passages"]} >= {"akkoord"}
+    # Zonder akkoord wordt hij een concept, zoals bij elke wijziging.
+    regel = (await client.post(_url(wg, regel["id"], "passages"), json={
+        "verwachte_revisie": regel["revisie"], "element_ids": [ids["var"]]})).json()
+    assert regel["status"] == "concept"
+
+
+async def test_de_relaties_van_een_regel(client):
+    wg, ids, b = await _opzet(client)
+    regel_b = await _begrip(client, wg, "bepalen aantal termijnen", ids["ar"], rol="definitie")
+    jaar = await _begrip(client, wg, "jaar", ids["var"], rol="definitie")
+    eerst = await _maak(client, wg, {"soort": "rekenregel", "regelbegrip_id": regel_b["id"],
+                                     "uitvoer_begrip_id": b["in"]["id"], "tijd_begrip_id": jaar["id"],
+                                     "gevallen": [{"uitkomst": [b_(jaar)]}]}, [ids["ar"]])
+    daarna = await _maak(client, wg, _inhoud(b), [ids["ar"]])
+    rel = daarna["relaties"]
+    assert {k: rel["uitvoer"][k] for k in ("id", "naam", "status", "klasse")} == {
+        "id": b["uit"]["id"], "naam": "termijnbedrag", "status": "concept", "klasse": "Variabele en variabelewaarde"}
+    assert rel["uitvoer"]["waardebereik"]["soort"] == "bedrag"
+    assert [x["naam"] for x in rel["invoer"]] == ["aantal termijnen"] and rel["parameters"] == []
+    assert rel["afgeleid_door"] == [{"id": eerst["id"], "naam": "bepalen aantal termijnen"}]
+    assert rel["invoer_van"] == [] and "onderwerp" not in rel
+    eerst = (await client.get(_url(wg, eerst["id"]))).json()
+    assert eerst["relaties"]["invoer_van"] == [{"id": daarna["id"], "naam": "bepalen termijnbedrag"}]
+    assert eerst["relaties"]["tijd"]["naam"] == "jaar"
 
 
 async def test_hierarchie_en_afwijzen(client):
     wg, ids, b = await _opzet(client)
-    # Een begrip rust altijd op een passage (#1760). De aanduiding van deze elementen is al van een ander begrip, dus
-    # dragen ze deze twee als definitie.
     regel_b = await _begrip(client, wg, "bepalen van het aantal termijnen", ids["ar"], rol="definitie")
     jaar = await _begrip(client, wg, "jaar", ids["var"], rol="definitie")
-    eerst = (await client.post(_url(wg), json={"inhoud": {
-        "soort": "rekenregel", "regelbegrip_id": regel_b["id"], "uitvoer_begrip_id": b["in"]["id"],
-        "invoer": [{"begrip_id": jaar["id"]}], "gevallen": [{"uitkomst": [{"soort": "begrip", "begrip_id": jaar["id"]}]}]},
-        "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})).json()
-    daarna = (await client.post(_url(wg), json={"inhoud": _inhoud(b),
-                                                "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})).json()
+    eerst = await _maak(client, wg, {"soort": "rekenregel", "regelbegrip_id": regel_b["id"],
+                                     "uitvoer_begrip_id": b["in"]["id"], "gevallen": [{"uitkomst": [b_(jaar)]}]},
+                        [ids["ar"]])
+    daarna = await _maak(client, wg, _inhoud(b), [ids["ar"]])
     h = (await client.get(_url(wg, "hierarchie"))).json()
     assert h["volgorde"] == [eerst["id"], daarna["id"]]
     assert h["pijlen"] == [{"van": eerst["id"], "naar": daarna["id"], "begrip_id": b["in"]["id"], "via": "invoer"}]
     assert h["basisgegevens"] == [{"begrip_id": jaar["id"], "naam": "jaar"}]
-    # Afwijzen bewaart de regel met de reden; hij doet niet meer mee in de keten.
     r = await client.post(_url(wg, eerst["id"], "afwijzen"),
                           json={"verwachte_revisie": eerst["revisie"], "reden": "Geen afleiding"})
     assert r.json()["status"] == "afgewezen"
     assert [x["id"] for x in (await client.get(_url(wg, "hierarchie"))).json()["regels"]] == [daarna["id"]]
 
 
-async def test_het_overzicht_over_werkgebieden_heen(client):
-    """`GET /v1/regels`, het overzicht in de zijbalk: zoeken in naam, uitvoer en regeltekst, filteren op status en
-    werkgebied, *Door mij bewerkt*, en de tellers per status zonder het statusfilter."""
+async def test_wie_de_opvolger_wist_herstelt_de_voorganger(client):
     wg, ids, b = await _opzet(client)
-    regel = (await client.post(_url(wg), json={"inhoud": _inhoud(b),
-                                              "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})).json()
-    alles = (await client.get("/v1/regels")).json()
-    rij = next(x for x in alles["resultaten"] if x["id"] == regel["id"])
-    assert rij["naam"] == "bepalen termijnbedrag" and rij["uitvoer"] == "termijnbedrag"
-    assert rij["werkgebied_id"] == wg["id"] and rij["werkgebied_naam"] == wg["naam"]
-    assert rij["regeltekst"].startswith("Het termijnbedrag moet berekend worden als")
-    assert alles["per_status"].get("concept", 0) >= 1
-    # Zoeken in de regeltekst, met diakrieten en hoofdletters gelijk.
-    assert [x["id"] for x in (await client.get("/v1/regels", params={"q": "GEDEELD aantal"})).json()["resultaten"]] == [regel["id"]]
-    assert (await client.get("/v1/regels", params={"q": "bestaat-niet"})).json()["totaal"] == 0
-    # Het statusfilter laat de tellers staan.
-    geen = (await client.get("/v1/regels", params={"status": "geaccordeerd", "werkgebied_id": wg["id"]})).json()
-    assert geen["totaal"] == 0 and geen["per_status"] == {"concept": 1} and geen["per_stand"] == {"te_doen": 1}
-    # Eén status per regel (plan-statussen): een concept is Te doen.
-    te_doen = (await client.get("/v1/regels", params={"stand": "te_doen", "werkgebied_id": wg["id"]})).json()
-    assert [x["id"] for x in te_doen["resultaten"]] == [regel["id"]] and te_doen["resultaten"][0]["stand"]["status"] == "te_doen"
-    assert (await client.get("/v1/regels", params={"stand": "geaccordeerd", "werkgebied_id": wg["id"]})).json()["totaal"] == 0
-    assert regel["stand"]["status"] == "te_doen" and regel["stand"]["reden"].startswith("Accorderen")
-    assert (await client.get("/v1/regels", params={"werkgebied_id": "onbekend"})).json()["totaal"] == 0
-    assert regel["id"] in [x["id"] for x in (await client.get("/v1/regels", params={"mijn": "true"})).json()["resultaten"]]
-    assert (await client.get("/v1/regels", params={"status": "onzin"})).status_code == 422
+    oud = await _maak(client, wg, _inhoud(b), [ids["ar"]])
+    nieuw = await _maak(client, wg, _inhoud(b, uitleg="Beter."), [ids["ar"]])
+    oud = (await client.post(_url(wg, oud["id"], "afwijzen"), json={
+        "verwachte_revisie": oud["revisie"], "reden": "Samengevoegd", "opvolger_id": nieuw["id"]})).json()
+    assert oud["status"] == "vervangen"
+    nieuw = (await client.get(_url(wg, nieuw["id"]))).json()
+    assert nieuw["opvolging"]["vervangt"] == [{"id": oud["id"], "naam": "bepalen termijnbedrag"}]
+    r = await client.delete(_url(wg, nieuw["id"]), params={"verwachte_revisie": nieuw["revisie"]})
+    assert r.status_code == 200 and r.json()["hersteld"] == [oud["id"]]
+    oud = (await client.get(_url(wg, oud["id"]))).json()
+    assert (oud["status"], oud["vervangen_door"]) == ("concept", None)
 
-async def test_een_tussenresultaat_rust_op_dezelfde_afleidingsregel_als_zijn_regel(client):
-    """#1760 en R1 wijzen naar hetzelfde: een tussenresultaat (koppelrol `afgeleid`) rust op de Afleidingsregel-markering,
-    en de regel die het afleidt heeft die markering als grondslag. Het begrip rust op de annotatie, niet op het
-    regelobject; de regel en het begrip ontmoeten elkaar in het element."""
+
+async def test_een_open_punt_houdt_tegen_en_zet_een_geaccordeerde_regel_terug(client):
     wg, ids, b = await _opzet(client)
-    tussen = await _begrip(client, wg, "termijnbedrag vóór afronding", ids["ar"], rol="afgeleid")
-    assert [k["rol"] for k in tussen["koppelingen"]] == ["afgeleid"]
-    r = await client.post(_url(wg), json={"inhoud": {**_inhoud(b), "uitvoer_begrip_id": tussen["id"]},
-                                          "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})
-    assert r.status_code == 201, r.text
-    assert r.json()["dragers"][0]["element_id"] == tussen["koppelingen"][0]["element_id"]
-    # Op een passage die geen afleidingsregel is, weigert #1760 de rol `afgeleid`; de regel volgt dan de grondslagtoets.
-    r = await client.post(f"/v1/werkgebieden/{wg['id']}/begrippen",
-                          json={"inhoud": {"naam": "x", **DEF}, "element_ids": [ids["rs"]], "rol": "afgeleid"})
-    assert r.status_code == 422 and r.json()["detail"]["fout"] == "geen_afleidingsregel"
+    regel = await _accordeer(client, wg, await _klaar(client, wg, ids, b))
+    punten = f"/v1/werkgebieden/{wg['id']}/open-punten"
+    p = (await client.post(punten, json={"inhoud": {"soort": "onderzoekspunt", "vraag": "Wat zegt de MvT?",
+                                                    "hangt_aan": [{"soort": "regel", "id": regel["id"]}]}})).json()
+    regel = (await client.get(_url(wg, regel["id"]))).json()
+    assert regel["status"] == "concept" and _codes(regel) == ["open_punt"]
+    assert regel["open_punten"] == {"open": 1, "totaal": 1, "bij_voorganger": 0}
+    revs = (await client.get(_url(wg, regel["id"], "revisies"))).json()["revisies"]
+    assert revs[0]["actie"] == "regel-heropend-door-open-punt" and revs[0]["detail"]["open_punt_id"] == p["id"]
+    await client.post(f"{punten}/{p['id']}/besluit", json={"verwachte_revisie": p["revisie"], "motivering": "Gelezen."})
+    assert (await client.get(_url(wg, regel["id"]))).json()["poort"]["mag"]
+
+
+async def test_een_open_punt_van_lex_laat_een_geaccordeerde_regel_staan(client, monkeypatch):
+    """De AI stelt voor, de mens beoordeelt: een punt van Lex (herkomst `lex`) zet een geaccordeerde regel niet terug
+    naar concept; het agent-token maakt geen punt met een andere herkomst (403). Een punt van de jurist doet het wel
+    (review dec 2026, AW4)."""
+    from app import agent_toegang, auth
+    wg, ids, b = await _opzet(client)
+    regel = await _accordeer(client, wg, await _klaar(client, wg, ids, b))
+    punten = f"/v1/werkgebieden/{wg['id']}/open-punten"
+    punt = {"inhoud": {"soort": "onderzoekspunt", "vraag": "Wat zegt de MvT?",
+                       "hangt_aan": [{"soort": "regel", "id": regel["id"]}]}}
+    with monkeypatch.context() as m:
+        m.setattr(auth, "authenticate", lambda *_a, **_k: agent_toegang.AGENT_CLIENT)
+        r = await client.post(punten, json=punt)
+        assert r.status_code == 403 and r.json()["detail"]["fout"] == "herkomst", r.text
+        r = await client.post(punten, json={**punt, "herkomst": "jurist"})
+        assert r.status_code == 403, r.text
+        r = await client.post(punten, json={**punt, "herkomst": "lex"})
+        assert r.status_code == 201 and r.json()["herkomst"] == "lex", r.text
+    assert (await client.get(_url(wg, regel["id"]))).json()["status"] == "geaccordeerd"
+    revs = (await client.get(_url(wg, regel["id"], "revisies"))).json()["revisies"]
+    assert all(rv["actie"] != "regel-heropend-door-open-punt" for rv in revs)
+    r = await client.post(punten, json=punt)
+    assert r.status_code == 201 and r.json()["herkomst"] == "jurist"
+    assert (await client.get(_url(wg, regel["id"]))).json()["status"] == "concept"
+
+async def test_de_compacte_vorm_en_de_smalle_routes(client):
+    wg, ids, b = await _opzet(client)
+    regel = await _maak(client, wg, _inhoud(b, voorbeelden=[{"waarden": [{"begrip_id": b["in"]["id"], "waarde": "4"}],
+                                                             "uitvoer": "300"}]), [ids["ar"]])
+    kort = (await client.get(_url(wg, regel["id"]), params={"vorm": "kort"})).json()
+    assert set(kort) >= {"id", "revisie", "status", "poort", "signalen", "stand"} and "inhoud" not in kort
+    poort = (await client.get(_url(wg, regel["id"], "poort"))).json()
+    assert poort["poort"] == regel["poort"]
+    [v] = (await client.get(_url(wg, regel["id"], "voorbeelden"))).json()["voorbeelden"]
+    assert (v["nr"], v["uitvoer"], v["oordeel"], v["invoer"]) == (1, "300", "open", "aantal termijnen: 4")
+    assert v["voorspelling"]["uitvoer"] == "300"
+    lijst = (await client.get(_url(wg), params={"vorm": "kort"})).json()["regels"]
+    assert [x["id"] for x in lijst] == [regel["id"]]
+    zoek = (await client.get("/v1/regels", params={"q": "GEDEELD door", "werkgebied_id": wg["id"]})).json()
+    assert [x["id"] for x in zoek["resultaten"]] == [regel["id"]]
+    assert zoek["resultaten"][0]["stand"]["status"] == "te_doen"
+    assert (await client.get("/v1/regels", params={"status": "geaccordeerd_als_beleidsregel"})).status_code == 422
 
 
 async def test_parameterwaarden_per_tijdvak(client):
@@ -324,347 +398,244 @@ async def test_parameterwaarden_per_tijdvak(client):
     assert (await client.get(url)).json()["parameterwaarden"] == []
 
 
+async def _tel(regel_id: str) -> list[int]:
+    async with db.get_engine().connect() as conn:
+        return [(await conn.execute(select(func.count()).select_from(t).where(t.c[k] == regel_id))).scalar()
+                for t, k in ((db.regels, "id"), (db.regel_revisies, "regel_id"), (db.regel_dragers, "regel_id"))]
+
+
 async def test_een_werkgebied_wissen_wist_zijn_regels(client):
     wg, ids, b = await _opzet(client)
-    regel = (await client.post(_url(wg), json={"inhoud": _inhoud(b),
-                                               "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})).json()
+    regel = await _maak(client, wg, _inhoud(b), [ids["ar"]])
     wg = (await client.get(f"/v1/werkgebieden/{wg['id']}")).json()
     r = await client.delete(f"/v1/werkgebieden/{wg['id']}", params={"verwachte_revisie": wg["revisie"]})
     assert r.status_code == 200, r.text
-    async with db.get_engine().connect() as conn:
-        for t, k in ((db.regels, "id"), (db.regel_revisies, "regel_id"), (db.regel_dragers, "regel_id")):
-            assert (await conn.execute(select(func.count()).select_from(t).where(t.c[k] == regel["id"]))).scalar() == 0
+    assert await _tel(regel["id"]) == [0, 0, 0]
 
 
-# --- de e2e-run van Termijnen, 20 nov 2026 ---------------------------------------------------------
-
-def _twee_gevallen(b, **extra) -> dict:
-    uit = [{"soort": "begrip", "begrip_id": b["in"]["id"]}]
-    return {**_inhoud(b), "gevallen": [{"label": "a", "uitkomst": uit}, {"label": "b", "uitkomst": uit}], **extra}
-
-
-async def test_de_poort_vraagt_per_geval_een_beoordeelde_grondslag(client):
-    """B2: bij R1 ging de poort open na één van de drie grondslagen. Nu vraagt elk geval een beoordeelde, actuele
-    grondslag; een grondslag zonder geval geldt voor de hele regel, met een signaal."""
+async def test_de_start_wist_de_regels_van_voor_adr_021(client):
     wg, ids, b = await _opzet(client)
-    regel = (await client.post(_url(wg), json={"inhoud": _twee_gevallen(b), "dragers": [
-        {"element_id": ids["ar"], "rol": "grondslag", "geval": "a"},
-        {"element_id": ids["var"], "rol": "grondslag", "geval": "b"}]})).json()
-    a = next(d for d in regel["dragers"] if d["geval"] == "a")
-    regel = (await client.patch(_url(wg, regel["id"], "dragers", a["id"]),
-                                json={"verwachte_revisie": regel["revisie"], "beoordeling": "akkoord",
-                                      "motivering": "Letterlijk op de plek van het anker."})).json()
-    redenen = regel["accorderen"]["redenen"]
-    assert "Geval b heeft nog geen beoordeelde, actuele grondslag." in redenen
-    assert "1 dragende formulering is nog niet beoordeeld." in redenen
-    assert next(d for d in regel["dragers"] if d["id"] == a["id"])["motivering"] == "Letterlijk op de plek van het anker."
-    # De motivering staat in de revisie en de audit.
-    [rev] = [x for x in (await client.get(_url(wg, regel["id"], "revisies"))).json()["revisies"]
-             if x["actie"] == "drager-beoordeeld"]
-    assert rev["detail"]["motivering"] == "Letterlijk op de plek van het anker."
-    # Een grondslag voor de hele regel dekt elk geval, maar de regel noemt het.
-    regel = (await client.post(_url(wg, regel["id"], "dragers"), json={
-        "verwachte_revisie": regel["revisie"], "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})).json()
-    heel = next(d for d in regel["dragers"] if d["geval"] == "" and d["rol"] == "grondslag")
-    regel = (await client.patch(_url(wg, regel["id"], "dragers", heel["id"]),
-                                json={"verwachte_revisie": regel["revisie"], "beoordeling": "akkoord"})).json()
-    assert not any("heeft nog geen beoordeelde" in x for x in regel["accorderen"]["redenen"])
-    assert not any("rust alleen op een grondslag" in x for x in regel["signalen"])
-    b_ = next(d for d in regel["dragers"] if d["geval"] == "b")
-    regel = (await client.delete(_url(wg, regel["id"], "dragers", b_["id"]),
-                                 params={"verwachte_revisie": regel["revisie"]})).json()
-    assert not any("heeft nog geen beoordeelde" in x for x in regel["accorderen"]["redenen"])
-    assert "Geval b rust alleen op een grondslag voor de hele regel: toets of die grondslag dit geval ook draagt." \
-        in regel["signalen"]
+    nieuw = await _maak(client, wg, _inhoud(b), [ids["ar"]])
+    oud = await _maak(client, wg, _inhoud(b), [ids["ar"]])
+    async with db.get_engine().begin() as conn:
+        v1 = {**oud["inhoud"], "invoer": [{"begrip_id": b["in"]["id"]}]}
+        await conn.execute(db.regels.update().where(db.regels.c.id == oud["id"]).values(inhoud=v1))
+        assert await db.wis_regels_v1(conn) == 1
+        assert await db.wis_regels_v1(conn) == 0
+    assert await _tel(oud["id"]) == [0, 0, 0]
+    assert (await _tel(nieuw["id"]))[0] == 1
 
 
-async def test_een_voorwaarde_maakt_een_drager_en_een_afgewezen_drager_houdt_tegen(client):
-    """B3: een markering in een voorwaarde wordt een drager, zodat ze beoordeeld wordt. B2: een voorwaarde die op een
-    afgewezen drager rust, houdt het accorderen tegen."""
+def test_de_poortredenen_van_het_waardebereik():
+    """ADR-021 bijlage A (besluiten 18 dec 2026): een variabele of parameter zonder waardebereik, een soortfout, een vaste
+    waarde buiten het bereik en een soort die niet bij de uitvoer past, houden het accorderen tegen."""
+    from app.regel_store import poort, voorgestelde_soort
+    bg = {"r": {"naam": "bepalen recht", "status": "geaccordeerd"},
+          "u": {"naam": "recht", "status": "geaccordeerd", "waardebereik": {"soort": "waar_onwaar"}},
+          "i": {"naam": "inkomen", "status": "geaccordeerd"},
+          "p": {"naam": "drempel", "status": "geaccordeerd", "klasse": "Parameter en parameterwaarde",
+                "waardebereik": {"soort": "bedrag", "minimum": "0"}},
+          "d": {"naam": "verzekerde", "status": "geaccordeerd", "klasse": "Rechtssubject"}}
+    vw = {"delen": [{"termen": [b_({"id": "i"}), {"soort": "woord", "woord": "groter_dan"}, b_({"id": "p"})]},
+                    {"termen": [b_({"id": "p"}), {"soort": "woord", "woord": "gelijk_aan"},
+                                {"soort": "waarde", "waarde": "-5"}]}]}
+    inhoud = {"soort": "rekenregel", "regelbegrip_id": "r", "uitvoer_begrip_id": "u",
+              "gevallen": [{"uitkomst": [], "voorwaarden": vw}]}
+    p = poort(inhoud, [{"beoordeling": "akkoord"}], bg)
+    assert [r["code"] for r in p["redenen"]] == ["waardebereik_ontbreekt", "waarde_buiten_bereik",
+                                                 "soort_regel_past_niet"]
+    assert p["redenen"][0]["melding"].startswith("Zonder waardebereik: inkomen.")
+    assert "dat is een beslisregel" in p["redenen"][2]["melding"]
+    # Met een waardebereik bij de invoer en als beslisregel: alleen de vaste waarde houdt nog tegen.
+    bg["i"]["waardebereik"] = {"soort": "bedrag"}
+    p = poort({**inhoud, "soort": "beslisregel"}, [{"beoordeling": "akkoord"}], bg)
+    assert [r["code"] for r in p["redenen"]] == ["waarde_buiten_bereik"]
+    # Een specialisatie vraagt geen waardebereik bij haar uitvoer.
+    spec = {"soort": "specialisatie", "regelbegrip_id": "r", "uitvoer_begrip_id": "d", "onderwerp_begrip_id": "i",
+            "gevallen": [{"uitkomst": []}]}
+    assert poort(spec, [{"beoordeling": "akkoord"}], bg)["mag"]
+    # Zonder onderwerp is "Een … is …" niet af: dat houdt tegen.
+    zonder = poort({**spec, "onderwerp_begrip_id": None}, [{"beoordeling": "akkoord"}], bg)
+    assert [r["code"] for r in zonder["redenen"]] == ["onderwerp_ontbreekt"]
+    assert [voorgestelde_soort(bg[x]) for x in ("u", "p", "d", "r")] == ["beslisregel", "rekenregel", "specialisatie",
+                                                                       None]
+    assert voorgestelde_soort({"waardebereik": {"soort": "opsomming", "waarden": ["a"]}}) == "beslisregel"
+
+
+def test_een_opsomming_ja_nee_is_een_signaal():
+    from app.regel_store import signalen
+    bg = {"u": {"naam": "keuze", "waardebereik": {"soort": "opsomming", "waarden": ["Ja", "Nee"]}}}
+    inhoud = {"soort": "beslisregel", "regelbegrip_id": "r", "uitvoer_begrip_id": "u", "gevallen": [{"uitkomst": []}]}
+    assert [s["code"] for s in signalen(inhoud, [], begrippen=bg)] == ["opsomming_waar_onwaar"]
+
+
+async def test_een_beslisregel_met_waar_onwaar_tijdstip_en_getal(client):
+    """De soorten van de begripskant (besluit gebruiker 18 dec 2026) via het contract: een uitvoer waar/onwaar, een
+    tijdstip en een getal als invoer. Ja wordt waar; geldt geen geval, dan is de uitvoer ONWAAR."""
+    ids = await _annoteer()
+    wg = (await _bron(client, await _nieuw(client), bron_iri=ART))["werkgebied"]
+    b = {"regel": await _begrip(client, wg, "bepalen recht op uitstel", ids["ar"]),
+         "uit": await _begrip(client, wg, "recht op uitstel", ids["var"], waardebereik={"soort": "waar_onwaar"}),
+         "in": await _begrip(client, wg, "tijdstip van indienen", ids["rs"],
+                             waardebereik={"soort": "tijdstip", "maximum": "2026-12-31T23:59"}),
+         "factor": await _begrip(client, wg, "factor", ids["ar"], rol="context",
+                                 waardebereik={"soort": "getal", "decimalen": 2})}
+    vw = {"delen": [{"termen": [b_(b["in"]), {"soort": "woord", "woord": "eerder_dan"},
+                                {"soort": "waarde", "waarde": "2026-05-01T12:00"}]},
+                    {"termen": [b_(b["factor"]), {"soort": "woord", "woord": "groter_dan"},
+                                {"soort": "waarde", "waarde": "0,5"}]}]}
+    inhoud = {"soort": "beslisregel", "regelbegrip_id": b["regel"]["id"], "uitvoer_begrip_id": b["uit"]["id"],
+              "gevallen": [{"uitkomst": [], "voorwaarden": vw}],
+              "voorbeelden": [
+                  {"uitvoer": "ja", "waarden": [{"begrip_id": b["in"]["id"], "waarde": "2026-04-30 09:00"},
+                                                {"begrip_id": b["factor"]["id"], "waarde": "0,75"}]},
+                  {"uitvoer": "onwaar", "waarden": [{"begrip_id": b["in"]["id"], "waarde": "2026-05-02T08:00"},
+                                                    {"begrip_id": b["factor"]["id"], "waarde": "0,75"}]},
+                  {"uitvoer": "WAAR", "waarden": [{"begrip_id": b["in"]["id"], "waarde": "2027-01-02T08:00"},
+                                                  {"begrip_id": b["factor"]["id"], "waarde": "0,755"}]}]}
+    regel = await _maak(client, wg, inhoud, [ids["ar"]])
+    assert [x["uitvoer"] for x in regel["inhoud"]["voorbeelden"]] == ["WAAR", "ONWAAR", "WAAR"]
+    assert [(x["uitvoer"], x["wijkt_af"]) for x in regel["voorspellingen"]][:2] == [("WAAR", None), ("ONWAAR", None)]
+    # Geen soortfout en geen ontbrekend waardebereik: alleen de begrippen zijn nog geen akkoord.
+    assert not {"soort_past_niet", "soort_regel_past_niet", "waardebereik_ontbreekt", "uitkomst_ontbreekt",
+                "waarde_buiten_bereik"} & set(_codes(regel))
+    # Het derde voorbeeld valt buiten beide bereiken: een signaal per waarde.
+    buiten = next(s["melding"] for s in regel["signalen"] if s["code"] == "waarde_buiten_bereik")
+    assert "Voorbeeld 3" in buiten and "tijdstip" in buiten
+    assert "recht op uitstel is waar indien" in regel["regeltekst"]["gevallen"][0]["tekst"]
+
+
+async def test_regel_maken_met_uitvoer_en_soort(client):
     wg, ids, b = await _opzet(client)
-    inhoud = {**_inhoud(b), "gevallen": [{**_inhoud(b)["gevallen"][0], "voorwaarden": {
-        "verband": "alle", "delen": [{"tekst": "het bedrag is niet negatief", "element_ids": [ids["rs"]]}]}}]}
-    regel = (await client.post(_url(wg), json={"inhoud": inhoud,
-                                              "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})).json()
-    assert {(d["element_id"], d["rol"]) for d in regel["dragers"]} == {(ids["ar"], "grondslag"), (ids["rs"], "voorwaarde")}
-    v = next(d for d in regel["dragers"] if d["rol"] == "voorwaarde")
-    regel = (await client.patch(_url(wg, regel["id"], "dragers", v["id"]),
-                                json={"verwachte_revisie": regel["revisie"], "beoordeling": "afgewezen"})).json()
-    assert any("rust op een afgewezen drager" in x for x in regel["accorderen"]["redenen"])
-    # Een wijziging met een nieuwe markering in een voorwaarde maakt ook een drager.
-    inhoud["gevallen"][0]["voorwaarden"]["delen"].append({"tekst": "de variabele", "element_ids": [ids["var"]]})
-    regel = (await client.patch(_url(wg, regel["id"]), json={"verwachte_revisie": regel["revisie"],
-                                                             "inhoud": inhoud})).json()
-    assert (ids["var"], "voorwaarde") in {(d["element_id"], d["rol"]) for d in regel["dragers"]}
-
-
-async def test_een_voorbeeld_beoordeel_je_apart(client):
-    """B4: de PATCH zet geen oordeel; een oordeel gaat via de eigen route, met wie het gaf. Beoordeelt de maker zijn
-    eigen voorbeeld, dan zegt de regel dat."""
-    wg, ids, b = await _opzet(client)
-    regel = (await client.post(_url(wg), json={"inhoud": _inhoud(b, voorbeelden=[
-        {"invoer": "1200 en 12", "uitkomst": "100", "oordeel": "juist"}]),
-        "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})).json()
-    [v] = regel["inhoud"]["voorbeelden"]
-    assert (v["oordeel"], v["door"], v["beoordeeld_door"]) == ("open", "jurist-a", "")
-    r = await client.post(_url(wg, regel["id"], "voorbeelden", "2", "oordeel"),
-                          json={"verwachte_revisie": regel["revisie"], "oordeel": "juist"})
-    assert r.status_code == 404
-    r = await client.post(_url(wg, regel["id"], "voorbeelden", "1", "oordeel"),
-                          json={"verwachte_revisie": regel["revisie"], "oordeel": "juist", "besluit": "x"})
-    assert r.status_code == 422, "een onbekend veld is een 422"
-    r = await client.post(_url(wg, regel["id"], "voorbeelden", "1", "oordeel"),
-                          json={"verwachte_revisie": regel["revisie"], "oordeel": "juist", "toelichting": "Klopt."})
-    assert r.status_code == 200, r.text
+    # Het regelbegrip "bepalen termijnbedrag" bestaat al: de regel hergebruikt het.
+    r = await client.post(_url(wg), json={"uitvoer_begrip_id": b["uit"]["id"], "soort": "rekenregel",
+                                          "element_ids": [ids["ar"]]})
+    assert r.status_code == 201, r.text
     regel = r.json()
-    [v] = regel["inhoud"]["voorbeelden"]
-    assert (v["oordeel"], v["beoordeeld_door"], v["toelichting"]) == ("juist", "jurist-a", "Klopt.")
-    assert "1 voorbeeld is beoordeeld door wie het maakte." in regel["signalen"]
-    # Een PATCH met hetzelfde voorbeeld laat het oordeel staan; een gewijzigde uitkomst maakt het weer open.
-    regel = (await client.patch(_url(wg, regel["id"]), json={"verwachte_revisie": regel["revisie"], "inhoud": _inhoud(
-        b, voorbeelden=[{"invoer": "1200 en 12", "uitkomst": "100", "toelichting": "Klopt."}])})).json()
-    assert regel["inhoud"]["voorbeelden"][0]["oordeel"] == "juist"
-    regel = (await client.patch(_url(wg, regel["id"]), json={"verwachte_revisie": regel["revisie"], "inhoud": _inhoud(
-        b, voorbeelden=[{"invoer": "1200 en 12", "uitkomst": "101", "oordeel": "juist"}])})).json()
-    assert regel["inhoud"]["voorbeelden"][0]["oordeel"] == "open"
-
-
-async def test_de_compacte_vorm_en_de_smalle_routes(client):
-    """B1: een drager-PATCH gaf de hele regel terug (13k–53k tekens). `?vorm=kort` geeft de stand, en de dragers en de
-    poort zijn apart te lezen."""
-    wg, ids, b = await _opzet(client)
-    regel = (await client.post(_url(wg), json={"inhoud": _inhoud(b),
-                                              "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})).json()
-    [d] = regel["dragers"]
-    r = await client.patch(_url(wg, regel["id"], "dragers", d["id"]), params={"vorm": "kort"},
-                           json={"verwachte_revisie": regel["revisie"], "beoordeling": "akkoord"})
-    kort = r.json()
-    assert set(kort) == {"id", "revisie", "status", "vervangen_door", "opvolger_van", "opvolging", "accorderen", "signalen", "open_punten", "stand", "drager"}
-    assert kort["drager"]["beoordeling"] == "akkoord" and "bewijs" not in kort["drager"]
-    assert kort["drager"]["tekst"] == "Alfa"
-    dragers = (await client.get(_url(wg, regel["id"], "dragers"))).json()
-    assert dragers["revisie"] == kort["revisie"] and [x["id"] for x in dragers["dragers"]] == [d["id"]]
-    poort_ = (await client.get(_url(wg, regel["id"], "poort"))).json()
-    assert poort_["accorderen"] == kort["accorderen"] and "gaten" in poort_ and "inhoud" not in poort_
-    lijst = (await client.get(_url(wg), params={"vorm": "kort"})).json()["regels"]
-    assert [x["id"] for x in lijst] == [regel["id"]] and "dragers" not in lijst[0]
-
-
-async def test_vervangen_en_open_punten_omhangen(client):
-    """A2: drie regels werden één beslistabel, maar hun open punten bleven aan de oude hangen, en de poort van de nieuwe
-    zag ze niet. Afwijzen met een opvolger maakt de oude `vervangen`; de poort van de opvolger telt de open keuzes van
-    de voorganger tot ze zijn omgehangen, en omhangen wijzigt alleen `hangt_aan`."""
-    wg, ids, b = await _opzet(client)
-    oud = (await client.post(_url(wg), json={"inhoud": _inhoud(b),
-                                            "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})).json()
-    nieuw = (await client.post(_url(wg), json={"inhoud": _twee_gevallen(b), "herkomst": "regelspecialist",
-                                              "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})).json()
-    assert nieuw["herkomst"] == "regelspecialist"
-    punten = f"/v1/werkgebieden/{wg['id']}/open-punten"
-    keuze = (await client.post(punten, json={"inhoud": {
-        "soort": "interpretatiekeuze", "vraag": "Geldt de termijn per termijn?", "hangt_aan": [{"soort": "regel", "id": oud["id"]}],
-        "lezingen": [{"label": "A", "omschrijving": "Ja"}, {"label": "B", "omschrijving": "Nee"}],
-        "toelichting": "Blijft staan bij omhangen."}})).json()
-
-    r = await client.post(_url(wg, oud["id"], "afwijzen"), json={"verwachte_revisie": oud["revisie"], "reden": "x",
-                                                                 "opvolger_id": oud["id"]})
+    assert regel["inhoud"]["regelbegrip_id"] == b["regel"]["id"] and regel["naam"] == "bepalen termijnbedrag"
+    assert regel["inhoud"]["gevallen"] == [{"label": "", "uitkomst": []}] and regel["herkomst"] == "jurist"
+    assert [p["element_id"] for p in regel["passages"]] == [ids["ar"]]
+    assert "uitkomst_ontbreekt" in _codes(regel)
+    revs = (await client.get(_url(wg, regel["id"], "revisies"))).json()["revisies"]
+    assert revs[0]["detail"]["regelbegrip_nieuw"] is False
+    # Een nieuw regelbegrip, met een eigen naam; de Afleidingsregel duidt al een begrip, dus rust het als context.
+    r = await client.post(_url(wg), json={"uitvoer_begrip_id": b["in"]["id"], "soort": "beslisregel",
+                                          "element_ids": [ids["ar"], ids["rs"]], "naam": "  bepalen   termijnen ",
+                                          "herkomst": "lex"})
+    assert r.status_code == 201, r.text
+    tweede = r.json()
+    assert tweede["naam"] == "bepalen termijnen" and tweede["herkomst"] == "lex"
+    begrip = (await client.get(f"/v1/werkgebieden/{wg['id']}/begrippen/{tweede['inhoud']['regelbegrip_id']}")).json()
+    assert [(k["element_id"], k["rol"]) for k in begrip["koppelingen"]] == [(ids["ar"], "context")]
+    # Onbekende uitvoer, een onbekend veld en een uitvoer die zijn eigen regelbegrip is.
+    r = await client.post(_url(wg), json={"uitvoer_begrip_id": "bestaat-niet", "soort": "rekenregel",
+                                          "element_ids": [ids["ar"]]})
+    assert r.status_code == 422 and r.json()["detail"]["fout"] == "begrip_onbekend"
+    r = await client.post(_url(wg), json={"uitvoer_begrip_id": b["uit"]["id"], "soort": "rekenregel",
+                                          "element_ids": [ids["ar"]], "rol": "grondslag"})
     assert r.status_code == 422
-    r = await client.post(_url(wg, oud["id"], "afwijzen"), json={"verwachte_revisie": oud["revisie"],
-                                                                 "reden": "Samengevoegd", "opvolger_id": nieuw["id"]})
-    assert r.status_code == 200, r.text
-    assert (r.json()["status"], r.json()["vervangen_door"]) == ("vervangen", nieuw["id"])
-    nieuw = (await client.get(_url(wg, nieuw["id"]))).json()
-    assert nieuw["opvolger_van"] == oud["id"] and nieuw["open_punten"]["bij_voorganger"] == 1
-    assert any("hangt nog aan de regel die deze vervangt" in x for x in nieuw["accorderen"]["redenen"])
-
-    # Omhangen naar een geval dat de opvolger niet heeft: 422. Naar een geval dat hij wel heeft: alleen `hangt_aan`.
-    r = await client.post(f"{punten}/{keuze['id']}/omhangen", json={
-        "verwachte_revisie": keuze["revisie"], "hangt_aan": [{"soort": "geval", "id": nieuw["id"], "geval": "c"}]})
-    assert r.status_code == 422 and r.json()["detail"]["fout"] == "geval_onbekend"
-    r = await client.post(f"{punten}/{keuze['id']}/omhangen", json={
-        "verwachte_revisie": keuze["revisie"], "hangt_aan": [{"soort": "geval", "id": nieuw["id"], "geval": "a"}]})
-    assert r.status_code == 200, r.text
-    p = r.json()
-    assert p["inhoud"]["toelichting"] == "Blijft staan bij omhangen." and p["revisie"] == keuze["revisie"] + 1
-    [rev] = [x for x in (await client.get(f"{punten}/{p['id']}/revisies")).json()["revisies"]
-             if x["actie"] == "open-punt-omgehangen"]
-    assert rev["detail"]["toen"][0]["id"] == oud["id"] and rev["detail"]["nu"][0]["geval"] == "a"
-    nieuw = (await client.get(_url(wg, nieuw["id"]))).json()
-    assert nieuw["open_punten"]["bij_voorganger"] == 0
-    assert f"1 open punt is nog niet besloten: interpretatiekeuze {keuze['id'][:8]} (geval a): Geldt de termijn per " \
-        "termijn." in nieuw["accorderen"]["redenen"]
+    r = await client.post(_url(wg), json={"uitvoer_begrip_id": b["regel"]["id"], "soort": "rekenregel",
+                                          "element_ids": [ids["ar"]], "naam": "bepalen termijnbedrag"})
+    assert r.status_code == 422 and r.json()["detail"]["fout"] == "contract"
 
 
-def test_een_waarde_in_een_definitie():
-    """C: `parameterwaarde_in_definitie` sloeg aan op elk cijfer, ook op "art. 9 lid 1"."""
-    from app.regel_store import _noemt_waarde
-    assert not _noemt_waarde("De termijn bedoeld in art. 9 lid 1 IW.", [])
-    for tekst in ("Een termijn van zes weken.", "De termijn van 6 weken.", "Een bedrag van € 49.", "Een rente van 4%."):
-        assert _noemt_waarde(tekst, []), tekst
-    assert _noemt_waarde("De termijn van twee maanden na de dagtekening.", [])
-    assert _noemt_waarde("Het drempelbedrag, nu 49 euro.", [])
-    assert _noemt_waarde("De drempel van 49.", [{"waarde": "49", "eenheid": ""}])
-    assert not _noemt_waarde("De drempel voor uitbetaling.", [{"waarde": "49", "eenheid": "euro"}])
+async def test_een_nieuw_regelbegrip_duidt_een_vrije_afleidingsregel(client):
+    ids = await _annoteer()
+    wg = (await _bron(client, await _nieuw(client), bron_iri=ART))["werkgebied"]
+    uit = await _begrip(client, wg, "rente", ids["var"])
+    r = await client.post(_url(wg), json={"uitvoer_begrip_id": uit["id"], "soort": "rekenregel",
+                                          "element_ids": [ids["ar"], ids["rs"]]})
+    assert r.status_code == 201, r.text
+    begrip = (await client.get(f"/v1/werkgebieden/{wg['id']}/begrippen/{r.json()['inhoud']['regelbegrip_id']}")).json()
+    assert begrip["inhoud"]["naam"] == "bepalen rente"
+    assert [(k["element_id"], k["rol"]) for k in begrip["koppelingen"]] == [(ids["ar"], "duiding")]
 
 
-def test_afgeleid_mag_op_elke_grondslagklasse():
-    """A3: het regelbegrip van een beslisregel op een Rechtsbetrekking (R8) kon geen grondslag krijgen."""
-    import pytest
-    from fastapi import HTTPException
-
-    from app.begrip_store import toets_afgeleid
-    for klasse in ("Afleidingsregel", "Rechtsbetrekking", "Tijdsaanduiding"):
-        toets_afgeleid([{"klasse": klasse}])
-    with pytest.raises(HTTPException) as e:
-        toets_afgeleid([{"klasse": "Rechtssubject"}])
-    assert e.value.detail["fout"] == "geen_afleidingsregel"
-
-
-async def test_een_gewijzigde_drager_houdt_tegen_en_ververs_je(client):
-    """Vervolgronde 20 nov 2026: de poort stond open terwijl een drager op "gewijzigd" stond, en een drager verversen
-    kon alleen door hem weg te halen en opnieuw toe te voegen. Nu houdt een gewijzigde dragende passage het accorderen
-    tegen, en `…/verversen` zet het bewijs op de markering van nu."""
+async def test_wijzigen_per_deel_met_naam_en_akkoord(client):
     wg, ids, b = await _opzet(client)
-    regel = await _klaar_voor_accorderen(client, wg, ids, b)
-    [d] = regel["dragers"]
-    # De markering verandert (een andere klasse): de drager draagt het bewijs van toen.
-    snap = snapshot()
-    for soort, extra in (("heropen", {}), ("edit", {"wijziging": {"klasse": "Rechtsbetrekking"}})):
-        view = await store.weergave(snap)
-        revs = {l["bron_iri"]: l["revisie"] for l in view["lagen"]}
-        await store.beslis(ids["ar"], Beslissing(type=soort, snapshot_id=snap["snapshot_id"], verwachte_revisies=revs,
-                                                 **extra), snap, "jurist-a")
-    regel = (await client.get(_url(wg, regel["id"]), params={"vorm": "stand"})).json()
-    assert "dragers" not in regel, "vorm=stand is de compacte vorm"
-    assert regel["accorderen"]["mag"] is False
-    assert any("gewijzigd, verworpen of verdwenen: ververs" in x for x in regel["accorderen"]["redenen"])
-    r = await client.post(_url(wg, regel["id"], "dragers", d["id"], "verversen"), params={"vorm": "kort"},
-                          json={"verwachte_revisie": regel["revisie"], "beoordeling": "akkoord",
-                                "motivering": "Nieuwe klasse gezien; draagt de regel nog."})
-    assert r.status_code == 200, r.text
-    kort = r.json()
-    assert (kort["drager"]["actualiteit"], kort["drager"]["beoordeling"], kort["drager"]["klasse"]) == \
-        ("actueel", "akkoord", "Rechtsbetrekking")
-    assert kort["accorderen"]["mag"] is True, kort["accorderen"]
-    # Nog eens hetzelfde verandert niets.
-    r = await client.post(_url(wg, regel["id"], "dragers", d["id"], "verversen"),
-                          json={"verwachte_revisie": kort["revisie"], "beoordeling": "akkoord", "motivering": "Gezien."})
-    assert r.json()["revisie"] == kort["revisie"]
-
-
-async def test_open_punten_per_regel_en_een_te_lang_tekstdeel(client):
-    wg, ids, b = await _opzet(client)
-    regel = (await client.post(_url(wg), json={"inhoud": _inhoud(b),
-                                              "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})).json()
-    punten = f"/v1/werkgebieden/{wg['id']}/open-punten"
-    await client.post(punten, json={"inhoud": {"soort": "onderzoekspunt", "vraag": "Elders?",
-                                               "hangt_aan": [{"soort": "markering", "id": ids["rs"]}]}})
-    hier = (await client.post(punten, json={"inhoud": {"soort": "onderzoekspunt", "vraag": "Hier?",
-                                                       "hangt_aan": [{"soort": "regel", "id": regel["id"]}]}})).json()
-    lijst = (await client.get(punten, params={"regel_id": regel["id"]})).json()["open_punten"]
-    assert [p["id"] for p in lijst] == [hier["id"]]
-    # De grens van een tekstdeel staat in het schema en in de melding.
-    lang = _inhoud(b)
-    lang["gevallen"][0]["uitkomst"][0]["tekst"] = "x" * 501
-    r = await client.patch(_url(wg, regel["id"]), json={"verwachte_revisie": regel["revisie"], "inhoud": lang})
-    assert r.status_code == 422 and "hoogstens 500 tekens (dit deel heeft er 501)" in r.text
-    from app.regel_contracts import Term
-    assert Term.model_json_schema()["properties"]["tekst"]["maxLength"] == 500
-
-
-async def test_een_onjuist_voorbeeld_houdt_tegen_met_nummers(client):
-    """Vervolgronde 20 nov 2026: een onjuist voorbeeld was een signaal; de redenen noemden geen nummer, en er was geen
-    smalle route op de voorbeelden. `motivering` bij accorderen gaf een 422."""
-    wg, ids, b = await _opzet(client)
-    regel = await _klaar_voor_accorderen(client, wg, ids, b)
-    voorbeelden = [{"invoer": "1200 en 12", "uitkomst": "100"}, {"invoer": "0 en 12", "uitkomst": "0"},
-                   {"invoer": "1200 en 0", "uitkomst": "deling door nul"}]
-    regel = (await client.patch(_url(wg, regel["id"]), json={"verwachte_revisie": regel["revisie"],
-                                                             "inhoud": _inhoud(b, voorbeelden=voorbeelden)})).json()
-    assert "De voorbeelden 2 en 3 zijn nog niet beoordeeld." in regel["accorderen"]["redenen"]
-    smal = (await client.get(_url(wg, regel["id"], "voorbeelden"))).json()
-    assert [(v["nr"], v["oordeel"]) for v in smal["voorbeelden"]] == [(1, "juist"), (2, "open"), (3, "open")]
-    assert smal["revisie"] == regel["revisie"] and "inhoud" not in smal
-    for nr, oordeel in ((2, "juist"), (3, "onjuist")):
-        regel = (await client.post(_url(wg, regel["id"], "voorbeelden", str(nr), "oordeel"),
-                                   json={"verwachte_revisie": regel["revisie"], "oordeel": oordeel})).json()
-    assert regel["accorderen"]["mag"] is False
-    assert regel["accorderen"]["redenen"] == [
-        "Voorbeeld 3 geeft een onjuiste uitkomst: pas de regel of het voorbeeld aan."]
-    regel = (await client.post(_url(wg, regel["id"], "voorbeelden", "3", "oordeel"),
-                               json={"verwachte_revisie": regel["revisie"], "oordeel": "kan_niet"})).json()
-    assert regel["accorderen"] == {"mag": True, "redenen": [], "vraagt": []}
-    # `motivering` is hetzelfde veld als `reden`.
-    r = await client.post(_url(wg, regel["id"], "accorderen"),
-                          json={"verwachte_revisie": regel["revisie"], "motivering": "Getoetst aan lid 1."})
-    assert r.status_code == 200 and r.json()["status"] == "geaccordeerd", r.text
-
-
-async def test_het_oordeel_draagt_een_reden_en_een_keuze_moet_haar_geval_dragen(client):
-    """Laatste ronde, 20 nov 2026: de oordeelroute nam geen grond aan, en een keuze op geval a waarvan de lezing op een
-    markering rust die alleen geval b draagt, ging stil door."""
-    wg, ids, b = await _opzet(client)
-    regel = (await client.post(_url(wg), json={"inhoud": _twee_gevallen(b, voorbeelden=[
-        {"geval": "a", "invoer": "1200", "uitkomst": "100"}]), "dragers": [
-        {"element_id": ids["ar"], "rol": "grondslag", "geval": "a"},
-        {"element_id": ids["var"], "rol": "grondslag", "geval": "b"}]})).json()
-    r = await client.post(_url(wg, regel["id"], "voorbeelden", "1", "oordeel"),
-                          json={"verwachte_revisie": regel["revisie"], "oordeel": "juist", "motivering": "Nagerekend."})
+    regel = await _accordeer(client, wg, await _klaar(client, wg, ids, b))
+    # Alleen de uitleg, met akkoord: de regel blijft geaccordeerd.
+    r = await client.patch(_url(wg, regel["id"]), json={"verwachte_revisie": regel["revisie"],
+                                                         "inhoud": {"uitleg": "Zo staat het in de wet."}, "akkoord": True})
     assert r.status_code == 200, r.text
     regel = r.json()
-    v = regel["inhoud"]["voorbeelden"][0]
-    assert (v["reden"], v["beoordeeld_door"]) == ("Nagerekend.", "jurist-a")
-    assert (await client.get(_url(wg, regel["id"], "voorbeelden"))).json()["voorbeelden"][0]["reden"] == "Nagerekend."
-    # Terug naar open wist de grond.
-    regel = (await client.post(_url(wg, regel["id"], "voorbeelden", "1", "oordeel"),
-                               json={"verwachte_revisie": regel["revisie"], "oordeel": "open"})).json()
-    assert regel["inhoud"]["voorbeelden"][0]["reden"] == ""
+    assert regel["status"] == "geaccordeerd" and regel["inhoud"]["uitleg"] == "Zo staat het in de wet."
+    assert regel["inhoud"]["gevallen"][0]["uitkomst"]  # de rest blijft
+    # Gelijk: geen revisie.
+    zelfde = (await client.patch(_url(wg, regel["id"]), json={"verwachte_revisie": regel["revisie"],
+                                                               "inhoud": {"uitleg": "Zo staat het in de wet."}})).json()
+    assert zelfde["revisie"] == regel["revisie"]
+    # De naam hernoemt het regelbegrip; het begrip wordt een concept, dus akkoord kan niet en de regel is een concept.
+    r = await client.patch(_url(wg, regel["id"]), json={"verwachte_revisie": regel["revisie"],
+                                                         "naam": "bepalen het termijnbedrag", "akkoord": True})
+    assert r.status_code == 200, r.text
+    regel = r.json()
+    assert regel["naam"] == "bepalen het termijnbedrag" and regel["status"] == "concept"
+    assert "begrip_niet_geaccordeerd" in _codes(regel)
+    revs = (await client.get(_url(wg, regel["id"], "revisies"))).json()["revisies"]
+    assert revs[0]["detail"]["naam"] == "bepalen het termijnbedrag" and revs[0]["detail"]["opnieuw_geaccordeerd"] is False
+    # Een deel dat de samenhang breekt, en een onbekend veld.
+    r = await client.patch(_url(wg, regel["id"]), json={"verwachte_revisie": regel["revisie"],
+                                                         "inhoud": {"onderwerp_begrip_id": b["uit"]["id"]}})
+    assert r.status_code == 422 and r.json()["detail"]["fout"] == "contract"
+    r = await client.patch(_url(wg, regel["id"]), json={"verwachte_revisie": regel["revisie"],
+                                                         "inhoud": {"invoer": []}})
+    assert r.status_code == 422
 
-    punten = f"/v1/werkgebieden/{wg['id']}/open-punten"
-    p = (await client.post(punten, json={"inhoud": {
-        "soort": "interpretatiekeuze", "vraag": "Geldt dit ook bij a?", "hangt_aan": [{"soort": "geval", "id": regel["id"], "geval": "a"}],
-        "lezingen": [{"label": "A", "omschrijving": "Ja", "grondslag": [{"soort": "markering", "id": ids["var"]}]},
-                     {"label": "B", "omschrijving": "Nee"}]}})).json()
-    await client.post(f"{punten}/{p['id']}/besluit", json={"verwachte_revisie": 1, "gekozen": "A", "motivering": "x",
-                                                         "methode": "systematisch"})
-    regel = (await client.get(_url(wg, regel["id"]))).json()
-    assert any("Keuze A is genomen voor geval a" in s and "dragen geval a niet" in s for s in regel["signalen"]), \
-        regel["signalen"]
-    # Draagt de markering van de lezing het geval wel (een drager voor de hele regel), dan geen signaal.
-    regel = (await client.post(_url(wg, regel["id"], "dragers"), json={
-        "verwachte_revisie": regel["revisie"], "dragers": [{"element_id": ids["var"], "rol": "invoer"}]})).json()
-    assert not any("Keuze A is genomen" in s for s in regel["signalen"])
 
-
-async def test_een_reden_aanvullen_houdt_het_moment_van_het_oordeel(client):
-    """Laatste ronde, 20 nov 2026: wie een reden aanvulde, postte het oordeel opnieuw en `beoordeeld_op` schoof op."""
+async def test_de_functies_voor_het_overnemen_van_een_voorstel(client):
+    """PR 6 roept `maak_leeg` en `wijzig` direct aan (coördinatienotitie ADR-021)."""
+    from app import regel_store, werkgebied_store
+    from app.werkgebieden import resolve_bron
     wg, ids, b = await _opzet(client)
-    regel = (await client.post(_url(wg), json={"inhoud": _inhoud(b, voorbeelden=[{"invoer": "1200", "uitkomst": "100"}]),
-                                              "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})).json()
-    url = _url(wg, regel["id"], "voorbeelden", "1", "oordeel")
-    regel = (await client.post(url, json={"verwachte_revisie": regel["revisie"], "oordeel": "juist",
-                                          "reden": "Nagerekend."})).json()
-    [v] = regel["inhoud"]["voorbeelden"]
-    regel = (await client.post(url, json={"verwachte_revisie": regel["revisie"], "oordeel": "juist",
-                                          "reden": "Ook getoetst aan lid 5.", "reden_aanvullen": True})).json()
-    [na] = regel["inhoud"]["voorbeelden"]
-    assert na["reden"] == "Nagerekend.\njurist-a: Ook getoetst aan lid 5."
-    assert (na["beoordeeld_op"], na["beoordeeld_door"]) == (v["beoordeeld_op"], v["beoordeeld_door"])
-    [rev] = [x for x in (await client.get(_url(wg, regel["id"], "revisies"))).json()["revisies"]][:1]
-    assert rev["detail"]["reden_voor"] == "Nagerekend."
-    # Een ander oordeel is een nieuw moment.
-    regel = (await client.post(url, json={"verwachte_revisie": regel["revisie"], "oordeel": "onjuist", "reden": "x"})).json()
-    assert regel["inhoud"]["voorbeelden"][0]["beoordeeld_op"] != v["beoordeeld_op"]
+    werkgebied = await werkgebied_store.haal(wg["id"])
+    regel = await regel_store.maak_leeg(werkgebied, b["uit"]["id"], "rekenregel", [ids["ar"]], "jurist-a", resolve_bron,
+                                        naam=None, herkomst="lex")
+    assert regel["herkomst"] == "lex" and regel["naam"] == "bepalen termijnbedrag"
+    regel = await regel_store.wijzig(werkgebied, regel["id"], regel["revisie"],
+                                     {"lidwoord": "het", "gevallen": _inhoud(b)["gevallen"]}, "jurist-a")
+    assert regel["regeltekst"]["tekst"] == "Het termijnbedrag moet berekend worden als 1200 gedeeld door aantal termijnen."
 
 
-def test_een_regel_zonder_invoer_mag_niet_geaccordeerd_worden():
-    """Besluit gebruiker 9 dec 2026: een regel zonder invoer leidt niets af (een import in Termijnen was zo geaccordeerd)."""
-    from app import regel_store
-    grondslag = {"rol": "grondslag", "geval": "", "beoordeling": "akkoord", "actualiteit": "actueel", "element_id": "e1"}
-    inhoud = {"regelbegrip_id": "r", "uitvoer_begrip_id": "u", "onderwerp_begrip_id": "", "invoer": [], "gevallen": [{"label": "", "uitkomst": [{"soort": "tekst", "tekst": "aanwezig"}]}],
-              "voorbeelden": []}
-    zonder = regel_store.poort(inhoud, [grondslag], {})
-    assert not zonder["mag"]
-    assert any("geen invoer" in r for r in zonder["redenen"])
-    met = regel_store.poort({**inhoud, "invoer": [{"begrip_id": "b1"}]}, [grondslag], {})
-    assert not any("geen invoer" in r for r in met["redenen"])
+async def test_de_soort_komt_uit_de_uitvoer_als_ze_ontbreekt(client):
+    """ADR-021 bijlage A: zonder soort stelt code haar voor uit het waardebereik van de uitvoer; de jurist mag haar
+    wijzigen. Zegt het waardebereik niets, dan 422 `soort_ontbreekt`."""
+    wg, ids, b = await _opzet(client)
+    r = await client.post(_url(wg), json={"uitvoer_begrip_id": b["uit"]["id"], "element_ids": [ids["ar"]]})
+    assert r.status_code == 201, r.text
+    regel = r.json()
+    assert regel["inhoud"]["soort"] == "rekenregel"
+    revs = (await client.get(_url(wg, regel["id"], "revisies"))).json()["revisies"]
+    assert revs[0]["detail"]["soort_voorgesteld"] == "rekenregel"
+    regel = (await client.patch(_url(wg, regel["id"]), json={"verwachte_revisie": regel["revisie"],
+                                                             "inhoud": {"soort": "beslisregel"}})).json()
+    assert regel["inhoud"]["soort"] == "beslisregel"
+    assert "soort_regel_past_niet" in _codes(regel)
+    zonder = await _begrip(client, wg, "termijn", ids["var"], rol="context")
+    r = await client.post(_url(wg), json={"uitvoer_begrip_id": zonder["id"], "element_ids": [ids["ar"]]})
+    assert r.status_code == 422 and r.json()["detail"]["fout"] == "soort_ontbreekt"
+
+
+async def test_een_nieuwe_versie_van_een_regel(client):
+    """`POST …/nieuwe-versie`: een opvolger met een kopie van inhoud en passages, en de regel vervangen, in één
+    transactie. Een vervangen of afgewezen regel krijgt er geen; het agent-token mag het niet."""
+    wg, ids, b = await _opzet(client)
+    regel = await _maak(client, wg, _inhoud(b), [ids["ar"]])
+    r = await client.post(_url(wg, regel["id"], "nieuwe-versie"), json={"verwachte_revisie": regel["revisie"],
+                                                                        "reden": "Wet gewijzigd"})
+    assert r.status_code == 201, r.text
+    nieuw = r.json()
+    assert nieuw["id"] != regel["id"] and nieuw["status"] == "concept" and nieuw["opvolger_van"] == regel["id"]
+    assert nieuw["inhoud"] == regel["inhoud"]
+    assert [p["element_id"] for p in nieuw["passages"]] == [p["element_id"] for p in regel["passages"]]
+    oud = (await client.get(_url(wg, regel["id"]))).json()
+    assert (oud["status"], oud["vervangen_door"]) == ("vervangen", nieuw["id"])
+    revs = (await client.get(_url(wg, regel["id"], "revisies"))).json()["revisies"]
+    assert revs[0]["actie"] == "regel-vervangen" and revs[0]["detail"]["reden"] == "Wet gewijzigd"
+    r = await client.post(_url(wg, regel["id"], "nieuwe-versie"), json={"verwachte_revisie": oud["revisie"]})
+    assert r.status_code == 409
+    weg = await _maak(client, wg, _inhoud(b), [ids["ar"]])
+    weg = (await client.post(_url(wg, weg["id"], "afwijzen"), json={"verwachte_revisie": weg["revisie"],
+                                                                    "reden": ""})).json()
+    r = await client.post(_url(wg, weg["id"], "nieuwe-versie"), json={"verwachte_revisie": weg["revisie"]})
+    assert r.status_code == 409 and r.json()["detail"]["fout"] == "afgewezen"

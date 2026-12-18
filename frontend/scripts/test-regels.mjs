@@ -3,20 +3,21 @@
  * AUTH_SECRET=annotatie-browser-test-only-secret AUTH_TRUST_HOST=true npm run dev -- --port 3109
  * en draai `node scripts/test-regels.mjs`. Met `REGELS_SCREENSHOT=<map>` maakt hij een beeld van de kaart.
  *
- * De mock gedraagt zich als de api (`api/app/regel_store.py`): revisies, de poort voor accorderen (grondslag akkoord,
- * een beoordeeld voorbeeld per geval, een reden), dragers beoordelen, heropenen, en 412 bij een oude revisie.
+ * De mock gedraagt zich als de api (`api/app/regel_store.py`, ADR-021): revisies, de smalle poort voor accorderen (een
+ * passage akkoord, geen open punt), passages beoordelen, het oordeel over een voorbeeld, heropenen, en 412 bij een oude
+ * revisie.
  *
  * Bewaakt:
  *  - de zijbalk heeft *Afleidingsregels* na *Begrippen*; het overzicht over werkgebieden heen heeft de vorm van de andere
  *    (statusknoppen met tellers in de URL, werkgebiedkeuze, zoeken) en een kaart opent de regel;
  *  - de tab Artefacten heeft de kaart Afleidingsregels met de telling;
  *  - de keten staat van onder naar boven (R2 vóór R4), met de basisgegevens en het signaal "zelfde uitvoer";
- *  - de regelkaart van R4: de regeltekst van de api, de gevallen met hun voorbeelden, de grondslag, de poort letterlijk,
- *    *Volgt op* uit de keten;
- *  - een drager akkoord geven, accorderen met een reden en heropenen, elk tegen de revisie in beeld;
+ *  - de regelpagina van R4: de regeltekst van de api, de voorbeeldtabel, de passages, de poort letterlijk, *volgt op* uit
+ *    de relaties;
+ *  - een passage akkoord geven, accorderen met een reden en heropenen, elk tegen de revisie in beeld;
  *  - een open interpretatiekeuze op een geval (R3, lessenbundel 4) houdt de poort tegen; de jurist besluit op de kaart
  *    (lezing, methode, motivering) via de ene besluitroute, en dan opent de poort;
- *  - een voorbeeld beoordeel je apart, via de eigen route (e2e-run 20 nov 2026, B4), en een open punt hang je om met de
+ *  - een voorbeeld beoordeel je in de voorbeeldtabel, via de eigen route (#2361), en een open punt hang je om met de
  *    route `omhangen`, die alleen `hangt_aan` meestuurt (A2);
  *  - een 412 laadt de nieuwste stand en zegt dat;
  *  - het artefact *Open punten* (G1): alle punten met waar ze aan hangen, een voorstel van de api (G13) als voorstel,
@@ -54,20 +55,17 @@ const begrippen = {
 };
 const b = (id) => ({ id, naam: begrippen[id], status: "geaccordeerd" });
 
+/** De smalle poort (ADR-021 §6, `regel_store.poort`): een passage akkoord, geen fout voorbeeld, geen open punt. */
 function poort(r) {
   const redenen = [];
-  const grond = r.dragers.filter((d) => d.rol === "grondslag" && d.beoordeling !== "afgewezen");
-  if (!grond.some((d) => d.beoordeling === "akkoord")) redenen.push("De grondslag is nog niet beoordeeld, of de passage is gewijzigd, verworpen of verdwenen.");
-  const beoordeeld = new Set(r.inhoud.voorbeelden.filter((v) => v.oordeel !== "open").map((v) => v.geval));
-  if (r.inhoud.gevallen.length === 1) {
-    if (!beoordeeld.size) redenen.push("Er is nog geen beoordeeld voorbeeld.");
-  } else {
-    const zonder = r.inhoud.gevallen.map((g) => g.label).filter((l) => !beoordeeld.has(l));
-    if (zonder.length) redenen.push(`Nog geen beoordeeld voorbeeld bij geval ${zonder.join(", ")}.`);
-  }
+  if (!r.passages.some((x) => x.beoordeling === "akkoord" && x.actueel))
+    redenen.push({ code: "geen_passage", melding: "De regel rust nog op geen beoordeelde passage." });
+  if (r.inhoud.voorbeelden.some((v) => v.oordeel === "nee"))
+    redenen.push({ code: "fout_voorbeeld", melding: "Een voorbeeld is juridisch niet juist." });
   // Elk open punt van elke soort houdt tegen (besluit gebruiker 20 nov 2026), zoals `regel_store.poort`.
   const keuzes = openPunten.filter((p) => p.status === "open" && p.inhoud.hangt_aan.some((a) => a.id === r.id));
-  if (keuzes.length) redenen.push(`${keuzes.length} open punt is nog niet besloten: ${keuzes.map((p) => p.inhoud.vraag.replace(/[.?]$/, "")).join("; ")}.`);
+  if (keuzes.length) redenen.push({ code: "open_punt",
+    melding: `${keuzes.length} open punt is nog niet besloten: ${keuzes.map((p) => p.inhoud.vraag.replace(/[.?]$/, "")).join("; ")}.` });
   return { mag: !redenen.length, redenen };
 }
 
@@ -95,35 +93,41 @@ const exportVragen = [];
 // De weergavestatus zoals de api hem bepaalt (`api/app/weergavestatus.py`): een concept is Te doen, met de reden.
 const standVan = (x) => x.status === "concept" ? { status: "te_doen", reden: "Beoordelen en accorderen." }
   : { status: x.status === "geaccordeerd_als_beleidsregel" ? "geaccordeerd" : x.status, reden: "" };
-const regel = (id, regelbegrip, uitvoer, invoer, gevallen, voorbeelden, markdown) => ({
+const kort = (i) => ({ id: i, naam: begrippen[i], status: "geaccordeerd", waardebereik: null });
+/** Een regel zoals `regel_store` hem geeft (ADR-021): inhoud v2, passages, relaties. */
+const regel = (id, regelbegrip, uitvoer, invoer, gevallen, voorbeelden, markdown, afgeleidDoor = []) => ({
   get stand() { return standVan(this); },
-  id, werkgebied_id: "wg1", status: "concept", revisie: 1, herkomst: "import", opvolger_van: null,
+  id, werkgebied_id: "wg1", status: "concept", revisie: 1, herkomst: "import", opvolger_van: null, vervangen_door: null,
+  naam: begrippen[regelbegrip],
   inhoud: { soort: "rekenregel", regelbegrip_id: regelbegrip, uitvoer_begrip_id: uitvoer, onderwerp_begrip_id: "",
-    invoer: invoer.map((i) => ({ begrip_id: i, rol: "invoer" })), gevallen, voorbeelden, toelichting: "", brontype: "wet", lidwoord: "het" },
-  naam: begrippen[regelbegrip], uitvoer: begrippen[uitvoer],
+    tijd_begrip_id: "", lidwoord: "het", gevallen, voorbeelden, uitleg: "", toelichting: "", eigenaar: "", geldig_vanaf: "",
+    geldig_tot: "", interpretatiebronnen: [] },
   regeltekst: { tekst: markdown.replace(/[_*]/g, ""), markdown, gevallen: gevallen.map((g) => ({ label: g.label, tekst: "…" })) },
-  begrippen: Object.fromEntries([regelbegrip, uitvoer, ...invoer].map((i) => [i, b(i)])),
-  dragers: [{ id: `${id}-d1`, element_id: `el-${id}`, rol: "grondslag", geval: "", bewijs: null, beoordeling: "open",
-    beoordeeld_door: null, actualiteit: "actueel" }],
-  signalen: [], aangemaakt_door: "import", aangemaakt: nu, gewijzigd: nu,
-  geaccordeerd_door: null, geaccordeerd_op: null, geaccordeerd_revisie: null,
+  passages: [{ koppeling_id: `${id}-k1`, element_id: `el-${id}`, klasse: "Afleidingsregel", tekst: `de passage van ${id}`,
+    vindplaats: "art. 9 lid 1", bronreferentie: "", beoordeling: "open", actueel: true }],
+  relaties: { uitvoer: kort(uitvoer), invoer: invoer.map(kort), parameters: [],
+    afgeleid_door: afgeleidDoor.map((r) => ({ id: r, naam: begrippen[`rb${r.slice(1)}`] })), invoer_van: [] },
+  voorspellingen: [], signalen: [], aangemaakt_door: "import", aangemaakt: nu, gewijzigd: nu,
+  geaccordeerd_door: null, geaccordeerd_op: null,
 });
+const waarden = (bedrag, termijnen) => [{ begrip_id: "ab", waarde: bedrag }, { begrip_id: "at", waarde: termijnen }];
 const regels = {
   r4: regel("r4", "rb4", "tb", ["ab", "at"],
-    [{ label: "1", voorwaarden: null, uitkomst: [{ soort: "begrip", begrip_id: "ab" }], voorrang: 0 }],
-    [{ geval: "", invoer: "€ 1.200, 12 termijnen", uitkomst: "€ 100", oordeel: "juist", toelichting: "" },
-     { geval: "", invoer: "€ 0, 12 termijnen", uitkomst: "€ 0", oordeel: "open", toelichting: "", door: "regelspecialist" }],
-    "_Het termijnbedrag_ moet berekend worden als _bedrag van de aanslag_ **gedeeld door** _aantal termijnen_."),
+    [{ label: "1", voorwaarden: null, uitkomst: [{ soort: "begrip", begrip_id: "ab" }, { soort: "woord", woord: "gedeeld_door" },
+      { soort: "begrip", begrip_id: "at" }] }],
+    [{ geval: "", waarden: waarden("1200", "12"), uitvoer: "100", oordeel: "ja", toelichting: "" },
+     { geval: "", waarden: waarden("0", "12"), uitvoer: "0", oordeel: "open", toelichting: "" }],
+    "_Het termijnbedrag_ moet berekend worden als _bedrag van de aanslag_ **gedeeld door** _aantal termijnen_.", ["r2", "r3"]),
   r2: regel("r2", "rb2", "at", [],
-    [{ label: "1", voorwaarden: null, uitkomst: [{ soort: "tekst", tekst: "twaalf" }], voorrang: 0 }], [],
+    [{ label: "", voorwaarden: null, uitkomst: [{ soort: "waarde", waarde: "twaalf" }] }], [],
     "_Het aantal termijnen_ moet berekend worden als twaalf."),
   r3: regel("r3", "rb3", "at", [],
-    [{ label: "1", voorwaarden: null, uitkomst: [{ soort: "tekst", tekst: "zes" }], voorrang: 0 }], [],
+    [{ label: "", voorwaarden: null, uitkomst: [{ soort: "waarde", waarde: "zes" }] }], [],
     "_Het aantal termijnen_ moet berekend worden als zes."),
 };
-const uit = (r) => ({ ...r, accorderen: poort(r) });
+const uit = (r) => ({ ...r, stand: standVan(r), poort: poort(r) });
 const keten = () => ({
-  regels: Object.values(regels).map((r) => ({ id: r.id, naam: r.naam, uitvoer: r.uitvoer, status: r.status, soort: "rekenregel",
+  regels: Object.values(regels).map((r) => ({ id: r.id, naam: r.naam, uitvoer: r.relaties.uitvoer.naam, status: r.status, soort: "rekenregel",
     gevallen: r.inhoud.gevallen.length, brontype: "wet" })),
   volgorde: ["r2", "r3", "r4"],
   pijlen: [{ van: "r2", naar: "r4", begrip_id: "at" }, { van: "r3", naar: "r4", begrip_id: "at" }],
@@ -133,7 +137,7 @@ const keten = () => ({
 });
 let botsing = false;
 const overzichtVragen = [];
-const rij = (x) => ({ id: x.id, werkgebied_id: "wg1", werkgebied_naam: "Termijnen", naam: x.naam, uitvoer: x.uitvoer,
+const rij = (x) => ({ id: x.id, werkgebied_id: "wg1", werkgebied_naam: "Termijnen", naam: x.naam, uitvoer: x.relaties.uitvoer.naam,
   status: x.status, revisie: x.revisie, soort: "rekenregel", brontype: "wet", gevallen: x.inhoud.gevallen.length,
   regeltekst: x.regeltekst.tekst, herkomst: x.herkomst, gewijzigd: nu, stand: standVan(x) });
 
@@ -194,6 +198,8 @@ await page.route("**/api/**", async (route) => {
   }
   if (p === "/api/werkgebieden/wg1/regels" && m === "GET") return route.fulfill({ json: { regels: Object.values(regels).map(uit) } });
   if (p === "/api/werkgebieden/wg1/regels/hierarchie") return route.fulfill({ json: keten() });
+  // De voorstellen van Lex (ADR-021 §7) staan op de tab Regels; hier zijn er geen.
+  if (p === "/api/werkgebieden/wg1/regels/voorstellen" && m === "GET") return route.fulfill({ json: { voorstellen: [] } });
   const een = p.match(/^\/api\/werkgebieden\/wg1\/regels\/(r\d)(?:\/(.+))?$/);
   if (een) {
     const r = regels[een[1]], rest = een[2] ?? "";
@@ -213,13 +219,13 @@ await page.route("**/api/**", async (route) => {
       return route.fulfill({ status: 412, json: { detail: { fout: "revisie_conflict", melding: "De regel is intussen gewijzigd." } } });
     }
     if (body.verwachte_revisie !== r.revisie) return route.fulfill({ status: 412, json: { detail: { fout: "revisie_conflict" } } });
-    const drager = rest.match(/^dragers\/(.+)$/);
     const vb = rest.match(/^voorbeelden\/(\d+)\/oordeel$/);
-    if (drager && m === "PATCH") r.dragers.find((d) => d.id === drager[1]).beoordeling = body.beoordeling;
-    else if (vb && m === "POST") r.inhoud.voorbeelden[Number(vb[1]) - 1].oordeel = body.oordeel;
+    if (rest === "passages/beoordelen" && m === "POST") {
+      for (const x of r.passages) if (body.koppeling_ids.includes(x.koppeling_id)) x.beoordeling = body.beoordeling;
+    } else if (vb && m === "POST") r.inhoud.voorbeelden[Number(vb[1]) - 1].oordeel = body.oordeel;
     else if (rest === "accorderen") {
       const pt = poort(r);
-      if (!pt.mag || !body.reden) return route.fulfill({ status: 409, json: { detail: { fout: "poort", melding: pt.redenen.join(" ") } } });
+      if (!pt.mag) return route.fulfill({ status: 409, json: { detail: { fout: "poort", melding: pt.redenen.map((x) => x.melding).join(" ") } } });
       r.status = "geaccordeerd";
       r.geaccordeerd_door = "browser-test";
       r.geaccordeerd_op = nu;
@@ -319,27 +325,34 @@ try {
   const r4 = page.locator("[data-regel-inhoud=r4]");
   await r4.waitFor();
   await page.getByRole("heading", { name: "bepalen termijnbedrag", level: 1 }).waitFor();
-  const tekst = r4.locator("[data-regel-tekst]");
+  const tekst = r4.locator("[data-regeltekst]");
   await tekst.getByText("moet berekend worden als", { exact: false }).waitFor();
   assert.equal(await tekst.locator("strong", { hasText: "gedeeld door" }).count(), 1, "het operatorbegrip vet");
   assert.equal(await tekst.locator("em", { hasText: "termijnbedrag" }).count(), 1, "het begrip cursief");
-  await r4.locator('[data-regel-voorbeeld="juist"]').getByText("€ 100").waitFor();
-  await r4.locator("[data-regel-poort]").getByText("De grondslag is nog niet beoordeeld", { exact: false }).waitFor();
-  await r4.locator("[data-regel-keten]").getByRole("link", { name: "bepalen aantal termijnen", exact: true }).waitFor();
-  assert.equal(await r4.locator("[data-regel-keten] a").count(), 2, "volgt op R2 en R3");
+  const tabel = r4.locator("[data-voorbeeld-tabel]");
+  await tabel.locator('[data-rij="uitvoer"]').getByText("100", { exact: true }).waitFor();
+  assert.equal(await tabel.locator('[data-voorbeeld-oordeel-cel="ja"]').count(), 1);
+  await r4.locator("[data-regel-poort]").getByText("De regel rust nog op geen beoordeelde passage.").waitFor();
+  const volgtOp = r4.locator('[data-regel-relatie="volgt op"]');
+  await volgtOp.getByRole("link", { name: "bepalen aantal termijnen", exact: true }).waitFor();
+  assert.equal(await volgtOp.locator("a").count(), 2, "volgt op R2 en R3");
   assert.equal(await r4.locator("[data-regel-accorderen]").isDisabled(), true, "de poort is dicht");
 
-  // Een voorbeeld beoordeel je apart (B4): de maker staat erbij, en het oordeel gaat via de eigen route.
-  const vb2 = r4.locator('[data-voorbeeld-nr="2"]');
-  await vb2.getByText("Gemaakt door regelspecialist").waitFor();
-  await vb2.getByRole("button", { name: "Voorbeeld 2: juist" }).click();
-  await r4.locator('[data-voorbeeld-nr="2"][data-regel-voorbeeld="juist"]').waitFor();
-  assert.deepEqual(mutaties.at(-1), { m: "POST", rest: "voorbeelden/2/oordeel", body: { verwachte_revisie: 1, oordeel: "juist" } });
+  // Een voorbeeld beoordeel je in de tabel (#2361): Ja, en Juist? bevestigt; het oordeel gaat via de eigen route.
+  // Een BeslisKnop: de eerste klik vraagt, de tweede beslist; het label verandert ertussen, dus houd het element vast.
+  const ja2 = await tabel.getByRole("button", { name: "Voorbeeld 2 is juridisch juist" }).elementHandle();
+  await ja2.click();
+  await ja2.click();
+  await tabel.locator('[data-voorbeeld-oordeel-cel="ja"]').nth(1).waitFor();
+  assert.deepEqual(mutaties.at(-1), { m: "POST", rest: "voorbeelden/2/oordeel", body: { verwachte_revisie: 1, oordeel: "ja" } });
 
-  // Een drager akkoord geven: de grondslag staat, maar de open keuze houdt de poort nog dicht (R3).
-  await r4.getByRole("button", { name: "Akkoord met grondslag el-r4" }).click();
+  // Een passage akkoord geven: de grondslag staat, maar de open keuze houdt de poort nog dicht (R3).
+  const akkoord = await r4.getByRole("button", { name: "Akkoord met “de passage van r4”" }).elementHandle();
+  await akkoord.click();
+  await akkoord.click();
   await r4.locator("[data-regel-poort]").getByText("open punt is nog niet besloten", { exact: false }).waitFor();
-  assert.deepEqual(mutaties.at(-1), { m: "PATCH", rest: "dragers/r4-d1", body: { verwachte_revisie: 2, beoordeling: "akkoord" } });
+  assert.deepEqual(mutaties.at(-1), { m: "POST", rest: "passages/beoordelen",
+    body: { verwachte_revisie: 2, koppeling_ids: ["r4-k1"], beoordeling: "akkoord" } });
 
   // Het open punt staat op de kaart als voorstel van Lex, met de lezingen, de grondslag en wat nog getoetst moet worden.
   const punt = r4.locator("[data-open-punt=op1]");
@@ -430,7 +443,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${base}/werkgebieden/wg1/regels/r4`);
   await page.locator("[data-regel-inhoud=r4]").waitFor();
-  await page.locator("[data-paginakop]").getByRole("button", { name: "Meer bij de afleidingsregel" }).click();
+  await page.locator("[data-paginakop]").getByRole("button", { name: "Meer voor deze regel" }).click();
   await page.getByRole("menuitem", { name: "Afleidingsregel verwijderen" }).click();
   await page.getByRole("menuitem", { name: "Verwijderen?", exact: true }).click();
   await page.waitForURL("**/werkgebieden/wg1/artefacten/regels");
@@ -439,7 +452,7 @@ try {
 
   assert.deepEqual(errors, []);
   controleerOnbekend();
-  console.log("Browser OK: open punt op een geval houdt de poort tegen, besluit op de kaart via de ene route; Afleidingsregels in de zijbalk en het overzicht met tellers, filter in de URL en doorklikken; kaart Afleidingsregels, de keten van onder naar boven met basisgegevens en signaal, de regelkaart met regeltekst, voorbeelden, grondslag, poort en keten; voorbeeld apart beoordeeld; drager akkoord, accorderen met reden, omhangen, 412 en heropenen; smal scherm; verwijderen via ⋯.");
+  console.log("Browser OK: open punt op een geval houdt de poort tegen, besluit op de kaart via de ene route; Afleidingsregels in de zijbalk en het overzicht met tellers, filter in de URL en doorklikken; kaart Afleidingsregels, de keten van onder naar boven met basisgegevens en signaal, de regelpagina met regeltekst, voorbeeldtabel, passages, poort en relaties; voorbeeld beoordeeld in de tabel; passage akkoord, accorderen met reden, omhangen, 412 en heropenen; smal scherm; verwijderen via ⋯.");
 } finally {
   await browser.close();
 }

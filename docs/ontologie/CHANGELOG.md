@@ -9,6 +9,21 @@ begrippenprojectie (`wa:schemaVersie 3`). Een nieuwe verplichte eigenschap of ee
 hoofdversie; een nieuwe optionele term of een strengere waardelijst een nieuwe tussenversie; uitleg alleen een
 nieuwe patchversie.
 
+## wa 4.0.0
+
+18 dec 2026. Afleidingsregels terug naar de basis (ADR-021). Een regel bestaat uit termen (begrip, woord, waarde): een
+geval en een voorwaarde dragen `wa:gebruiktBegrip` naar de begrippen in hun termen, en de tekst van een voorwaarde is
+afgeleid. Weg: `wa:Invoer`, `wa:invoer`, `wa:voorrang`, `wa:brontype`, `wa:gevalVan`, `wa:voorbeeldInvoer` en de rol van
+een `wa:Regeldrager` (een passage draagt de regel als geheel). Nieuw en optioneel: `wa:tijd`, `wa:uitleg` en
+`wa:toelichting` bij een regel. Het oordeel over een voorbeeld is open, ja of nee (`wav:VoorbeeldShape`); de status
+`geaccordeerd_als_beleidsregel` bestaat niet meer.
+
+## wa 3.2.0
+
+18 dec 2026. Strengere waardelijst voor `wa:waardesoort` (besluit gebruiker, ADR-021 bijlage A): de booleaanse soort heet
+`waar_onwaar` (was `ja_nee`; de api zet bestaande begrippen bij de start om en projecteert opnieuw), en de soorten
+`getal` (met decimalen, geen geld) en `tijdstip` (datum met tijd) komen erbij. Geen nieuwe term, geen nieuwe verplichting.
+
 ## wa 3.1.0
 
 8 dec 2026. Begripskenmerken van de methode (plan methode-gaten fase 3, G6). Nieuwe optionele termen:

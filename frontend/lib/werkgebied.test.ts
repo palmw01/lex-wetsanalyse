@@ -150,11 +150,14 @@ describe("isWerkgebiedRoute", async () => {
     // De bronselectie per deelvraag (spoor J).
     [["w", "bronselectie"]], [["w", "bronselectie", "d", "kandidaten", "K1"]],
     [["w1", "export"]],
-    // Afleidingsregels (ADR-018).
+    // Afleidingsregels (ADR-021 bijlage A).
     [["w", "regels"]], [["w", "regels", "hierarchie"]], [["w", "regels", "r4"]], [["w", "regels", "r4", "accorderen"]],
     [["w", "regels", "r4", "heropenen"]], [["w", "regels", "r4", "afwijzen"]], [["w", "regels", "r4", "revisies"]],
-    [["w", "regels", "r4", "dragers"]], [["w", "regels", "r4", "dragers", "d1"]], [["w", "regels", "r4", "poort"]], [["w", "regels", "r4", "voorbeelden"]],
-    [["w", "regels", "r4", "voorbeelden", "2", "oordeel"]], [["w", "regels", "r4", "dragers", "d1", "verversen"]],
+    [["w", "regels", "r4", "passages"]], [["w", "regels", "r4", "passages", "beoordelen"]], [["w", "regels", "r4", "passages", "k1"]],
+    [["w", "regels", "r4", "poort"]], [["w", "regels", "r4", "nieuwe-versie"]], [["w", "regels", "r4", "voorbeelden"]], [["w", "regels", "r4", "voorbeelden", "2", "oordeel"]],
+    // De voorstelkaartjes van Lex (ADR-021 §7).
+    [["w", "regels", "voorstellen"]], [["w", "regels", "voorstellen", "v1", "overnemen"]],
+    [["w", "regels", "voorstellen", "v1", "afwijzen"]],
     [["w", "parameterwaarden"]], [["w", "parameterwaarden", "p1"]],
     // Open punten (lessenbundel 4, R3).
     [["w", "open-punten"]], [["w", "open-punten", "o1"]], [["w", "open-punten", "o1", "besluit"]],
@@ -164,8 +167,10 @@ describe("isWerkgebiedRoute", async () => {
     [["w", "scenarios", "s1", "heropenen"]], [["w", "scenarios", "s1", "revisies"]],
   ])("laat %j door", (pad) => expect(isWerkgebiedRoute(pad)).toBe(true));
   it.each([
-    [[]], [["w", "onbekend"]], [["w", "regels", "r4", "iets"]], [["w", "regels", "r4", "dragers", "d1", "x"]],
+    [[]], [["w", "onbekend"]], [["w", "regels", "r4", "iets"]], [["w", "regels", "r4", "dragers"]], [["w", "regels", "r4", "passages", "k1", "x"]],
     [["w", "regels", "r4", "voorbeelden", "1", "iets"]],
+    [["w", "regels", "voorstellen", "v1"]], [["w", "regels", "voorstellen", "v1", "accorderen"]],
+    [["w", "regels", "voorstellen", "v1", "dragers", "d1"]],
     [["w", "parameterwaarden", "p1", "x"]], [["w", "open-punten", "o1", "iets"]], [["w", "validatiegevallen", "x"]], [["w", "herleiding", "x"]], [["w", "toets", "x"]], [["w", "scenarios", "s1", "iets"]],
     [["w", "scenarios", "s1", "revisies", "x"]], [["w", "elementen", "x"]], [["w", "bronnen", "s", "x"]],
     [["w", "begrippen", "export", "x"]], [["w", "begrippen", "b", "iets"]],

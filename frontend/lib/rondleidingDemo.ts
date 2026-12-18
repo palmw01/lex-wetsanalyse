@@ -192,7 +192,7 @@ const DEMO_SPECS: DemoSpec[] = [
   {
     acc: "5bdea17d31534e0994a895a1376b2f49", fragment: "invorderbaar", klasse: "Variabele en variabelewaarde",
     jas_subtype: "variabele", lid: "1", aandacht: null,
-    toelichting: "Of een belastingaanslag invorderbaar is: de uitvoer van de afleidingsregel, met een waarde per aanslag (ja of nee op een datum).",
+    toelichting: "Of een belastingaanslag invorderbaar is: de uitvoer van de afleidingsregel, met een waarde per aanslag (waar of onwaar op een datum).",
   },
 ];
 

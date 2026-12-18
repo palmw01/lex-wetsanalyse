@@ -49,7 +49,7 @@ def bouw_diagram_node(b, state: State) -> dict[str, Any]:
                         await api.lijst_begrippen(wid))
 
         weergave, herleiding, regels, skelet, begrippen = draai(lees, loop=b.loop, schrijf=lambda _e: None)
-        # Welke markering een regel draagt, telt de regels-agent: dezelfde inventaris, anders blijft *Stel regels op*
+        # Welke markering een regel draagt, telt de regels-agent: dezelfde inventaris, anders blijft *Stel regels voor*
         # de volgende stap terwijl de agent niets vindt.
         kaart = du.bouw(weergave, herleiding, regels, bron_iri=bron_iri, label=label, skelet=skelet,
                         begrippen=begrippen)

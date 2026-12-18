@@ -153,7 +153,7 @@ async def test_afleidingsregels_tekort_met_een_regel_die_niet_door_de_poort_kan(
                  "uit": await _begrip(client, wg, "termijnbedrag", ids["var"]),
                  "in": await _begrip(client, wg, "aantal termijnen", ids["rs"])}
     r = await client.post(f"{WG}/{wg['id']}/regels", json={"inhoud": _inhoud(begrippen),
-                                                           "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})
+                                                           "element_ids": [ids["ar"]]})
     assert r.status_code == 201, r.text
     a = _a(await _toets(client, wg), "afleidingsregels")
     assert a["oordeel"] == "tekort" and a["items"][0]["object"] == {"soort": "regel", "id": r.json()["id"]}

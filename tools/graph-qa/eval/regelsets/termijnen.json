@@ -13907,7 +13907,7 @@
       "status": "geaccordeerd",
       "definitie": "Of de ontvanger mag verrekenen terwijl de termijn van art. 9 Invorderingswet 1990 nog niet is verstreken.",
       "waardebereik": {
-       "soort": "ja_nee",
+       "soort": "waar_onwaar",
        "eenheid": "",
        "maximum": "",
        "minimum": "",

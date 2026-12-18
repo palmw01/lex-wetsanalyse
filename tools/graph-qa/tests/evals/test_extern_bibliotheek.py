@@ -168,7 +168,7 @@ def test_een_begrip_op_dezelfde_formuleringen_is_gedekt(tmp_path):
     per = {u["naam"]: u["uitkomst"] for u in r["begrippen"]}
     assert per == {"dagtekening besluit": "gedekt", "verzoek afgewezen": "zonder_begrip"}
     assert r["alleen_in_lex"] == ["afwijzing"]
-    assert r["ja_nee"] == {"zonder_begrip": 1}
+    assert r["waar_onwaar"] == {"zonder_begrip": 1}
 
 
 def test_een_begrip_dat_twee_referentiebegrippen_draagt_is_anders_gesneden(tmp_path):
@@ -215,7 +215,7 @@ def test_een_regel_wordt_op_zijn_uitvoer_gevonden(tmp_path):
 
 def test_de_vorm_van_de_referentie_zonder_inhoud(tmp_path):
     v = eb.vorm(_referentie(tmp_path))
-    assert v["begrippen"] == 2 and v["regels"] == 1 and v["ja_nee"] == 1
+    assert v["begrippen"] == 2 and v["regels"] == 1 and v["waar_onwaar"] == 1
     assert v["regels_met_voorbeelden"] == 1 and v["voorbeeldgevallen"] == 3
     assert v["regels_per_gevallen"] == {2: 1}
 

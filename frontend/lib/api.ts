@@ -1,6 +1,7 @@
 // Client-side fetch-helpers. Praten UITSLUITEND met de eigen Next.js-origin (/api/**);
 // de BFF-laag injecteert het token server-side. Hier dus geen Authorization-header.
 
+import type { RegelVoorstel, RegelVoorstelOvername } from "@/lib/regelVoorstellen";
 import {
   parseOverzicht as parseModelOverzicht, parseStand as parseModelStand, type Overzicht as ModelOverzicht, type Stand as ModelStand,
 } from "@/lib/modelkeuzes";
@@ -133,7 +134,9 @@ import { parseCatalogus, parseOnderdeel, type Catalogus, type OnderdeelDetail } 
 import { isRelatiesAntwoord } from "./begripRelaties";
 import { isDekking, isHerbeoordelingen } from "./herbeoordeling";
 import { pathSegment } from "./url";
-import type { DragerBeoordeling, Regel, RegelKeten, RegelRevisie, VoorbeeldOordeel as RegelOordeel } from "./regels";
+import type {
+  PassageBeoordeling, Regel, RegelInhoudDeel, RegelKeten, RegelRevisie, RegelSoort, VoorbeeldOordeel as RegelOordeel,
+} from "./regels";
 import type { RegelsOverzicht } from "./regelsOverzicht";
 import {
   teBewaren, type NaspeelContext, type Naspeling, type Oordeel, type Scenario, type ScenarioControle, type ScenarioInhoud,
@@ -2141,9 +2144,9 @@ export async function haalKandidaten(id: string): Promise<KandidatenAntwoord> {
 
 
 
-// --- Afleidingsregels (activiteit 3b, ADR-018) -----------------------------------------------------
-// Een regel maakt Lex of de import (R5/R6); de werkplek leest, beoordeelt de dragers, voegt markeringen als drager toe
-// (*Koppelen aan regel*) en accordeert.
+// --- Afleidingsregels (activiteit 3b, ADR-021 contract v2) ------------------------------------------
+// De jurist maakt een regel (uitvoer en soort), bewerkt hem per blok, koppelt en beoordeelt zijn passages en
+// accordeert; Lex stelt alleen voor (PR 6).
 
 export async function lijstRegels(id: string): Promise<Regel[]> {
   const { regels } = await json<{ regels?: Regel[] }>(await bff(wg(id, "regels"), { cache: "no-store" }));
@@ -2164,17 +2167,48 @@ export async function haalRegelRevisies(id: string, regelId: string): Promise<Re
   return (await json<{ revisies: RegelRevisie[] }>(res)).revisies;
 }
 
-export async function beoordeelRegelDrager(id: string, regelId: string, dragerId: string, verwachteRevisie: number,
-  beoordeling: DragerBeoordeling): Promise<Regel> {
-  return json<Regel>(await bff(wg(id, "regels", regelId, "dragers", dragerId),
-    jsonInit("PATCH", { verwachte_revisie: verwachteRevisie, beoordeling })));
+/** Een regel maken (ADR-021 §7): de api maakt (of hergebruikt) het regelbegrip "bepalen ‹uitvoer›" en een regel met
+ *  één leeg geval in de zin van de soort; de gekozen markeringen worden zijn passages. */
+/** Een regel maken (bijlage A): de uitvoer en de markeringen waarop hij rust; zonder soort stelt de api er een voor. */
+export async function maakRegel(id: string, invoer: {
+  uitvoer_begrip_id: string; soort?: RegelSoort; element_ids: string[]; naam?: string;
+}): Promise<Regel> {
+  return json<Regel>(await bff(wg(id, "regels"), jsonInit("POST", invoer)));
 }
 
-/** Markeringen als drager aan een regel toevoegen (*Koppelen aan regel* op Afleidingsregels › Markeringen): een tweede
- *  formulering met dezelfde uitvoer is een geval van dezelfde regel (*Eén regel per uitvoer*). */
-export async function voegRegelDragersToe(id: string, regelId: string, verwachteRevisie: number,
-  dragers: { element_id: string; rol: "grondslag" }[]): Promise<Regel> {
-  return json<Regel>(await fetch(wg(id, "regels", regelId, "dragers"), jsonInit("POST", { verwachte_revisie: verwachteRevisie, dragers })));
+/** Een regel wijzigen per blok: alleen de meegestuurde delen van de inhoud veranderen; `naam` hernoemt het regelbegrip. */
+export async function wijzigRegel(id: string, regelId: string, verwachteRevisie: number,
+  wijziging: { naam?: string; inhoud?: RegelInhoudDeel; akkoord?: boolean }): Promise<Regel> {
+  return json<Regel>(await bff(wg(id, "regels", regelId),
+    jsonInit("PATCH", { verwachte_revisie: verwachteRevisie, inhoud: {}, ...wijziging })));
+}
+
+/** Een nieuwe versie (bijlage A): de api maakt in één transactie een opvolger met dezelfde inhoud en passages en zet
+ *  deze regel op `vervangen`; terug komt de opvolger. */
+export async function nieuweRegelVersie(id: string, regelId: string, verwachteRevisie: number, reden?: string): Promise<Regel> {
+  return json<Regel>(await bff(wg(id, "regels", regelId, "nieuwe-versie"),
+    jsonInit("POST", { verwachte_revisie: verwachteRevisie, ...(reden ? { reden } : {}) })));
+}
+
+/** Markeringen als passages koppelen (zoals `…/koppelingen` bij een begrip). */
+export async function koppelRegelPassages(id: string, regelId: string, verwachteRevisie: number,
+  elementIds: string[]): Promise<Regel> {
+  return json<Regel>(await bff(wg(id, "regels", regelId, "passages"),
+    jsonInit("POST", { verwachte_revisie: verwachteRevisie, element_ids: elementIds })));
+}
+
+/** Passages in één keer beoordelen. */
+export async function beoordeelRegelPassages(id: string, regelId: string, verwachteRevisie: number,
+  koppelingIds: string[], beoordeling: PassageBeoordeling): Promise<Regel> {
+  return json<Regel>(await bff(wg(id, "regels", regelId, "passages", "beoordelen"),
+    jsonInit("POST", { verwachte_revisie: verwachteRevisie, koppeling_ids: koppelingIds, beoordeling })));
+}
+
+/** Een passage ontkoppelen; de laatste geeft een 409 (een regel rust op minstens één passage). */
+export async function ontkoppelRegelPassage(id: string, regelId: string, koppelingId: string,
+  verwachteRevisie: number): Promise<Regel> {
+  const qs = new URLSearchParams({ verwachte_revisie: String(verwachteRevisie) });
+  return json<Regel>(await bff(`${wg(id, "regels", regelId, "passages", koppelingId)}?${qs}`, { method: "DELETE" }));
 }
 
 export async function accordeerRegel(id: string, regelId: string, verwachteRevisie: number, reden = ""): Promise<Regel> {
@@ -2187,13 +2221,6 @@ export async function heropenRegel(id: string, regelId: string, verwachteRevisie
     jsonInit("POST", { verwachte_revisie: verwachteRevisie })));
 }
 
-/** Een drager op de stand van nu: de markering veranderde, en de drager droeg het bewijs van toen. */
-export async function verversRegelDrager(id: string, regelId: string, dragerId: string, verwachteRevisie: number,
-  beoordeling: "open" | "akkoord" = "open"): Promise<Regel> {
-  return json<Regel>(await bff(wg(id, "regels", regelId, "dragers", dragerId, "verversen"),
-    jsonInit("POST", { verwachte_revisie: verwachteRevisie, beoordeling })));
-}
-
 /** Afwijzen; met `opvolgerId` is de regel vervangen door die regel (status `vervangen`, e2e-run 20 nov 2026). */
 export async function wijsRegelAf(id: string, regelId: string, verwachteRevisie: number, reden: string,
   opvolgerId = ""): Promise<Regel> {
@@ -2201,17 +2228,38 @@ export async function wijsRegelAf(id: string, regelId: string, verwachteRevisie:
     jsonInit("POST", { verwachte_revisie: verwachteRevisie, reden, ...(opvolgerId ? { opvolger_id: opvolgerId } : {}) })));
 }
 
-/** Het oordeel over voorbeeld `nr` (vanaf 1). Maken en beoordelen zijn twee handelingen: de wijziging van een regel zet
- *  geen oordeel. */
+/** Het oordeel over voorbeeld `nr` (vanaf 1): juridisch juist, ja, nee of open, met een toelichting als voetnoot. Maken
+ *  en beoordelen zijn twee handelingen: de wijziging van een regel zet geen oordeel. */
 export async function beoordeelVoorbeeld(id: string, regelId: string, nr: number, verwachteRevisie: number,
-  oordeel: RegelOordeel): Promise<Regel> {
+  oordeel: RegelOordeel, toelichting?: string): Promise<Regel> {
   return json<Regel>(await bff(wg(id, "regels", regelId, "voorbeelden", String(nr), "oordeel"),
-    jsonInit("POST", { verwachte_revisie: verwachteRevisie, oordeel })));
+    jsonInit("POST", { verwachte_revisie: verwachteRevisie, oordeel, ...(toelichting !== undefined ? { toelichting } : {}) })));
 }
 
 export async function verwijderRegel(id: string, regelId: string, verwachteRevisie: number): Promise<void> {
   const qs = new URLSearchParams({ verwachte_revisie: String(verwachteRevisie) });
   await json<unknown>(await bff(`${wg(id, "regels", regelId)}?${qs}`, { method: "DELETE" }));
+}
+
+// De voorstelkaartjes van Lex op de tab Regels (ADR-021 §7, PR 6). Lex legt ze neer; de jurist maakt de regel of zegt
+// *Niet nu*.
+
+/** De open voorstellen van Lex voor een afleidingsregel. */
+export async function haalRegelVoorstellen(id: string): Promise<RegelVoorstel[]> {
+  const uit = await json<{ voorstellen: RegelVoorstel[] }>(await bff(wg(id, "regels", "voorstellen"), { cache: "no-store" }));
+  if (!Array.isArray(uit?.voorstellen)) throw new Error("Onverwacht antwoord van de regelvoorstellen.");
+  return uit.voorstellen;
+}
+
+/** *Regel maken* met het voorstel: de api maakt de regel en vult het concept als inhoud. */
+export async function maakRegelUitVoorstel(id: string, voorstelId: string): Promise<RegelVoorstelOvername> {
+  return json<RegelVoorstelOvername>(await bff(wg(id, "regels", "voorstellen", voorstelId, "overnemen"),
+    jsonInit("POST", {})));
+}
+
+/** *Niet nu*: het kaartje gaat weg tot Lex iets anders voorstelt. */
+export async function legRegelVoorstelWeg(id: string, voorstelId: string): Promise<RegelVoorstel> {
+  return json<RegelVoorstel>(await bff(wg(id, "regels", "voorstellen", voorstelId, "afwijzen"), jsonInit("POST", {})));
 }
 
 /** De afleidingsregels over werkgebieden heen (de zijbalk, `GET /v1/regels`). */

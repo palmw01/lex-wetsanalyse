@@ -9,7 +9,7 @@ import { BeslisKnop } from "@/components/ui/BeslisKnop";
 import { KlasseLabel, Lijst, LijstRij, PassageCitaat, StatusLabel } from "@/components/ui/Lijst";
 import { MeerMenu, MenuKeuze, MenuKnop, MenuLink, MenuVerwijder } from "@/components/ui/MeerMenu";
 import { RIJ_GEDIMD } from "@/components/ui/Pagina";
-import { BegripBlok, type BegripWeergaveVorm } from "@/components/werkgebieden/BegripBlok";
+import { ObjectBlok, type ObjectWeergaveVorm } from "@/components/werkgebieden/ObjectBlok";
 import { Herbeoordeling } from "@/components/werkgebieden/Herbeoordeling";
 import { beoordeelKoppelingen, bevestigKoppelingen, ontkoppel, wijzigKoppeling } from "@/lib/api";
 import { ACTUALITEIT_LABEL, BEOORDELING_LABEL, KOPPELROL_LABEL, sorteerKoppelingen } from "@/lib/begrippen";
@@ -34,7 +34,7 @@ export function BegripPassages({ id, begrip, muteer, geraakt, weergave }: {
   muteer: BegripMutatie;
   /** Herbeoordelen (fase F1): de passages die veranderden, op koppeling-id. */
   geraakt?: Map<string, GeraakteKoppeling>;
-  weergave: BegripWeergaveVorm;
+  weergave: ObjectWeergaveVorm;
 }) {
   const passages = sorteerKoppelingen(begrip.koppelingen);
   const vervangen = begrip.status === "vervangen";
@@ -42,7 +42,7 @@ export function BegripPassages({ id, begrip, muteer, geraakt, weergave }: {
   const open = passages.filter((k) => k.beoordeling === "open" && k.actualiteit === "actueel");
   const teBevestigen = [...(geraakt?.values() ?? [])].filter((g) => g.acties.includes("bevestigen"));
   return (
-    <BegripBlok weergave={weergave} titel="Passages" telling={passages.length} data-blok="passages"
+    <ObjectBlok weergave={weergave} titel="Passages" telling={passages.length} data-blok="passages"
       acties={!vervangen && <>
         {open.length > 1 && (
           <BevestigKnop bevestigTekst={`${open.length} akkoord?`} className={BULKKNOP}
@@ -76,7 +76,7 @@ export function BegripPassages({ id, begrip, muteer, geraakt, weergave }: {
           ))}
         </Lijst>
       )}
-    </BegripBlok>
+    </ObjectBlok>
   );
 }
 

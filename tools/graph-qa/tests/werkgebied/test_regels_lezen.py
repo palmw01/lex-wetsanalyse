@@ -93,25 +93,25 @@ def test_vindt_de_term_niets_dan_zoekt_de_route_alle_regels():
 def test_een_drager_van_een_regel_wijst_het_artikel_aan_om_op_te_halen():
     """Gat 2 van de meting: "artikel 9" uit de dragers van een regel was voor het duidingssjabloon onbekend. Een afgeleid
     resultaat is nooit de bron, maar wijst wel aan wat de code ophaalt."""
-    trace = [("get_regel", '{"dragers": [{"bron_iri": "urn:bwb:BWBR0004770:artikel:9:lid:1"}]}')]
+    trace = [("get_regel", '{"passages": [{"bron_iri": "urn:bwb:BWBR0004770:artikel:9:lid:1"}]}')]
     assert artikel_in_trace("9", trace) == ""
     assert artikel_in_trace("9", trace, ook_afgeleid=True) == "urn:bwb:BWBR0004770:artikel:9"
 
 
 def test_het_duidingssjabloon_haalt_zo_n_artikel_op_in_plaats_van_het_onbekend_te_noemen():
     from agent.sjablonen.duiding import _genoemd_is_gelezen
-    trace = [("get_regel", '{"dragers": [{"bron_iri": "urn:bwb:BWBR0004770:artikel:9:lid:1"}]}')]
+    trace = [("get_regel", '{"passages": [{"bron_iri": "urn:bwb:BWBR0004770:artikel:9:lid:1"}]}')]
     fout = _genoemd_is_gelezen(["artikel 9"], {}, trace)
     assert fout.code == "genoemd_op_te_halen" and fout.ophalen == [{"bwb_id": "BWBR0004770", "artikel": "9"}]
 
 
-def test_de_dragers_van_een_gelezen_regel_staan_in_de_bronnen():
+def test_de_passages_van_een_gelezen_regel_staan_in_de_bronnen():
     """Ook een Leidraad-divisie zonder jci (herhaalmeting na #1796: LI 9.1 en 9.5 geciteerd, niet in de bronnen)."""
     import json
     from agent.provenance import collect_sources
     li = "urn:bwb:BWBR0024096:id:BWBR0024096%2FCirculaire.divisie9%2FCirculaire.divisie9.1"
-    raw = json.dumps({"dragers": [{"bron_iri": li, "vindplaats": "Leidraad Invordering 2008 – Artikel 9, 9.1"},
-                                  {"bron_iri": "urn:bwb:BWBR0004770:artikel:9:lid:1", "jci": "jci1.3:c:BWBR0004770&artikel=9&lid=1",
+    raw = json.dumps({"passages": [{"bron_iri": li, "vindplaats": "Leidraad Invordering 2008 – Artikel 9, 9.1"},
+                                   {"bron_iri": "urn:bwb:BWBR0004770:artikel:9:lid:1", "jci": "jci1.3:c:BWBR0004770&artikel=9&lid=1",
                                    "vindplaats": "Invorderingswet 1990 – Artikel 9, Lid 1"},
                                   {"bron_iri": li, "vindplaats": "dubbel"}]})
     bronnen = collect_sources([("get_regel", raw)])
@@ -213,15 +213,15 @@ def test_een_zoekrij_draagt_dezelfde_opvolging_als_een_gelezen_regel():
     assert regel.vervangen_door.naam == "bepalen van de vervaldag" and not regel.gelezen
 
 
-def test_een_drager_staat_per_geval_een_keer_per_element_en_rol():
+def test_een_passage_staat_een_keer_per_element():
     import json
     from agent.sjablonen.regels import regels_in_trace
-    d = {"element_id": "e1", "rol": "voorwaarde", "geval": "lid 5", "passage": "Indien de toepassing …",
+    d = {"element_id": "e1", "passage": "Indien de toepassing …", "klasse": "Voorwaarde",
          "vindplaats": "Artikel 9, lid 5", "bron_iri": "urn:bwb:BWBR0004770:artikel:9:lid:5"}
     r = {"status": "ok", "id": "r1", "naam": "x", "regel_status": "concept",
-         "dragers": [d, dict(d), {**d, "geval": "lid 1"}, {**d, "rol": "grondslag"}]}
+         "passages": [d, dict(d), {**d, "element_id": "e2"}]}
     regel = regels_in_trace([("get_regel", json.dumps(r))])["r1"]
-    assert [(x.geval, x.rol) for x in regel.dragers] == [("lid 5", "voorwaarde"), ("lid 1", "voorwaarde"), ("lid 5", "grondslag")]
+    assert [x.element_id for x in regel.dragers] == ["e1", "e2"] and regel.dragers[0].bron_iri.endswith("lid:5")
 
 
 def test_de_regeltekst_als_lijst_houdt_de_voorwaarden_van_een_geval():

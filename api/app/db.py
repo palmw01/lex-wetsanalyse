@@ -33,6 +33,8 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    and_,
+    delete,
     select,
     text,
     update,
@@ -690,10 +692,39 @@ begrip_voorstellen = Table("begrip_voorstellen", metadata,
     Column("begrip_revisie", Integer, nullable=True),     # de revisie die het overnemen opleverde
     Column("gemaakt", _DT, nullable=False))
 
-# --- Afleidingsregels (activiteit 3b, ADR-018) --------------------------------
-# Een regel hoort bij één werkgebied en volgt het patroon van een begrip: de inhoud als JSON (soort, regelbegrip,
-# uitvoer, invoer, gevallen, voorbeelden), een volledige kopie per revisie in `regel_revisies`, en dragers met hun
-# bewijsstand zoals `begrip_koppelingen`: zonder foreign key naar het element, want elementen worden hard verwijderd.
+# --- Voorstellen van Lex voor een afleidingsregel (ADR-021 §7, PR 6) -------------
+# Een kaartje op de tab Regels: per uitvoer zonder regel wat Lex voorstelt (uitvoer, soort, markeringen en een concept in
+# contract v2). Geen regel: pas *Regel maken* door de jurist maakt er een (`regel_voorstellen.overnemen`). Eén rij per
+# (werkgebied, sleutel); een nieuwe ronde van Lex werkt een open voorstel bij.
+regel_voorstellen = Table("regel_voorstellen", metadata,
+    Column("id", String(64), primary_key=True),
+    Column("werkgebied_id", String(64), nullable=False, index=True),
+    Column("sleutel", String(200), nullable=False),        # de uitvoer (`regels_kern.Drager.sleutel`)
+    Column("uitvoer", String(200), nullable=False),        # de naam van de uitvoer
+    Column("uitvoer_begrip_id", String(64), nullable=False, default=""),
+    Column("soort", String(16), nullable=False),
+    Column("waarom", Text, nullable=False, default=""),
+    Column("element_ids", _JSON, nullable=False),
+    Column("concept", _JSON, nullable=False),              # RegelInhoudDeel (v2): soort, uitvoer, lidwoord, gevallen
+    Column("invoer", _JSON, nullable=False, default=list),  # [{begrip_id, naam}] uit het regelskelet
+    Column("ontbreekt", _JSON, nullable=False),
+    Column("signalen", _JSON, nullable=False),
+    Column("inhoud_hash", String(64), nullable=False),
+    Column("status", String(16), nullable=False, default="open"),   # open | niet_nu | overgenomen
+    Column("reden", Text, nullable=False, default=""),
+    Column("regel_id", String(64), nullable=True),
+    Column("door", _JSON, nullable=False),                 # {bron: "code", run_id}
+    Column("besloten_door", String(64), nullable=True),
+    Column("besloten_op", _DT, nullable=True),
+    Column("gemaakt", _DT, nullable=False),
+    Column("gewijzigd", _DT, nullable=False),
+    UniqueConstraint("werkgebied_id", "sleutel", name="uq_regel_voorstel_sleutel"))
+
+# --- Afleidingsregels (activiteit 3b, ADR-018, ADR-021) ----------------------
+# Een regel hoort bij één werkgebied en volgt het patroon van een begrip: de inhoud als JSON (`RegelInhoud` v2: soort,
+# regelbegrip, uitvoer, gevallen met termen, voorbeelden), een volledige kopie per revisie in `regel_revisies`, en de
+# passages in `regel_dragers` met hun bewijsstand zoals `begrip_koppelingen`: zonder foreign key naar het element, want
+# elementen worden hard verwijderd. De v1-regels wist `wis_regels_v1` bij de start.
 regels = Table("regels", metadata,
     Column("id", String(64), primary_key=True),
     Column("werkgebied_id", String(64), nullable=False, index=True),
@@ -724,8 +755,9 @@ regel_dragers = Table("regel_dragers", metadata,
     Column("regel_id", String(64), nullable=False, index=True),
     Column("werkgebied_id", String(64), nullable=False, index=True),
     Column("element_id", String(64), nullable=False, index=True),
-    Column("rol", String(16), nullable=False),                  # grondslag | voorwaarde | invoer | uitvoer | tijd | context
-    Column("geval", String(80), nullable=False, default=""),     # het label van het geval; leeg = de hele regel
+    # Sinds ADR-021 altijd `grondslag` en leeg: een passage draagt de regel als geheel, zonder rol per geval.
+    Column("rol", String(16), nullable=False, default="grondslag"),
+    Column("geval", String(80), nullable=False, default=""),
     Column("bewijs", _JSON, nullable=False),
     Column("beoordeling", String(16), nullable=False, default="open"),
     Column("beoordeeld_door", String(64), nullable=True),
@@ -1591,6 +1623,20 @@ async def bouw_schema() -> None:
             await conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('wetsanalyse-schema'))"))
         await conn.run_sync(metadata.create_all)
         await _reconcile_in(conn)
+        await wis_regels_v1(conn)
+
+
+async def wis_regels_v1(conn) -> int:
+    """Wist de afleidingsregels van vóór ADR-021 (§8), met hun revisies en dragers: op Azure stond alleen proefdata. Een
+    regel van v1 herken je aan de invoerlijst (`invoer`) die elke v1-inhoud draagt en v2 niet kent. Idempotent: daarna is
+    er niets meer te wissen, dus elke start daarna leest alleen de id's en de inhoud."""
+    oud = [x.id for x in (await conn.execute(select(regels.c.id, regels.c.inhoud))).all() if "invoer" in (x.inhoud or {})]
+    for i in range(0, len(oud), 500):
+        deel = oud[i:i + 500]
+        await conn.execute(delete(regel_dragers).where(regel_dragers.c.regel_id.in_(deel)))
+        await conn.execute(delete(regel_revisies).where(regel_revisies.c.regel_id.in_(deel)))
+        await conn.execute(delete(regels).where(regels.c.id.in_(deel)))
+    return len(oud)
 
 
 async def reconcile_schema() -> None:
@@ -1650,6 +1696,7 @@ async def _reconcile_in(conn) -> None:
             await conn.execute(text(f"ALTER TABLE {tabel_naam} DROP COLUMN {kolom}"))
     await _wis_oude_zachte_verwijdering(conn)
     await _definities_zonder_slotpunt(conn)
+    await _waardebereik_omzetten(conn)
     # Een generiek begrip heeft geen werkgebied (ADR-006). Geen kolom erbij maar de enige uitzondering op "alleen
     # toevoegen": er gaat niets verloren, en SQLite maakt de tabel in de tests vers aan.
     if engine.dialect.name == "postgresql":
@@ -1698,6 +1745,35 @@ async def _definities_zonder_slotpunt(conn) -> None:
         nieuw = begrip_store.met_definitie_zonder_punt(oud)
         if nieuw is not oud:
             await conn.execute(update(b).where(b.c.id == r.id).values(inhoud=nieuw))
+
+
+async def _waardebereik_omzetten(conn) -> None:
+    """Het waardebereik in de vorm van nu (besluit gebruiker 18 dec 2026): `ja_nee` heet `waar_onwaar`, en wat niet bij
+    de soort past valt weg (`waardebereik.omgezet`). De code leest daarna alleen de nieuwe vorm, dus dit geldt voor alles
+    wat een waardebereik draagt: de begrippen, hun revisiekopieën en de voorstellen van Lex voor een waardebereik. Een
+    correctie van de vorm, dus geen revisie en geen nieuwe accordering; de projectie volgt vanzelf (`begrip_projectie`
+    vergelijkt een hash over de inhoud). Idempotent."""
+    from .waardebereik import omgezet
+
+    def _inhoud(oud: dict | None) -> dict | None:
+        """De inhoud met het omgezette waardebereik, of None als er niets verandert."""
+        if not isinstance(oud, dict) or "waardebereik" not in oud:
+            return None
+        wb = omgezet(oud["waardebereik"])
+        if wb is oud["waardebereik"]:
+            return None
+        nieuw = {k: v for k, v in oud.items() if k != "waardebereik"}
+        return nieuw if wb is None else {**nieuw, "waardebereik": wb}
+
+    for tabel, sleutels, kolom in ((begrippen, ("id",), "inhoud"), (begrip_revisies, ("begrip_id", "revisie"), "inhoud"),
+                                   (begrip_voorstellen, ("id",), "waarde")):
+        if not await conn.run_sync(lambda c, n=tabel.name: sa_inspect(c).has_table(n)):
+            continue
+        cols = [tabel.c[k] for k in sleutels]
+        for r in (await conn.execute(select(*cols, tabel.c[kolom]))).all():
+            if (nieuw := _inhoud(r[-1])) is not None:
+                waar = and_(*(c == r[i] for i, c in enumerate(cols)))
+                await conn.execute(update(tabel).where(waar).values({kolom: nieuw}))
 
 
 def _heeft_kolom(sync_conn, tabel: str, kolom: str) -> bool:

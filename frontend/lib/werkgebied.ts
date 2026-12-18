@@ -173,15 +173,17 @@ const bronselectieRoute: RouteRegel = (pad) => {
   return pad.length === 5 && !!a && b === "kandidaten" && !!c;
 };
 
-// Afleidingsregels (ADR-018, R2): de lijst, de keten (`hierarchie`), één regel, zijn revisies en besluiten, zijn
-// dragers (ook toevoegen: *Koppelen aan regel*) en zijn poort, en het oordeel over een voorbeeld (e2e-run 20 nov 2026).
-// Een regel maken doen Lex en de import; de api toetst de grondslag.
+// Afleidingsregels (ADR-021 bijlage A): de lijst (en maken), de keten (`hierarchie`), één regel (lezen, wijzigen per
+// blok, verwijderen), zijn revisies en besluiten, zijn passages en zijn poort, en het oordeel over een voorbeeld.
 const regelRoute: RouteRegel = (pad) => {
   const [, , , b, c, d] = pad;
   if (pad.length <= 3) return true;
-  if (pad.length === 4) return isEen(b, "accorderen", "heropenen", "afwijzen", "revisies", "dragers", "poort", "voorbeelden");
-  if (pad.length === 6) return (b === "voorbeelden" && !!c && d === "oordeel") || (b === "dragers" && !!c && d === "verversen");
-  return pad.length === 5 && b === "dragers" && !!c;
+  // De voorstelkaartjes van Lex (ADR-021 §7): *Regel maken* en *Niet nu*.
+  if (pad[2] === "voorstellen") return pad.length === 5 && !!b && isEen(c, "overnemen", "afwijzen");
+  if (pad.length === 4) return isEen(b, "accorderen", "heropenen", "afwijzen", "revisies", "passages", "poort", "voorbeelden", "nieuwe-versie");
+  if (pad.length === 6) return b === "voorbeelden" && !!c && d === "oordeel";
+  // `passages/beoordelen` en het ontkoppelen van één passage (ADR-021 bijlage A).
+  return pad.length === 5 && b === "passages" && !!c;
 };
 
 const groepRoute: RouteRegel = (pad) => {

@@ -2287,6 +2287,13 @@ export async function maakRegelUitVoorstel(id: string, voorstelId: string): Prom
     jsonInit("POST", {})));
 }
 
+/** *Begrip maken* op het kaartje: de api maakt het uitvoerbegrip op de passage van de bepaling (`bron.element_id`) met de
+ *  naam die de jurist overnam of aanpaste, en zet het op het voorstel; daarna kan *Regel maken*. */
+export async function maakUitvoerbegrip(id: string, voorstelId: string, invoer: { naam: string; soort?: string | null }): Promise<RegelVoorstel> {
+  return json<RegelVoorstel>(await bff(wg(id, "regels", "voorstellen", voorstelId, "uitvoerbegrip"),
+    jsonInit("POST", invoer.soort ? { naam: invoer.naam, soort: invoer.soort } : { naam: invoer.naam })));
+}
+
 /** *Niet nu*: het kaartje gaat weg tot Lex iets anders voorstelt. */
 export async function legRegelVoorstelWeg(id: string, voorstelId: string): Promise<RegelVoorstel> {
   return json<RegelVoorstel>(await bff(wg(id, "regels", "voorstellen", voorstelId, "afwijzen"), jsonInit("POST", {})));

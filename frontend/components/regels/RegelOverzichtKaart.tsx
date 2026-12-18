@@ -2,6 +2,7 @@
 
 import { aantal } from "@/lib/aantal";
 import { kort } from "@/lib/begrippenOverzicht";
+import { LeegWaarde } from "@/components/ui/Leeg";
 import { OverzichtKaart } from "@/components/ui/Pagina";
 import { VerwijderKnop } from "@/components/ui/VerwijderKnop";
 import { REGEL_SOORT_LABEL } from "@/lib/regels";
@@ -27,7 +28,8 @@ export function RegelOverzichtKaart({ r, onVerwijder, keten }: {
       stand={r.stand}
       sub={[...plek, REGEL_SOORT_LABEL[r.soort], aantal(r.gevallen, "geval", "gevallen")].filter(Boolean).join(" · ")}
       verwijder={<VerwijderKnop soort="regel" onBevestig={onVerwijder} />}>
-      <p className="text-sm text-ink">{kort(r.regeltekst)}</p>
+      {(r.regeltekst ?? "").trim() ? <p className="text-sm text-ink">{kort(r.regeltekst)}</p>
+        : <p className="text-sm"><LeegWaarde>Nog geen regeltekst.</LeegWaarde></p>}
     </OverzichtKaart>
   );
 }

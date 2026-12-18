@@ -20,6 +20,7 @@ import {
   REGEL_SOORT_LABEL, buren, inKetenVolgorde, uitvoerNaam,
   type Regel, type RegelKeten as Keten,
 } from "@/lib/regels";
+import { voorstelTitel } from "@/lib/regelVoorstellen";
 import { useRegelKeten } from "@/lib/useRegel";
 import { regelPad } from "@/lib/werkgebiedPaden";
 
@@ -57,7 +58,10 @@ export function RegelKeten({ werkgebiedId, onOpen, opname, deel }: {
   // Een voorstel is *Te doen*: het staat bij *Alle* en *Te doen*, en de zoekterm geldt ook voor zijn uitvoer.
   const woorden = term.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const voorstellen = alsKaarten && (filter === ALLE || filter === "te_doen")
-    ? lex.voorstellen.filter((v) => woorden.every((w) => v.uitvoer.toLowerCase().includes(w))) : [];
+    ? lex.voorstellen.filter((v) => {
+      const tekst = [voorstelTitel(v), v.uitvoer, v.bron?.label ?? ""].join(" ").toLowerCase();
+      return woorden.every((w) => tekst.includes(w));
+    }) : [];
   const naBesluit = async () => { await lex.laad(); await laad(); };
 
   async function verwijder(r: Regel) {

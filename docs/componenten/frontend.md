@@ -1484,8 +1484,16 @@ jurist maakt, wijzigt en accordeert.
 - **De voorstellen van Lex** (ADR-021 §7; `components/regels/RegelVoorstellen.tsx`, rekenkern `lib/regelVoorstellen.ts`)
   staan op de tab Regels vóór de regels in hetzelfde raster, als `VoorstelKaart` (`components/ui/VoorstelKaart.tsx`): het
   ene kaartje voor elk voorstel van Lex in een overzicht, ook voor de termen op Begrippen (`TermVoorstelKaart`). Status
-  *Te doen*, de gele regel zegt wat eerst moet (het begrip van de uitvoer, ontbrekende begrippen), de actierij
-  (`OverzichtKaart acties`) is *Regel maken* · *Niet nu*. *Regel maken* (`POST …/regels/voorstellen/{v}/overnemen`) maakt
+  *Te doen*, de actierij (`OverzichtKaart acties`) is *Regel maken* · *Niet nu*. Het kaartje volgt de begripskaart
+  (18 dec 2026): titel "bepalen <uitvoer>" of, zolang Lex een naam voor het uitvoerbegrip voorstelt (`uitvoer_vraag`),
+  "Wat bepaalt deze bepaling?"; één subregel soort · bepaling (`bron.label`); hoogstens de `grondslag` als inhoud; de gele
+  regel noemt het begrip dat eerst moet ("maak eerst het begrip “…”") of wat nog ontbreekt. De rest staat in de uitklap,
+  op rijen met het label links: *Bepaling* (het letterlijke citaat, na drie regels ingeklapt), *Bepaalt* (de naam van Lex
+  in een invulveld met *Begrip maken*, `POST …/regels/voorstellen/{v}/uitvoerbegrip`), *Regel* (de eerste regelzin met
+  `RegelZin`, alleen als de api `regeltekst` in delen levert), *Invoer* (`BegripVerwijzing`) en *Nog nodig*. Een ouder
+  voorstel zonder die velden krijgt nooit de wetszin als titel (`isKorteNaam`: dan het label of "Voorstel bij een
+  bepaling"), en *Nog nodig* toont elk begrip één keer en geen zinnen (`nogNodig`). De interne `waarom` staat niet op
+  het kaartje. *Regel maken* (`POST …/regels/voorstellen/{v}/overnemen`) maakt
   de regel met het concept van Lex als inhoud en opent hem; lukt het concept niet, dan is de regel er leeg en staat de
   melding boven het raster. *Niet nu* legt het kaartje weg tot Lex iets anders voorstelt. Een voorstel telt in *Alle* en
   *Te doen*.

@@ -159,7 +159,7 @@ describe("isWerkgebiedRoute", async () => {
     [["w", "regels", "r4", "kaart-voorstellen", "v1", "afwijzen"]],
     // De voorstelkaartjes van Lex (ADR-021 §7).
     [["w", "regels", "voorstellen"]], [["w", "regels", "voorstellen", "v1", "overnemen"]],
-    [["w", "regels", "voorstellen", "v1", "afwijzen"]],
+    [["w", "regels", "voorstellen", "v1", "afwijzen"]], [["w", "regels", "voorstellen", "v1", "uitvoerbegrip"]],
     [["w", "parameterwaarden"]], [["w", "parameterwaarden", "p1"]],
     // Open punten (lessenbundel 4, R3).
     [["w", "open-punten"]], [["w", "open-punten", "o1"]], [["w", "open-punten", "o1", "besluit"]],

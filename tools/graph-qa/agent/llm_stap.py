@@ -79,6 +79,9 @@ class Rol(Enum):
     KAARTACTIE = ("kaartactie", None, False)
     # Lex werkt een regel uit (ADR-021 bijlage B, `regel_kaart.py`): één blok als voorstel, een strict tool per actie.
     REGEL_KAART = ("regel_kaart", None, False)
+    # De naam van de uitvoer op de voorstelkaartjes zonder uitvoerbegrip (`regel_uitvoernaam.py`): één losse stap per
+    # inventarisrun voor alle kaartjes samen; de code toetst elke naam.
+    REGEL_UITVOERNAAM = ("regel_uitvoernaam", None, False)
     DEELVRAGEN_VOORSTEL = ("deelvragen_voorstel", "deelvragen", False)
     DEELVRAAG_VERBETER = ("deelvraag_verbeter", "deelvragen", False)
     INTAKE = ("intake", None, False)

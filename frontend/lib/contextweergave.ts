@@ -369,6 +369,7 @@ const ROL_LABEL: Record<string, string> = {
   antwoord: "Antwoord", centraal: "Centrale agent", ophaal: "Bepaling zoeken", bepaling_toelichting: "Toelichting bij de bepaling",
   jas_classifier: "Markeringen classificeren", jas_reviewer: "Twijfelgevallen beoordelen", begrip_vergelijk: "Begrippen vergelijken",
   begrip_kaart: "Begripskaart", kaartactie: "Begrip uitwerken", regel_kaart: "Regel uitwerken",
+  regel_uitvoernaam: "Naam voor de uitvoer van een regel",
   deelvragen_voorstel: "Deelvragen voorstellen",
   scenario_opzet: "Juridisch scenario opzetten",
   scenario_verband: "Juridisch scenario aanvullen",

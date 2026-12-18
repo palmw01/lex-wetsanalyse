@@ -22,9 +22,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .begrippen_pipeline.kaartacties import TEKST as BEGRIP_TEKST
+from .jas_operatoren import herken as herken_operator
 from .llm_stap import Rol, vraag_tool
 
-VERSIE = "1"
+VERSIE = "2"
 MODEL_ACTIES = ("regel", "uitleg", "toelichting", "voorbeelden")
 BLOK = {"regel": "gevallen", "uitleg": "uitleg", "toelichting": "toelichting", "voorbeelden": "voorbeelden",
         "interpretatie": "interpretatie"}
@@ -92,6 +93,15 @@ class RegelInvoer:
     @property
     def labels(self) -> dict[str, str]:
         return {w["code"]: str(w.get("label") or w["code"]) for w in self.woorden if w.get("code")}
+
+    @property
+    def operatoren(self) -> set[str]:
+        """De operatorbegrippen (klasse Operator, of een naam uit de operatorentabel), zoals de api ze telt
+        (`regel_store.is_operator`): een operator rekent, hij is geen invoer van een voorbeeld."""
+        alle = {**{str(i): b or {} for i, b in (self.regel.get("begrippen") or {}).items()},
+                **{b["begrip_id"]: b for b in self.begrippen if b.get("begrip_id")}}
+        return {i for i, b in alle.items() if b.get("klasse") == "Operator"
+                or herken_operator(str(b.get("naam") or ""), *(b.get("alternatieve_termen") or [])) is not None}
 
     @property
     def uitgesloten(self) -> set[str]:
@@ -196,7 +206,10 @@ def passageblok(inv: RegelInvoer) -> list[str]:
 
 
 def termenblok(inv: RegelInvoer) -> list[str]:
-    uit = ["BEGRIPPEN (kies een begrip op zijn id)"]
+    uitvoer = inv.namen.get(str(inv.inhoud.get("uitvoer_begrip_id") or ""), "")
+    uit = ["BEGRIPPEN (kies een begrip op zijn id)"
+           + (f"; de uitvoer “{uitvoer}” staat er bewust niet in: de uitkomst van een geval is haar waarde"
+              if uitvoer else "")]
     for b in inv.kiesbaar():
         wb = _waardebereik(b.get("waardebereik"))
         uit.append(f"  {b['begrip_id']} – {b.get('naam', '')} ({b.get('klasse', '') or 'geen klasse'}"
@@ -316,7 +329,8 @@ def bouw_geval(g: dict[str, Any], inv: RegelInvoer) -> dict[str, Any]:
     for d in g.get("delen") or []:
         vws = [{"termen": _bouw_termen(v.get("termen") or [], inv), "niet": bool(v.get("niet"))}
                for v in d.get("voorwaarden") or []]
-        vws = [v for v in vws if v["termen"]]
+        # Een voorwaarde zonder begrip toetst niets (meting 18 dec 2026: een losse waarde "waar"): die valt weg.
+        vws = [v for v in vws if any(t["soort"] == "begrip" for t in v["termen"])]
         if len(vws) == 1:
             delen.append(vws[0])
         elif vws:
@@ -352,14 +366,22 @@ def valideer_regel(inv: RegelInvoer, item: dict[str, Any] | None) -> Uitkomst:
                                                                 if item.get("twijfel") else ""))
     if len(ruw) > MAX_GEVALLEN:
         return Uitkomst(melding=f"Lex stelde meer dan {MAX_GEVALLEN} gevallen voor; dat neemt een regel niet aan.")
-    try:
-        gevallen = _uniek([bouw_geval(g, inv) for g in ruw])
-    except Ongeldig as f:
-        return Uitkomst(melding=f"Het voorstel van Lex was ongeldig: {f}.")
+    # Per geval: een ongeldig geval valt weg met een aandachtspunt; alleen als er geen geldig overblijft, is het hele
+    # voorstel ongeldig (meting 18 dec 2026: één lege waarde kostte eerst de hele regel).
+    gebouwd, weg = [], []
+    for n, g in enumerate(ruw, start=1):
+        try:
+            gebouwd.append(bouw_geval(g, inv))
+        except Ongeldig as f:
+            weg.append(f"Geval {n} van Lex viel weg: {f}.")
+    if not gebouwd:
+        return Uitkomst(melding=f"Het voorstel van Lex was ongeldig: {weg[0].split(': ', 1)[1]}")
+    gevallen = _uniek(gebouwd)
     if _vergelijkbaar(gevallen) == _vergelijkbaar(list(inv.inhoud.get("gevallen") or [])):
         return Uitkomst(melding="Lex stelde dezelfde gevallen voor als er al staan.")
     return Uitkomst(voorstellen=[{"blok": "gevallen", "gevallen": gevallen, "motivatie": _motivatie(item),
-                                  "aandacht": "geel", "aandachtspunten": _punten(item, [TEKST["DOOR_LEX_GEVALLEN"]])}])
+                                  "aandacht": "geel",
+                                  "aandachtspunten": _punten(item, [TEKST["DOOR_LEX_GEVALLEN"], *weg])}])
 
 
 def regel(llm: Any, model: str, inv: RegelInvoer, meting: dict[str, Any] | None = None) -> Uitkomst:
@@ -477,10 +499,12 @@ SYSTEEM_VOORBEELDEN = (
 
 
 def invoerbegrippen(inv: RegelInvoer) -> list[str]:
-    """De begrippen die de gevallen noemen, zonder de uitvoer: daar geeft een voorbeeld een waarde aan."""
+    """De begrippen die de gevallen noemen, zonder de uitvoer en zonder operatoren: daar geeft een voorbeeld een waarde
+    aan (de api weigert een waarde voor iets anders dan invoer of parameter, meting 18 dec 2026)."""
     ids = [t["begrip_id"] for g in inv.gevallen for t in termen_van_geval(g)
            if t.get("soort") == "begrip" and t.get("begrip_id")]
-    return [i for i in dict.fromkeys(ids) if i not in inv.uitgesloten]
+    weg = inv.uitgesloten | inv.operatoren
+    return [i for i in dict.fromkeys(ids) if i not in weg]
 
 
 def schema_voorbeelden(ids: list[str] | None = None) -> dict[str, Any]:

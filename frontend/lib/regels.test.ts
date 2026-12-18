@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   DRAGER_ROL_LABEL, REGEL_SOORT_LABEL, VOORBEELD_OORDEEL_LABEL, bronLink, buren, dragerTekst, inKetenVolgorde,
-  lexRekent, regelsBijBegrip, rekenenNiet, voorbeeldenBij, type Regel, type RegelKeten,
+  isRegelbegripNaam, lexRekent, regelbegripVoorstel, regelsBijBegrip, rekenenNiet, voorbeeldenBij, type Regel, type RegelKeten,
 } from "./regels";
 
 /** R4 van Termijnen in de vorm van de api: één rekenregel met twee gevallen (de vorm van `regel_store._regel`). */
@@ -147,5 +147,22 @@ describe("Lex rekent (G16 stap 2)", () => {
     expect(rekenenNiet(r)).toBe("Lex rekent niet mee: Geval 1: tekst rond de begrippen.");
     expect(lexRekent(r, 1)).toBeNull();
     expect(rekenenNiet(r4())).toBeNull();
+  });
+});
+
+describe("de naam van een regelbegrip (handleiding 3b)", () => {
+  it("is “bepalen <uitvoer>”, niet “bepalen van de …”", () => {
+    expect(isRegelbegripNaam("bepalen termijnbedrag")).toBe(true);
+    expect(isRegelbegripNaam(" Bepalen aantal termijnen ")).toBe(true);
+    expect(isRegelbegripNaam("bepalen ")).toBe(false);
+    expect(isRegelbegripNaam("bepalen van de termijnen")).toBe(false);
+    expect(isRegelbegripNaam("termijnbedrag")).toBe(false);
+  });
+  it("stelt bij een korte term “bepalen <term>” voor, bij een zin uit de wet alleen “bepalen ”", () => {
+    expect(regelbegripVoorstel("gelijke termijnen")).toBe("bepalen gelijke termijnen");
+    expect(regelbegripVoorstel("het termijnbedrag")).toBe("bepalen termijnbedrag");
+    expect(regelbegripVoorstel("eerste termijn vervalt aan het eind van de maand")).toBe("bepalen ");
+    expect(regelbegripVoorstel("de belastingaanslag is invorderbaar")).toBe("bepalen ");
+    expect(regelbegripVoorstel("x".repeat(41))).toBe("bepalen ");
   });
 });

@@ -168,10 +168,17 @@ def _diagram(writer, state: State) -> dict[str, Any]:
 
 def _leesronde(writer, state: State) -> dict[str, Any]:
     """De leesronde (G12, fase 5e, `agent/leesronde.py`): het plan uit code bij een open punt of een begrip, met de
-    bevestiging van meer subagents. Zonder werkgebied of zonder zo'n onderwerp een vaste zin, en geen model."""
+    bevestiging van meer subagents. Zonder werkgebied of zonder zo'n onderwerp een vaste zin, en geen model.
+
+    Bij een regel is er één ingang (meting 18 dec 2026: *Zoek de interpretatie* op een regel werd geweigerd): dezelfde
+    route als de klik `regel_interpretatie`, de taak `uitwerken` van de regels-agent met het blok `interpretatie`
+    (`regel_beurt.interpretatie`)."""
     from .delegatie_plan import LEESRONDE_ZONDER
 
     o = state.get("onderwerp") or {}
+    if o.get("soort") == "regel" and o.get("id") and (o.get("werkgebied_id") or state.get("werkgebied_id")):
+        return _agent(writer, {**state, "werkgebied_id": state.get("werkgebied_id") or o["werkgebied_id"]}, "regels",
+                      "uitwerken", "", actie="regel_interpretatie")
     if not (o.get("werkgebied_id") or state.get("werkgebied_id")) or o.get("soort") not in ("open_punt", "begrip"):
         _stap(writer, "Lex", "zegt waar de leesronde begint", route="leesronde")
         return {"specialist": "", "plan": "", "worker_plan": [], "worker_idx": 0, "afwijzen": True,

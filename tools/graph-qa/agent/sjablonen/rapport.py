@@ -70,8 +70,11 @@ SCHEMA: dict[str, Any] = {
                     "opties": {"type": "array", "items": {"type": "string"}, "description": (
                         "Hoogstens vier korte antwoorden om uit te kiezen; leeg als de vraag open is.")}},
                     "required": ["tekst", "opties"], "additionalProperties": False}},
+            "niet_relevant": {"type": "array", "items": {"type": "string"}, "description": (
+                "De ids van stukken die je las maar die niets zeggen over de opdracht (ze gaan over iets anders, of het "
+                "artikel speelt er geen rol). Wijs ze niet aan in 'extern'. Leeg als alles wat je las ertoe doet.")},
         },
-        "required": ["status", "gedaan", "bevindingen", "onderbouwing", "open", "vragen"],
+        "required": ["status", "gedaan", "bevindingen", "onderbouwing", "open", "vragen", "niet_relevant"],
         "additionalProperties": False,
     },
 }
@@ -190,6 +193,12 @@ def vul(invoer: dict[str, Any], trace: Trace) -> Antwoord:
                *([Citaten(items=citaten)] if citaten else [])]
     return Antwoord(sjabloon="rapport", blokken=[*kop, *blokken, *staart],
                     doelen=list({c.vindplaats.iri: c.vindplaats for c in citaten}.values()))
+
+
+def niet_relevant_van(invoer: dict[str, Any]) -> list[str]:
+    """De ids die de subagent buiten de opdracht zette (`niet_relevant`), ontdubbeld en zonder lege. De ouder leest het
+    veld (`leesronde.vondsten`): zo'n stuk wordt geen voorstel, wat de bevindingen er ook over zeggen."""
+    return list(dict.fromkeys(t for x in invoer.get("niet_relevant") or [] if (t := _tekst(x))))
 
 
 def status_van(invoer: dict[str, Any]) -> str:

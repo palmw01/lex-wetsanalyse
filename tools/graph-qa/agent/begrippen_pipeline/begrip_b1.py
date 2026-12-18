@@ -96,13 +96,28 @@ def herhaalt_definitie(uitleg: str, definitie: str) -> bool:
     return len(inhoud & set(_woorden(uitleg))) / len(inhoud) >= HERHALING
 
 
+#: Een zinseinde: een punt, uitroep- of vraagteken, dan wit en een hoofdletter (of een aanhalingsteken ervoor), of het eind
+#: van de tekst. Een afkorting ("art. 9", "bijv. een") en een nummer ("lid 1.") lopen zo door.
+_SLUIT = r"[\s\"'’”)]*$"
+_ZINSEINDE = re.compile(r"[.!?]+[\"'’”)]*(?=\s+[\"'‘“(]?[A-ZÀ-Ý]|" + _SLUIT + ")")
+
+
+def aantal_zinnen(tekst: str) -> int:
+    """Het aantal zinnen op leestekens, voor `B1_TE_LANG`. De parser knipt soms midden in een zin (spaCy bij "Staat op
+    het biljet …, dan …"; meting 18 dec 2026: vijf zinnen heetten "meer dan vijf"); de lezer telt leestekens."""
+    t = (tekst or "").strip()
+    if not t:
+        return 0
+    return len(_ZINSEINDE.findall(t)) + (0 if re.search(r"[.!?]" + _SLUIT, t) else 1)
+
+
 def toets(uitleg: str, definitie: str = "", provider: TaalProvider | None = None) -> list[str]:
     """De aandachtspunten bij een uitleg, in de volgorde van `CODES`."""
     a = (provider or standaard_provider()).analyseer(uitleg)
     zinnen = _zinnen(a)
     gevonden = {
         "B1_LANGE_ZIN": any(len(_woorden(z)) > MAX_WOORDEN for z in zinnen),
-        "B1_TE_LANG": len(zinnen) > MAX_ZINNEN,
+        "B1_TE_LANG": aantal_zinnen(uitleg) > MAX_ZINNEN,
         "B1_LIJDENDE_VORM": lijdende_vorm(a),
         "B1_MOEILIJK_WOORD": bool(moeilijke_woorden(uitleg)),
         "B1_VAKTERM_ONVERKLAARD": bool(definitie and onverklaarde_vaktermen(uitleg, definitie, a)),

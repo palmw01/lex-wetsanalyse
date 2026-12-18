@@ -52,8 +52,17 @@ async def _budget_op(settings: Settings, user_id: str,
     return budget_toegestaan is not None and not await budget_toegestaan()
 
 
+def _verbruik(llm: Any, meting: dict[str, Any]) -> dict[str, int]:
+    """Wat deze kaartrun verbruikte: de meter van zijn llm, anders alleen het aantal aanroepen. De run boekt het zelf
+    (`regelkaart-<run>`); de regelbeurt die hem startte, telt het in haar meting mee als `elders` (meting 18 dec 2026)."""
+    meter = getattr(llm, "meter", None)
+    uit = dict(meter.als_dict()) if meter is not None and hasattr(meter, "als_dict") else {}
+    uit.setdefault("calls", int(meting.get("llm_calls") or 0))
+    return {k: int(v or 0) for k, v in uit.items() if isinstance(v, (int, float))}
+
+
 def _slot(uitkomst: rka.Uitkomst, api_run_id: str, opgeslagen: dict[str, Any],
-          namen: dict[str, str] | None = None) -> list[dict[str, Any]]:
+          namen: dict[str, str] | None = None, verbruik: dict[str, int] | None = None) -> list[dict[str, Any]]:
     """De events na het opslaan. De api kan een voorstel laten vallen (met een regel in de `melding` van de run): het aantal
     en de melding komen dan uit haar antwoord (`{voorstellen, runs}`, alle voorstellen van de regel), niet uit wat Lex
     aanbood. Alleen de voorstellen van deze run tellen. Een begrip in de melding heet bij zijn naam (`namen`), nooit bij
@@ -68,7 +77,8 @@ def _slot(uitkomst: rka.Uitkomst, api_run_id: str, opgeslagen: dict[str, Any],
     regel = _status(f"{aantal} {'voorstel' if aantal == 1 else 'voorstellen'} bij de regel" if aantal
                     else (melding or "Geen voorstel"))
     return [regel, {"type": "opgeslagen", "kaart_run": api_run_id, "voorstellen": aantal, "aangeboden":
-                    len(uitkomst.voorstellen), "melding": melding}, {"type": "done"}]
+                    len(uitkomst.voorstellen), "melding": melding, **({"verbruik": verbruik} if verbruik else {})},
+            {"type": "done"}]
 
 
 async def regel_stroom(werkgebied_id: str, regel_id: str, api_run_id: str, run: Any, *, settings: Settings,
@@ -127,7 +137,8 @@ async def regel_stroom(werkgebied_id: str, regel_id: str, api_run_id: str, run: 
             logger.exception("regelkaartrun mislukt", extra={"categorie": "technisch", "actie": actie})
             await boek(api, llm, gedraaid, "", boeking)
             await mislukt(f"{NAAM.get(actie, actie)} faalde: {type(fout).__name__}")
-            yield {"type": "error", "message": "Het model gaf geen antwoord; probeer het opnieuw.", "soort": "model"}
+            yield {"type": "error", "message": "Het model gaf geen antwoord; probeer het opnieuw.", "soort": "model",
+                   "verbruik": _verbruik(llm, meting)}
             return
         tokens = await boek(api, llm, gedraaid, "", boeking)
         if gestopt():
@@ -144,7 +155,7 @@ async def regel_stroom(werkgebied_id: str, regel_id: str, api_run_id: str, run: 
             yield {"type": "error", "message": "Lex had een voorstel, maar de api weigerde het op te slaan.",
                    "soort": "api", "status": fout.status}
             return
-        for ev in _slot(uitkomst, api_run_id, opgeslagen or {}, inv.namen):
+        for ev in _slot(uitkomst, api_run_id, opgeslagen or {}, inv.namen, _verbruik(llm, meting)):
             yield ev
     finally:
         if eigen_api:

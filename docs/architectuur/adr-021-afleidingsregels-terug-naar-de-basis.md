@@ -414,6 +414,35 @@ De beoordeling van *alles* op het werkgebied Termijnen vond vier soorten fouten 
 Wat de api en de werkplek hiervan dragen, staat in de coördinatienotitie van de hoofdsessie; de lichte meting
 (Termijnen, één regel, `alles`) volgt na de uitrol op acceptatie.
 
+### Na de meting van 18 dec 2026 (ronde 4, Lex)
+
+De meting van de poort en Lex (`docs/architectuur/metingen/regels-poort-lex-2026-12-18/`) vond nog vijf punten. Wat er
+nu geldt:
+
+- **Eén ingang voor de leesronde bij een regel.** *Zoek de interpretatie* bij een regel (de klik `interpretatie_zoeken`
+  of de vraag) gaat langs dezelfde weg als `regel_interpretatie`: de regels-agent, taak `uitwerken`, actie
+  `interpretatie`. De node van de leesronde kent alleen een open punt en een begrip; beide paden leggen het plan voor met
+  `leesronde.leg_voor`.
+- **Het plafond is hard.** De ronde kostte ~551k tegen een plafond van 150k: op Azure staan de events van een run in de
+  database, dus het verbruik van een kind telde 0 en elk kind liep tot zijn eigen 300k. Nu draagt de run zijn verbruik
+  (`Run.meter`, `Run.verbruik`), krijgt een kind als grens wat er van het plafond over is (`ChatRequest.budget`, alleen
+  intern, nooit via `POST /v1/runs`), en start er bij het plafond niets nieuws. De kaart noemt één getal: het plafond,
+  of zonder plafond de som van de profielgrenzen.
+- **Irrelevant is een veld, geen tekst.** Het rapport van een subagent draagt `niet_relevant`: de ids van stukken die hij
+  las maar die niet over de opdracht gaan. Code leest dat veld; een stuk erin wordt geen voorstel, wat de bevindingen
+  er ook over zeggen. De duiding hoort bij haar eigen stuk, ook als de bevindingen op één regel staan (een id na een
+  zinseinde opent zijn stuk). Een voorstel draagt het model van de subagent (`door.model`).
+- **Duur *na* tijdstip.** Bij het woord *na* staat de duur links en het tijdstip rechts (de skill, *Tijdsaanduiding*).
+  De prompt zei het omgekeerd; nu zegt hij het goed, en `bouw_geval` zet een omgedraaide volgorde terug als de soorten
+  vastliggen (waardebereik van het begrip, of een waarde als "6 weken" of een datum). De skill-JSON blijft gelijk:
+  `soorten_in` is een verzameling, geen volgorde.
+- **Geen toelichting in *alles*.** *Alles* is de regel, dan op dat voorstel de uitleg en de voorbeelden. De toelichting
+  (waar de regel ophoudt, welke keuzes) is een oordeel over een regel die de jurist overnam, geen afgeleide van een open
+  voorstel; Lex zegt in de slotzin dat hij haar apart schrijft, met *Toelichting*.
+- **Klein.** De B1-toets telt zinnen op leestekens (`begrip_b1.aantal_zinnen`), niet op de knip van de parser; een
+  aandachtspunt wordt niet meer op 300 tekens afgekapt; de `meting` van een regelbeurt telt de kaartruns mee, apart
+  onder `elders` (de kaartrun boekt zelf, dus de boeking telt ze niet dubbel).
+
 ### Wie bouwt wat (PR 7 en 8)
 
 | Deel | Eigenaar van |

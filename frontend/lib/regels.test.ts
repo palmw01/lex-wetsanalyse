@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   REGEL_SOORT_LABEL, REGEL_WOORDEN, WOORD_SOORTEN, begripBereiken, begripIdsInGeval, bereikWaarden, keuzesNa,
-  soortVanReeks, soortVanWaarde, bewerkingVanBegrip, soortVoorUitvoer, type BegripBereiken, type TermKeuze, begripNaam, buren, gevalLabels, gevalOmTeBewaren, inKetenVolgorde,
+  soortNa, soortVanReeks, soortVanWaarde, bewerkingVanBegrip, soortVoorUitvoer, type BegripBereiken, type TermKeuze, begripNaam, buren, gevalLabels, gevalOmTeBewaren, inKetenVolgorde,
   isGeaccordeerd, isOpen, leegGeval, regelsBijBegrip, revisieZin, termKeuzes, uitvoerNaam, verwijderPlek,
   voegGroepToe, voegVoorwaardeInGroepToe, voegVoorwaardeToe, wisselNiet, zetTermen, zetVerband,
   type Geval, type Regel, type RegelKeten,
@@ -161,8 +161,8 @@ describe("het waardebereik in de regel (bijlage A, 18 dec 2026)", () => {
     expect(namen(keuzesNa([b("maand"), w("gelijk_aan")], alle, bereiken, voorwaarde))).toEqual(["maand", "los", "=april", "=mei", "=onbekend"]);
     expect(namen(keuzesNa([b("partner"), w("gelijk_aan")], alle, bereiken, voorwaarde))).toEqual(["partner", "los", "=waar", "=onwaar", "=onbekend"]);
     expect(namen(keuzesNa([b("datum"), w("eerder_dan")], alle, bereiken, voorwaarde))).toEqual(["datum", "los", "=onbekend"]);
-    // Rekenen: wat het woord aanneemt en code met de linkerterm rekent; een onbekend woord filtert niets.
-    expect(namen(keuzesNa([b("bedrag"), w("maal")], alle, bereiken, voorwaarde))).toEqual(["bedrag", "aantal", "los", "=onbekend"]);
+    // Rekenen: wat het woord aanneemt en code met de linkerterm rekent (een bedrag maal een bedrag niet, review R4); een onbekend woord filtert niets.
+    expect(namen(keuzesNa([b("bedrag"), w("maal")], alle, bereiken, voorwaarde))).toEqual(["aantal", "los", "=onbekend"]);
     expect(keuzesNa([b("bedrag"), w("vreemd")], alle, bereiken, voorwaarde)).toHaveLength(alle.length);
   });
 
@@ -338,3 +338,26 @@ describe("een regelantwoord (laatste meting na #1797)", () => {
   });
 });
 
+
+describe("soortNa volgt regel_rekenen (review R1–R4)", () => {
+  it("een duur plus of min een duur is een duur", () => {
+    expect(soortNa("som", "duur", "duur")).toBe("duur");
+    expect(soortNa("verschil", "duur", "duur")).toBe("duur");
+  });
+  it("gedeeld door dezelfde soort is een verhouding", () => {
+    expect(soortNa("quotient", "bedrag", "bedrag")).toBe("getal");
+    expect(soortNa("quotient", "aantal", "aantal")).toBe("getal");
+    expect(soortNa("quotient", "percentage", "percentage")).toBe("getal");
+  });
+  it("een percentage maal een percentage blijft een percentage", () => {
+    expect(soortNa("product", "percentage", "percentage")).toBe("percentage");
+  });
+  it("een bedrag schaalt met een aantal, percentage of getal", () => {
+    expect(soortNa("product", "bedrag", "percentage")).toBe("bedrag");
+    expect(soortNa("quotient", "bedrag", "aantal")).toBe("bedrag");
+  });
+  it("wat code niet rekent, heeft geen soort", () => {
+    expect(soortNa("product", "bedrag", "bedrag")).toBeNull();
+    expect(soortNa("quotient", "getal", "bedrag")).toBeNull();
+  });
+});

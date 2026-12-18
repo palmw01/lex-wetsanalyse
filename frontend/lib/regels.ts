@@ -288,12 +288,19 @@ export function soortNa(bewerking: string, a: string | null, b: string | null): 
     if (a === "datum" && b === "duur") return "datum";
     if (bewerking === "som" && a === "duur" && b === "datum") return "datum";
     if (bewerking === "verschil" && a === "datum" && b === "datum") return "duur";
+    if (a === "duur" && b === "duur") return "duur";
     if (!NUMERIEK.includes(a) || !NUMERIEK.includes(b)) return null;
     return a === b || b === "getal" ? a : a === "getal" ? b : null;
   }
   if (bewerking === "product" || bewerking === "quotient") {
+    // Gelijk aan `regel_rekenen._verhouding` (review R3/R4): gedeeld door dezelfde soort is een verhouding (getal),
+    // iets gedeeld door een bedrag en een bedrag maal een bedrag rekent code niet.
     if (!NUMERIEK.includes(a) || !NUMERIEK.includes(b)) return null;
-    return [a, b].find((x) => !["aantal", "percentage", "getal"].includes(x)) ?? (a === b ? a : "getal");
+    if (bewerking === "quotient" && b === "bedrag" && a !== "bedrag") return null;
+    if (bewerking === "quotient" && a === b) return "getal";
+    if (bewerking === "product" && a === "bedrag" && b === "bedrag") return null;
+    if (a === "bedrag" || b === "bedrag") return "bedrag";
+    return a === b ? a : "getal";
   }
   return null;
 }

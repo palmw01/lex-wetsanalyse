@@ -3,7 +3,7 @@
 De supervisor levert agent + taak (uit de `TAAK:`-regel, of zonder model uit een `actie`); de rest van de
 invoer komt uit wat er al ligt: het werkgebied van het gesprek, het object waarop de analist *Vraag Lex*
 koos (of dat de focus nog vasthoudt), en de getypte vraag – alleen voor wat code eruit kan lezen
-("deelvraag 2", de term van een begrip). Nooit uit modeltekst.
+("deelvraag 2", de term van een begrip, de naam van een regel). Nooit uit modeltekst.
 """
 from __future__ import annotations
 
@@ -58,11 +58,7 @@ def parameters(agent: str, taak: str, *, vraag: str = "", herschreven: str = "",
         if actie in ("deelvraag_herformuleren", "deelvraag_splitsen"):
             p["soort"] = "splits" if actie == "deelvraag_splitsen" else "herformuleer"
     elif agent == "regels":
-        if o.get("soort") == "regel" and o.get("id"):
-            p["regel_id"] = o["id"]
-        if taak == "uitwerken":
-            from ..regel_beurt import actie_uit
-            p["actie"] = regels.ACTIE_BLOK.get(actie) or actie_uit(vraag)
+        p.update(_regels(taak, vraag, o, actie))
     elif agent == "begrippen":
         if o.get("soort") == "begrip" and o.get("id"):
             p["begrip_id"] = o["id"]
@@ -73,6 +69,21 @@ def parameters(agent: str, taak: str, *, vraag: str = "", herschreven: str = "",
             p["bevestigd"] = bevestigd
             if werkvoorraad_id:
                 p["werkvoorraad_id"] = werkvoorraad_id
+    return p
+
+
+def _regels(taak: str, vraag: str, o: dict[str, Any], actie: str) -> dict[str, Any]:
+    from ..regel_beurt import actie_uit, regelterm_uit
+
+    p: dict[str, Any] = {}
+    if o.get("soort") == "regel" and o.get("id"):
+        p["regel_id"] = o["id"]
+    if taak == "uitwerken":
+        p["actie"] = regels.ACTIE_BLOK.get(actie) or actie_uit(vraag)
+    # Noemt de getypte vraag een regel, dan zoekt de agent die op en wint hij van de focus (review dec 2026, L1). Een
+    # klik draagt geen getypte vraag: daar telt de regel waarop geklikt is.
+    if taak in ("uitwerken", "voorbeelden") and actie not in regels.ACTIE_BLOK and (t := regelterm_uit(vraag)):
+        p["regelterm"] = t
     return p
 
 

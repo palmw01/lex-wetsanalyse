@@ -639,3 +639,55 @@ async def test_een_nieuwe_versie_van_een_regel(client):
                                                                     "reden": ""})).json()
     r = await client.post(_url(wg, weg["id"], "nieuwe-versie"), json={"verwachte_revisie": weg["revisie"]})
     assert r.status_code == 409 and r.json()["detail"]["fout"] == "afgewezen"
+
+
+async def test_r5_ja_en_nee_blijven_bij_een_opsomming_en_worden_waar_onwaar_bij_waar_onwaar(client):
+    """Review R5: "ja" en "nee" zijn bij een opsomming gewone waarden; alleen bij het waardebereik waar/onwaar bewaart de
+    store "waar"/"onwaar" (WAAR/ONWAAR in een voorbeeld). Een PATCH met "ja" voor een bewaard "waar" is geen wijziging."""
+    ids = await _annoteer()
+    wg = (await _bron(client, await _nieuw(client), bron_iri=ART))["werkgebied"]
+    b = {"regel": await _begrip(client, wg, "bepalen advies", ids["ar"]),
+         "uit": await _begrip(client, wg, "advies", ids["var"],
+                              waardebereik={"soort": "opsomming", "waarden": ["ja", "nee", "later"]}),
+         "in": await _begrip(client, wg, "gehuwd", ids["rs"], waardebereik={"soort": "waar_onwaar"})}
+    vw = {"delen": [{"termen": [b_(b["in"]), {"soort": "woord", "woord": "gelijk_aan"}, {"soort": "waarde", "waarde": "ja"}]}]}
+    inhoud = {"soort": "beslisregel", "regelbegrip_id": b["regel"]["id"], "uitvoer_begrip_id": b["uit"]["id"],
+              "gevallen": [{"label": "a", "uitkomst": [{"soort": "waarde", "waarde": "nee"}], "voorwaarden": vw},
+                           {"label": "b", "uitkomst": [{"soort": "waarde", "waarde": "ja"}]}],
+              "voorbeelden": [{"uitvoer": "nee", "waarden": [{"begrip_id": b["in"]["id"], "waarde": "ja"}]},
+                              {"uitvoer": "ja", "waarden": [{"begrip_id": b["in"]["id"], "waarde": "nee"}]}]}
+    regel = await _maak(client, wg, inhoud, [ids["ar"]])
+    g = regel["inhoud"]["gevallen"]
+    assert [g[0]["uitkomst"][0]["waarde"], g[1]["uitkomst"][0]["waarde"]] == ["nee", "ja"]
+    assert g[0]["voorwaarden"]["delen"][0]["termen"][2]["waarde"] == "waar"
+    assert [(x["uitvoer"], x["waarden"][0]["waarde"]) for x in regel["inhoud"]["voorbeelden"]] == [
+        ("nee", "WAAR"), ("ja", "ONWAAR")]
+    assert [(x["uitvoer"], x["wijkt_af"]) for x in regel["voorspellingen"]] == [("nee", None), ("ja", None)]
+    assert not {"soort_past_niet", "waarde_buiten_bereik"} & set(_codes(regel))
+    zelfde = await _patch(client, wg, regel, inhoud)
+    assert zelfde["revisie"] == regel["revisie"]
+
+
+async def test_a1_een_oordeel_ja_of_open_laat_een_geaccordeerde_regel_geaccordeerd(client):
+    """Review A1 (ADR-021 §5): beoordelen verandert de regel niet. Ja of open houdt hem geaccordeerd (en ja maakt hem
+    Gevalideerd); alleen nee zet hem terug naar concept, want de poort zou hem dan weigeren."""
+    wg, ids, b = await _opzet(client)
+    regel = await _oordeel(client, wg, await _klaar(client, wg, ids, b), oordeel="open")
+    regel = await _accordeer(client, wg, regel)
+    assert (regel["status"], regel["stand"]["status"]) == ("geaccordeerd", "geaccordeerd")
+    door, op = regel["geaccordeerd_door"], regel["geaccordeerd_op"]
+
+    regel = await _oordeel(client, wg, regel, oordeel="ja")
+    assert (regel["status"], regel["stand"]["status"]) == ("geaccordeerd", "gevalideerd")
+    assert (regel["geaccordeerd_door"], regel["geaccordeerd_op"]) == (door, op)
+    assert regel["geaccordeerd_revisie"] == regel["revisie"]
+
+    regel = await _oordeel(client, wg, regel, oordeel="open", toelichting="Nog eens bekijken.")
+    assert (regel["status"], regel["stand"]["status"]) == ("geaccordeerd", "geaccordeerd")
+
+    regel = await _oordeel(client, wg, regel, oordeel="nee")
+    assert regel["status"] == "concept" and "voorbeeld_nee" in _codes(regel)
+    revs = (await client.get(_url(wg, regel["id"], "revisies"))).json()["revisies"]
+    assert [(r["actie"], r["status"]) for r in revs[:3]] == [
+        ("voorbeeld-beoordeeld", "concept"), ("voorbeeld-beoordeeld", "geaccordeerd"),
+        ("voorbeeld-beoordeeld", "geaccordeerd")]

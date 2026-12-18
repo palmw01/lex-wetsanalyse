@@ -29,9 +29,14 @@ VERSIE = "2"
 MODEL_ACTIES = ("regel", "uitleg", "toelichting", "voorbeelden")
 BLOK = {"regel": "gevallen", "uitleg": "uitleg", "toelichting": "toelichting", "voorbeelden": "voorbeelden",
         "interpretatie": "interpretatie"}
-#: De grenzen van het contract (`VoorstelInvoer`, `RegelInhoud`).
+#: De grenzen van het contract (`VoorstelInvoer`, `RegelInhoud`, `regel_contracts.Voorwaarden`/`Groep`, `VoorbeeldVoorstel`).
+#: Een geval of voorbeeld daarbuiten valt zelf weg met een aandachtspunt; de api zou anders de hele uitkomst weigeren
+#: (review dec 2026, L2). Nooit afkappen: een voorwaarde minder is een andere regel.
 MAX_GEVALLEN = 20
 MAX_TERMEN = 20
+MAX_VOORWAARDEN = 20
+MAX_DELEN = 40
+MAX_WAARDEN = 40
 MAX_TEKST = 1500
 MAX_MOTIVATIE = 500
 MAX_PUNTEN = 20
@@ -331,15 +336,19 @@ def bouw_geval(g: dict[str, Any], inv: RegelInvoer) -> dict[str, Any]:
                for v in d.get("voorwaarden") or []]
         # Een voorwaarde zonder begrip toetst niets (meting 18 dec 2026: een losse waarde "waar"): die valt weg.
         vws = [v for v in vws if any(t["soort"] == "begrip" for t in v["termen"])]
+        if len(vws) > MAX_VOORWAARDEN:
+            raise Ongeldig(f"een groep van meer dan {MAX_VOORWAARDEN} voorwaarden")
         if len(vws) == 1:
             delen.append(vws[0])
         elif vws:
             delen.append({"verband": d.get("verband") if d.get("verband") in ("alle", "een_van") else "alle",
                           "voorwaarden": vws})
+    if len(delen) > MAX_DELEN:
+        raise Ongeldig(f"meer dan {MAX_DELEN} voorwaarden of groepen")
     geval: dict[str, Any] = {"label": _kort(g.get("label"), 80), "uitkomst": uitkomst}
     if delen:
         geval["voorwaarden"] = {"verband": g.get("verband") if g.get("verband") in ("alle", "een_van") else "alle",
-                                "delen": delen[:40]}
+                                "delen": delen}
     return geval
 
 
@@ -550,7 +559,7 @@ def valideer_voorbeelden(inv: RegelInvoer, ids: list[str], item: dict[str, Any] 
         waarden = [{"begrip_id": str(w.get("begrip_id") or ""), "waarde": _kort(w.get("waarde"), 200)}
                    for w in rij.get("waarden") or []]
         uitvoer = _kort(rij.get("uitvoer"), 200)
-        if (not waarden or not uitvoer or any(w["begrip_id"] not in ids or not w["waarde"] for w in waarden)
+        if (not waarden or len(waarden) > MAX_WAARDEN or not uitvoer or any(w["begrip_id"] not in ids or not w["waarde"] for w in waarden)
                 or len({w["begrip_id"] for w in waarden}) != len(waarden)):
             weg += 1
             continue
@@ -568,7 +577,7 @@ def valideer_voorbeelden(inv: RegelInvoer, ids: list[str], item: dict[str, Any] 
     melding = ""
     if weg:
         melding = (f"{weg} {'voorbeeld' if weg == 1 else 'voorbeelden'} van Lex viel weg: een waarde voor een begrip "
-                   "buiten de regel, een lege waarde of uitvoer, of een herhaling.")
+                   "buiten de regel, een lege waarde of uitvoer, te veel waarden, of een herhaling.")
     if not voorstellen and not melding:
         melding = "Lex stelde geen voorbeeld voor."
     return Uitkomst(voorstellen=voorstellen, melding=melding)

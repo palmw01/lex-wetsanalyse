@@ -151,7 +151,7 @@ function InterpretatieFormulier({ b }: { b: ReturnType<typeof useBewerken<BronRe
       <Button size="sm" variant="secondary" className="w-full sm:w-auto" onClick={() => b.zet([...rijen, { ...LEGE_BRON }])}>
         Interpretatiebron toevoegen
       </Button>
-      <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig}
+      <BewerkVoet conflict={b.conflict} onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig}
         gewijzigd={b.magOpslaan} fout={b.fout ?? undefined} />
     </div>
   );

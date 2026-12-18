@@ -1510,7 +1510,8 @@ jurist maakt, wijzigt en accordeert.
   leidt tot, met het waardebereik bij elk begrip), **Open punten** en **Historie**. Het menu ⋯ (`useRegelMenu`, in de
   kop van de pagina en van het paneel) heeft *Nieuwe versie* (`…/nieuwe-versie`: de api maakt in één transactie een
   opvolger met dezelfde inhoud en passages en vervangt deze; de opvolger opent) en *Verwijderen*. De
-  bewaker kent per blok wat onbewaard openstaat (`useOnbewaardPerBlok`, `meldOnbewaard("regel")`).
+  bewaker kent per blok wat onbewaard openstaat (`useOnbewaardPerBlok`, `melder("regel")`), ook de voorbeeldtabel
+  (`melder("voorbeelden")`, review F5).
   `regelIsBegrip.dom.test.ts` bewaakt dat regel en begrip dezelfde blokvolgorde en knoppen houden.
 - **De gemeenschappelijke blokken** staan in `ObjectBlok.tsx` (een `Kaart` op de pagina, een `Sectie` in het paneel) en
   `ObjectKenmerken.tsx`: de geldigheid en eigenaar (`GeldigheidVelden`, `GeldigheidLezen`), `InterpretatieBlok` en
@@ -1520,12 +1521,31 @@ jurist maakt, wijzigt en accordeert.
   een voorwaarde of een groep toevoegen, het verband *alle* of *één van* op beide lagen, *niet* per voorwaarde), de uitleg
   en de toelichting; lege voorwaarden en lege groepen vallen weg bij opslaan. Elke termenreeks is een lijst begrippen,
   woorden (`REGEL_WOORDEN`) en waarden; de invoer is de generieke `TermInvoer` (`components/ui`), met `keuzesNa` voor de keuzes per plek.
+  Een voorbeeld noemt zijn geval bij het label: hernoem je een label, dan stuurt het blok de voorbeelden mee met het
+  nieuwe label, en valt een label weg, dan wordt hun geval leeg (`voorbeeldenNaGevallen`; anders weigert de api de hele
+  wijziging met een 422, review F1).
+- **Nooit stil overschrijven** (review F4, generiek in `useBewerken`): elk blok onthoudt de stand waarop het openging.
+  Verandert die terwijl het openstaat (een herlaadbeurt, of een 412 die de nieuwste stand laadt), dan toont `BewerkVoet`
+  beide standen per veld (`standVerschil`) met *Hun stand overnemen* · *Mijn stand houden*; tot de jurist kiest, staat
+  *Opslaan* uit. Zo zijn regel, begrip, scenario en elk ander bewerkblok op dezelfde manier beschermd;
+  `app/knoppen.test.ts` eist dat elke voet van een `useBewerken` zijn `conflict` krijgt.
 - **Het waardebereik stuurt de keuzes** (bijlage A, besluiten gebruiker 18 dec 2026). `keuzesNa(ervoor, …)` geeft per
-  plek in een reeks wat past: aan het begin van een voorwaarde de begrippen, in een uitkomst de begrippen van de soort van
-  de uitvoer met de vaste waarden van haar bereik (WAAR/ONWAAR, de opsomming); na een begrip of waarde de woorden die die
-  soort verbinden (`WOORD_SOORTEN`: `soorten_in`, `soort_uit`); na een vergelijking alleen wat bij de linkerterm past, met
-  haar vaste waarden en *onbekend*. Een begrip waar/onwaar is op zichzelf een hele voorwaarde (met *niet*). Een begrip
-  zonder waardebereik valt nooit weg: dat ontbreken zegt de poort (`waardebereik_ontbreekt`). De soort van de regel volgt
+  plek in een reeks wat past: aan het begin van een voorwaarde de begrippen, in een uitkomst de begrippen die zelf of via
+  één woord tot de soort van de uitvoer leiden (een datum bij een duur: datum min datum) met de vaste waarden van haar
+  bereik (WAAR/ONWAAR, de opsomming); na een begrip of waarde de woorden én de operatorbegrippen die die soort verbinden
+  (`WOORD_SOORTEN`: `soorten_in`, `soort_uit`); na een vergelijking alleen wat bij de linkerterm past, met haar vaste
+  waarden en *onbekend*, na een rekenwoord alleen wat code met de linkerterm rekent. Een begrip waar/onwaar is op zichzelf
+  een hele voorwaarde (met *niet*). Een begrip zonder waardebereik valt nooit weg: dat ontbreken zegt de poort
+  (`waardebereik_ontbreekt`). De uitvoer en het regelbegrip staan nergens in het menu (`plek.uitsluiten`; de api weigert
+  ze als invoer van hun eigen regel, review F6).
+  - **De soort van een reeks** (`soortVanReeks`, review F2) volgt de rekenregels van de api (`regel_rekenen.bewerk`, in
+    `soortNa`): datum plus of min duur is een datum, datum min datum een duur, *na* een datum, twee getallen van
+    dezelfde soort (of een kaal getal) houden hun soort, en bij maal en gedeeld door schaalt een aantal, percentage of
+    getal de andere. Wat code niet rekent (een bedrag min een aantal), heeft geen soort.
+  - **Een operatorbegrip** (review F3; `bewerkingVanBegrip`, zoals `regel_store.is_operator`) is een begrip met klasse
+    Operator, of waarvan de naam of een alternatieve term precies een patroon uit `operatoren.json` is (gegenereerd naar
+    `REGEL_OPERATOREN` in `lib/regelWoorden.ts`). Het telt als het woord met dezelfde bewerking: het staat na een
+    operand en nooit aan het begin, en daarna komt een operand. Een operator die code niet rekent, filtert niets. De soort van de regel volgt
   bij het kiezen van de uitvoer (`soortVoorUitvoer`); kiest de jurist een andere, dan zegt een melding welke past, met
   *Neem over*. De poortredenen over soorten (`soort_past_niet`, `waarde_buiten_bereik`, `soort_regel_past_niet`) staan
   letterlijk in *Beoordeling*, zoals elke reden van de poort.
@@ -1707,7 +1727,10 @@ importeert het). De regelpagina bouwt hem in; de component weet niets van `useRe
   een decimale komma tellen als dezelfde waarde). Geeft code "geen geval van toepassing" (een uitvoer die niet waar of
   onwaar is), dan staat die tekst in de kolom, en noemt het voorbeeld toch een uitvoer, dan wijkt het af.
 - **Bewerken** gaat ter plekke met `BewerkKnop`/`BewerkVoet`/`useBewerken`: kolommen toevoegen en verwijderen, waarden,
-  uitvoer, toelichting en bij een regel met meer gevallen het geval per voorbeeld. Opslaan geeft de hele lijst aan
+  uitvoer, toelichting en bij een regel met meer gevallen het geval per voorbeeld. De api kent een geval alleen aan zijn
+  label, dus een geval zonder label is niet te kiezen (`gevalKeuzes`, `kiesbaar: false`) en een melding vraagt eerst een
+  label in het blok Regel (`gevallenZonderLabel`, review F1). De tabel meldt onbewaarde wijzigingen bij de bewaker
+  (`onOnbewaard`). Opslaan geeft de hele lijst aan
   `onOpslaan` (de PATCH met `inhoud.voorbeelden`, door de aanroeper). Een voorbeeld waarvan invoer, uitvoer of geval
   veranderde, gaat terug naar het oordeel *open* (`teOpslaan`); alleen de toelichting wijzigen laat het oordeel staan.
 - **Het oordeel** geef je per kolom met `BeslisKnop` (*Ja* · *Nee*, met een tweede klik) en *Terug naar open*, via

@@ -2316,7 +2316,20 @@ reeks) en `doelen`.
 - **Lex werkt een regel uit** (taak `uitwerken`, `agent/regel_beurt.py`, `agent/regel_kaart.py`,
   `agent/regel_kaartacties.py`; ADR-021 bijlage B). *Bespreek met Lex* op een regel, of de acties `regel_uitwerken`
   (alles), `regel_gevallen`, `regel_uitleg`, `regel_toelichting` en `regel_voorbeelden` (`regels.ACTIE_BLOK`; zonder
-  actie kiest `regel_beurt.actie_uit` het blok uit de vraag, met één blokwoord dat blok, anders `alles`). Per blok één
+  actie kiest `regel_beurt.actie_uit` het blok uit de vraag, met één blokwoord dat blok, anders `alles`).
+  - **Welke regel.** De regel waarop de jurist klikte, of die in het onderwerp of de focus; maar noemt de getypte vraag
+    een regel ("werk de regel betalingstermijn uit", "bepalen invorderingsrente", een naam tussen aanhalingstekens na
+    "regel"), dan leest code die naam (`regel_beurt.regelterm_uit`, in `register.parameters` als `regelterm`; een klik
+    draagt er geen) en zoekt de agent hem op in de regels van het werkgebied (`regel_beurt.welke_regel`) met dezelfde
+    ladder als bij een begrip: `kaart_beurt.exacte` op naam, uitvoer of wat het regelbegrip bepaalt, anders `naaste`;
+    een vervangen regel telt niet. Precies één: die wint van de focus. Meer: noemt de vraag er één voluit
+    (`in_de_vraag`) of is de regel in de focus erbij, dan die; anders de **keuzekaart** van de begrippen
+    (`kaart_beurt.keuzekaart(soort="regel")`, stap `begrip_kiezen`, `intake_id` `bk-…`, waarde
+    `regels/<taak>:<regel>:<blok>`), en de klik gaat via `supervisie._begrip_keuze` naar de regels-agent. Geen: de focus
+    blijft en Lex zegt welke regel hij neemt; zonder focus vraagt hij het (review dec 2026, L1). Een eigen stap
+    `regel_kiezen` vraagt het contract van api en werkplek; dat is er nog niet.
+
+  Per blok één
   **kaartrun** bij de api, zoals de kaart van een begrip: `POST …/regels/{r}/kaart-runs` met de actie, dan
   `regel_kaart.regel_stroom`: de run met zijn invoer ophalen (`?invoer=true`), `…/loopt`, de budgetpoort, rekenen,
   boeken op `regelkaart-<run>` en `PUT …/uitkomst`. Elk faalpad meldt `…/mislukt` en een `error`-event met `soort`
@@ -2328,7 +2341,10 @@ reeks) en `doelen`.
     `Groep`), nummert dubbele labels en meldt dezelfde gevallen als er al staan. Eén voorstel `gevallen`, geel, met de
     twijfel van het model als aandachtspunten. Een ongeldig geval (een lege `waarde`, een term buiten de lijst) valt
     alleen zelf weg, met een aandachtspunt; een voorwaarde zonder begrip (een losse waarde "waar") valt weg, want ze
-    toetst niets. De lijst zegt dat de uitvoer er bewust niet in staat (meting
+    toetst niets. Zo ook een geval buiten de grenzen van het contract (meer dan 20 termen in een uitkomst of
+    voorwaarde, een groep van meer dan 20 voorwaarden, meer dan 40 delen): code kapt nooit af, want een voorwaarde
+    minder is een andere regel, en zonder deze toets weigerde de api de hele uitkomst (review dec 2026, L2). Een
+    voorbeeld met meer dan 40 waarden valt net zo weg. De lijst zegt dat de uitvoer er bewust niet in staat (meting
     [regels-uitwerken-2026-12-18](../architectuur/metingen/regels-uitwerken-2026-12-18/README.md)).
   - **`uitleg`** en **`toelichting`**: een tekst op de gevallen (de B1-toets van de begrippen loopt over de uitleg);
     **`voorbeelden`**: hoogstens vier, alleen met invoerbegrippen uit de gevallen (zonder operatorbegrippen, zoals de api
@@ -2336,7 +2352,13 @@ reeks) en `doelen`.
     Zonder gevallen met een term vraagt de code geen model (`GEEN_GEVALLEN`), en weigert de api zelf met 409
     `geen_regel`, tenzij de run rust op een open voorstel `gevallen` (`op_voorstel_id`).
   - **`alles`**: eerst `regel`; staat er daarna een open, niet verouderd voorstel `gevallen` (`GET …/kaart-voorstellen`),
-    dan `uitleg` en `voorbeelden` op dat voorstel; anders op de regel zelf (uitleg alleen als die leeg is).
+    dan `uitleg` en `voorbeelden` op dat voorstel; anders op de regel zelf (uitleg alleen als die leeg is). Stopt de
+    jurist de beurt, dan zegt Lex dat de beurt gestopt is en noemt hij alleen de stappen die al voorstellen opleverden
+    (`regel_beurt.GESTOPT`, review dec 2026, L5).
+  - **Loopt dezelfde actie al** (een andere klik, `nieuw: false`), dan wacht Lex op die run; geeft de api een klare run
+    terug, dan neemt hij die. In beide gevallen telt hij de open voorstellen van díe run na (`regel_beurt._van_run`,
+    `GET …/kaart-voorstellen`) en geeft hij de `melding` van de run door; hij zegt niet dat er voorstellen open staan
+    als er geen zijn (review dec 2026, L4).
   - **`interpretatie`** is geen kaartrun van het model maar de **leesronde** (`leesronde.plan_regel`: de passages van
     de regel als vertrekpunt, één subagent voor wetsgeschiedenis en één voor rechtspraak), met de bevestiging
     `sa_start`; ook via de klik `interpretatie_zoeken` met een regel als onderwerp. Na het lezen maakt
@@ -2344,7 +2366,9 @@ reeks) en `doelen`.
     `interpretatie` terug (promptversie `leesronde-1`, zonder model).
   - Een 404/409/422 van de api is een zin (`regel_beurt.WEIGERING`), geen fout. **Lex neemt niets over**: overnemen
     en afwijzen zijn van de jurist en staan niet in `agent_toegang.TOEGESTAAN`. Het artefact is de regel (`soort`
-    `regel`, met `kaart_run_id` en `actie` in de ref). Een rol `Rol.REGEL_KAART` (`stap:regel_kaart`).
+    `regel`, met `kaart_run_id` en `actie` in de ref). Een rol `Rol.REGEL_KAART` (`stap:regel_kaart`); de herkomst van
+    de uitkomst (`model`) en de boeking noemen het model dat die modelkeuze geeft (`modelkeuze.model_voor`), niet
+    `LLM_MODEL` (review dec 2026, L3; bij een begrip net zo met `stap:kaartactie`, `begrip_kaart.py`).
   Tests: `tests/werkgebied/test_regel_kaart.py`, de verzoeken in `tests/context/test_modelverzoeken.py`
   (`regel_kaart_<actie>`).
 - **De meting van de regels-agent** (`eval/regels_meting.py`, bijlage A §7.1 en §7.4): op een bevroren set

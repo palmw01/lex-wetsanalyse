@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   REGEL_SOORT_LABEL, REGEL_WOORDEN, WOORD_SOORTEN, begripBereiken, begripIdsInGeval, bereikWaarden, keuzesNa,
-  soortVanReeks, soortVanWaarde, soortVoorUitvoer, type BegripBereiken, type TermKeuze, begripNaam, buren, gevalLabels, gevalOmTeBewaren, inKetenVolgorde,
+  soortNa, soortVanReeks, soortVanWaarde, bewerkingVanBegrip, soortVoorUitvoer, type BegripBereiken, type TermKeuze, begripNaam, buren, gevalLabels, gevalOmTeBewaren, inKetenVolgorde,
   isGeaccordeerd, isOpen, leegGeval, regelsBijBegrip, revisieZin, termKeuzes, uitvoerNaam, verwijderPlek,
   voegGroepToe, voegVoorwaardeInGroepToe, voegVoorwaardeToe, wisselNiet, zetTermen, zetVerband,
   type Geval, type Regel, type RegelKeten,
@@ -130,7 +130,9 @@ describe("het waardebereik in de regel (bijlage A, 18 dec 2026)", () => {
   it("kent de soort van een waarde en van een reeks", () => {
     expect(["waar", "ONWAAR", "2027-01-01", "2027-01-01T09:30", "12", "-0,75", "april"].map(soortVanWaarde))
       .toEqual(["waar_onwaar", "waar_onwaar", "datum", "tijdstip", "getal", "getal", null]);
-    expect(soortVanReeks([b("bedrag"), w("min"), b("aantal")], bereiken)).toBe("bedrag");
+    expect(soortVanReeks([b("bedrag"), w("min"), b("bedrag")], bereiken)).toBe("bedrag");
+    // Een bedrag min een aantal rekent de api niet (`_getallen`): de soort ligt niet vast.
+    expect(soortVanReeks([b("bedrag"), w("min"), b("aantal")], bereiken)).toBeNull();
     expect(soortVanReeks([b("bedrag"), w("kleiner_dan"), v("10")], bereiken)).toBe("waar_onwaar");
     expect(soortVanReeks([b("bedrag"), w("min")], bereiken)).toBeNull();
     expect(soortVanReeks([b("datum"), w("na")], bereiken)).toBeNull();
@@ -159,16 +161,87 @@ describe("het waardebereik in de regel (bijlage A, 18 dec 2026)", () => {
     expect(namen(keuzesNa([b("maand"), w("gelijk_aan")], alle, bereiken, voorwaarde))).toEqual(["maand", "los", "=april", "=mei", "=onbekend"]);
     expect(namen(keuzesNa([b("partner"), w("gelijk_aan")], alle, bereiken, voorwaarde))).toEqual(["partner", "los", "=waar", "=onwaar", "=onbekend"]);
     expect(namen(keuzesNa([b("datum"), w("eerder_dan")], alle, bereiken, voorwaarde))).toEqual(["datum", "los", "=onbekend"]);
-    // Rekenen kijkt naar de soorten van het woord, niet naar de linkerterm; een onbekend woord filtert niets.
-    expect(namen(keuzesNa([b("bedrag"), w("maal")], alle, bereiken, voorwaarde))).toEqual(["bedrag", "aantal", "los", "=onbekend"]);
+    // Rekenen: wat het woord aanneemt en code met de linkerterm rekent (een bedrag maal een bedrag niet, review R4); een onbekend woord filtert niets.
+    expect(namen(keuzesNa([b("bedrag"), w("maal")], alle, bereiken, voorwaarde))).toEqual(["aantal", "los", "=onbekend"]);
     expect(keuzesNa([b("bedrag"), w("vreemd")], alle, bereiken, voorwaarde)).toHaveLength(alle.length);
   });
 
   it("een uitkomst volgt het bereik van de uitvoer", () => {
-    expect(namen(keuzesNa([], alle, bereiken, { rol: "uitkomst", uitvoer: { soort: "waar_onwaar" } }))).toEqual(["partner", "los", "=waar", "=onwaar"]);
+    // Waar/onwaar: ook elk begrip dat via een vergelijking tot waar/onwaar leidt (review F2).
+    expect(namen(keuzesNa([], alle, bereiken, { rol: "uitkomst", uitvoer: { soort: "waar_onwaar" } })))
+      .toEqual(["bedrag", "aantal", "datum", "partner", "maand", "los", "=waar", "=onwaar"]);
     expect(namen(keuzesNa([], alle, bereiken, { rol: "uitkomst", uitvoer: { soort: "getal" } }))).toEqual(["bedrag", "aantal", "los"]);
     expect(namen(keuzesNa([], alle, bereiken, { rol: "uitkomst", uitvoer: { soort: "tijdstip" } }))).toEqual(["datum", "los"]);
     expect(namen(keuzesNa([], alle, bereiken, { rol: "uitkomst", uitvoer: null }))).toEqual([...bereiken.keys()]);
+  });
+
+  // Review F2 (18 dec 2026): de soort volgt de rekenregels van de api (`regel_rekenen.bewerk`).
+  it("datum min datum is een duur, datum plus duur een datum", () => {
+    const met: BegripBereiken = new Map([...bereiken, ["termijn", { waardebereik: { soort: "duur" } }],
+      ["ingang", { waardebereik: { soort: "datum" } }]]);
+    expect(soortVanReeks([b("datum"), w("min"), b("ingang")], met)).toBe("duur");
+    expect(soortVanReeks([b("datum"), w("plus"), b("termijn")], met)).toBe("datum");
+    expect(soortVanReeks([b("datum"), w("min"), b("termijn")], met)).toBe("datum");
+    expect(soortVanReeks([b("termijn"), w("plus"), b("datum")], met)).toBe("datum");
+    expect(soortVanReeks([b("datum"), w("na"), b("termijn")], met)).toBe("datum");
+    expect(soortVanReeks([b("bedrag"), w("maal"), b("aantal")], met)).toBe("bedrag");
+    expect(soortVanReeks([b("aantal"), w("maal"), b("bedrag")], met)).toBe("bedrag");
+    expect(soortVanReeks([b("aantal"), w("plus"), v("3")], met)).toBe("aantal");
+    expect(soortVanReeks([b("datum"), w("min"), b("ingang"), w("groter_dan"), b("termijn")], met)).toBe("waar_onwaar");
+  });
+
+  it("een duur-uitkomst begint ook met een datumbegrip (datum min datum), niet met wat er nooit toe leidt", () => {
+    const met: BegripBereiken = new Map([...bereiken, ["termijn", { waardebereik: { soort: "duur" } }]]);
+    const keuzes: TermKeuze[] = [...alle, { soort: "begrip", begrip_id: "termijn", naam: "termijn" }];
+    expect(namen(keuzesNa([], keuzes, met, { rol: "uitkomst", uitvoer: { soort: "duur" } }))).toEqual(["datum", "los", "termijn"]);
+    // Na een datumbegrip in een duur-uitkomst: min staat erbij.
+    expect(namen(keuzesNa([b("datum")], keuzes, met, { rol: "uitkomst", uitvoer: { soort: "duur" } }))).toContain("min");
+  });
+
+  // Review F3: een operatorbegrip (klasse Operator, of naam of alternatieve term uit operatoren.json) is een bewerking.
+  describe("operatorbegrippen", () => {
+    const met = begripBereiken(null, [
+      ...[...bereiken].map(([id, x]) => ({ id, klasse: null, inhoud: { naam: id, waardebereik: x.waardebereik } })),
+      { id: "vm", klasse: { klasse: "Operator" }, inhoud: { naam: "verminderd met", waardebereik: null } },
+      { id: "hd", klasse: null, inhoud: { naam: "drempel", alternatieve_termen: ["Hoger  dan"], waardebereik: null } },
+      { id: "op", klasse: { gekozen: "Operator" }, inhoud: { naam: "iets onbekends", waardebereik: null } },
+    ]);
+    const keuzes: TermKeuze[] = [...alle, ...["vm", "hd", "op"].map((id): TermKeuze => ({ soort: "begrip", begrip_id: id, naam: id }))];
+
+    it("herkent het operatorbegrip en zijn bewerking", () => {
+      expect(met.get("vm")?.operator).toEqual({ bewerking: "verschil" });
+      expect(met.get("hd")?.operator).toEqual({ bewerking: "groter_dan" });
+      expect(met.get("op")?.operator).toEqual({ bewerking: null });
+      expect(met.get("bedrag")?.operator).toBeUndefined();
+      expect(bewerkingVanBegrip({ naam: "Na aftrek van" })).toEqual({ bewerking: "verschil" });
+      expect(bewerkingVanBegrip({ naam: "termijn na" })).toEqual({ bewerking: "termijn_na" });
+      expect(bewerkingVanBegrip({ naam: "bedrag" })).toBeNull();
+    });
+
+    it("staat na een begrip of waarde in het menu, naast de woorden van zijn soort", () => {
+      const na = namen(keuzesNa([b("bedrag")], keuzes, met, voorwaarde));
+      expect(na).toContain("vm");
+      expect(na).toContain("hd");
+      expect(na).toContain("op");
+      expect(na).toContain("min");
+      expect(namen(keuzesNa([b("maand")], keuzes, met, voorwaarde))).toEqual(["gelijk_aan", "ongelijk_aan", "op"]);
+      expect(namen(keuzesNa([v("12")], keuzes, met, voorwaarde))).toContain("vm");
+    });
+
+    it("staat niet aan het begin, en na een operatorbegrip komt een operand", () => {
+      expect(namen(keuzesNa([], keuzes, met, voorwaarde))).not.toContain("vm");
+      expect(namen(keuzesNa([b("bedrag"), b("vm")], keuzes, met, voorwaarde))).toEqual(["bedrag", "los", "=onbekend"]);
+      expect(soortVanReeks([b("bedrag"), b("vm"), v("3")], met)).toBe("bedrag");
+      expect(soortVanReeks([b("bedrag"), b("hd"), v("10")], met)).toBe("waar_onwaar");
+    });
+  });
+
+  // Review F6: de uitvoer en het regelbegrip zijn geen invoer van hun eigen regel; de api weigert ze.
+  it("biedt de uitvoer en het regelbegrip nergens aan", () => {
+    const plek = { rol: "uitkomst" as const, uitvoer: { soort: "bedrag" as const }, uitsluiten: ["bedrag", "aantal"] };
+    expect(namen(keuzesNa([], alle, bereiken, plek))).toEqual(["los"]);
+    expect(namen(keuzesNa([b("los"), w("plus")], alle, bereiken, plek))).not.toContain("bedrag");
+    expect(namen(keuzesNa([], alle, bereiken, { rol: "voorwaarde", uitsluiten: ["datum"] }))).not.toContain("datum");
   });
 
   it("elk woord van het register heeft soorten", () => {
@@ -265,3 +338,26 @@ describe("een regelantwoord (laatste meting na #1797)", () => {
   });
 });
 
+
+describe("soortNa volgt regel_rekenen (review R1–R4)", () => {
+  it("een duur plus of min een duur is een duur", () => {
+    expect(soortNa("som", "duur", "duur")).toBe("duur");
+    expect(soortNa("verschil", "duur", "duur")).toBe("duur");
+  });
+  it("gedeeld door dezelfde soort is een verhouding", () => {
+    expect(soortNa("quotient", "bedrag", "bedrag")).toBe("getal");
+    expect(soortNa("quotient", "aantal", "aantal")).toBe("getal");
+    expect(soortNa("quotient", "percentage", "percentage")).toBe("getal");
+  });
+  it("een percentage maal een percentage blijft een percentage", () => {
+    expect(soortNa("product", "percentage", "percentage")).toBe("percentage");
+  });
+  it("een bedrag schaalt met een aantal, percentage of getal", () => {
+    expect(soortNa("product", "bedrag", "percentage")).toBe("bedrag");
+    expect(soortNa("quotient", "bedrag", "aantal")).toBe("bedrag");
+  });
+  it("wat code niet rekent, heeft geen soort", () => {
+    expect(soortNa("product", "bedrag", "bedrag")).toBeNull();
+    expect(soortNa("quotient", "getal", "bedrag")).toBeNull();
+  });
+});

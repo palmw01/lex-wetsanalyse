@@ -27,12 +27,14 @@ from typing import Any, AsyncIterator, Awaitable, Callable
 
 from bronmodel.taal import rangnummers
 
+from . import modelkeuze
 from .begrippen_pipeline import definities, kaartacties as ka
 from .begrippen_run import manifest_uit, onderzoek_uit
 from .bepaling_namen import bwb_van as _bwb, rijen as _rijen
 from .bronnen_vinden import in_selectie
 from .config import Settings
 from .graph.queries import BEVAT, NS, PREFIXES, _lit
+from .llm_stap import Rol
 from .ports import GraphPort
 from .wetsanalyse_api import WetsanalyseApi, WetsanalyseApiFout
 
@@ -332,19 +334,22 @@ async def kaart_stroom(werkgebied_id: str, begrip_id: str, api_run_id: str, run:
                 return
             model = settings.llm_model
             llm = (maak_llm or _anthropic)(settings)
+        # Het verzoek vraagt het env-model; `llm_stap` zet daar de keuze van de beheerder voor (`stap:kaartactie`). De
+        # herkomst en de boeking noemen het model dat echt draait (review dec 2026, L3).
+        gedraaid = modelkeuze.model_voor([f"stap:{Rol.KAARTACTIE.naam}"], model) if model else ""
 
         try:
             uitkomst = await asyncio.to_thread(_reken, actie, invoer, graph, settings, llm, model, meting)
         except Exception as fout:  # noqa: BLE001 – een storing is een mislukte run, geen crash
             logger.exception("kaartrun mislukt", extra={"categorie": "technisch", "actie": actie})
             if llm is not None:
-                await boek(api, llm, model, "", f"kaart-{api_run_id}")
+                await boek(api, llm, gedraaid, "", f"kaart-{api_run_id}")
             await mislukt(f"{NAAM.get(actie, actie)} faalde: {type(fout).__name__}")
             yield {"type": "error", "message": ("De graaf is mogelijk niet bereikbaar." if llm is None else
                                                 "Het model gaf geen antwoord; probeer het opnieuw."),
                    "soort": "graaf" if llm is None else "model"}
             return
-        tokens = await boek(api, llm, model, "", f"kaart-{api_run_id}") if llm is not None else 0
+        tokens = await boek(api, llm, gedraaid, "", f"kaart-{api_run_id}") if llm is not None else 0
         if gestopt():
             await mislukt("Gestopt op verzoek.")
             yield {"type": "done"}
@@ -352,7 +357,7 @@ async def kaart_stroom(werkgebied_id: str, begrip_id: str, api_run_id: str, run:
         try:
             await api.zet_kaart_uitkomst(werkgebied_id, begrip_id, api_run_id, {
                 "invoer_id": data["invoer_id"], "voorstellen": uitkomst.voorstellen, "melding": uitkomst.melding,
-                "model": model, "promptversie": ka.promptversie(actie), "tokens": tokens,
+                "model": gedraaid, "promptversie": ka.promptversie(actie), "tokens": tokens,
                 "meting": {**meting, **({"onderzoek": uitkomst.onderzoek} if uitkomst.onderzoek else {})}})
         except WetsanalyseApiFout as fout:
             await mislukt(f"Opslaan geweigerd ({fout.status}): {fout.reden}")

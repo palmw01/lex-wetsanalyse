@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from dataclasses import dataclass, field
 from typing import Any
 
 from .agents import Context, Uitkomst, geweigerd
@@ -57,6 +58,77 @@ def actie_uit(vraag: str) -> str:
     return gevonden[0] if len(gevonden) == 1 else "alles"
 
 
+# --- welke regel (review dec 2026, L1) -------------------------------------------------------------------------------
+
+#: "de regel betalingstermijn", "de regel voor de invorderingsrente", "de regel “bepalen …”": wat na "de regel" staat.
+#: "deze regel" en "de regel uit" noemen geen regel.
+_DE_REGEL = re.compile(r"\b(?:de|het)\s+regel\s+(?:voor|van|over|bij)?\s*(?:de\s+|het\s+)?(?P<t>(?!(?:uit|verder|af)\b)"
+                       r"[^?!.,;:]+)")
+#: Een regelbegrip in de vraag: "bepalen [van] …" (de vorm uit de skill, `regels_kern.regelbegrip_kern`).
+_BEPALEN = re.compile(r"\b(?P<t>bepalen\s+[^?!.,;:]+)")
+_AANHALING = re.compile(r"[\"“”'‘’](?P<t>[^\"“”'‘’]{2,120})[\"“”'‘’]")
+#: De handeling achter de naam ("… verder uit", "… in B1") hoort niet bij de regel.
+_STAART = re.compile(r"(?:\s+(?:uit|verder|af|nog|eens|volledig|helemaal|opnieuw))+$")
+MAX_TERMWOORDEN = 6
+
+
+def regelterm_uit(vraag: str) -> str:
+    """De regel die de getypte vraag noemt, als term: tussen aanhalingstekens na "regel", na "de regel", of een
+    regelbegrip ("bepalen …"). Leeg als de vraag geen regel noemt; dan geldt het onderwerp of de focus. Zoals
+    `kaart_beurt.termen_uit` bij een begrip: code leest de naam, nooit het model."""
+    q = (vraag or "").strip()
+    lager = q.casefold()
+    m = None
+    if re.search(r"\bregel\b", lager):
+        m = _AANHALING.search(q)
+    m = m or _DE_REGEL.search(lager) or _BEPALEN.search(lager)
+    if m is None:
+        return ""
+    t = _STAART.sub("", " ".join(m.group("t").casefold().split()))
+    return " ".join(t.split()[:MAX_TERMWOORDEN])
+
+
+@dataclass
+class Regelkeuze:
+    """Wat een genoemde regel opleverde: één regel, meer kandidaten (de jurist kiest), of niets."""
+    regel_id: str = ""
+    opties: list[dict[str, Any]] = field(default_factory=list)
+    # De naam van de regel in de focus, voor de zin als de vraag een regel noemt die er niet is.
+    focus_naam: str = ""
+
+
+def _als_rijen(regels: list[dict[str, Any]], wid: str) -> list[dict[str, Any]]:
+    """De regels in de vorm van een begriprij, zodat `kaart_beurt.exacte`/`naaste` ze vergelijken: de naam (het
+    regelbegrip), met de uitvoer en wat het regelbegrip bepaalt als andere termen. Een vervangen regel telt niet: zijn
+    opvolger heeft dezelfde naam."""
+    from .regels_kern import regelbegrip_kern
+    return [{"id": str(r["id"]), "naam": str(r.get("naam") or r.get("uitvoer") or r["id"]), "status": r.get("status", ""),
+             "werkgebied_id": wid, "definitie": f"leidt {r.get('uitvoer') or '?'} af ({r.get('status', '')})",
+             "alternatieve_termen": [x for x in (str(r.get("uitvoer") or ""), regelbegrip_kern(str(r.get("naam") or "")))
+                                     if x]}
+            for r in regels if r.get("id") and r.get("status") != "vervangen"]
+
+
+async def welke_regel(ctx: Context, wid: str, term: str, focus_id: str = "") -> Regelkeuze:
+    """De regel bij de term, in het werkgebied van het gesprek. Dezelfde ladder als bij een begrip (`kaart_beurt`): een
+    exacte naam, uitvoer of regelbegrip wint; anders de regels die de woorden van de term dragen. Meer kandidaten: de
+    vraag noemt er precies één voluit (`in_de_vraag`), of de regel in de focus is erbij; anders kiest de jurist."""
+    from .kaart_beurt import exacte, in_de_vraag, naaste
+
+    regels = await ctx.api.lijst_regels(wid)
+    focus_naam = next((str(r.get("naam") or r["id"]) for r in regels if focus_id and r.get("id") == focus_id), focus_id)
+    rijen = _als_rijen(regels, wid)
+    gevonden = exacte(term, rijen) or naaste(term, rijen)
+    if len(gevonden) > 1:
+        genoemd = in_de_vraag(gevonden, str(ctx.extra.get("vraag") or ""))
+        if genoemd is None and focus_id:
+            genoemd = next((r for r in gevonden if r["id"] == focus_id), None)
+        gevonden = [genoemd] if genoemd is not None else gevonden
+    if len(gevonden) == 1:
+        return Regelkeuze(regel_id=gevonden[0]["id"], focus_naam=focus_naam)
+    return Regelkeuze(opties=gevonden, focus_naam=focus_naam)
+
+
 def regel_artefact(werkgebied_id: str, regel_id: str, naam: str, kaart_run_id: str = "", actie: str = "") -> dict[str, Any]:
     """In de vorm van `api/app/gesprek_contracts.Artefact` (soort regel)."""
     ref = {"werkgebied_id": werkgebied_id, "regel_id": regel_id,
@@ -65,10 +137,13 @@ def regel_artefact(werkgebied_id: str, regel_id: str, naam: str, kaart_run_id: s
 
 
 def samenvatting(actie: str, naam: str, aantal: int, melding: str, al_gedaan: bool) -> str:
+    """`al_gedaan`: de run liep al of was klaar (een andere klik); `aantal` zijn dan de open voorstellen van die run."""
     kop = f"{NAAM.get(actie, actie)} voor *{naam or 'de regel'}*"
     plek = PLEK.get(actie, "bij de regel")
-    if al_gedaan:
-        return f"{kop}: dit had ik voor deze stand van de regel al gedaan; de voorstellen staan nog open {plek}."
+    if al_gedaan and aantal:
+        woord = "voorstel staat" if aantal == 1 else "voorstellen staan"
+        return (f"{kop}: dit liep al voor deze stand van de regel; {aantal} {woord} nog open {plek} op de regelpagina."
+                + (f" {melding}" if melding else ""))
     if aantal:
         woord = "voorstel staat" if aantal == 1 else "voorstellen staan"
         return (f"{kop}: {aantal} {woord} {plek} op de regelpagina. Neem over, pas aan of wijs af."
@@ -103,6 +178,16 @@ async def _volg(ctx: Context, wid: str, rid: str, run_id: str) -> tuple[str | No
     return None, aantal, melding, meting
 
 
+async def _van_run(ctx: Context, wid: str, rid: str, run_id: str) -> int:
+    """Hoeveel open voorstellen deze run opleverde, zoals de api ze nu kent (review dec 2026, L4): na het wachten op een
+    run die al liep, of bij een klare run die de api teruggaf. Niet te lezen: 0, dan zegt Lex niets wat er niet is."""
+    try:
+        alle = (await ctx.api.haal_regelkaart_voorstellen(wid, rid)).get("voorstellen") or []
+    except WetsanalyseApiFout:
+        return 0
+    return sum(1 for v in alle if v.get("run_id") == run_id and v.get("status", "open") == "open")
+
+
 async def actie_kern(ctx: Context, wid: str, regel: dict[str, Any], actie: str, op_voorstel: str = "") -> Uitkomst:
     """Eén blok op één regel: de kaartrun starten (of de lopende afwachten) en rekenen."""
     rid, naam = str(regel.get("id") or ""), str(regel.get("naam") or "")
@@ -117,20 +202,24 @@ async def actie_kern(ctx: Context, wid: str, regel: dict[str, Any], actie: str, 
     aantal, melding, al_gedaan, meting = 0, "", False, {}
     if kr.get("status") == "klaar":
         al_gedaan = True
+        aantal, melding = await _van_run(ctx, wid, rid, kr["id"]), str(kr.get("melding") or "")
     elif not kr.get("nieuw", True):
         ctx.melding("deze actie loopt al; ik wacht op de uitkomst")
         stand = await _wacht(ctx, wid, rid, kr)
         if stand.get("status") != "klaar":
             return Uitkomst(taak=actie, status="fout", artefact=artefact,
                             reden="De actie die al liep, is niet afgerond. Vraag het straks nog eens.")
-        melding, al_gedaan = str(stand.get("melding") or ""), True
+        # Een andere klik startte deze run: wat hij opleverde, telt Lex nu na; hij zegt niet "staan nog open" als er
+        # niets open staat, en geeft de melding van de run door.
+        aantal, melding = await _van_run(ctx, wid, rid, kr["id"]), str(stand.get("melding") or "")
     else:
         reden, aantal, melding, meting = await _volg(ctx, wid, rid, kr["id"])
         if reden is not None:
             return Uitkomst(taak=actie, status="fout", artefact=artefact, reden=reden)
     return Uitkomst(taak=actie, tekst=samenvatting(actie, naam, aantal, melding, al_gedaan), artefact=artefact,
-                    voorstellen=[kr["id"]] if aantal or al_gedaan else [],
-                    meting={"voorstellen": aantal, "model": actie in MODEL_ACTIES and not al_gedaan, **meting})
+                    voorstellen=[kr["id"]] if aantal else [],
+                    meting={"voorstellen": aantal, "model": actie in MODEL_ACTIES and not al_gedaan,
+                            **({"gewacht": True} if al_gedaan else {}), **meting})
 
 
 async def _open_gevallen(ctx: Context, wid: str, rid: str, runs: list[str]) -> str:
@@ -150,6 +239,25 @@ def _heeft_gevallen(regel: dict[str, Any]) -> bool:
     return any(termen_van_geval(g) for g in (regel.get("inhoud") or {}).get("gevallen") or [])
 
 
+GESTOPT = ("De beurt is gestopt; wat al voorgesteld is, staat op de regelpagina. Vraag het opnieuw om verder te "
+           "gaan.")
+
+
+def _slotzinnen(stappen: list[Uitkomst], op: str, gestopt: bool) -> list[str]:
+    """Wat Lex na *alles* zegt. Gestopt (review dec 2026, L5): dat zegt hij, met alleen de stappen die al voorstellen
+    opleverden; niet "geen voorstel" of "zonder gevallen" voor een run die het stoppen afbrak."""
+    if gestopt:
+        return [*(s.gesprekstekst for s in stappen if s.meting.get("voorstellen") and s.gesprekstekst), GESTOPT]
+    zinnen = [s.gesprekstekst for s in stappen if s.gesprekstekst]
+    if op:
+        zinnen.append("De uitleg en de voorbeelden rusten op de voorgestelde gevallen: neem je die niet of anders over, "
+                      "dan vervallen ze.")
+    elif len(stappen) == 1 and stappen[0].status != "fout":
+        zinnen.append("Zonder gevallen schrijf ik geen uitleg of voorbeelden.")
+    zinnen.append("De interpretatie uit de wetsgeschiedenis en de rechtspraak zoek ik apart, met *Zoek de interpretatie*.")
+    return zinnen
+
+
 async def alles(ctx: Context, wid: str, regel: dict[str, Any]) -> Uitkomst:
     """Eerst de gevallen; dan, op het voorstel of op wat er staat, de uitleg (als die er nog niet is) en voorbeelden."""
     rid = str(regel.get("id") or "")
@@ -160,13 +268,7 @@ async def alles(ctx: Context, wid: str, regel: dict[str, Any]) -> Uitkomst:
             stappen.append(await actie_kern(ctx, wid, regel, "uitleg", op))
         if not ctx.gestopt():
             stappen.append(await actie_kern(ctx, wid, regel, "voorbeelden", op))
-    zinnen = [s.gesprekstekst for s in stappen if s.gesprekstekst]
-    if op:
-        zinnen.append("De uitleg en de voorbeelden rusten op de voorgestelde gevallen: neem je die niet of anders over, "
-                      "dan vervallen ze.")
-    elif len(stappen) == 1 and stappen[0].status != "fout":
-        zinnen.append("Zonder gevallen schrijf ik geen uitleg of voorbeelden.")
-    zinnen.append("De interpretatie uit de wetsgeschiedenis en de rechtspraak zoek ik apart, met *Zoek de interpretatie*.")
+    zinnen = _slotzinnen(stappen, op, ctx.gestopt())
     status = "fout" if all(s.status == "fout" for s in stappen) else "ok"
     laatste = next((s.artefact for s in reversed(stappen) if s.artefact), None)
     return Uitkomst(taak=TAAK, status=status, tekst="\n\n".join(zinnen),

@@ -222,7 +222,8 @@ def _toets(invoer: dict, v: VoorstelInvoer, begrippen: dict[str, dict]) -> tuple
 
 def _voorspelling(inhoud: dict, gevallen: list[dict], voorbeeld: dict, begrippen: dict[str, dict]) -> dict:
     b = regel_rekenen.voorspel({**inhoud, "gevallen": gevallen}, voorbeeld, begrippen)
-    return {"uitvoer": b["uitvoer"], "kan": b["kan"], "reden": b["reden"], "wijkt_af": regel_rekenen.wijkt_af(b, voorbeeld)}
+    return {"uitvoer": b["uitvoer"], "kan": b["kan"], "reden": b["reden"],
+            "wijkt_af": regel_rekenen.wijkt_af(b, voorbeeld, regel_rekenen.uitvoer_bereik(inhoud, begrippen))}
 
 
 def _basis(invoer: dict, blok: str) -> dict:
@@ -446,6 +447,7 @@ async def overnemen(werkgebied: dict, regel_id: str, voorstel_id: str, o: Voorst
                 nieuw = regel_store.inhoud_van(RegelInhoud.model_validate(nieuw))
             except ValidationError as fout:
                 raise regel_store._contractfout(fout) from fout
+            await regel_store.in_vaste_vorm(conn, wid, nieuw)
             oud_vb = rij.inhoud.get("voorbeelden") or []
             nieuw["voorbeelden"] = regel_store.voorbeelden_na(oud_vb, nieuw.get("voorbeelden") or [], actor)
             if row.blok == "voorbeelden" and len(nieuw["voorbeelden"]) > len(oud_vb):

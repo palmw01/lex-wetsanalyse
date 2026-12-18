@@ -327,6 +327,15 @@ def test_scherper_boekt_het_verbruik_en_zet_de_voorstellen_terug():
     assert [e["type"] for e in events][-2:] == ["opgeslagen", "done"]
 
 
+def test_de_herkomst_noemt_het_gekozen_model(monkeypatch):
+    """Review dec 2026, L3: de beheerder koos een model voor `stap:kaartactie`; de herkomst noemt dat, niet de env."""
+    from agent import modelkeuze
+    monkeypatch.setattr(modelkeuze, "model_voor",
+                        lambda sleutels, gevraagd: "gekozen-model" if "stap:kaartactie" in sleutels else gevraagd)
+    api, _ = asyncio.run(_verloop(_invoer(), maak_llm=lambda s: NepModel(), budget_toegestaan=_ja))
+    assert api.uitkomst["model"] == "gekozen-model"
+
+
 async def _ja():
     return True
 

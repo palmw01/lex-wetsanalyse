@@ -27,20 +27,17 @@ GRONDSLAG_KLASSEN = ("Afleidingsregel", "Rechtsbetrekking", "Tijdsaanduiding")
 WoordCode = Literal[tuple(WOORDEN)]  # type: ignore[valid-type]
 #: Een waarde die niet bekend is: geldig in een voorbeeld en in een regel (ADR-021 §5).
 ONBEKEND = "onbekend"
-#: Waar/onwaar (besluit 18 dec 2026): ja/nee en true/false worden aangenomen, bewaard wordt één vorm. In een term
-#: "waar"/"onwaar", in een voorbeeld WAAR/ONWAAR; "Geen geval van toepassing" als uitvoer van een voorbeeld.
-WAAR_WOORDEN, ONWAAR_WOORDEN = frozenset({"waar", "ja", "true"}), frozenset({"onwaar", "nee", "false"})
+#: "Geen geval van toepassing" als uitvoer van een voorbeeld, in één schrijfwijze. Waar/onwaar (besluit 18 dec 2026:
+#: ja/nee en true/false worden aangenomen, bewaard wordt "waar"/"onwaar" in een term en WAAR/ONWAAR in een voorbeeld)
+#: zet het contract **niet** om: dat hangt af van het waardebereik (bij een opsomming zijn "ja" en "nee" gewone
+#: waarden). Dat doet de store, die de begrippen kent (`regel_rekenen.in_vaste_vorm`).
 GEEN_GEVAL = "Geen geval van toepassing"
 
 
-def _waar_onwaar(v: str, waar: str, onwaar: str) -> str:
-    k = v.casefold()
-    return waar if k in WAAR_WOORDEN else onwaar if k in ONWAAR_WOORDEN else v
-
-
 def voorbeeldwaarde(v: str) -> str:
-    """Een waarde of uitvoer van een voorbeeld in vaste vorm."""
-    v = _waar_onwaar(" ".join(v.split()), "WAAR", "ONWAAR")
+    """Een waarde of uitvoer van een voorbeeld zonder overtollige witruimte, en "Geen geval van toepassing" in één
+    schrijfwijze."""
+    v = " ".join(v.split())
     return GEEN_GEVAL if v.casefold().rstrip(".") == GEEN_GEVAL.casefold() else v
 
 
@@ -75,7 +72,7 @@ class Term(BaseModel):
     @field_validator("waarde")
     @classmethod
     def _waarde(cls, v: str) -> str:
-        return _waar_onwaar(" ".join(v.split()), "waar", "onwaar")
+        return " ".join(v.split())
 
     @model_validator(mode="after")
     def _vorm(self) -> "Term":

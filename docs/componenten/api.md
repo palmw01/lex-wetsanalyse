@@ -1152,8 +1152,11 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   `waarde`. De woorden staan in het register: `.claude/skills/wetsanalyse/operatoren.json`, sectie `woorden` (code, label,
   bewerking, `soorten_in` en `soort_uit`: welke waardebereiksoorten het woord verbindt en wat eruit komt), gegenereerd naar `jas_operatoren.WOORDEN` en `frontend/lib/regelWoorden.ts`
   (`tools/graph-qa/scripts/genereer_operatoren.py`, drift-test `tests/test_regel_woorden_drift.py`). Een woord buiten het
-  register is een 422. Een waarde *waar*/*onwaar* bewaart de api als `waar`/`onwaar`; ja/nee en true/false neemt hij aan
-  (`regel_contracts.WAAR_WOORDEN`). Invoer, parameters en operatoren volgen uit de termen (`regel_store.afgeleid`): een begrip met
+  register is een 422. Een waarde *waar*/*onwaar* bewaart de api als `waar`/`onwaar`; ja/nee, true/false en "niet waar"
+  neemt hij aan, maar **alleen waar het waardebereik waar/onwaar is** (`regel_rekenen.in_vaste_vorm`, in de store vóór
+  het vergelijken met de bewaarde inhoud): een vaste waarde in een vergelijking met zo'n begrip en een uitkomst die één
+  vaste waarde is bij zo'n uitvoer. Bij een opsomming zijn "ja" en "nee" gewone waarden (review 18 dec 2026, R5); het
+  contract (`Term`, `voorbeeldwaarde`) zet alleen de witruimte recht. Bestaande regels lezen zoals ze zijn. Invoer, parameters en operatoren volgen uit de termen (`regel_store.afgeleid`): een begrip met
   klasse Parameter (en parameterwaarde) is een parameter, een operatorbegrip een operator, de rest invoer.
 - **Gevallen en voorwaarden in twee lagen**: een geval heeft een uitkomst (leeg mag in een concept) en voorwaarden
   (`alle` of `een_van`, met voorwaarden en hooguit één laag groepen). Meer gevallen met dezelfde uitvoer staan onder
@@ -1169,7 +1172,8 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   herkomst}`) legt de import een regel in één keer vast. Zonder `soort` stelt code haar voor uit de uitvoer
   (`voorgestelde_soort`: waar/onwaar of een opsomming → beslisregel, een getal, bedrag, aantal, percentage, datum,
   tijdstip of duur → rekenregel, een rechtssubject of rechtsobject zonder waardebereik → specialisatie; de revisie noemt
-  `soort_voorgesteld`); zegt de uitvoer niets, dan 422 `soort_ontbreekt`. De jurist mag de soort daarna wijzigen; past
+  `soort_voorgesteld`); zegt de uitvoer niets, dan 422 `soort_ontbreekt`. Zonder markeringen (`element_ids: []`, ook
+  vanaf een kaartje van Lex) 422 `geen_markering`, vóór er iets geschreven wordt. De jurist mag de soort daarna wijzigen; past
   ze niet bij de uitvoer, dan houdt de poort tegen (`soort_regel_past_niet`).
 - **Nieuwe versie** (`regel_store.nieuwe_versie`, als *Nieuwe betekenis* bij een begrip): `POST …/regels/{id}/nieuwe-versie
   {verwachte_revisie, reden?}` maakt in één transactie een opvolger als concept, met een kopie van de inhoud en de
@@ -1206,12 +1210,16 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   actueel is, een gesignaleerde keuze of ontbrekend beleid, een waarde buiten het
   waardebereik in een voorbeeld (`waarde_buiten_bereik`, "Voorbeeld N: …": tabel 3.4 toetst bewust met onmogelijke
   invoer), een voorspelling die afwijkt en een voorbeeld dat zijn maker zelf beoordeelde.
-- **Voorbeelden** (ADR-021 §5): per invoerbegrip een waarde (`onbekend` mag; waar/onwaar bewaard als WAAR/ONWAAR), de
+- **Voorbeelden** (ADR-021 §5): per invoerbegrip een waarde (`onbekend` mag; bij een begrip met waardebereik
+  waar/onwaar bewaard als WAAR/ONWAAR, net als de uitvoer bij een waar/onwaar-uitvoer), de
   voorspelde `uitvoer` (ook "Geen geval van toepassing", in die schrijfwijze bewaard), het `geval`, en
   één oordeel: `open`, `ja` of `nee` (is de uitvoer juridisch juist), met `toelichting`. De POST en de PATCH zetten nooit
   een oordeel (`voorbeelden_na`); dat gaat via `POST …/regels/{id}/voorbeelden/{nr}/oordeel {verwachte_revisie, oordeel,
   toelichting?}`. Een wijziging van soort, regelbegrip, uitvoer, onderwerp, tijd of gevallen zet de oordelen terug op
-  `open` (`heropen_oordelen`).
+  `open` (`heropen_oordelen`). **Een oordeel verandert de regel niet** (review A1): *ja* of *open* laat een geaccordeerde
+  regel geaccordeerd, zodat hij met een voorbeeld op ja per geval Gevalideerd wordt; `geaccordeerd_door` en
+  `geaccordeerd_op` blijven, `geaccordeerd_revisie` schuift mee naar de nieuwe revisie (zoals bij de validatie van een
+  begrip). Alleen *nee* zet hem terug naar concept, want de poort weigert dan (`voorbeeld_nee`).
 - **De evaluator** (`regel_rekenen.py`): voorspelt per voorbeeld wat de regel oplevert, **het oordeel blijft van de
   jurist**. Puur, zonder opslag: `voorspellingen: [{nr, uitvoer, kan, reden, wijkt_af}]` op de kaart en `voorspelling`
   per voorbeeld in `GET …/voorbeelden`. Een reeks termen is een uitdrukking: operanden met woorden ertussen (maal en
@@ -1223,6 +1231,24 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   of specialisatie zonder één uitkomst); een andere uitvoer heeft dan geen waarde, met de reden "Geen geval van
   toepassing." Een voorbeeld dat dat voorspelt, wijkt dan niet af. Wat niet kan (werkdagen, een dag die in de doelmaand niet bestaat, delen door nul, een
   geval zonder uitkomst) is `kan: false` met een reden, nooit een gok of een 500.
+  - **Eén lezer.** De evaluator leest een waarde met de functies van `waardebereik` (die `past_in` ook gebruikt):
+    *onbekend* en `n.v.t.`, waar/onwaar (ook ja/nee, "niet waar"), DD-MM-JJJJ en JJJJ-MM-DD, een tijdstip als
+    "10-05-2026 14:30" of met `T`, een getal, en een duur zonder eenheid in de eenheid van het waardebereik. Een opsomming
+    en tekst lezen als tekst. Een vaste waarde tegenover één begrip leest in de soort van dat begrip, een uitkomst die
+    één vaste waarde is in die van de uitvoer (`lezing`): zo is "ja" bij een opsomming tekst en "12" bij een bedrag € 12.
+  - **Duur** (review R1, R2): een duur hoort bij een familie, dagen en weken of maanden en jaren. Duur plus of min duur
+    in dezelfde eenheid houdt die eenheid (2 weken + 3 weken = 5 weken); binnen een familie rekent de evaluator om naar
+    dagen of maanden (1 week + 3 dagen = 10 dagen, 1 jaar + 6 maanden = 18 maanden), en vergelijken gaat ook zo (1 jaar
+    > 11 maanden). Dagen met maanden is `kan: false`: een maand heeft geen vast aantal dagen. Een duur met een breuk
+    (1,5 jaar) rekent hij niet.
+  - **Maal en gedeeld door** (review R3, R4): een percentage rekent als deel van honderd. Gedeeld door iets van dezelfde
+    soort is een **getal**, een verhouding (€ 50 ÷ € 200 = 0,25; 3 ÷ 4 aantallen = 0,75; 10% ÷ 50% = 0,2); een
+    percentage maal een percentage is een percentage (10% × 50% = 5%); een bedrag maal of gedeeld door een aantal,
+    percentage of getal blijft een bedrag. Een bedrag maal een bedrag en iets anders dan een bedrag gedeeld door een
+    bedrag rekenen niet, en zijn daarmee ook een `soort_past_niet` in de poort.
+  - **Afronden** (review R6): de voorspelde uitvoer rondt half naar boven af op de `decimalen` van het waardebereik
+    van de uitvoer, anders op vier decimalen (`PRECISIE`). `wijkt_af` leest beide kanten in dat waardebereik en rondt ze
+    op dezelfde precisie af voor het vergelijkt: € 33,33 wijkt bij twee decimalen niet af van € 33,333.
 - **De regeltekst rekent de server** (`regeltekst.regeltekst`, puur, ADR-021 §2): `{tekst, markdown, gevallen}`. Een
   rekenregel: "De ‹uitvoer› [van een ‹onderwerp›] [in een ‹tijd›] moet berekend worden als ‹uitkomst›"; een
   beslisregel: "Een ‹onderwerp› heeft (geen) ‹uitvoer›", of "De ‹uitvoer› is ‹uitkomst›" (zonder uitkomst: "is waar"); een specialisatie: "Een
@@ -1299,7 +1325,11 @@ maakt de regel of zegt *Niet nu* – de blauwdruk van de begripvoorstellen. Stij
 - `POST …/regels/voorstellen/{v}/overnemen` – *Regel maken*: de regel ontstaat met dezelfde maakfunctie als
   `POST …/regels` (`regel_store.maak_leeg`, herkomst `lex`), daarna vult `regel_store.wijzig` het concept als inhoud.
   Weigert die het concept (409/412/422), dan blijft de regel leeg en zegt `melding` waarom (`concept_overgenomen: false`).
-  Zonder uitvoerbegrip 409 `begrip_ontbreekt`.
+  Zonder uitvoerbegrip 409 `begrip_ontbreekt`; zonder markeringen (op het kaartje of `element_ids: []`) 422
+  `geen_markering`, en het kaartje blijft open. Een kaartje mag zonder markeringen bestaan: de jurist kiest ze dan bij
+  het maken. Het besluit `overgenomen` valt in de transactie die de regel maakt (`maak_leeg(in_transactie=…)`, onder het
+  werkgebiedslot): van twee gelijktijdige overnames maakt de tweede geen regel of regelbegrip, maar krijgt 409
+  `voorstel_besloten` (review A3).
 - `POST …/regels/voorstellen/{v}/afwijzen` – *Niet nu*, met een optionele reden. Beide besluiten staan in de audit van het
   werkgebied (`regelvoorstel-overgenomen`, `regelvoorstel-niet-nu`) en nooit in `agent_toegang.TOEGESTAAN`.
 

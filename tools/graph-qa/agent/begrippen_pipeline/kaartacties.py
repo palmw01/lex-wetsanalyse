@@ -733,18 +733,30 @@ def toelichting(llm: Any, model: str, manifest: Manifest, k: Kant, meting: dict[
 # ---------------------------------------------------------------------------------------------
 
 TOOL_WAARDEBEREIK = "stel_waardebereik_voor"
-#: Gelijk aan `api/app/begrip_contracts.WaardeSoort` (`tests/begrippen/test_kaart_waardebereik.py` bewaakt het).
-WAARDE_SOORTEN = ("ja_nee", "datum", "bedrag", "aantal", "duur", "tekst", "opsomming", "percentage")
+#: Gelijk aan `api/app/waardebereik.WaardeSoort`, en de velden per soort aan `MET_EENHEID`, `MET_DECIMALEN` en
+#: `GEORDEND` daar (`tests/begrippen/test_kaart_waardebereik.py` bewaakt het). De api weigert een waardebereik met een
+#: veld dat niet bij de soort past; de code laat het hier al weg (besluit gebruiker 18 dec 2026).
+WAARDE_SOORTEN = ("waar_onwaar", "datum", "tijdstip", "bedrag", "getal", "aantal", "percentage", "duur", "tekst",
+                  "opsomming")
+_NUMERIEK = frozenset({"bedrag", "getal", "aantal", "percentage"})
+MET_EENHEID = _NUMERIEK | {"duur"}
+MET_DECIMALEN = frozenset({"bedrag", "getal", "percentage"})
+GEORDEND = _NUMERIEK | {"datum", "tijdstip", "duur"}
 MAX_WAARDEN = 100
 SYSTEEM_WAARDEBEREIK = (
     "Je helpt een jurist bij een wetsanalyse (activiteit 3: begrippen) het waardebereik van een variabele of parameter "
     "vast te leggen: wat voor waarde het begrip aanneemt. Zonder waardebereik is een voorbeeld niet te toetsen en een "
     "afleidingsregel niet te bouwen. Je krijgt het begrip met zijn definitie (als die er is), de passages die het "
     "aanduiden met de bepaling eromheen, en genummerde fragmenten uit die bronnen. Kies:\n"
-    "- `soort`: ja_nee, datum, bedrag, aantal, duur, tekst, opsomming of percentage;\n"
-    "- `eenheid` (euro, dagen, maanden), alleen als de fragmenten haar noemen of de soort haar vraagt; anders leeg;\n"
-    "- `decimalen` als getal in tekst (\"0\", \"2\"), alleen als de fragmenten een afronding noemen; anders leeg;\n"
-    "- `minimum` en `maximum`, alleen een grens die letterlijk in de fragmenten staat; anders leeg;\n"
+    "- `soort`: waar_onwaar (een kenmerk dat waar of onwaar is), datum, tijdstip (datum met tijd), bedrag, getal "
+    "(met decimalen, geen geld), aantal (geheel), percentage, duur, tekst of opsomming;\n"
+    "- `eenheid` (euro, dagen, maanden), alleen bij een bedrag, getal, aantal, percentage of duur, en alleen als de "
+    "fragmenten haar noemen of de soort haar vraagt; anders leeg;\n"
+    "- `decimalen` als getal in tekst (\"0\", \"2\"), alleen bij een bedrag, getal of percentage en alleen als de "
+    "fragmenten een afronding noemen; anders leeg;\n"
+    "- `minimum` en `maximum`, alleen bij een getal, bedrag, aantal, percentage, datum, tijdstip of duur, en alleen een "
+    "grens die in de fragmenten staat; schrijf haar in cijfers (\"zes weken\" bij een duur in weken wordt \"6\", "
+    "\"nihil\" wordt \"0\", een datum als DD-MM-JJJJ); anders leeg;\n"
     "- `waarden`: de toegestane waarden, alleen bij een opsomming, zoals de fragmenten ze noemen; anders leeg;\n"
     "- `toelichting`: hoogstens één zin over een afronding of bijzonderheid uit de fragmenten; anders leeg.\n"
     "Verzin geen grens, eenheid of waarde: wat de fragmenten niet dragen, laat je leeg. Noem de fragmenten waarop het "
@@ -785,15 +797,54 @@ def _waardebereik_uit(item: dict[str, Any]) -> dict[str, Any] | None:
         w = _kort(w, 200)
         if w and w.casefold() not in {x.casefold() for x in waarden}:
             waarden.append(w)
+    if soort == "opsomming" and waarden and {w.casefold() for w in waarden} <= {"waar", "onwaar", "ja", "nee"}:
+        soort, waarden = "waar_onwaar", []   # een opsomming van alleen waar en onwaar is de soort waar_onwaar
     if (soort == "opsomming") != bool(waarden):
         return None                          # een opsomming noemt haar waarden, en alleen een opsomming
-    uit: dict[str, Any] = {"soort": soort, "eenheid": _kort(item.get("eenheid"), 80),
-                           "minimum": _kort(item.get("minimum"), 40), "maximum": _kort(item.get("maximum"), 40),
+    grens = {n: _kort(item.get(n), 40) if soort in GEORDEND else "" for n in ("minimum", "maximum")}
+    uit: dict[str, Any] = {"soort": soort, "eenheid": _kort(item.get("eenheid"), 80) if soort in MET_EENHEID else "",
+                           **{n: v if _grens_leesbaar(v, soort) else "" for n, v in grens.items()},
                            "waarden": waarden[:MAX_WAARDEN], "toelichting": _kort(item.get("toelichting"), 1000)}
     dec = _kort(item.get("decimalen"), 4)
-    if dec.isdigit() and int(dec) <= 10:
+    if soort in MET_DECIMALEN and dec.isdigit() and int(dec) <= 10:
         uit["decimalen"] = int(dec)
     return uit
+
+
+_GETAL = re.compile(r"^-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:[,.]\d+)?$")
+_DATUM = re.compile(r"^(?:\d{1,2}-\d{1,2}-\d{4}|\d{4}-\d{1,2}-\d{1,2})$")
+
+
+def _grens_leesbaar(v: str, soort: str) -> bool:
+    """Een grens die de api als waarde van de soort leest (`api/app/waardebereik.lees`, in vorm): een getal (bij een duur
+    met de eenheid erachter, bij een percentage met %), een datum, of een datum met een tijd. Wat dat niet is, valt weg:
+    de api zou het hele voorstel weigeren."""
+    if not v:
+        return True
+    if soort == "datum":
+        return bool(_DATUM.match(v))
+    if soort == "tijdstip":
+        d, _, t = re.sub(r"\s+", " ", v.replace("T", " ")).partition(" ")
+        return bool(_DATUM.match(d) and re.fullmatch(r"\d{1,2}:\d{2}(?::\d{2})?", t))
+    w = re.sub(r"^(?:€|eur(?:o)?\b)\s*", "", v, flags=re.I).removesuffix("%").strip()
+    if soort == "duur":
+        w = re.sub(r"\s*[a-z]+$", "", w, flags=re.I)
+    return w.casefold() == "nihil" or bool(_GETAL.match(w))
+
+
+#: Telwoorden, zodat een grens in cijfers ("6") ook als bron telt als de wet haar uitschrijft ("zes").
+_TELWOORDEN = {str(i): w for i, w in enumerate(
+    "nul een twee drie vier vijf zes zeven acht negen tien elf twaalf dertien veertien vijftien zestien zeventien "
+    "achttien negentien twintig".split())}
+
+
+def _grens_in_bron(x: str, bron: str) -> bool:
+    """Staat de grens of waarde in de bron, ook als de wet het getal uitschrijft (6 = zes, 0 = nihil)?"""
+    n = _norm(x)
+    if n in bron:
+        return True
+    kaal = re.sub(r"\s*[a-z%]+$", "", n)
+    return any(re.search(rf"\b{w}\b", bron) for w in {_TELWOORDEN.get(kaal, ""), "nihil" if kaal == "0" else ""} if w)
 
 
 def valideer_waardebereik(k: Kant, frs: list[Fragment], item: dict[str, Any] | None) -> Uitkomst:
@@ -807,7 +858,7 @@ def valideer_waardebereik(k: Kant, frs: list[Fragment], item: dict[str, Any] | N
     # Een grens of waarde die in geen gekozen fragment staat, is van Lex en niet van de wet: niet weg, wel gezegd.
     bron = _norm(" ".join(per_id[x].tekst for x in gekozen))
     punten = ["DOOR_LEX_WAARDEBEREIK"]
-    if any(_norm(x) not in bron for x in [w["minimum"], w["maximum"], *w["waarden"]] if x):
+    if any(not _grens_in_bron(x, bron) for x in [w["minimum"], w["maximum"], *w["waarden"]] if x):
         punten.append("WAARDE_NIET_IN_BRON")
     return Uitkomst(voorstellen=[{
         "veld": "waardebereik", "waardebereik": w,

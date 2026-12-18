@@ -16,16 +16,27 @@ describe("waardebereik", () => {
   it("zegt het bereik in één regel", () => {
     expect(waardebereikZin({ soort: "bedrag", eenheid: "euro", decimalen: 0, minimum: "0" })).toBe("bedrag in euro, 0 decimalen, vanaf 0");
     expect(waardebereikZin({ soort: "opsomming", waarden: ["april", "mei"] })).toBe("een van: april, mei");
-    expect(waardebereikZin({ soort: "ja_nee", toelichting: "situatie" })).toBe("ja of nee (situatie)");
+    expect(waardebereikZin({ soort: "waar_onwaar", toelichting: "situatie" })).toBe("waar of onwaar (situatie)");
+    expect(waardebereikZin({ soort: "tijdstip", minimum: "1-1-2026 09:00" })).toBe("tijdstip (datum en tijd), vanaf 1-1-2026 09:00");
     expect(waardebereikZin(null)).toBe("");
   });
 
   it("komt uit het formulier, zonder soort niet", () => {
     expect(waardebereikUit(leeg)).toBeNull();
     expect(waardebereikUit({ ...leeg, soort: "aantal", decimalen: "0", minimum: " 1 " }))
-      .toEqual({ soort: "aantal", eenheid: "", decimalen: 0, minimum: "1", maximum: "", toelichting: "", waarden: [] });
+      .toEqual({ soort: "aantal", eenheid: "", decimalen: null, minimum: "1", maximum: "", toelichting: "", waarden: [] });
     expect(waardebereikUit({ ...leeg, soort: "opsomming", waarden: "april\n\n mei " })?.waarden).toEqual(["april", "mei"]);
     expect(waardebereikUit({ ...leeg, soort: "datum", waarden: "x" })?.waarden).toEqual([]);
+  });
+
+  it("laat weg wat niet bij de soort hoort (een andere soort gekozen na het invullen)", () => {
+    const vol = { ...leeg, eenheid: "euro", decimalen: "2", minimum: "0", maximum: "10" };
+    expect(waardebereikUit({ ...vol, soort: "waar_onwaar" }))
+      .toEqual({ soort: "waar_onwaar", eenheid: "", decimalen: null, minimum: "", maximum: "", toelichting: "", waarden: [] });
+    expect(waardebereikUit({ ...vol, soort: "aantal" })).toMatchObject({ eenheid: "euro", decimalen: null, minimum: "0" });
+    expect(waardebereikUit({ ...vol, soort: "duur" })).toMatchObject({ eenheid: "euro", decimalen: null, minimum: "0" });
+    expect(waardebereikUit({ ...vol, soort: "getal" })).toMatchObject({ eenheid: "euro", decimalen: 2, maximum: "10" });
+    expect(waardebereikUit({ ...vol, soort: "datum" })).toMatchObject({ eenheid: "", decimalen: null, minimum: "0" });
   });
 });
 

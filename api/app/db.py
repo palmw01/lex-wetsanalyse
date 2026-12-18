@@ -33,6 +33,7 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    and_,
     select,
     text,
     update,
@@ -1650,6 +1651,7 @@ async def _reconcile_in(conn) -> None:
             await conn.execute(text(f"ALTER TABLE {tabel_naam} DROP COLUMN {kolom}"))
     await _wis_oude_zachte_verwijdering(conn)
     await _definities_zonder_slotpunt(conn)
+    await _waardebereik_omzetten(conn)
     # Een generiek begrip heeft geen werkgebied (ADR-006). Geen kolom erbij maar de enige uitzondering op "alleen
     # toevoegen": er gaat niets verloren, en SQLite maakt de tabel in de tests vers aan.
     if engine.dialect.name == "postgresql":
@@ -1698,6 +1700,35 @@ async def _definities_zonder_slotpunt(conn) -> None:
         nieuw = begrip_store.met_definitie_zonder_punt(oud)
         if nieuw is not oud:
             await conn.execute(update(b).where(b.c.id == r.id).values(inhoud=nieuw))
+
+
+async def _waardebereik_omzetten(conn) -> None:
+    """Het waardebereik in de vorm van nu (besluit gebruiker 18 dec 2026): `ja_nee` heet `waar_onwaar`, en wat niet bij
+    de soort past valt weg (`waardebereik.omgezet`). De code leest daarna alleen de nieuwe vorm, dus dit geldt voor alles
+    wat een waardebereik draagt: de begrippen, hun revisiekopieën en de voorstellen van Lex voor een waardebereik. Een
+    correctie van de vorm, dus geen revisie en geen nieuwe accordering; de projectie volgt vanzelf (`begrip_projectie`
+    vergelijkt een hash over de inhoud). Idempotent."""
+    from .waardebereik import omgezet
+
+    def _inhoud(oud: dict | None) -> dict | None:
+        """De inhoud met het omgezette waardebereik, of None als er niets verandert."""
+        if not isinstance(oud, dict) or "waardebereik" not in oud:
+            return None
+        wb = omgezet(oud["waardebereik"])
+        if wb is oud["waardebereik"]:
+            return None
+        nieuw = {k: v for k, v in oud.items() if k != "waardebereik"}
+        return nieuw if wb is None else {**nieuw, "waardebereik": wb}
+
+    for tabel, sleutels, kolom in ((begrippen, ("id",), "inhoud"), (begrip_revisies, ("begrip_id", "revisie"), "inhoud"),
+                                   (begrip_voorstellen, ("id",), "waarde")):
+        if not await conn.run_sync(lambda c, n=tabel.name: sa_inspect(c).has_table(n)):
+            continue
+        cols = [tabel.c[k] for k in sleutels]
+        for r in (await conn.execute(select(*cols, tabel.c[kolom]))).all():
+            if (nieuw := _inhoud(r[-1])) is not None:
+                waar = and_(*(c == r[i] for i, c in enumerate(cols)))
+                await conn.execute(update(tabel).where(waar).values({kolom: nieuw}))
 
 
 def _heeft_kolom(sync_conn, tabel: str, kolom: str) -> bool:

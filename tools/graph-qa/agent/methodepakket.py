@@ -1,6 +1,6 @@
 # Gegenereerd uit de wetsanalyse-skill; niet handmatig bewerken.
 # Draai scripts/genereer_jas_klassen.py.
-PAKKET = {'bronbestanden': {'SKILL.md': '097e04db8837d6b522c63669793913c45e181da54ff7036db747dbed8ea5bf33',
+PAKKET = {'bronbestanden': {'SKILL.md': '429e1cae38a284b23a5366eaf8a5825775053e817de3eb32ed286df245ae89ea',
                    'agentrollen.json': 'e84ebd37205b61546c0bebec6f765b7a9891aa72c3deef871a976c55e3d3e152',
                    'contenttoets/SKILL.md': '8d155ec49aa22dc50de41ad2dc70a7ce0fbd42ee9e747ac66d63384f8ffc9001',
                    'contenttoets/agentrollen.json': '75a21f94f4ff6c7ed9d228c1e92fcb0d7a578aa1de5bc64d6a07b371de002082',
@@ -318,7 +318,7 @@ PAKKET = {'bronbestanden': {'SKILL.md': '097e04db8837d6b522c63669793913c45e181da
                                    'Verzin niets. Een datum, bedrag, termijn of aantal dat het '
                                    'voorbeeld niet noemt, vul je niet in maar vraag je. De persoon '
                                    'in het scenario is hypothetisch en heet ook zo.'}},
- 'sha256': '081c8357004ccbb492fe30e7d359bef926f623356f13f149cbda32feb80ed1de',
+ 'sha256': 'c3d235ef5991178f3e5ed7060c07aed7a14c5953d51d8cd37eca463c65586ef7',
  'skills': {'contenttoets': {'lex': {'beschrijving': 'Toetst een stuk content, zoals een webtekst, '
                                                      'brief of FAQ, op juistheid en volledigheid '
                                                      'tegen de bron: de geldende wet- en '

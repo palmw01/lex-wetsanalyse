@@ -9,6 +9,12 @@ begrippenprojectie (`wa:schemaVersie 3`). Een nieuwe verplichte eigenschap of ee
 hoofdversie; een nieuwe optionele term of een strengere waardelijst een nieuwe tussenversie; uitleg alleen een
 nieuwe patchversie.
 
+## wa 3.2.0
+
+18 dec 2026. Strengere waardelijst voor `wa:waardesoort` (besluit gebruiker, ADR-021 bijlage A): de booleaanse soort heet
+`waar_onwaar` (was `ja_nee`; de api zet bestaande begrippen bij de start om en projecteert opnieuw), en de soorten
+`getal` (met decimalen, geen geld) en `tijdstip` (datum met tijd) komen erbij. Geen nieuwe term, geen nieuwe verplichting.
+
 ## wa 3.1.0
 
 8 dec 2026. Begripskenmerken van de methode (plan methode-gaten fase 3, G6). Nieuwe optionele termen:

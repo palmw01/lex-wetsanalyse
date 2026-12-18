@@ -13,7 +13,7 @@ buiten deze skill.
 - Een afleidingsregel maakt een nieuwe waarde of een nieuw feit uit bestaande waarden of feiten (M04 H2
   *Afleidingsregel*). Er zijn drie soorten:
   - een **rekenregel** bepaalt een hoogte, een aantal, een duur of een datum;
-  - een **beslisregel** bepaalt of iets zo is, met ja of nee als uitkomst. Dat kan ook gaan over de vraag of een
+  - een **beslisregel** bepaalt of iets zo is, met waar of onwaar als uitkomst. Dat kan ook gaan over de vraag of een
     recht, plicht of bevoegdheid in een geval bestaat;
   - een **specialisatie** bepaalt of een rechtssubject of rechtsobject tot een bepaalde groep hoort.
 
@@ -63,7 +63,7 @@ Grondslag: M01 §2.2.2 en h.6; M02 §1.2; M15 (gevalideerd praktijkwerk); P23.
   ligt"), dan maak je daar een begrip van met een eigen regel. De regel erboven noemt alleen nog dat begrip. Zo staat
   elke toets op één plek, en een tweede regel die dezelfde groep nodig heeft, herhaalt de voorwaarde niet.
 - **Een indeling is een regel.** Of een rechtsobject tot een groep hoort (een specialisatie), leid je af uit zijn
-  kenmerken: een ja/nee-begrip met een regel op die kenmerken. De kenmerken zelf zijn gewone variabelen, met de
+  kenmerken: een waar/onwaar-begrip met een regel op die kenmerken. De kenmerken zelf zijn gewone variabelen, met de
   toegestane waarden als waardebereik (zie [begrippen](begrippen.md)).
 - **Klein is de maat.** De meeste regels hebben één uitkomst en een of twee voorwaarden. Een regel met geneste
   voorwaarden is een signaal: zit er een begrip in dat nog geen naam heeft?
@@ -161,7 +161,7 @@ meer dan één bewerking of met vrije tekst eromheen, een waarde die niet in het
 eenheid, en een maand waarin de dag niet bestaat (31 januari plus een maand). Het kort een termijn dan niet in op de
 laatste dag van de maand, en het past geen verlenging toe (zoals bij een termijn die op een zaterdag eindigt): dat is
 een interpretatie, en die hoort in een open punt. Een voorwaarde beslist het alleen als ze naar een geval van een
-andere regel verwijst, of als één invoerbegrip met een waardebereik ja/nee haar draagt.
+andere regel verwijst, of als één invoerbegrip met een waardebereik waar/onwaar haar draagt.
 
 ## Wat open blijft
 

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   LEGE_INHOUD, begripUitParam, metKoppelstand, filterBegrippen, revisieZin, gevalideerdZin, interpretatiebronUit,
-  interpretatiebronZin, kanValiderenZin, waardebereikZin,
+  interpretatiebronZin, kanValiderenZin, waardebereikZin, SOORTEN_MET_DECIMALEN, SOORTEN_MET_EENHEID, SOORTEN_MET_GRENZEN,
   sorteerKoppelingen, volledigeInhoud, voorbeeldenOpOordeel,
 } from "./begrippen";
 import { INTERPRETATIE_SOORTEN, WAARDE_SOORTEN, type Begrip, type KoppelStand, type Koppeling } from "./types";
@@ -134,13 +134,26 @@ describe("begripskenmerken G6", () => {
   });
 });
 
-describe("de soorten zijn die van de api (begrip_contracts.py)", () => {
-  const bron = readFileSync(resolve(__dirname, "../../api/app/begrip_contracts.py"), "utf8");
-  const literal = (naam: string) => [...(bron.match(new RegExp(`^${naam} = Literal\\[(.*)\\]`, "m"))?.[1] ?? "")
-    .matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+describe("de soorten zijn die van de api (begrip_contracts.py, waardebereik.py)", () => {
+  const lees = (f: string) => readFileSync(resolve(__dirname, `../../api/app/${f}`), "utf8");
+  const namen = (tekst: string) => [...tekst.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const literal = (bron: string, naam: string) =>
+    namen(bron.match(new RegExp(`^${naam} = Literal\\[([\\s\\S]*?)\\]`, "m"))?.[1] ?? "");
+  const verzameling = (bron: string, naam: string) =>
+    namen(bron.match(new RegExp(`^${naam}: frozenset\\[str\\] = frozenset\\(\\{([^}]*)\\}\\)`, "m"))?.[1] ?? "").sort();
+  const wb = lees("waardebereik.py");
   it("waardesoorten en interpretatiesoorten", () => {
-    expect([...WAARDE_SOORTEN]).toEqual(literal("WaardeSoort"));
-    expect([...INTERPRETATIE_SOORTEN]).toEqual(literal("InterpretatieSoort"));
+    expect([...WAARDE_SOORTEN]).toEqual(literal(wb, "WaardeSoort"));
+    expect([...INTERPRETATIE_SOORTEN]).toEqual(literal(lees("begrip_contracts.py"), "InterpretatieSoort"));
+  });
+  it("welke velden bij welke soort horen", () => {
+    const numeriek = verzameling(wb, "NUMERIEK");
+    expect(numeriek).toEqual(["aantal", "bedrag", "getal", "percentage"]);
+    expect([...SOORTEN_MET_DECIMALEN].sort()).toEqual(verzameling(wb, "MET_DECIMALEN"));
+    expect([...SOORTEN_MET_EENHEID].sort()).toEqual([...numeriek, "duur"].sort());
+    expect([...SOORTEN_MET_GRENZEN].sort()).toEqual([...numeriek, "datum", "tijdstip", "duur"].sort());
+    expect(wb).toMatch(/^MET_EENHEID: frozenset\[str\] = NUMERIEK \| \{"duur"\}$/m);
+    expect(wb).toMatch(/^GEORDEND: frozenset\[str\] = NUMERIEK \| \{"datum", "tijdstip", "duur"\}$/m);
   });
 });
 

@@ -62,10 +62,10 @@ const begrippen = {
   { klasse: VAR, afgeleid: VAR, uit_passages: { [VAR]: 1 }, gekozen: "", reden: "" }),
   b2: begrip("b2", "voorlopige aanslag in de inkomstenbelasting", {
     definitie: "situatie waarin een aanslag een voorlopige aanslag in de inkomstenbelasting is",
-    klasse_keuze: { klasse: VAR, reden: "In de tekst een object, in de regels een ja/nee-kenmerk van de aanslag." } },
+    klasse_keuze: { klasse: VAR, reden: "In de tekst een object, in de regels een waar/onwaar-kenmerk van de aanslag." } },
   [passage("e2", "een voorlopige aanslag in de inkomstenbelasting", "Rechtsobject")],
   { klasse: VAR, afgeleid: "Rechtsobject", uit_passages: { Rechtsobject: 1 }, gekozen: VAR,
-    reden: "In de tekst een object, in de regels een ja/nee-kenmerk van de aanslag." }),
+    reden: "In de tekst een object, in de regels een waar/onwaar-kenmerk van de aanslag." }),
   b3: begrip("b3", "bepalen van het aantal termijnen", { definitie: "Afleidingsregel die het aantal termijnen bepaalt." },
     [passage("e3", "zoveel gelijke termijnen als …", "Afleidingsregel")],
     { klasse: "Afleidingsregel", afgeleid: "Afleidingsregel", uit_passages: { Afleidingsregel: 1 }, gekozen: "", reden: "" }),
@@ -210,14 +210,14 @@ try {
   await page.goto(`${base}/werkgebieden/wg1/begrippen/b2`);
   const blok = page.locator('[data-blok="kenmerken"]');
   await blok.getByRole("button", { name: "Kenmerken bewerken" }).click();
-  await blok.getByLabel("Soort waarde").selectOption("ja_nee");
+  await blok.getByLabel("Soort waarde").selectOption("waar_onwaar");
   await blok.getByLabel("Toelichting bij de waarde").fill("waar als de aanslag dit soort is");
   await beeld("kenmerken-bewerken-desktop");
   await blok.getByRole("button", { name: "Opslaan" }).click();
-  await blok.locator("[data-begrip-kenmerken]").getByText("ja of nee (waar als de aanslag dit soort is)").waitFor();
+  await blok.locator("[data-begrip-kenmerken]").getByText("waar of onwaar (waar als de aanslag dit soort is)").waitFor();
   const laatst = patches.at(-1);
-  assert.equal(laatst.waardebereik.soort, "ja_nee");
-  assert.deepEqual(laatst.klasse_keuze, { klasse: VAR, reden: "In de tekst een object, in de regels een ja/nee-kenmerk van de aanslag." });
+  assert.equal(laatst.waardebereik.soort, "waar_onwaar");
+  assert.deepEqual(laatst.klasse_keuze, { klasse: VAR, reden: "In de tekst een object, in de regels een waar/onwaar-kenmerk van de aanslag." });
 
   // --- Naast het gesprek ---
   await opBeide("kenmerken-paneel", async () => {

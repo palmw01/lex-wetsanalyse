@@ -3,6 +3,7 @@
 // een optioneel hulpmiddel om ze tegen /openapi.json te controleren.
 
 import type { Verwachting } from "./jasBegripverwachting";
+import type { RegelTekst } from "./regelZin";
 
 // --- Admin: LLM-modelprofielen ----------------------------------------------
 
@@ -2011,7 +2012,7 @@ export interface RegelKaartVoorstel {
   /** Bij een voorstel op voorgestelde gevallen: dat voorstel en zijn status. */
   op_voorstel?: { id: string; status: string } | null;
   /** Bij gevallen: de zin zoals de api hem maakt. */
-  regeltekst?: { tekst: string; markdown: string };
+  regeltekst?: RegelTekst;
   /** Bij gevallen: de poort als het voorstel overgenomen was. */
   poort?: { mag: boolean; redenen: { code: string; melding: string }[] };
   /** Bij een voorbeeld: wat code rekent. */

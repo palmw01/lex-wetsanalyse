@@ -2,11 +2,12 @@
 
 import { Leeg } from "@/components/ui/Leeg";
 import { LaadStand } from "@/components/ui/LaadStand";
-import { StandLabel, StatusLabel } from "@/components/ui/Lijst";
+import { StandLabel } from "@/components/ui/Lijst";
 import { Uitklap } from "@/components/ui/Uitklap";
 import { Melding } from "@/components/ui/Melding";
 import { Kaart, ObjectRij, ObjectRijen, OverzichtRaster } from "@/components/ui/Pagina";
 import { RegelOverzichtKaart } from "@/components/regels/RegelOverzichtKaart";
+import { BegripVerwijzing } from "@/components/werkgebieden/BegripVerwijzing";
 import { RegelVoorstelKaart, useRegelVoorstellen } from "@/components/regels/RegelVoorstellen";
 import { foutTekst, verwijderRegel } from "@/lib/api";
 import { KETEN_KEUZES, legeKetenTekst, overzichtRijVan, regelPast, type KetenFilter } from "@/lib/regelsOverzicht";
@@ -131,8 +132,10 @@ export function RegelKeten({ werkgebiedId, onOpen, opname, deel }: {
       {metKeten && keten && keten.basisgegevens.length > 0 && (
         <Kaart titel="Basisgegevens" telling={keten.basisgegevens.length}
           toelichting="Invoer die geen regel afleidt: die komt uit de aanvraag, een registratie of de beschikking.">
-          <ul className="flex flex-wrap gap-2" data-basisgegevens>
-            {keten.basisgegevens.map((b) => <li key={b.begrip_id}><StatusLabel>{b.naam || b.begrip_id}</StatusLabel></li>)}
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm" data-basisgegevens>
+            {keten.basisgegevens.map((b) => (
+              <li key={b.begrip_id}><BegripVerwijzing werkgebiedId={werkgebiedId} begrip={{ id: b.begrip_id, naam: b.naam || b.begrip_id }} /></li>
+            ))}
           </ul>
         </Kaart>
       )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { BronVoorstel, VanLex, type KaartWeergave } from "@/components/werkgebieden/KaartVoorstel";
-import { Markdown } from "@/components/werkplek/Markdown";
+import { RegelZin } from "@/components/werkgebieden/RegelZin";
 import {
   alsBron, alsVoorbeeld, openPerRegelBlok, regelBeeld, runZin, runsPerActie, voorbeeldVergelijking, ACTIE_VAN_BLOK,
 } from "@/lib/regelKaartVoorstel";
@@ -31,7 +31,7 @@ export function RegelVanLex({ stand, regel, blok, onbewaard, keuzes }: {
  *  voorbeeld de voorspelling van code naast de uitvoer van Lex. */
 export function regelKaart(v: RegelKaartVoorstel, regel: Regel, keuzes: readonly TermKeuze[]): KaartWeergave {
   const beeld = regelBeeld(v, regel, keuzes);
-  if (v.blok === "gevallen") return { beeld, inhoud: <GevallenVoorstel v={v} tekst={beeld.tekst} /> };
+  if (v.blok === "gevallen") return { beeld, inhoud: <GevallenVoorstel v={v} tekst={beeld.tekst} regel={regel} /> };
   if (v.blok === "interpretatie") {
     const b = alsBron(v.waarde);
     return { beeld, inhoud: b ? <BronVoorstel bron={b.bron} passage={b.passage} /> : undefined };
@@ -40,12 +40,15 @@ export function regelKaart(v: RegelKaartVoorstel, regel: Regel, keuzes: readonly
   return { beeld };
 }
 
-/** De gevallen zoals de api de zin maakt (anders de termen als tekst), met wat de poort na overnemen zou zeggen. */
-function GevallenVoorstel({ v, tekst }: { v: RegelKaartVoorstel; tekst: string }) {
+/** De gevallen zoals de api de zin maakt (`RegelZin`, met de begrippen aanklikbaar; anders de termen als tekst), met wat
+ *  de poort na overnemen zou zeggen. */
+function GevallenVoorstel({ v, tekst, regel }: { v: RegelKaartVoorstel; tekst: string; regel: Regel }) {
   return (
     <div className="space-y-1.5" data-gevallen-voorstel>
       {v.regeltekst?.markdown
-        ? <div className="text-ink" data-voorstel-regeltekst><Markdown tekst={v.regeltekst.markdown} links="vrij" /></div>
+        ? <div className="text-ink" data-voorstel-regeltekst>
+          <RegelZin werkgebiedId={regel.werkgebied_id} regeltekst={v.regeltekst} begrippen={regel.begrippen} regelId={regel.id} />
+        </div>
         : <blockquote className="whitespace-pre-line text-ink">{v.regeltekst?.tekst || tekst}</blockquote>}
       {v.poort && (v.poort.mag ? (
         <p className="text-xs text-muted" data-voorstel-poort="mag">Na overnemen kan de regel geaccordeerd worden.</p>

@@ -22,11 +22,12 @@ import {
   type BesluitInvoer, type Geadresseerde, type Grondslag, type Methode, type OpenPunt, type OpenPuntNieuw, type PuntDoel,
   type Vorm,
 } from "@/lib/openPunten";
+import { BegripVerwijzing } from "@/components/werkgebieden/BegripVerwijzing";
 import { DefinitieOnderbouwing } from "@/components/werkgebieden/DefinitieOnderbouwing";
 import { VraagLexKnop } from "@/components/werkplek/VraagLexKnop";
 import { gevalLabels, type Regel } from "@/lib/regels";
 import { isRevisieConflict } from "@/lib/werkgebied";
-import { begripPad, bronPad, elementPad } from "@/lib/werkgebiedPaden";
+import { bronPad, elementPad } from "@/lib/werkgebiedPaden";
 
 /** De open punten van één object (R3, ADR-018 besluit 7.13; sinds G1 ook een begrip of een markering): wat de tekst open
  *  laat, met de lezingen, hun grondslag, wat nog getoetst moet worden en de keuze. **Het besluit valt hier, op het
@@ -302,9 +303,9 @@ function VerwijderPunt({ punt: p, werkgebiedId, onGewijzigd }: { punt: OpenPunt;
 }
 
 function grondslagLink(g: Grondslag, werkgebiedId: string): React.ReactNode {
-  const href = g.soort === "markering" ? elementPad(g.id, werkgebiedId) : g.soort === "bron" ? bronPad(g.id, werkgebiedId)
-    : g.soort === "begrip" ? begripPad(werkgebiedId, g.id) : "";
   const tekst = g.label || g.id;
+  if (g.soort === "begrip") return <BegripVerwijzing werkgebiedId={werkgebiedId} begrip={{ id: g.id, naam: tekst }} />;
+  const href = g.soort === "markering" ? elementPad(g.id, werkgebiedId) : g.soort === "bron" ? bronPad(g.id, werkgebiedId) : "";
   return href ? <Link href={href} className="focus-ring rounded text-lint hover:underline">{tekst}</Link> : tekst;
 }
 

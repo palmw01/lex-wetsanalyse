@@ -20,10 +20,11 @@ import {
   GELDIGHEID_OMGEKEERD, GeldigheidLezen, GeldigheidVelden, InterpretatieBlok, ObjectHistorie, geldigheidOmgekeerd, geldigheidVan,
 } from "@/components/werkgebieden/ObjectKenmerken";
 import { OpenPunten } from "@/components/werkgebieden/OpenPunten";
+import { BegripVerwijzing } from "@/components/werkgebieden/BegripVerwijzing";
 import { RegelVoorbeelden } from "@/components/werkgebieden/RegelVoorbeelden";
+import { RegelZin } from "@/components/werkgebieden/RegelZin";
 import { GevallenBewerken, TermenLezen, type KeuzesNa } from "@/components/werkgebieden/RegelGevallen";
 import { RegelVanLex } from "@/components/werkgebieden/RegelVoorstellenPerBlok";
-import { Markdown } from "@/components/werkplek/Markdown";
 import {
   accordeerRegel, beoordeelRegelPassages, beoordeelVoorbeeld, haalRegelRevisies, heropenRegel, nieuweRegelVersie,
   ontkoppelRegelPassage, wijsRegelAf,
@@ -31,7 +32,7 @@ import {
 import { datumTijd } from "@/lib/datum";
 import {
   HERKOMST_LABEL, PASSAGE_BEOORDELING_LABEL, REGEL_SOORT_LABEL, REGEL_SOORT_UITLEG, VERBAND_LABEL,
-  begripBereiken, begripNaam, gevalLabels, keuzesNa, soortVoorUitvoer, gevalOmTeBewaren, isGeaccordeerd, isGroep, isOpen, leegGeval, revisieZin,
+  begripBereiken, begripNaam, begrippenVia, gevalLabels, keuzesNa, soortVoorUitvoer, gevalOmTeBewaren, isGeaccordeerd, isGroep, isOpen, leegGeval, regelBegrip, revisieZin,
   type BegripKort, type Geval, type Regel, type RegelInhoud as Inhoud, type RegelPassage, type RegelSoort,
   type TermKeuze,
 } from "@/lib/regels";
@@ -42,7 +43,7 @@ import { useOnbewaardPerBlok } from "@/lib/useOnbewaardBewaker";
 import { regelKeuzes, type RegelStand } from "@/lib/useRegel";
 import { VERWIJDER_UITLEG, verwijderLabel } from "@/lib/verwijderen";
 import { annotatieHref } from "@/lib/werkgebied";
-import { artefactPad, begripPad, elementPad, regelPad } from "@/lib/werkgebiedPaden";
+import { artefactPad, elementPad, regelPad } from "@/lib/werkgebiedPaden";
 
 const SOORTEN = Object.keys(REGEL_SOORT_LABEL) as RegelSoort[];
 const BEOORDELING_TOON = { akkoord: "groen", afgewezen: "rood", open: "neutraal" } as const;
@@ -182,7 +183,11 @@ function RegelBlok({ stand, regel, weergave, bewerkbaar, onOnbewaard, vanLex }: 
   const { keuzes, keuzesNa: filter } = useTermen(stand, regel);
   const c = b.concept;
   const zet = (v: Partial<typeof begin>) => b.zet({ ...c, ...v });
-  const tekst = <div className="text-lees text-ink [&_ul]:mt-1" data-regeltekst><Markdown tekst={regel.regeltekst.markdown} links="vrij" /></div>;
+  const tekst = (
+    <div className="text-ink [&_ul]:mt-1" data-regeltekst>
+      <RegelZin werkgebiedId={regel.werkgebied_id} regeltekst={regel.regeltekst} begrippen={regel.begrippen} regelId={regel.id} />
+    </div>
+  );
 
   return (
     <ObjectBlok weergave={weergave} titel="Regel" data-blok="regel"
@@ -208,45 +213,48 @@ function RegelBlok({ stand, regel, weergave, bewerkbaar, onOnbewaard, vanLex }: 
           <BewerkVoet conflict={b.conflict} onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan} fout={b.fout} />
         </div>
       ) : (
-        <div className="space-y-3">
-          {tekst}
-          {vanLex("gevallen")}
-          <Regels data-regel-lees>
-            {i.gevallen.length > 1 && (
-              <RegelVeld naam="Gevallen">
-                <ol className="space-y-2" aria-label="Gevallen">
-                  {i.gevallen.map((g, n) => <GevalLezen key={n} geval={g} nr={n + 1} keuzes={keuzes} />)}
-                </ol>
-              </RegelVeld>
-            )}
-            <RegelVeld naam="Uitleg">
-              {i.uitleg ? <span className="whitespace-pre-line">{i.uitleg}</span> : <LeegWaarde>Nog geen uitleg.</LeegWaarde>}
-              {vanLex("uitleg")}
+        // Elk veld is een rij met het label links, zoals op de begrippagina (Definitie, Uitleg, Toelichting); het voorstel
+        // van Lex staat in de rij van zijn veld, onder de inhoud.
+        <Regels data-regel-lees>
+          <RegelVeld naam="Regeltekst" data-regel-veld="regeltekst">
+            {tekst}
+            {vanLex("gevallen")}
+          </RegelVeld>
+          {i.gevallen.length > 1 && (
+            <RegelVeld naam="Gevallen" data-regel-veld="gevallen">
+              <ol className="space-y-2" aria-label="Gevallen">
+                {i.gevallen.map((g, n) => <GevalLezen key={n} geval={g} nr={n + 1} keuzes={keuzes} regel={regel} />)}
+              </ol>
             </RegelVeld>
-            <RegelVeld naam="Toelichting">
-              {i.toelichting ? <span className="whitespace-pre-line">{i.toelichting}</span> : <LeegWaarde>Nog geen toelichting.</LeegWaarde>}
-              {vanLex("toelichting")}
-            </RegelVeld>
-          </Regels>
-        </div>
+          )}
+          <RegelVeld naam="Uitleg" data-regel-veld="uitleg">
+            {i.uitleg ? <span className="whitespace-pre-line">{i.uitleg}</span> : <LeegWaarde>Nog geen uitleg.</LeegWaarde>}
+            {vanLex("uitleg")}
+          </RegelVeld>
+          <RegelVeld naam="Toelichting" data-regel-veld="toelichting">
+            {i.toelichting ? <span className="whitespace-pre-line">{i.toelichting}</span> : <LeegWaarde>Nog geen toelichting.</LeegWaarde>}
+            {vanLex("toelichting")}
+          </RegelVeld>
+        </Regels>
       )}
     </ObjectBlok>
   );
 }
 
 /** Eén geval in termen, naast de zin van de api: het label, de uitkomst en de voorwaarden in hun twee lagen. */
-function GevalLezen({ geval: g, nr, keuzes }: { geval: Geval; nr: number; keuzes: readonly TermKeuze[] }) {
+function GevalLezen({ geval: g, nr, keuzes, regel }: { geval: Geval; nr: number; keuzes: readonly TermKeuze[]; regel: Regel }) {
   const delen = g.voorwaarden?.delen ?? [];
+  const begrip = { werkgebiedId: regel.werkgebied_id, info: (id: string) => regelBegrip(regel, id) };
   return (
     <li className="text-sm" data-geval-lezen={nr}>
-      <span className="font-medium">{g.label || `Geval ${nr}`}</span>: <TermenLezen termen={g.uitkomst} keuzes={keuzes} />
+      <span className="font-medium">{g.label || `Geval ${nr}`}</span>: <TermenLezen termen={g.uitkomst} keuzes={keuzes} begrip={begrip} />
       {delen.length > 0 && (
         <span className="block text-xs text-muted">
           indien {VERBAND_LABEL[g.voorwaarden!.verband]} is voldaan:{" "}
           {delen.map((d, i) => (
             <span key={i}>{i > 0 && "; "}{isGroep(d)
-              ? <>({VERBAND_LABEL[d.verband]}: {d.voorwaarden.map((v, j) => <span key={j}>{j > 0 && ", "}{v.niet && "niet "}<TermenLezen termen={v.termen} keuzes={keuzes} /></span>)})</>
-              : <>{d.niet && "niet "}<TermenLezen termen={d.termen} keuzes={keuzes} /></>}</span>
+              ? <>({VERBAND_LABEL[d.verband]}: {d.voorwaarden.map((v, j) => <span key={j}>{j > 0 && ", "}{v.niet && "niet "}<TermenLezen termen={v.termen} keuzes={keuzes} begrip={begrip} /></span>)})</>
+              : <>{d.niet && "niet "}<TermenLezen termen={d.termen} keuzes={keuzes} begrip={begrip} /></>}</span>
           ))}
         </span>
       )}
@@ -258,9 +266,9 @@ function GevalLezen({ geval: g, nr, keuzes }: { geval: Geval; nr: number; keuzes
 
 function BegripLink({ regel, id }: { regel: Regel; id: string }) {
   return (
-    <Link href={begripPad(regel.werkgebied_id, id)} className="focus-ring rounded text-lint hover:underline" data-regel-begrip={id}>
-      {begripNaam(regel, id)}
-    </Link>
+    <span data-regel-begrip={id}>
+      <BegripVerwijzing werkgebiedId={regel.werkgebied_id} begrip={regelBegrip(regel, id)} regelId={regel.id} />
+    </span>
   );
 }
 
@@ -523,7 +531,7 @@ function RelatiesBlok({ regel, weergave }: { regel: Regel; weergave: ObjectWeerg
       : (KLASSEN_MET_WAARDEBEREIK as readonly string[]).includes(b.klasse ?? "") ? "nog geen waardebereik" : "";
     return (
       <span key={b.id} data-relatie-begrip={b.id}>
-        <Link href={begripPad(wg, b.id)} className="focus-ring rounded text-lint hover:underline">{b.naam}</Link>
+        <BegripVerwijzing werkgebiedId={wg} begrip={regelBegrip(regel, b.id)} regelId={regel.id} />
         {bereik && <span className="text-muted" data-waardebereik={b.waardebereik?.soort ?? ""}> ({bereik})</span>}
       </span>
     );
@@ -534,7 +542,18 @@ function RelatiesBlok({ regel, weergave }: { regel: Regel; weergave: ObjectWeerg
     { naam: "in de tijd", waarde: rel?.tijd ? [begrip(rel.tijd)] : [] },
     { naam: "gebruikt", waarde: (rel?.invoer ?? []).map(begrip) },
     { naam: "met de parameters", waarde: (rel?.parameters ?? []).map(begrip) },
-    { naam: "volgt op", waarde: (rel?.afgeleid_door ?? []).map((r) => <Link key={r.id} href={regelPad(wg, r.id)} className="focus-ring rounded text-lint hover:underline">{r.naam}</Link>) },
+    // Bij "volgt op" ook het begrip waardoor de regels samenhangen: wat deze regel gebruikt en de andere afleidt.
+    { naam: "volgt op", waarde: (rel?.afgeleid_door ?? []).map((r) => {
+      const via = begrippenVia(regel, r.id);
+      return (
+        <span key={r.id} data-relatie-regel={r.id}>
+          <Link href={regelPad(wg, r.id)} className="focus-ring rounded text-lint hover:underline">{r.naam}</Link>
+          {via.length > 0 && <span className="text-muted" data-relatie-via> (via {via.map((b, i) => (
+            <span key={b.id}>{i > 0 && ", "}<BegripVerwijzing werkgebiedId={wg} begrip={b} regelId={regel.id} /></span>
+          ))})</span>}
+        </span>
+      );
+    }) },
     { naam: "leidt tot", waarde: (rel?.invoer_van ?? []).map((r) => <Link key={r.id} href={regelPad(wg, r.id)} className="focus-ring rounded text-lint hover:underline">{r.naam}</Link>) },
   ].filter((r) => r.waarde.length);
   return (

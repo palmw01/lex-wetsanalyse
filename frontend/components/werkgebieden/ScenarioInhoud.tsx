@@ -27,11 +27,12 @@ import {
   type Stap, type StapSoort, type Verwijzing,
 } from "@/lib/scenario";
 import type { ScenarioStand } from "@/lib/useScenario";
+import { BegripVerwijzing } from "@/components/werkgebieden/BegripVerwijzing";
 import { ScenarioSignalen, StapDeelvragen, StapKoppelingContext, useScenarioControle } from "@/components/werkgebieden/ScenarioKoppeling";
 import { AanvulSignalen, NaspeelModus } from "@/components/werkgebieden/ScenarioNaspelen";
 import { VoorstelUitAnalyse } from "@/components/werkgebieden/ScenarioVoorstel";
 import type { Werkgebied } from "@/lib/types";
-import { begripPad, elementPad, scenarioPad } from "@/lib/werkgebiedPaden";
+import { elementPad, scenarioPad } from "@/lib/werkgebiedPaden";
 import { aantal } from "@/lib/aantal";
 
 /** De stand van een scenario in een kop: status, soort en revisie. */
@@ -236,8 +237,10 @@ function Tijdlijn({ scenario, kan, bewaar }: { scenario: Scenario; kan: boolean;
 function VerwijzingLink({ werkgebiedId, v }: { werkgebiedId: string; v: Verwijzing | { soort: "begrip" | "markering"; id: string; label?: string; bestaat?: boolean } }) {
   const tekst = v.label || v.id;
   if (v.bestaat === false) return <span className="text-muted">{tekst} (bestaat niet meer)</span>;
-  const href = v.soort === "begrip" ? begripPad(werkgebiedId, v.id) : elementPad(v.id);
-  return <Link href={href} className="focus-ring rounded text-lint hover:underline" data-scenario-verwijzing={v.soort}>
+  if (v.soort === "begrip") {
+    return <span data-scenario-verwijzing="begrip"><BegripVerwijzing werkgebiedId={werkgebiedId} begrip={{ id: v.id, naam: tekst }} /></span>;
+  }
+  return <Link href={elementPad(v.id)} className="focus-ring rounded text-lint hover:underline" data-scenario-verwijzing={v.soort}>
     {v.soort === "markering" ? `“${tekst}”` : tekst}</Link>;
 }
 

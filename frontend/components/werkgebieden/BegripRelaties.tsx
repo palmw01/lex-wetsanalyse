@@ -10,6 +10,7 @@ import { Input, Select } from "@/components/ui/Field";
 import { BeslisKnop } from "@/components/ui/BeslisKnop";
 import { Lijst, LijstRij, Voorstel } from "@/components/ui/Lijst";
 import { Melding } from "@/components/ui/Melding";
+import { BegripVerwijzing } from "@/components/werkgebieden/BegripVerwijzing";
 import { ObjectBlok, type ObjectWeergaveVorm } from "@/components/werkgebieden/ObjectBlok";
 import {
   bevestigRelatie, foutTekst, haalRelaties, legRelatieVast, verwijderRelatie, wijsRelatieAf, wijsVastgelegdeRelatieAf,
@@ -77,9 +78,7 @@ export function BegripRelaties({ id, begrip, andere, onGewijzigd, onNaarBegrip, 
           {begrip.vervangt!.map((v, i) => (
             <span key={v.begrip_id}>
               {i > 0 && ", "}
-              <button type="button" className="focus-ring rounded text-lint underline" onClick={() => onNaarBegrip?.(v.begrip_id)}>
-                {v.naam}
-              </button>
+              <BegripVerwijzing werkgebiedId={id} begrip={{ id: v.begrip_id, naam: v.naam }} onKies={onNaarBegrip} />
               {v.reden && ` (${v.reden})`}
             </span>
           ))}

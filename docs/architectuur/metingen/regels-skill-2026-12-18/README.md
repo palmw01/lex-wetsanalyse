@@ -22,7 +22,7 @@ ervan komt via `methodepakket.py` in een systeemprompt; `methodepakket.py` en `a
 
 ## Opzet
 
-- **Code:** branch `claude/funny-mahavira-bcf363` op `adr021-pr7-basis` (`d54946a6`), met deze wijziging, zonder model.
+- **Code:** branch `adr021-pr8-skill` op `adr021-pr7-basis` (`d54946a6`), met deze wijziging, zonder model.
 - **Set:** `tools/graph-qa/eval/regelsets/termijnen.json`, dezelfde bevroren set als PR 6 en de nulmeting.
 - **Draaien:**
 

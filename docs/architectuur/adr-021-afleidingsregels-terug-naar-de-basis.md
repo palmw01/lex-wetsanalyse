@@ -151,7 +151,8 @@ Dit is het gedeelde contract waarop de PR's tegelijk gebouwd worden. Wie ervan a
 ```
 Term          = {soort: "begrip", begrip_id}                 # een bestaand begrip van het werkgebied (ook een operatorbegrip)
               | {soort: "woord",  woord: WoordCode}          # vaste taal (zie Woorden), vet in de regel
-              | {soort: "waarde", waarde: str (1..200)}      # getal, datum (JJJJ-MM-DD), duur, "onbekend", waarde uit een waardebereik
+              | {soort: "waarde", waarde: str (1..200)}      # getal, datum (JJJJ-MM-DD), tijdstip (JJJJ-MM-DDTHH:MM), duur,
+                                                             # "waar"/"onwaar", "onbekend", waarde uit een opsomming
 Voorwaarde    = {termen: Term[1..20], niet: bool = false}
 Groep         = {verband: "alle" | "een_van", voorwaarden: Voorwaarde[1..20]}             # de tweede laag
 Voorwaarden   = {verband: "alle" | "een_van", delen: (Voorwaarde | Groep)[1..40]}         # de eerste laag
@@ -173,7 +174,23 @@ Een lege uitkomst mag in een concept; de poort vraagt hem. Een voorbeeld `waarde
 **Woorden** (`WoordCode`): één register, gegenereerd uit `.claude/skills/wetsanalyse/operatoren.json` (sectie
 `woorden`, met label en bewerking) naar `api/app/jas_operatoren.py` en `frontend/lib/regelWoorden.ts`, met een
 drift-test: `plus`, `min`, `maal`, `gedeeld_door`, `gelijk_aan`, `ongelijk_aan`, `groter_dan`, `kleiner_dan`,
-`ten_minste`, `ten_hoogste`, `eerder_dan`, `later_dan`, `na`.
+`ten_minste`, `ten_hoogste`, `eerder_dan`, `later_dan`, `na`. Per woord staan `soorten_in` en `soort_uit` (welke
+waardebereiksoorten het verbindt en wat eruit komt: `min` getal/bedrag → dezelfde soort, `kleiner_dan` getal/datum →
+`waar_onwaar`); de UI filtert de `/`-keuzes daarop en de api toetst ermee.
+
+**Waardebereik** (besluiten gebruiker 18 dec 2026, onderzoek in de coördinatienotitie). De booleaanse soort heet
+`waar_onwaar` (was `ja_nee`; eenmalig omgezet bij de start, de code leest één naam), met de waarden WAAR/ONWAAR; de
+soorten `getal` en `tijdstip` komen erbij; de controle `past_in(waarde, waardebereik)` staat in `api/app/waardebereik.py`.
+Code stelt de soort van een regel voor uit het waardebereik van de uitvoer (waar/onwaar of opsomming → beslisregel;
+getal, bedrag, aantal, percentage, datum, tijdstip, duur → rekenregel; rechtssubject of rechtsobject → specialisatie);
+de jurist mag haar wijzigen. Een beslisregel met uitvoer waar/onwaar is ONWAAR als geen geval van toepassing is; bij
+een andere uitvoer geeft code dan geen waarde ("geen geval van toepassing").
+
+Poortredenen erbij (§6): `waardebereik_ontbreekt` (een variabele of parameter in de regel zonder waardebereik; niet bij
+de uitvoer van een specialisatie), `soort_past_niet` (een bewerking of vergelijking tussen soorten die niet passen, of
+een uitkomst van een andere soort dan de uitvoer), `waarde_buiten_bereik` (een vaste waarde in de regel) en
+`soort_regel_past_niet` (de soort van de regel past niet bij de uitvoer). Een voorbeeldwaarde buiten het bereik blijft
+een **signaal** (tabel 3.4 toetst bewust met onmogelijke invoer).
 
 ### Wat de api afleidt bij het lezen (`GET …/regels/{id}`)
 
@@ -183,8 +200,8 @@ Regel = {id, werkgebied_id, revisie, status, stand, naam,            # naam = na
          regeltekst: {tekst, markdown, gevallen: [{label, tekst}]},
          passages: [{koppeling_id, element_id, klasse, tekst, vindplaats, bronreferentie, beoordeling, actueel}],
          relaties: {uitvoer, onderwerp?, tijd?, invoer: [begrip], parameters: [begrip],
-                    afgeleid_door: [regel], invoer_van: [regel]},    # begrip = {id, naam, status}; regel = {id, naam}
-         voorspellingen: [{nr, uitvoer, kan: bool, reden}],         # code rekent mee waar het kan
+                    afgeleid_door: [regel], invoer_van: [regel]},    # begrip = {id, naam, status, klasse, waardebereik?}; regel = {id, naam}
+         voorspellingen: [{nr, uitvoer, kan: bool, reden}],         # code rekent mee; uitvoer in vaste vorm (WAAR/ONWAAR, JJJJ-MM-DD)
          poort: {mag, redenen: [{code, melding}]}, signalen: [{code, melding}],
          herkomst, opvolger_van, vervangen_door, aangemaakt*, gewijzigd, geaccordeerd*}
 ```
@@ -212,4 +229,5 @@ Het agent-token mag geen regel schrijven; alleen voorstellen (PR 6).
 | 2 (frontend) | `frontend/components/ui/TermInvoer*`, `frontend/lib/termen.ts`, `lib/commandos.ts`, `CommandoMenu.tsx`, `WerkplekClient.tsx` |
 | 4 (frontend) | `frontend/lib/regels.ts`, de regelfuncties in `lib/api.ts`, `lib/useRegel.ts`, `RegelInhoud.tsx`, `RegelPagina.tsx`, `RegelMarkeringen.tsx` (*Regel maken*, na #2355), het generieke blok (`BegripInhoud.tsx`, `BegripKenmerken.tsx`), het regeldeel van `WerkgebiedArtefactPaneel.tsx`, `docs/componenten/frontend.md` §regel |
 | 5 (frontend) | `frontend/components/werkgebieden/RegelVoorbeelden.tsx`, `frontend/lib/regelVoorbeelden.ts` (het type `RegelVoorbeeld` staat hier; `lib/regels.ts` importeert het) |
+| waardebereik (begripskant) | `ja_nee` → `waar_onwaar`, `getal`, `tijdstip`: `begrip_contracts.py`, `begrip_store`/`begrip_voorstel*`, `begrip_projectie`, de startmigratie in `db.py`, `api/app/waardebereik.py` (nieuw, `past_in`), `frontend/lib/types.ts`/`begrippen.ts`, de soortenlijst in `BegripKenmerken.tsx` (alleen daar; het generieke blok is van PR 4), `kaartacties.py`, skill `begrippen.md` |
 | 6 (Lex + api + frontend) | `tools/graph-qa/**`, `api/app/regel_voorstellen*.py` (nieuw) en hun router, `api/app/agent_toegang.py`, `frontend/components/regels/RegelVoorstellen.tsx` (nieuw), `RegelKeten.tsx`, `lib/vraagLex.ts`, de meting |

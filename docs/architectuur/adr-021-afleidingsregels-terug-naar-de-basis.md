@@ -217,6 +217,7 @@ Regel = {id, werkgebied_id, revisie, status, stand, naam,            # naam = na
 | `DELETE /{r}/passages/{koppeling_id}` | `?verwachte_revisie=` | ontkoppelen; de laatste passage geeft 409 |
 | `POST /{r}/voorbeelden/{nr}/oordeel` | `{verwachte_revisie, oordeel: open/ja/nee, toelichting?}` | het oordeel |
 | `POST /{r}/accorderen`, `/heropenen`, `/afwijzen` | zoals nu | levensloop |
+| `POST /{r}/nieuwe-versie` | `{verwachte_revisie, reden?}` | maakt in één transactie een opvolger met een kopie van de inhoud en de passages, en zet deze regel op `vervangen` (als *Nieuwe betekenis* bij een begrip); geeft de opvolger terug |
 | `GET /voorstellen`, `POST /voorstellen/{v}/overnemen`, `POST /voorstellen/{v}/afwijzen` | | de voorstelkaartjes van Lex (PR 6) |
 | `POST /voorstellen` | `{sleutel, uitvoer_begrip_id, soort, element_ids[], concept: RegelInhoudDeel, invoer: [begrip_id], ontbreekt: [...]}` | alleen het agent-token: Lex legt een kaartje neer (upsert op `sleutel`); `invoer` zijn de invoerbegrippen uit het skelet, ter informatie op het kaartje, want een concept kan nog zonder termen zijn |
 

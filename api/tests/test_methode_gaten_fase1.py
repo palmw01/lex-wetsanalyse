@@ -132,13 +132,13 @@ def test_het_hoofdstuk_afleidingsregels_toont_tekst_dragers_voorbeelden_en_gaten
         regeltekst="Het termijnbedrag moet berekend worden als het bedrag gedeeld door het aantal termijnen.",
         dragers=[RegelDrager(rol="grondslag", tekst="Alfa", klasse="Afleidingsregel", vindplaats="Artikel 1, lid 1",
                              beoordeling="akkoord")],
-        voorbeelden=[RegelVoorbeeld(nr=1, invoer="1200 euro, 12 termijnen", uitkomst="100 euro", oordeel="juist", reden="Klopt.")],
+        voorbeelden=[RegelVoorbeeld(nr=1, invoer="1200 euro, 12 termijnen", uitkomst="100 euro", oordeel="ja", reden="Klopt.")],
         gaten=["De invoer heeft geen volgorde."], open_punten=1, open_punten_totaal=2)])
     tekst = [t for _s, t in regels]
     assert "8. Afleidingsregels" in tekst and "bepalen termijnbedrag" in tekst
     assert "Uitvoer: termijnbedrag · stand: geaccordeerd, door jurist-a" in tekst
     assert "Rol grondslag: “Alfa” (Afleidingsregel, Artikel 1, lid 1) · akkoord" in tekst
-    assert "Voorbeeld 1: 1200 euro, 12 termijnen → 100 euro · juist" in tekst and "Reden: Klopt." in tekst
+    assert "Voorbeeld 1: 1200 euro, 12 termijnen → 100 euro · ja" in tekst and "Reden: Klopt." in tekst
     assert "Nog niet compleet: De invoer heeft geen volgorde." in tekst
     assert "Open punten: 1 open van 2; ze staan in hoofdstuk 9." in tekst
     assert "Er zijn geen afleidingsregels vastgelegd." in [t for _s, t in afleidingsregels_regels([])]
@@ -150,8 +150,7 @@ async def test_het_rapport_neemt_de_regels_van_het_werkgebied_mee(client):
     b = {"regel": await _begrip(client, wg, "bepalen termijnbedrag", ids["ar"]),
          "uit": await _begrip(client, wg, "termijnbedrag", ids["var"]),
          "in": await _begrip(client, wg, "aantal termijnen", ids["rs"])}
-    r = await client.post(f"{WG}/{wg['id']}/regels", json={"inhoud": _inhoud(b), "dragers": [
-        {"element_id": ids["ar"], "rol": "grondslag"}]})
+    r = await client.post(f"{WG}/{wg['id']}/regels", json={"inhoud": _inhoud(b), "element_ids": [ids["ar"]]})
     assert r.status_code == 201, r.text
     await _maak(client, wg, _keuze([{"soort": "regel", "id": r.json()["id"]}]))
     data = await werkgebied_export.verzamel(wg["id"], "jurist-a", werkgebieden.resolve_bron, werkgebieden.toestanden_van,
@@ -204,10 +203,10 @@ async def test_een_client_kan_de_herkomst_systeem_niet_claimen(client):
 def test_alleen_beoordeelde_voorbeelden_zijn_een_geval():
     regels = [{"id": "r1", "naam": "=bepalen x", "status": "geaccordeerd", "begrippen": {"b1": {"naam": "aantal"}},
                "inhoud": {"gevallen": [{"uitkomst": []}], "voorbeelden": [
-                   {"invoer": "12", "uitkomst": "1", "oordeel": "juist", "waarden": [{"begrip_id": "b1", "waarde": "=12"}]},
-                   {"invoer": "13", "uitkomst": "2", "oordeel": "open"}]}},
+                   {"uitvoer": "1", "oordeel": "ja", "waarden": [{"begrip_id": "b1", "waarde": "=12"}]},
+                   {"uitvoer": "2", "oordeel": "open"}]}},
               {"id": "r2", "naam": "oud", "status": "vervangen", "begrippen": {},
-               "inhoud": {"gevallen": [], "voorbeelden": [{"invoer": "1", "uitkomst": "1", "oordeel": "juist"}]}}]
+               "inhoud": {"gevallen": [], "voorbeelden": [{"uitvoer": "1", "oordeel": "ja"}]}}]
     gevallen = validatiegevallen.regelgevallen(regels)
     assert [(g["soort"], g["id"], g["nr"], g["goedgekeurd"]) for g in gevallen] == [("regel", "r1", 1, True)]
     assert gevallen[0]["waarden"] == [{"begrip": "aantal", "waarde": "=12"}]

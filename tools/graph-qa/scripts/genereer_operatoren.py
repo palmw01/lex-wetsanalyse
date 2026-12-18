@@ -10,6 +10,10 @@ de operatoren*) dezelfde operatoren noemt.
 Alleen de standaardbibliotheek: `tests/poort` gebruikt `genereer()` ook. `scripts/genereer_jas_klassen.py` roept dit
 script mee aan, zodat de bestaande `--check` in CI het ook dekt.
 
+De sectie `woorden` (ADR-021 §3) is het register van de vaste taal in een afleidingsregel: per woord het label en de
+bewerking. Het gaat ook naar de webapp (`frontend/lib/regelWoorden.ts`), waar de terminvoer het aanbiedt;
+`api/tests/test_regel_woorden_drift.py` toetst dat beide kopieën gelijk zijn.
+
 Gebruik: python3 scripts/genereer_operatoren.py [--check]
 """
 from __future__ import annotations
@@ -26,9 +30,16 @@ BRON = WORTEL / ".claude" / "skills" / "wetsanalyse" / "operatoren.json"
 API_DOEL = WORTEL / "api" / "app" / "jas_operatoren.py"
 #: Dezelfde tabel voor de begrippenketen (plan begrippen-uit-markeringen S3.4: een operator wordt een operatorbegrip).
 GRAPHQA_DOEL = WORTEL / "tools" / "graph-qa" / "agent" / "jas_operatoren.py"
+#: De woorden voor de terminvoer van de webapp (ADR-021 §3).
+FRONTEND_DOEL = WORTEL / "frontend" / "lib" / "regelWoorden.ts"
 
-BEWERKINGEN = ("som", "verschil", "groter_dan", "ten_minste", "kleiner_dan", "ten_hoogste", "termijn_na")
+BEWERKINGEN = ("som", "verschil", "groter_dan", "ten_minste", "kleiner_dan", "ten_hoogste", "termijn_na", "product",
+               "quotient", "gelijk", "ongelijk")
 VELDEN = {"bewerking", "bron", "patronen"}
+#: De woorden van bijlage A van ADR-021, in deze volgorde: de api, de webapp en Lex delen precies deze codes.
+WOORDEN = ("plus", "min", "maal", "gedeeld_door", "gelijk_aan", "ongelijk_aan", "groter_dan", "kleiner_dan", "ten_minste",
+           "ten_hoogste", "eerder_dan", "later_dan", "na")
+WOORD_VELDEN = {"label", "bewerking"}
 
 _API_FUNCTIES = '''
 
@@ -43,6 +54,10 @@ PATROON = {p: code for code, o in OPERATOREN.items() for p in o["patronen"]}
 #: de naam van een operatorbegrip (de code met spaties: "termijn na") → code. Een groep operatoren krijgt die naam
 #: (`landing.operatornaam`), dus een geaccordeerd operatorbegrip rekent ook zonder alternatieve termen.
 NAAM = {code.replace("_", " "): code for code in OPERATOREN}
+
+
+#: label van een woord → code (de terminvoer en het model kiezen op het label).
+WOORD_VAN_LABEL = {w["label"]: code for code, w in WOORDEN.items()}
 
 
 def herken(*termen: str) -> str | None:
@@ -75,10 +90,23 @@ def lees(bron: Path = BRON) -> dict:
             if p in gezien:
                 raise ValueError(f"patroon {p!r} staat bij {gezien[p]} en {code}")
             gezien[p] = code
+    woorden = data.get("woorden") or {}
+    if tuple(woorden) != WOORDEN:
+        raise ValueError(f"woorden moeten precies {WOORDEN} zijn, in die volgorde")
+    labels: set[str] = set()
+    for code, w in woorden.items():
+        if set(w) != WOORD_VELDEN:
+            raise ValueError(f"woord {code}: velden moeten precies {sorted(WOORD_VELDEN)} zijn")
+        if w["bewerking"] not in BEWERKINGEN or w["label"] != normaal(w["label"]) or not w["label"]:
+            raise ValueError(f"woord {code}: onbekende bewerking, of een label dat niet genormaliseerd is")
+        if w["label"] in labels:
+            raise ValueError(f"woord {code}: label {w['label']!r} staat er twee keer")
+        labels.add(w["label"])
     return {"versie": hashlib.sha256(bron.read_bytes()).hexdigest()[:12],
             "bewerkingen": dict(data["bewerkingen"]),
             "operatoren": {code: {"bewerking": o["bewerking"], "patronen": list(o["patronen"])}
-                           for code, o in data["operatoren"].items()}}
+                           for code, o in data["operatoren"].items()},
+            "woorden": {code: {"label": w["label"], "bewerking": w["bewerking"]} for code, w in woorden.items()}}
 
 
 def api_bron(v: dict) -> str:
@@ -90,14 +118,33 @@ def api_bron(v: dict) -> str:
             "from __future__ import annotations\n\n"
             + blok("OPERATOREN_VERSIE", v["versie"], "De eerste twaalf tekens van de sha256 van de bron.")
             + blok("BEWERKINGEN", v["bewerkingen"], "bewerking → wat ze uitrekent, in woorden.")
-            + blok("OPERATOREN", v["operatoren"], "code → bewerking en taalpatronen.").rstrip("\n")
+            + blok("OPERATOREN", v["operatoren"], "code → bewerking en taalpatronen.")
+            + blok("WOORDEN", v["woorden"], "De woorden van een afleidingsregel (ADR-021 §3): code → label en bewerking.")
+              .rstrip("\n")
             + "\n" + _API_FUNCTIES)
+
+
+def frontend_bron(v: dict) -> str:
+    """De woorden voor de terminvoer: dezelfde codes en labels, in dezelfde volgorde."""
+    regels = "\n".join(f"  {{ code: {json.dumps(code)}, label: {json.dumps(w['label'])}, bewerking: "
+                        f"{json.dumps(w['bewerking'])} }}," for code, w in v["woorden"].items())
+    codes = "".join(f"\n  | {json.dumps(c)}" for c in v["woorden"])
+    return ("// Gegenereerd uit .claude/skills/wetsanalyse/operatoren.json; niet handmatig bewerken.\n"
+            "// Draai tools/graph-qa/scripts/genereer_operatoren.py.\n"
+            "// De woorden van een afleidingsregel (ADR-021 §3): vaste taal, vet in de regel, geen begrip.\n\n"
+            f"export type WoordCode ={codes};\n\n"
+            "export type RegelWoord = { code: WoordCode; label: string; bewerking: string };\n\n"
+            f"export const REGEL_WOORDEN: readonly RegelWoord[] = [\n{regels}\n];\n\n"
+            "export const WOORD_LABEL: Record<WoordCode, string> = Object.fromEntries(\n"
+            "  REGEL_WOORDEN.map((w) => [w.code, w.label]),\n"
+            ") as Record<WoordCode, string>;\n")
 
 
 def genereer(bron: Path = BRON) -> dict[Path, str]:
     """Doelbestand → verwachte inhoud."""
-    tekst = api_bron(lees(bron))
-    return {API_DOEL: tekst, GRAPHQA_DOEL: tekst}
+    v = lees(bron)
+    tekst = api_bron(v)
+    return {API_DOEL: tekst, GRAPHQA_DOEL: tekst, FRONTEND_DOEL: frontend_bron(v)}
 
 
 def main(argv: list[str] | None = None) -> int:

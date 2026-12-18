@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 #: De eerste twaalf tekens van de sha256 van de bron.
-OPERATOREN_VERSIE = 'bbd48988ceeb'
+OPERATOREN_VERSIE = 'ad8cfb398939'
 
 #: bewerking → wat ze uitrekent, in woorden.
 BEWERKINGEN = {'som': 'a plus b; beide een bedrag, aantal of percentage van dezelfde soort',
@@ -14,7 +14,11 @@ BEWERKINGEN = {'som': 'a plus b; beide een bedrag, aantal of percentage van deze
  'kleiner_dan': 'ja als a kleiner is dan b; twee getallen van dezelfde soort of twee datums',
  'ten_hoogste': 'ja als a kleiner is dan of gelijk aan b; twee getallen van dezelfde soort of twee datums',
  'termijn_na': 'het tijdstip een duur na een datum; een dag die in de doelmaand niet bestaat, rekent het '
-               'platform niet'}
+               'platform niet',
+ 'product': 'a maal b; twee getallen, of een bedrag maal een aantal of percentage',
+ 'quotient': 'a gedeeld door b; twee getallen, b niet nul',
+ 'gelijk': 'ja als a gelijk is aan b; twee waarden van dezelfde soort',
+ 'ongelijk': 'ja als a niet gelijk is aan b; twee waarden van dezelfde soort'}
 
 #: code → bewerking en taalpatronen.
 OPERATOREN = {'som': {'bewerking': 'som',
@@ -48,6 +52,21 @@ OPERATOREN = {'som': {'bewerking': 'som',
                  'patronen': ['ten hoogste bedraagt', 'ten hoogste', 'maximaal', 'niet meer dan']},
  'termijn_na': {'bewerking': 'termijn_na', 'patronen': ['na', 'later']}}
 
+#: De woorden van een afleidingsregel (ADR-021 §3): code → label en bewerking.
+WOORDEN = {'plus': {'label': 'plus', 'bewerking': 'som'},
+ 'min': {'label': 'min', 'bewerking': 'verschil'},
+ 'maal': {'label': 'maal', 'bewerking': 'product'},
+ 'gedeeld_door': {'label': 'gedeeld door', 'bewerking': 'quotient'},
+ 'gelijk_aan': {'label': 'gelijk aan', 'bewerking': 'gelijk'},
+ 'ongelijk_aan': {'label': 'ongelijk aan', 'bewerking': 'ongelijk'},
+ 'groter_dan': {'label': 'groter dan', 'bewerking': 'groter_dan'},
+ 'kleiner_dan': {'label': 'kleiner dan', 'bewerking': 'kleiner_dan'},
+ 'ten_minste': {'label': 'groter of gelijk aan', 'bewerking': 'ten_minste'},
+ 'ten_hoogste': {'label': 'kleiner of gelijk aan', 'bewerking': 'ten_hoogste'},
+ 'eerder_dan': {'label': 'eerder dan', 'bewerking': 'kleiner_dan'},
+ 'later_dan': {'label': 'later dan', 'bewerking': 'groter_dan'},
+ 'na': {'label': 'na', 'bewerking': 'termijn_na'}}
+
 
 def normaal(tekst: str) -> str:
     """Een naam of term zoals de tabel hem vergelijkt: zonder hoofdletters en dubbele spaties."""
@@ -60,6 +79,10 @@ PATROON = {p: code for code, o in OPERATOREN.items() for p in o["patronen"]}
 #: de naam van een operatorbegrip (de code met spaties: "termijn na") → code. Een groep operatoren krijgt die naam
 #: (`landing.operatornaam`), dus een geaccordeerd operatorbegrip rekent ook zonder alternatieve termen.
 NAAM = {code.replace("_", " "): code for code in OPERATOREN}
+
+
+#: label van een woord → code (de terminvoer en het model kiezen op het label).
+WOORD_VAN_LABEL = {w["label"]: code for code, w in WOORDEN.items()}
 
 
 def herken(*termen: str) -> str | None:

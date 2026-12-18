@@ -44,7 +44,7 @@ wa:Afleidingsregel a owl:Class ;
 
 wa:Geval a owl:Class ;
     rdfs:label "geval"@nl ;
-    rdfs:comment "Eén geval van een afleidingsregel, met zijn voorwaarden en voorrang."@nl .
+    rdfs:comment "Eén geval van een afleidingsregel, met zijn uitkomst en voorwaarden."@nl .
 
 wa:Voorwaarde a owl:Class ;
     rdfs:label "voorwaarde"@nl ;
@@ -54,17 +54,13 @@ wa:Voorwaardengroep a owl:Class ;
     rdfs:label "voorwaardengroep"@nl ;
     rdfs:comment "Een groep voorwaarden die alle of één van alle moeten gelden."@nl .
 
-wa:Invoer a owl:Class ;
-    rdfs:label "invoer"@nl ;
-    rdfs:comment "Een invoerbegrip van een afleidingsregel, met rol en volgorde."@nl .
-
 wa:Voorbeeld a owl:Class ;
     rdfs:label "voorbeeld"@nl ;
     rdfs:comment "Een uitgewerkt voorbeeld bij een regel: invoer, verwachte uitkomst en oordeel."@nl .
 
 wa:Regeldrager a owl:Class ;
     rdfs:label "regeldrager"@nl ;
-    rdfs:comment "Verbindt een afleidingsregel met de markering waarop een deel ervan rust (grondslag, voorwaarde, invoer, uitvoer, tijd, context)."@nl .
+    rdfs:comment "Een passage van een afleidingsregel: verbindt de regel met een markering waarop hij rust (ADR-021 §6)."@nl .
 
 # ---------------------------------------------------------------- het kader en het register
 
@@ -159,8 +155,8 @@ wa:koppeling a owl:ObjectProperty ; rdfs:label "koppeling"@nl ;
 # ---------------------------------------------------------------- koppelingen en dragers (gedeeld)
 
 wa:rol a owl:DatatypeProperty ; rdfs:label "rol"@nl ;
-    rdfs:comment "Rol van een koppeling (duiding, afgeleid, definitie, context), een drager (grondslag, voorwaarde, invoer, uitvoer, tijd, context), een invoer, of een brondocument (definitieonderbouwing, interpretatiebron)."@nl ;
-    schema:domainIncludes wa:Koppeling, wa:Regeldrager, wa:Invoer, foaf:Document .
+    rdfs:comment "Rol van een koppeling (duiding, afgeleid, definitie, context) of een brondocument (definitieonderbouwing, interpretatiebron)."@nl ;
+    schema:domainIncludes wa:Koppeling, foaf:Document .
 wa:beoordeling a owl:DatatypeProperty ; rdfs:label "beoordeling"@nl ;
     rdfs:comment "open, akkoord of afgewezen."@nl ;
     schema:domainIncludes wa:Koppeling, wa:Regeldrager .
@@ -192,8 +188,11 @@ wa:herkomst a owl:DatatypeProperty ; rdfs:label "herkomst"@nl ;
     rdfs:comment "Wie de relatie of regel voorstelde: lex, analist of systeem."@nl ;
     schema:domainIncludes wa:Begripsrelatie, wa:Afleidingsregel .
 wa:toelichting a owl:DatatypeProperty ; rdfs:label "toelichting"@nl ;
-    rdfs:comment "Toelichting bij een begripsrelatie."@nl ;
-    schema:domainIncludes wa:Begripsrelatie .
+    rdfs:comment "Toelichting bij een begripsrelatie, of de grenzen en keuzes van een afleidingsregel (ADR-021)."@nl ;
+    schema:domainIncludes wa:Begripsrelatie, wa:Afleidingsregel .
+wa:uitleg a owl:DatatypeProperty ; rdfs:label "uitleg"@nl ;
+    rdfs:comment "De afleidingsregel in gewone taal (ADR-021 §4)."@nl ;
+    schema:domainIncludes wa:Afleidingsregel ; schema:rangeIncludes rdf:langString .
 wa:kwalificeert a owl:ObjectProperty ; rdfs:label "kwalificeert"@nl ;
     rdfs:comment "Directe triple van een akkoord bevonden kwalificatie."@nl ;
     schema:domainIncludes skos:Concept ; schema:rangeIncludes skos:Concept .
@@ -218,9 +217,6 @@ wa:inKader a owl:ObjectProperty ; rdfs:label "in kader"@nl ;
 wa:soort a owl:DatatypeProperty ; rdfs:label "soort"@nl ;
     rdfs:comment "Soort afleidingsregel, of de soort interpretatiebron (wetsgeschiedenis, jurisprudentie, beleid, literatuur)."@nl ;
     schema:domainIncludes wa:Afleidingsregel, wa:Interpretatiebron .
-wa:brontype a owl:DatatypeProperty ; rdfs:label "brontype"@nl ;
-    rdfs:comment "Waar de regel op rust, standaard wet."@nl ;
-    schema:domainIncludes wa:Afleidingsregel .
 wa:regelbegrip a owl:ObjectProperty ; rdfs:label "regelbegrip"@nl ;
     rdfs:comment "Het begrip dat de regel als geheel benoemt."@nl ;
     schema:domainIncludes wa:Afleidingsregel ; schema:rangeIncludes skos:Concept .
@@ -230,21 +226,19 @@ wa:uitvoer a owl:ObjectProperty ; rdfs:label "uitvoer"@nl ;
 wa:onderwerp a owl:ObjectProperty ; rdfs:label "onderwerp"@nl ;
     rdfs:comment "Het begrip waarover de regel iets afleidt."@nl ;
     schema:domainIncludes wa:Afleidingsregel ; schema:rangeIncludes skos:Concept .
+wa:tijd a owl:ObjectProperty ; rdfs:label "tijd"@nl ;
+    rdfs:comment "Het tijdsbegrip van de regel: in welk tijdvak de uitvoer geldt (ADR-021 §2)."@nl ;
+    schema:domainIncludes wa:Afleidingsregel ; schema:rangeIncludes skos:Concept .
 wa:regeltekst a owl:DatatypeProperty ; rdfs:label "regeltekst"@nl ;
     rdfs:comment "De afgeleide regeltekst van de regel of het geval."@nl ;
     schema:domainIncludes wa:Afleidingsregel, wa:Geval ; schema:rangeIncludes rdf:langString .
-wa:invoer a owl:ObjectProperty ; rdfs:label "invoer"@nl ; rdfs:comment "Een invoerbegrip van de regel."@nl ;
-    schema:domainIncludes wa:Afleidingsregel ; schema:rangeIncludes wa:Invoer .
 wa:begrip a owl:ObjectProperty ; rdfs:label "begrip"@nl ;
-    rdfs:comment "Het begrip van een invoer of van een waarde in een voorbeeld."@nl ;
-    schema:domainIncludes wa:Invoer ; schema:rangeIncludes skos:Concept .
+    rdfs:comment "Het begrip van een waarde in een voorbeeld."@nl ;
+    schema:rangeIncludes skos:Concept .
 wa:volgorde a owl:DatatypeProperty ; rdfs:label "volgorde"@nl ; rdfs:comment "Volgnummer binnen de ouder, om op te sorteren."@nl ;
-    schema:domainIncludes wa:Invoer, wa:Geval, wa:Voorbeeld ; schema:rangeIncludes xsd:integer .
+    schema:domainIncludes wa:Geval, wa:Voorbeeld ; schema:rangeIncludes xsd:integer .
 wa:geval a owl:ObjectProperty ; rdfs:label "geval"@nl ; rdfs:comment "Een geval van de regel; een regel heeft er minstens één."@nl ;
     schema:domainIncludes wa:Afleidingsregel ; schema:rangeIncludes wa:Geval .
-wa:voorrang a owl:DatatypeProperty ; rdfs:label "voorrang"@nl ;
-    rdfs:comment "Voorrang van een geval boven andere gevallen."@nl ;
-    schema:domainIncludes wa:Geval ; schema:rangeIncludes xsd:integer .
 wa:label a owl:DatatypeProperty ; rdfs:label "label"@nl ;
     rdfs:comment "Label van een geval."@nl ;
     schema:domainIncludes wa:Geval .
@@ -255,24 +249,19 @@ wa:verband a owl:DatatypeProperty ; rdfs:label "verband"@nl ;
     schema:domainIncludes wa:Voorwaardengroep .
 wa:deel a owl:ObjectProperty ; rdfs:label "deel"@nl ; rdfs:comment "Een voorwaarde of groep binnen een voorwaardengroep."@nl ;
     schema:domainIncludes wa:Voorwaardengroep ; schema:rangeIncludes wa:Voorwaarde, wa:Voorwaardengroep .
-wa:tekst a owl:DatatypeProperty ; rdfs:label "tekst"@nl ; rdfs:comment "De tekst van een voorwaarde."@nl ;
+wa:tekst a owl:DatatypeProperty ; rdfs:label "tekst"@nl ; rdfs:comment "De tekst van een voorwaarde, afgeleid uit haar termen."@nl ;
     schema:domainIncludes wa:Voorwaarde ; schema:rangeIncludes rdf:langString .
 wa:niet a owl:DatatypeProperty ; rdfs:label "niet"@nl ;
     rdfs:comment "De voorwaarde is ontkend."@nl ;
     schema:domainIncludes wa:Voorwaarde ; schema:rangeIncludes xsd:boolean .
 wa:rustOp a owl:ObjectProperty ; rdfs:label "rust op"@nl ;
-    rdfs:comment "De markeringen waarop een voorwaarde of regel rust."@nl ;
-    schema:domainIncludes wa:Voorwaarde, wa:Afleidingsregel ; schema:rangeIncludes <urn:jas-ns:Markering> .
-wa:gevalVan a owl:ObjectProperty ; rdfs:label "geval van"@nl ;
-    rdfs:comment "Het geval van een andere regel waarnaar een voorwaarde of voorbeeld verwijst."@nl ;
-    schema:domainIncludes wa:Voorwaarde, wa:Voorbeeld ; schema:rangeIncludes wa:Geval .
+    rdfs:comment "De markeringen waarop een regel rust: zijn passages die niet zijn afgewezen."@nl ;
+    schema:domainIncludes wa:Afleidingsregel ; schema:rangeIncludes <urn:jas-ns:Markering> .
 wa:voorbeeld a owl:ObjectProperty ; rdfs:label "voorbeeld"@nl ; rdfs:comment "Een uitgewerkt voorbeeld bij de regel."@nl ;
     schema:domainIncludes wa:Afleidingsregel ; schema:rangeIncludes wa:Voorbeeld .
-wa:voorbeeldInvoer a owl:DatatypeProperty ; rdfs:label "voorbeeldinvoer"@nl ; rdfs:comment "De invoer van het voorbeeld als tekst."@nl ;
-    schema:domainIncludes wa:Voorbeeld ; schema:rangeIncludes rdf:langString .
 wa:verwachteUitkomst a owl:DatatypeProperty ; rdfs:label "verwachte uitkomst"@nl ; rdfs:comment "Wat de regel bij deze invoer moet opleveren."@nl ;
     schema:domainIncludes wa:Voorbeeld ; schema:rangeIncludes rdf:langString .
-wa:oordeel a owl:DatatypeProperty ; rdfs:label "oordeel"@nl ; rdfs:comment "Oordeel over het voorbeeld (bijvoorbeeld open of akkoord)."@nl ;
+wa:oordeel a owl:DatatypeProperty ; rdfs:label "oordeel"@nl ; rdfs:comment "Is de uitvoer van het voorbeeld juridisch juist: open, ja of nee (ADR-021 §5)."@nl ;
     schema:domainIncludes wa:Voorbeeld .
 wa:inGeval a owl:ObjectProperty ; rdfs:label "in geval"@nl ;
     rdfs:comment "Het geval van deze regel waar een voorbeeld of drager bij hoort."@nl ;

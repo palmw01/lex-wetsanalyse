@@ -124,7 +124,8 @@ def regel_kaart(regel: dict) -> dict:
     return van_regel(regel["status"], herkomst=regel.get("herkomst", ""),
                      voorbeelden=(regel.get("inhoud") or {}).get("voorbeelden") or (),
                      open_punten=(regel.get("open_punten") or {}).get("open", 0),
-                     poortredenen=(regel.get("accorderen") or {}).get("redenen") or ())
+                     poortredenen=[r["melding"] if isinstance(r, dict) else r
+                                   for r in (regel.get("poort") or {}).get("redenen") or ()])
 
 
 def van_annotatie(status: str, *, markeringen: int, te_beoordelen: int) -> dict:

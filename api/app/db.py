@@ -34,6 +34,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     and_,
+    delete,
     select,
     text,
     update,
@@ -691,10 +692,11 @@ begrip_voorstellen = Table("begrip_voorstellen", metadata,
     Column("begrip_revisie", Integer, nullable=True),     # de revisie die het overnemen opleverde
     Column("gemaakt", _DT, nullable=False))
 
-# --- Afleidingsregels (activiteit 3b, ADR-018) --------------------------------
-# Een regel hoort bij één werkgebied en volgt het patroon van een begrip: de inhoud als JSON (soort, regelbegrip,
-# uitvoer, invoer, gevallen, voorbeelden), een volledige kopie per revisie in `regel_revisies`, en dragers met hun
-# bewijsstand zoals `begrip_koppelingen`: zonder foreign key naar het element, want elementen worden hard verwijderd.
+# --- Afleidingsregels (activiteit 3b, ADR-018, ADR-021) ----------------------
+# Een regel hoort bij één werkgebied en volgt het patroon van een begrip: de inhoud als JSON (`RegelInhoud` v2: soort,
+# regelbegrip, uitvoer, gevallen met termen, voorbeelden), een volledige kopie per revisie in `regel_revisies`, en de
+# passages in `regel_dragers` met hun bewijsstand zoals `begrip_koppelingen`: zonder foreign key naar het element, want
+# elementen worden hard verwijderd. De v1-regels wist `wis_regels_v1` bij de start.
 regels = Table("regels", metadata,
     Column("id", String(64), primary_key=True),
     Column("werkgebied_id", String(64), nullable=False, index=True),
@@ -725,8 +727,9 @@ regel_dragers = Table("regel_dragers", metadata,
     Column("regel_id", String(64), nullable=False, index=True),
     Column("werkgebied_id", String(64), nullable=False, index=True),
     Column("element_id", String(64), nullable=False, index=True),
-    Column("rol", String(16), nullable=False),                  # grondslag | voorwaarde | invoer | uitvoer | tijd | context
-    Column("geval", String(80), nullable=False, default=""),     # het label van het geval; leeg = de hele regel
+    # Sinds ADR-021 altijd `grondslag` en leeg: een passage draagt de regel als geheel, zonder rol per geval.
+    Column("rol", String(16), nullable=False, default="grondslag"),
+    Column("geval", String(80), nullable=False, default=""),
     Column("bewijs", _JSON, nullable=False),
     Column("beoordeling", String(16), nullable=False, default="open"),
     Column("beoordeeld_door", String(64), nullable=True),
@@ -1592,6 +1595,20 @@ async def bouw_schema() -> None:
             await conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('wetsanalyse-schema'))"))
         await conn.run_sync(metadata.create_all)
         await _reconcile_in(conn)
+        await wis_regels_v1(conn)
+
+
+async def wis_regels_v1(conn) -> int:
+    """Wist de afleidingsregels van vóór ADR-021 (§8), met hun revisies en dragers: op Azure stond alleen proefdata. Een
+    regel van v1 herken je aan de invoerlijst (`invoer`) die elke v1-inhoud draagt en v2 niet kent. Idempotent: daarna is
+    er niets meer te wissen, dus elke start daarna leest alleen de id's en de inhoud."""
+    oud = [x.id for x in (await conn.execute(select(regels.c.id, regels.c.inhoud))).all() if "invoer" in (x.inhoud or {})]
+    for i in range(0, len(oud), 500):
+        deel = oud[i:i + 500]
+        await conn.execute(delete(regel_dragers).where(regel_dragers.c.regel_id.in_(deel)))
+        await conn.execute(delete(regel_revisies).where(regel_revisies.c.regel_id.in_(deel)))
+        await conn.execute(delete(regels).where(regels.c.id.in_(deel)))
+    return len(oud)
 
 
 async def reconcile_schema() -> None:

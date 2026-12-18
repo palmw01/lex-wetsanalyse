@@ -7,7 +7,11 @@
     "ten_minste": "ja als a groter is dan of gelijk aan b; twee getallen van dezelfde soort of twee datums",
     "kleiner_dan": "ja als a kleiner is dan b; twee getallen van dezelfde soort of twee datums",
     "ten_hoogste": "ja als a kleiner is dan of gelijk aan b; twee getallen van dezelfde soort of twee datums",
-    "termijn_na": "het tijdstip een duur na een datum; een dag die in de doelmaand niet bestaat, rekent het platform niet"
+    "termijn_na": "het tijdstip een duur na een datum; een dag die in de doelmaand niet bestaat, rekent het platform niet",
+    "product": "a maal b; twee getallen, of een bedrag maal een aantal of percentage",
+    "quotient": "a gedeeld door b; twee getallen, b niet nul",
+    "gelijk": "ja als a gelijk is aan b; twee waarden van dezelfde soort",
+    "ongelijk": "ja als a niet gelijk is aan b; twee waarden van dezelfde soort"
   },
   "operatoren": {
     "som": {"bewerking": "som", "bron": ["M01 h.6", "M04 H2 Operator"],
@@ -24,5 +28,21 @@
       "patronen": ["ten hoogste bedraagt", "ten hoogste", "maximaal", "niet meer dan"]},
     "termijn_na": {"bewerking": "termijn_na", "bron": ["M04 H2 Operator", "M04 H2 Tijdsaanduiding"],
       "patronen": ["na", "later"]}
+  },
+  "woorden_uitleg": "De woorden van een afleidingsregel (ADR-021 §3): vaste taal in de termen van een geval, geen begrip (boek h.6). Een rekenoperator die in de wet staat, krijgt daarnaast een operatorbegrip. Per woord het label (vet in de regeltekst) en de bewerking waarmee de evaluator rekent.",
+  "woorden": {
+    "plus": {"label": "plus", "bewerking": "som"},
+    "min": {"label": "min", "bewerking": "verschil"},
+    "maal": {"label": "maal", "bewerking": "product"},
+    "gedeeld_door": {"label": "gedeeld door", "bewerking": "quotient"},
+    "gelijk_aan": {"label": "gelijk aan", "bewerking": "gelijk"},
+    "ongelijk_aan": {"label": "ongelijk aan", "bewerking": "ongelijk"},
+    "groter_dan": {"label": "groter dan", "bewerking": "groter_dan"},
+    "kleiner_dan": {"label": "kleiner dan", "bewerking": "kleiner_dan"},
+    "ten_minste": {"label": "groter of gelijk aan", "bewerking": "ten_minste"},
+    "ten_hoogste": {"label": "kleiner of gelijk aan", "bewerking": "ten_hoogste"},
+    "eerder_dan": {"label": "eerder dan", "bewerking": "kleiner_dan"},
+    "later_dan": {"label": "later dan", "bewerking": "groter_dan"},
+    "na": {"label": "na", "bewerking": "termijn_na"}
   }
 }

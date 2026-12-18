@@ -39,7 +39,7 @@ export function RegelZin({ werkgebiedId, regeltekst, begrippen, regelId, onKiesB
     <ul className={`list-disc space-y-0.5 pl-5 ${niveau > 1 ? "mt-0.5" : "mt-1"}`} data-zin-lijst={niveau}>
       {knopen.map((k, i) => (
         <li key={i} data-zin-niveau={niveau}>
-          {k.zin?.delen.map(deel)}
+          {k.zin?.delen.map((d, i) => deel(d, i))}
           {k.kinderen.length > 0 && lijst(k.kinderen, niveau + 1)}
         </li>
       ))}
@@ -54,7 +54,7 @@ export function RegelZin({ werkgebiedId, regeltekst, begrippen, regelId, onKiesB
             {kop && <p className="font-semibold" data-regelzin-kop>{kop}</p>}
             {zinBoom(g.zinnen ?? []).map((k, i) => (
               <div key={i}>
-                {k.zin && <p data-zin-niveau={0}>{k.zin.delen.map(deel)}</p>}
+                {k.zin && <p data-zin-niveau={0}>{k.zin.delen.map((d, i) => deel(d, i))}</p>}
                 {k.kinderen.length > 0 && lijst(k.kinderen, 1)}
               </div>
             ))}

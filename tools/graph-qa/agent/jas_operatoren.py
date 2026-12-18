@@ -4,21 +4,21 @@
 from __future__ import annotations
 
 #: De eerste twaalf tekens van de sha256 van de bron.
-OPERATOREN_VERSIE = '42f4f56ad07f'
+OPERATOREN_VERSIE = '70b7901c2bc4'
 
 #: bewerking → wat ze uitrekent, in woorden.
 BEWERKINGEN = {'som': 'a plus b; beide een bedrag, aantal of percentage van dezelfde soort',
  'verschil': 'a min b; beide een bedrag, aantal of percentage van dezelfde soort',
- 'groter_dan': 'ja als a groter is dan b; twee getallen van dezelfde soort of twee datums',
- 'ten_minste': 'ja als a groter is dan of gelijk aan b; twee getallen van dezelfde soort of twee datums',
- 'kleiner_dan': 'ja als a kleiner is dan b; twee getallen van dezelfde soort of twee datums',
- 'ten_hoogste': 'ja als a kleiner is dan of gelijk aan b; twee getallen van dezelfde soort of twee datums',
+ 'groter_dan': 'waar als a groter is dan b; twee getallen van dezelfde soort of twee datums',
+ 'ten_minste': 'waar als a groter is dan of gelijk aan b; twee getallen van dezelfde soort of twee datums',
+ 'kleiner_dan': 'waar als a kleiner is dan b; twee getallen van dezelfde soort of twee datums',
+ 'ten_hoogste': 'waar als a kleiner is dan of gelijk aan b; twee getallen van dezelfde soort of twee datums',
  'termijn_na': 'het tijdstip een duur na een datum; een dag die in de doelmaand niet bestaat, rekent het '
                'platform niet',
  'product': 'a maal b; twee getallen, of een bedrag maal een aantal of percentage',
  'quotient': 'a gedeeld door b; twee getallen, b niet nul',
- 'gelijk': 'ja als a gelijk is aan b; twee waarden van dezelfde soort',
- 'ongelijk': 'ja als a niet gelijk is aan b; twee waarden van dezelfde soort'}
+ 'gelijk': 'waar als a gelijk is aan b; twee waarden van dezelfde soort',
+ 'ongelijk': 'waar als a niet gelijk is aan b; twee waarden van dezelfde soort'}
 
 #: code → bewerking en taalpatronen.
 OPERATOREN = {'som': {'bewerking': 'som',

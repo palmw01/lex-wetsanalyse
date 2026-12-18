@@ -269,7 +269,7 @@ Deel = {soort: "tekst", tekst}
 | `POST /{r}/nieuwe-versie` | `{verwachte_revisie, reden?}` | maakt in één transactie een opvolger met een kopie van de inhoud en de passages, en zet deze regel op `vervangen` (als *Nieuwe betekenis* bij een begrip); geeft de opvolger terug |
 | `GET /voorstellen`, `POST /voorstellen/{v}/overnemen`, `POST /voorstellen/{v}/afwijzen` | | de voorstelkaartjes van Lex (PR 6) |
 | `POST /voorstellen/{v}/uitvoerbegrip` | `{naam, soort?}` | *Begrip maken* op een kaartje (18 dec 2026): de api maakt het begrip van de uitvoer op de passage van `bron` (of koppelt een geldend begrip met die naam) en zet `uitvoer_begrip_id`; 409 als het kaartje niet open is of al een uitvoerbegrip heeft |
-| `POST /voorstellen` | `{sleutel, uitvoer_begrip_id, soort, element_ids[], concept: RegelInhoudDeel, invoer: [begrip_id], ontbreekt: [...]}` | alleen het agent-token: Lex legt een kaartje neer (upsert op `sleutel`); `invoer` zijn de invoerbegrippen uit het skelet, ter informatie op het kaartje, want een concept kan nog zonder termen zijn. Sinds 18 dec 2026 ook `bron {element_id, label, citaat}`, `uitvoer_vraag {naam, soort, waarom} \| null` en `grondslag`; `uitvoer` en elk item van `ontbreekt` zijn een korte naam (≤ 8 woorden, geen leesteken aan het eind; anders 422), `ontbreekt` zonder dubbele en zonder operatoren |
+| `POST /voorstellen` | `{sleutel, uitvoer, uitvoer_begrip_id, soort, waarom, element_ids[], concept: RegelInhoudDeel, invoer: [begrip_id], ontbreekt: [naam], signalen: [...], bron: {element_id, label, citaat}, grondslag, uitvoer_vraag: {naam, soort, waarom} \| null}` | alleen het agent-token: Lex legt een kaartje neer (upsert op `sleutel`); `invoer` zijn de invoerbegrippen uit het skelet, ter informatie op het kaartje, want een concept kan nog zonder termen zijn; `bron`, `grondslag`, `ontbreekt` (korte begripsnamen) en `uitvoer_vraag`: bijlage B §*Voorstelkaartjes die iets zeggen*; de api toetst: `uitvoer` en elk item van `ontbreekt` zijn een korte naam (≤ 8 woorden, geen leesteken aan het eind; anders 422), `ontbreekt` zonder dubbele en zonder operatoren |
 
 Het agent-token mag geen regel schrijven; alleen voorstellen (PR 6).
 
@@ -443,6 +443,30 @@ nu geldt:
 - **Klein.** De B1-toets telt zinnen op leestekens (`begrip_b1.aantal_zinnen`), niet op de knip van de parser; een
   aandachtspunt wordt niet meer op 300 tekens afgekapt; de `meting` van een regelbeurt telt de kaartruns mee, apart
   onder `elders` (de kaartrun boekt zelf, dus de boeking telt ze niet dubbel).
+
+### Voorstelkaartjes die iets zeggen (18 dec 2026)
+
+Op de tab Regels van Termijnen zeiden de acht open kaartjes de jurist niets: de hele wetszin als titel, `waarom` in de
+taal van de code, ruis in `ontbreekt` ("één maand" en "een maand" vier keer, het waardebereik van de operator "termijn
+na", een begrip voor een hele zin) en geen bepaling of citaat. Wat Lex nu neerlegt:
+
+- **`bron`** `{element_id, label, citaat}` uit code: de bepaling zoals de jurist haar noemt ("Invorderingswet 1990, art.
+  9 lid 5", "Leidraad Invordering 2008, bepaling 9.3") en de letterlijke tekst van de drager, hoogstens 600 tekens,
+  afgekapt op een woordgrens.
+- **`grondslag`**: waarom dit een regel is, in gewone taal uit code ("art. 9 lid 5 rekent met “na”: een berekening van een
+  datum"). `waarom` blijft de redenering van de code, voor de audit.
+- **`uitvoer_vraag`** `{naam, soort, waarom}` of `null`, alleen zonder uitvoerbegrip: één afgebakende modelstap per run
+  stelt voor alle kaartjes samen een korte begripsnaam en de soort van het waardebereik voor; code toetst (hoogstens acht
+  woorden, geen zin, geen regelbegrip, operator of waarde, geen bestaand begrip). Die naam is dan ook de `uitvoer`;
+  zonder naam is de `uitvoer` het label van de bepaling. Nooit meer de wetszin.
+- **`ontbreekt`**: alleen korte begripsnamen, één keer per genormaliseerde tekst (één/een, lidwoord en rol weg), nooit een
+  operatorbegrip, ook niet in een uitkomst. Wat geen begripsnaam is (een zin zonder begrip, een berekening die niet uit
+  de tekst volgt), staat in `signalen`.
+- **Geen kaartje** als het concept geen uitvoerbegrip heeft en geen begrip of bewerking in een uitkomst of voorwaarde
+  ("In dat geval worden de voorlopige teruggaven in één keer uitbetaald"); de slotzin van de beurt noemt die bepalingen.
+
+Dit verandert het gedrag van Lex (een nieuwe modelstap, ADR-010): de lichte meting is één inventarisrun op Termijnen na
+de uitrol, met de acht kaartjes van vóór de wijziging als vergelijking.
 
 ### Wie bouwt wat (PR 7 en 8)
 

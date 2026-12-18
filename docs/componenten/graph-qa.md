@@ -2286,7 +2286,8 @@ reeks) en `doelen`.
   deelvragen, of onder één; `werkgebied_annotatie.werkgebied_voorstel`), het voorstel met de bevestiging. Met `bevestigd` blijft het de eigen reeks, want die draait per bepaling een
   gewone beurt.
 - **De regels-agent** (`agents/regels.py`, kern `agent/regels_kern.py`; ADR-018 bijlage A §2.2, §4, §5; fase 4b, R5):
-  een taakagent zonder profiel; alleen de taak `uitwerken` vraagt een model (`MODEL_TAKEN`, zie hieronder). Taken `inventariseren`
+  een taakagent zonder profiel; de taak `uitwerken` vraagt een model per blok, en `voorstellen` één losse stap per run
+  voor de naam van de uitvoer (`MODEL_TAKEN`, zie hieronder). Taken `inventariseren`
   (de dragers per soort – afleidingsregel, rechtsbetrekking met voorwaarde, tijdsaanduiding die een tijdstip afleidt (een
   Operator met operanden in haar tekst, want de relatiecatalogus laat geen `invoer` of `operand` naar een Tijdsaanduiding
   toe) – van onder naar boven langs de keten van de api; duidt een drager zelf een regelbegrip aan, "bepalen
@@ -2299,14 +2300,29 @@ reeks) en `doelen`.
   (`_woord_past`, op `soorten_in` uit `operatoren.json` zodra die gegenereerd is), en een begrip zonder waardebereik
   staat in `ontbreekt`. Code beslist, geen model. Na de beoordeling Termijnen (18 dec 2026, ADR-021 bijlage B §*Na de
   beoordeling Termijnen*): de **uitvoer** op het kaartje is een naam (`Drager.uitvoer_naam`: het uitvoerbegrip, wat het
-  regelbegrip bepaalt, een korte formulering van hoogstens 8 woorden die niet met een hoofdletter begint, anders
-  "uitvoer van <plek>"), nooit een afgekapte wetszin; zonder uitvoerbegrip opent `ontbreekt` met wat de jurist **eerst**
-  doet (`EERST_UITVOER`: het begrip maken op Begrippen, daarna *Regel maken*; `kan_maken` is bij de api waar zodra er een
-  uitvoerbegrip is); `ontbreekt` vraagt elk begrip één keer (`ontdubbel`: op de genormaliseerde tekst zonder lidwoord,
-  ook een afgekapt begin); een operand zonder markeringsbegrip is het begrip dat zo heet (`begrip_van_element`); een
-  vaste duur ("een maand", "zes weken") is een waarde; een operatorbegrip (`Dossier.is_operator`, klasse Operator of een
-  naam uit `operatoren.json`) krijgt geen vraag om een waardebereik, en "termijn na" wordt het woord *na*; een hele zin is
-  geen term; `waarom` is gewone taal. **Lex schrijft geen regel**: `POST …/regels` staat niet in
+  regelbegrip bepaalt, een korte formulering van hoogstens 8 woorden die niet met een hoofdletter begint, anders het
+  label van de bepaling), nooit een afgekapte wetszin; een operand zonder markeringsbegrip is het begrip dat zo heet
+  (`begrip_van_element`); een vaste duur ("een maand", "zes weken") is een waarde; een operatorbegrip
+  (`Dossier.is_operator`, klasse Operator of een naam uit `operatoren.json`) krijgt geen vraag om een waardebereik, en
+  "termijn na" wordt het woord *na*; een hele zin is geen term. **Kaartjes die iets zeggen** (tweede beoordeling 18 dec
+  2026: "deze info zegt mij echt helemaal niks"; ADR-021 bijlage B §*Voorstelkaartjes die iets zeggen*): uit code komen
+  `bron` (`element_id`, `label` "Invorderingswet 1990, art. 9 lid 5" uit `bron_label`: de regeling uit het label, artikel
+  en lid uit de iri, een divisie als "bepaling 9.3"; `citaat` de letterlijke dragertekst, `citaat_kaart`, hoogstens
+  `MAX_CITAAT` 600 tekens op een woordgrens) en `grondslag` (`grondslag`: waarom dit een regel is in gewone taal, "art. 9
+  lid 5 rekent met “na”: een berekening van een datum"; `waarom` blijft de redenering van de code, voor de audit);
+  `ontbreekt` is een lijst **korte begripsnamen** (`kaart_ontbreekt`: een vraag om een begrip of waardebereik wordt de
+  naam, één keer per `naamsleutel` – één/een, lidwoord en rol weg –, nooit een operator, vaste waarde of zin; een zin
+  zonder begrip en wat geen vraag om een begrip is, gaat naar `signalen`; de vraag om de uitvoer valt weg, die stelt
+  `uitvoer_vraag`). Een concept zonder uitvoerbegrip en zonder begrip of bewerking in een uitkomst of voorwaarde
+  (`heeft_inhoud`, "In dat geval worden de voorlopige teruggaven in één keer uitbetaald") wordt **geen kaartje**: de
+  slotzin van de beurt noemt die bepalingen (`meting.zonder_kaartje`). Voor de kaartjes zonder uitvoerbegrip doet
+  `voorstellen` **één modelstap per run** voor alle samen (`regel_uitvoernaam.vraag`, `Rol.REGEL_UITVOERNAAM`, modelkeuze
+  `stap:regel_uitvoernaam`, alleen met het model van de beurt, dus de tokens tellen op de run): per kaartje label, citaat,
+  soort en invoer; het model geeft met één strict tool een korte naam, de soort van het waardebereik en een reden. Code
+  toetst (`regel_uitvoernaam.toets`: hoogstens 8 woorden, geen zin, geen regelbegrip, geen operator of waarde, geen
+  bestaand begrip) en zet wat slaagt in `uitvoer_vraag {naam, soort, waarom}` en als `uitvoer`; anders `null` en heet het
+  kaartje naar de bepaling. Een storing kost alleen de namen. *Begrip maken* op het kaartje (de api,
+  `…/voorstellen/{id}/uitvoerbegrip`) maakt het begrip; Lex niet. **Lex schrijft geen regel**: `POST …/regels` staat niet in
   `agent_toegang.TOEGESTAAN`; de jurist kiest *Regel maken* of *Niet nu* op het kaartje. Hoogstens `MAX_VOORSTELLEN` per
   beurt; de stand `starten` bij de api), `volledigheidstoets` (de gaten van de api, niet nagerekend), `uitsluiting_toetsen`
   (per paar gevallen: sluiten uit, sluiten niet uit, niet vast te stellen; en kringen in de keten) en `voorbeelden`

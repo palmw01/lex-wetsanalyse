@@ -3,13 +3,13 @@
 | Taak | Keten | Model |
 |---|---|---|
 | `inventariseren` | dossier → `regels_kern.inventaris` → per uitvoer de dragers en de stand | nee |
-| `voorstellen` | per uitvoer zonder regel: `voorstel` (het concept in contract v2) → `POST …/regels/voorstellen` → stand starten | nee |
+| `voorstellen` | per uitvoer zonder regel: `voorstel` (het concept in contract v2, met bepaling, citaat en grondslag uit code) → `POST …/regels/voorstellen` → stand starten; geen kaartje zonder begrip of bewerking | één stap per run: de naam van de uitvoer als er geen uitvoerbegrip is (`regel_uitvoernaam`), code toetst |
 | `volledigheidstoets` | de gaten van skelet, regel en keten, zoals de api ze rekent | nee |
 | `uitsluiting_toetsen` | per uitvoer met meer gevallen: sluiten ze elkaar uit; en de kringen in de keten | nee |
 | `voorbeelden` | één regel → een voorbeeldtabel per geval (normaal, niet vervuld, grens, nul/negatief/onbekend) | nee |
 | `uitwerken` | één regel, per blok (ADR-021 bijlage B): `regel` (de gevallen), `uitleg`, `toelichting`, `voorbeelden` als kaartrun (`regel_kaart.py`), `interpretatie` langs de leesronde, of `alles`: eerst de gevallen, dan op dat voorstel uitleg en voorbeelden | ja, één stap per blok |
 
-Alles behalve `uitwerken` in code, op `agent/regels_kern.py`; het dossier komt uit de api (`lees_dossier`). Lex schrijft geen regel
+Alles behalve `uitwerken` en de naam van de uitvoer in code, op `agent/regels_kern.py`; het dossier komt uit de api (`lees_dossier`). Lex schrijft geen regel
 (ADR-021 §7): hij legt per uitvoer een voorstelkaartje neer op de tab Regels, en de jurist maakt de regel (*Regel
 maken*) of zegt *Niet nu*. Ontbreekt een begrip, dan maakt deze agent het niet: het kaartje en het gesprek zeggen welk,
 en de jurist maakt het op Begrippen. Open punten en voorbeelden schrijft hij niet weg (bouwplan fase 4b): hij noemt ze
@@ -40,8 +40,9 @@ class Taak(StrEnum):
     UITWERKEN = "uitwerken"
 
 
-#: Alleen *uitwerken* heeft een modelstap: één strict tool per blok (`regel_kaartacties.py`).
-MODEL_TAKEN: frozenset[Taak] = frozenset({Taak.UITWERKEN})
+#: *Uitwerken* heeft een modelstap per blok (`regel_kaartacties.py`); *voorstellen* één per run voor de naam van de
+#: uitvoer van de kaartjes zonder uitvoerbegrip (`regel_uitvoernaam.py`), die code toetst. Al het andere is code.
+MODEL_TAKEN: frozenset[Taak] = frozenset({Taak.VOORSTELLEN, Taak.UITWERKEN})
 
 #: De blokken van *uitwerken* (ADR-021 bijlage B), en `alles`.
 UitwerkActie = Literal["regel", "uitleg", "toelichting", "interpretatie", "voorbeelden", "alles"]
@@ -126,7 +127,7 @@ async def voer_uit(invoer: Invoer, ctx: Context) -> Uitkomst:
         u = _met_voorzin(voorbeelden(d, invoer.regel_id), voorzin)
     if afgekapt and u.status == "ok":
         u.tekst += f"\n\nIk las {MAX_BEPALINGEN} van de {MAX_BEPALINGEN + afgekapt} bepalingen; de rest nog niet."
-    u.meting = {**u.meting, "bepalingen": len(d.bepalingen), "afgekapt": afgekapt, "model": False}
+    u.meting = {"model": False, **u.meting, "bepalingen": len(d.bepalingen), "afgekapt": afgekapt}
     return _als_proef(taak, u)
 
 
@@ -248,18 +249,32 @@ def inventariseren(d: kern.Dossier) -> Uitkomst:
 
 async def voorstellen(d: kern.Dossier, ctx: Context) -> Uitkomst:
     """Van onder naar boven een voorstelkaartje per uitvoer zonder regel (ADR-021 §7): de uitvoer, de soort, de
-    markeringen en het concept in contract v2 (`kern.voorstel`). Lex schrijft geen regel; ontbreekt een begrip, dan staat
-    dat op het kaartje en in het gesprek."""
+    markeringen en het concept in contract v2 (`kern.voorstel`), met de bepaling, het citaat en de grondslag uit code.
+    Lex schrijft geen regel; ontbreekt een begrip, dan staat dat op het kaartje en in het gesprek.
+
+    Een concept zonder begrip of bewerking in zijn gevallen (`kern.heeft_inhoud`) wordt geen kaartje: de slotzin noemt
+    die bepalingen. Voor de kaartjes zonder uitvoerbegrip vraagt één modelstap per run een naam (`regel_uitvoernaam`),
+    alleen als de beurt een model heeft; de code toetst elke naam."""
     groepen = kern.per_uitvoer(kern.inventaris(d))
-    gelegd: list[dict[str, Any]] = []
+    te_leggen: list[tuple[str, dict[str, Any], list[kern.Drager]]] = []
     al: list[str] = []
+    zonder: list[str] = []
     for sleutel, dragers in groepen.items():
-        if len(gelegd) >= MAX_VOORSTELLEN:
+        if len(te_leggen) >= MAX_VOORSTELLEN:
             break
         if kern.regel_bij(d, dragers) or d.stand(sleutel) == "beoordeeld":
             al.append(dragers[0].uitvoer_naam)
             continue
         v = kern.voorstel(d, dragers)
+        if not kern.heeft_inhoud(v):
+            zonder.append(v["bron"]["label"])
+            continue
+        te_leggen.append((sleutel, v, dragers))
+    namen, meting = await _uitvoernamen(d, ctx, [v for _, v, _ in te_leggen])
+    gelegd: list[dict[str, Any]] = []
+    for n, (sleutel, v, dragers) in enumerate(te_leggen, start=1):
+        if n in namen:
+            v = kern.voorstel(d, dragers, uitvoer_vraag=namen[n])
         ctx.melding(f"stelt de regel voor “{v['uitvoer']}” voor")
         try:
             kaart = await ctx.api.leg_regelvoorstel_vast(d.werkgebied_id, {**v, "run_id": ctx.run_id[:64]})
@@ -268,18 +283,40 @@ async def voorstellen(d: kern.Dossier, ctx: Context) -> Uitkomst:
                 al.append(v["uitvoer"])
                 continue
             if f.status == 422:
-                v["ontbreekt"] = [*v["ontbreekt"], f"de api nam het voorstel niet aan ({f.reden or 'ongeldig'})"]
-                gelegd.append({**v, "id": ""})
+                gelegd.append({**v, "id": "", "geweigerd": f.reden or "ongeldig"})
                 continue
             raise
         await _stap(ctx, d, sleutel, "starten", v["uitvoer"])
         gelegd.append({**v, "id": kaart.get("id", "")})
-    tekst = _voorstellen_tekst(gelegd, al, len(groepen))
+    tekst = _voorstellen_tekst(gelegd, al, len(groepen), zonder)
     return Uitkomst(taak=Taak.VOORSTELLEN, artefact=_artefact(d), tekst=tekst,
                     voorstellen=[v["id"] for v in gelegd if v["id"]],
                     meting={"voorgesteld": sum(1 for v in gelegd if v["id"]),
                             "kan_maken": sum(1 for v in gelegd if v["id"] and v["uitvoer_begrip_id"]),
-                            "ontbreekt": sum(1 for v in gelegd if v["ontbreekt"]), "al": len(al)})
+                            "ontbreekt": sum(1 for v in gelegd if v["ontbreekt"]), "al": len(al),
+                            "zonder_kaartje": len(zonder), **meting})
+
+
+async def _uitvoernamen(d: kern.Dossier, ctx: Context, voorstellen_: list[dict[str, Any]]
+                        ) -> tuple[dict[int, dict[str, Any]], dict[str, Any]]:
+    """De namen voor de uitvoer van de kaartjes zonder uitvoerbegrip, per volgnummer (1-based) in `voorstellen_`: één
+    modelstap voor allemaal (`regel_uitvoernaam.vraag`). Zonder model van de beurt, of zonder zulke kaartjes, geen
+    aanroep; de tokens tellen mee op de beurt via de meter van `ctx.llm`."""
+    from .. import regel_uitvoernaam
+
+    kaartjes = [{"nummer": n, "label": v["bron"]["label"], "citaat": v["bron"]["citaat"], "soort": v["soort"],
+                 "invoer": [i["naam"] for i in v["invoer"] if i.get("naam")]}
+                for n, v in enumerate(voorstellen_, start=1) if not v["uitvoer_begrip_id"]]
+    if not kaartjes or ctx.llm is None or ctx.settings is None:
+        return {}, {"model": False}
+    bestaand = {kern.naamsleutel(b.get("naam", "")) for b in d.begrippen if b.get("naam")}
+    meting: dict[str, Any] = {"llm_calls": 0}
+    ctx.melding(f"zoekt een naam voor de uitvoer van {len(kaartjes)} "
+                f"{'voorstel' if len(kaartjes) == 1 else 'voorstellen'}")
+    namen = await asyncio.to_thread(regel_uitvoernaam.vraag, ctx.llm, ctx.settings.llm_model, kaartjes, bestaand,
+                                    meting)
+    return namen, {"model": True, "uitvoernamen": len(namen), "llm_calls": meting["llm_calls"],
+                   "promptversie": regel_uitvoernaam.promptversie()}
 
 
 async def _stap(ctx: Context, d: kern.Dossier, sleutel: str, actie: str, label: str,
@@ -296,7 +333,7 @@ async def _stap(ctx: Context, d: kern.Dossier, sleutel: str, actie: str, label: 
         raise
 
 
-def _voorstellen_tekst(gelegd: list[dict[str, Any]], al: list[str], totaal: int) -> str:
+def _voorstellen_tekst(gelegd: list[dict[str, Any]], al: list[str], totaal: int, zonder: list[str]) -> str:
     if not totaal:
         return "Ik vond geen formulering waarop een regel rust. Annoteer eerst de bepalingen."
     regels: list[str] = []
@@ -304,21 +341,41 @@ def _voorstellen_tekst(gelegd: list[dict[str, Any]], al: list[str], totaal: int)
     geweigerd = [v for v in gelegd if not v["id"]]
     if kaartjes:
         regels += [f"Ik legde {len(kaartjes)} {'voorstel' if len(kaartjes) == 1 else 'voorstellen'} op de tab Regels:", ""]
-        regels += [f"- **{v['uitvoer']}** ({v['soort']})"
-                   + (f"; ontbreekt nog: {'; '.join(v['ontbreekt'][:4])}" if v["ontbreekt"] else "")
-                   for v in kaartjes[:MAX_REGELS_TEKST]]
+        regels += [_kaartregel(v) for v in kaartjes[:MAX_REGELS_TEKST]]
         regels += ["", "Kies *Regel maken* op een kaartje om de regel te maken, of *Niet nu*."]
-        if any(v["ontbreekt"] for v in kaartjes):
-            regels.append("Een regel noemt alleen bestaande begrippen: maak wat ontbreekt eerst op Begrippen.")
+        if any(v["ontbreekt"] or not v["uitvoer_begrip_id"] for v in kaartjes):
+            regels.append("Een regel noemt alleen bestaande begrippen: maak wat nog nodig is eerst op Begrippen.")
     if geweigerd:
         regels += ["", "Deze voorstellen kon ik niet neerleggen:", ""]
-        regels += [f"- {v['uitvoer']}: {v['ontbreekt'][-1]}" for v in geweigerd[:MAX_REGELS_TEKST]]
+        regels += [f"- {v['uitvoer']}: de api nam het voorstel niet aan ({v['geweigerd']})"
+                   for v in geweigerd[:MAX_REGELS_TEKST]]
     if al and not gelegd:
         regels.append(f"Elke uitvoer heeft al een regel ({len(al)}).")
-    rest = totaal - len(gelegd) - len(al)
+    rest = totaal - len(gelegd) - len(al) - len(zonder)
     if rest > 0:
         regels += ["", f"Er staan nog {rest} uitvoeren open; vraag het opnieuw voor de volgende."]
+    if zonder:
+        namen = list(dict.fromkeys(zonder))
+        regels += ["", f"Bij {_opsomming(namen[:MAX_REGELS_TEKST])} stelde ik geen regel voor: de markeringen noemen daar "
+                   f"geen begrip of bewerking. Markeer eerst de begrippen in die tekst."]
     return "\n".join(regels).strip()
+
+
+def _kaartregel(v: dict[str, Any]) -> str:
+    """Eén kaartje in het gesprek: de uitvoer, de soort en de bepaling, en wat eerst moet."""
+    bron = (v.get("bron") or {}).get("label") or ""
+    regel = f"- **{v['uitvoer']}** ({v['soort']}" + (f", {bron})" if bron and bron != v["uitvoer"] else ")")
+    if not v["uitvoer_begrip_id"]:
+        vraag = v.get("uitvoer_vraag") or {}
+        regel += (f"; maak eerst het begrip “{vraag['naam']}”" if vraag.get("naam")
+                  else "; maak eerst een begrip voor wat deze regel bepaalt")
+    if v["ontbreekt"]:
+        regel += f"; nog nodig: {', '.join(v['ontbreekt'][:6])}"
+    return regel
+
+
+def _opsomming(delen: list[str]) -> str:
+    return delen[0] if len(delen) == 1 else ", ".join(delen[:-1]) + " en " + delen[-1]
 
 
 # --- volledigheidstoets ---------------------------------------------------------------------------------------------

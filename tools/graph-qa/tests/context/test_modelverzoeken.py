@@ -374,6 +374,23 @@ def test_regel_kaart(actie):
     _vergelijk(f"regel_kaart_{actie}", llm.calls)
 
 
+# --- de naam van de uitvoer op de voorstelkaartjes (ADR-021, beoordeling 18 dec 2026) ---------------
+
+def test_regel_uitvoernaam():
+    from agent import regel_uitvoernaam as un
+    llm = Opnemer(rest=lambda _kw: response([tool_block("u1", un.TOOL, {"namen": [
+        {"nummer": 1, "naam": "vervaldag van de eerste termijn", "soort": "datum", "waarom": "lid 5"}]})], "tool_use"))
+    un.vraag(llm, "m", [
+        {"nummer": 1, "label": "Invorderingswet 1990, art. 9 lid 5", "soort": "rekenregel",
+         "citaat": "De eerste termijn vervalt één maand na de dagtekening van het aanslagbiljet en elk van de volgende "
+                   "termijnen telkens een maand later", "invoer": ["dagtekening van het aanslagbiljet"]},
+        {"nummer": 2, "label": "Invorderingswet 1990, art. 24 lid 1", "soort": "rekenregel",
+         "citaat": "In afwijking van artikel 4:93, derde lid, van de Algemene wet bestuursrecht geldt als tijdstip van "
+                   "verrekening de dagtekening van het aanslagbiljet waaruit van het te betalen bedrag blijkt.",
+         "invoer": []}], set())
+    _vergelijk("regel_uitvoernaam", llm.calls)
+
+
 # --- de hashes die de herkomst dragen -----------------------------------------------------------
 
 def _hashes() -> dict[str, str]:
@@ -387,6 +404,8 @@ def _hashes() -> dict[str, str]:
         uit[f"kaartactie_{actie}"] = ka.promptversie(actie)
     for actie in rka.MODEL_ACTIES:
         uit[f"regel_kaart_{actie}"] = rka.promptversie(actie)
+    from agent import regel_uitvoernaam as un
+    uit["regel_uitvoernaam"] = un.promptversie()
     return uit
 
 

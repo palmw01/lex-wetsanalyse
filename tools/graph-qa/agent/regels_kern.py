@@ -256,7 +256,7 @@ class Drager:
     @property
     def uitvoer_naam(self) -> str:
         """De naam van de uitvoer op het kaartje en in het gesprek: het uitvoerbegrip, anders wat het regelbegrip bepaalt,
-        anders een korte formulering van de uitvoer, anders de plek ("uitvoer van Artikel 9, lid 5"). Nooit een wetszin
+        anders een korte formulering van de uitvoer, anders de plek ("Invorderingswet 1990, art. 9 lid 5"). Nooit een wetszin
         (beoordeling 18 dec 2026: "De eerste termijn vervalt één maand na …" als uitvoer, afgekapt op 200 tekens)."""
         if self.begrip:
             return self.begrip
@@ -264,7 +264,7 @@ class Drager:
             return kern
         if naam := next((t for t in (self.uitvoer_tekst, self.tekst) if is_naam(t)), ""):
             return " ".join(naam.split())
-        return f"uitvoer van {self.label}"[:80] if self.label else "uitvoer zonder naam"
+        return bron_label(self.label, self.bron_iri) or "uitvoer zonder naam"
 
     @property
     def uitvoer_formulering(self) -> str:
@@ -282,6 +282,39 @@ def citaat(tekst: str, n: int = 120) -> str:
     """Een formulering tussen aanhalingstekens, ingekort op een woordgrens."""
     t = " ".join((tekst or "").split())
     return t if len(t) <= n else t[:n].rsplit(" ", 1)[0] + " …"
+
+
+#: Zo lang mag het citaat op een voorstelkaartje zijn (contract `bron.citaat`).
+MAX_CITAAT = 600
+
+
+def citaat_kaart(tekst: str) -> str:
+    """De letterlijke dragertekst voor het kaartje: hoogstens `MAX_CITAAT` tekens, afgekapt op een woordgrens met …"""
+    t = " ".join((tekst or "").split())
+    if len(t) <= MAX_CITAAT:
+        return t
+    return t[:MAX_CITAAT - 2].rsplit(" ", 1)[0] + " …"
+
+
+_ART_IRI = re.compile(r":artikel:(?P<art>[^:]+)(?::lid:(?P<lid>[^:]+))?$")
+
+
+def bron_label(label: str, bron_iri: str) -> str:
+    """De bepaling zoals de jurist haar noemt: "Invorderingswet 1990, art. 9 lid 5" of "Leidraad Invordering 2008,
+    bepaling 9.3". De regeling uit het label van de bron, het artikel en lid uit haar plek in de bronboom (de iri); een
+    divisie van een beleidsregel heeft geen artikel-iri en heet bij het laatste nummer van haar label."""
+    from urllib.parse import unquote
+
+    regeling, scheiding, rest = (label or "").partition(" – ")
+    if not scheiding:                       # een label zonder regeling ("art. 1"): de plek zelf
+        regeling, rest = "", regeling
+    if m := _ART_IRI.search(bron_iri or ""):
+        plek = f"art. {unquote(m.group('art'))}" + (f" lid {unquote(m.group('lid'))}" if m.group("lid") else "")
+    elif rest and regeling:
+        plek = f"bepaling {rest.rsplit(', ', 1)[-1].strip()}"
+    else:
+        return (regeling or rest).strip()
+    return f"{regeling.strip()}, {plek}" if regeling.strip() else plek
 
 
 def inventaris(d: Dossier) -> list[Drager]:
@@ -530,6 +563,50 @@ def regelsoort(d: Dossier, x: Drager) -> tuple[str, str]:
         return "rekenregel", f"de uitvoer is een {klasse.lower()}"
     return "rekenregel", ("de markeringen noemen geen bewerking, voorwaarde of soort uitvoer; ik ging uit van een "
                           "rekenregel, toets dat")
+
+
+#: Een waardebereik in woorden, voor de grondslag op het kaartje.
+WAARDE_IN_WOORDEN = {"waar_onwaar": "ja of nee", "ja_nee": "ja of nee", "opsomming": "een keuze uit vaste waarden",
+                     "datum": "een datum", "tijdstip": "een tijdstip", "duur": "een duur", "bedrag": "een bedrag",
+                     "aantal": "een aantal", "percentage": "een percentage", "getal": "een getal", "tekst": "een tekst"}
+
+
+def _plek(x: Drager) -> str:
+    """De bepaling zonder regeling ("art. 9 lid 5"): zo begint de grondslag."""
+    label = bron_label(x.label, x.bron_iri)
+    return label.split(", ", 1)[1] if ", " in label else (label or "deze bepaling")
+
+
+def grondslag(d: Dossier, x: Drager, soort: str) -> str:
+    """Waarom dit een regel is, in gewone taal en uit code ("art. 9 lid 5 rekent met “na”: een berekening van een
+    datum"). Het kaartje toont dit in plaats van `waarom`, dat de redenering van de code noemt en voor de audit blijft
+    (beoordeling 18 dec 2026: "het skelet heeft operatoren" zegt de jurist niets)."""
+    plek = _plek(x)
+    wb = d.waardebereik(x.begrip_id) if x.begrip_id else None
+    if wb and wb.get("soort") in WAARDE_IN_WOORDEN:
+        return f"{plek} bepaalt {x.begrip}, {WAARDE_IN_WOORDEN[wb['soort']]}: een {soort}."
+    if x.soort == "rechtsbetrekking":
+        return f"{plek} verbindt een recht, plicht of bevoegdheid aan voorwaarden: een beslisregel."
+    el = d.elementen()
+    operatoren = _operatoren(d, el, d.relaties(), x)
+    woorden = list(dict.fromkeys(" ".join(((op.get("operator") or {}).get("tekst") or "").split())
+                                 for op in operatoren))
+    woorden = [w for w in woorden if w]
+    if woorden:
+        genoemd = " en ".join(f"“{w}”" for w in woorden[:3])
+        datum = x.soort == "tijdsaanduiding" or any(jas_operatoren.herken(w) == "termijn_na" for w in woorden)
+        return f"{plek} rekent met {genoemd}: een berekening" + (" van een datum." if datum else ".")
+    klasse = (el.get(x.uitvoer_element) or {}).get("klasse", "")
+    if soort == "specialisatie":
+        return f"{plek} zegt wanneer iets onder de uitvoer valt: een specialisatie."
+    if waarden := d.keuzewaarden(x.begrip_id) if soort == "beslisregel" else []:
+        return f"{plek} noemt de mogelijke uitkomsten: " + " of ".join(f"“{w.get('tekst', '')}”" for w in waarden) + "."
+    if soort == "beslisregel":
+        return f"{plek} noemt voorwaarden waaronder iets geldt: een beslisregel."
+    if klasse in WAARDEN:
+        return f"{plek} leidt een waarde af: een rekenregel."
+    return (f"{plek} is gemarkeerd als afleidingsregel, maar de tekst noemt geen bewerking of voorwaarde: toets of het "
+            f"een rekenregel is.")
 
 
 def _voorwaarden_van(rel: list[dict[str, Any]], drager: str, el: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
@@ -978,12 +1055,95 @@ def ontdubbel(ontbreekt: list[str]) -> list[str]:
     return uit
 
 
-def voorstel(d: Dossier, dragers: list[Drager]) -> dict[str, Any]:
+#: Een lidwoord of telwoord vooraan dat niet bij de naam van een begrip hoort ("de betalingstermijn", "één maand").
+_VOORAF = re.compile(r"^(?:de|het|een|één|'t)\s+", re.IGNORECASE)
+#: Een vraag om een begrip, met de rol ("de invoer", "de voorwaarde", "de uitvoer") en de tekst tussen aanhalingstekens.
+_VRAAG_BEGRIP = re.compile(r"^(?:een begrip voor|het waardebereik van)\s+(?:de (?:invoer|voorwaarde|uitvoer)\s+)?“(?P<t>.*)”$",
+                           re.DOTALL)
+
+
+def naamsleutel(naam: str) -> str:
+    """Zo vergelijkt het kaartje twee namen: genormaliseerd (één = een), zonder lidwoord vooraan."""
+    return zonder_lidwoord(naam)
+
+
+def als_naam(tekst: str) -> str:
+    """De tekst als begripsnaam ("de betalingstermijn" → "betalingstermijn"), of leeg als het geen naam is: een zin, een
+    afgekapte tekst of meer dan `MAX_WOORDEN_TERM` woorden."""
+    t = " ".join((tekst or "").split())
+    if not t or "…" in t or t.endswith((".", ";", ":", ",")):
+        return ""
+    t = _VOORAF.sub("", t)
+    return t if is_naam(t) and len(t.split()) <= MAX_WOORDEN_TERM else ""
+
+
+def kaart_ontbreekt(d: Dossier, ruw: list[str]) -> tuple[list[str], list[str]]:
+    """Wat er op het kaartje nog nodig is (contract: alleen korte begripsnamen), en de rest als signaal.
+
+    Een vraag om een begrip of een waardebereik wordt de naam zelf, één keer per genormaliseerde tekst (één/een,
+    lidwoord en rol weggelaten). Nooit een operator ("termijn na": een bewerking, geen waarde), nooit een vaste waarde
+    ("een maand"), en nooit een zin: een formulering die geen naam is, wordt een signaal. De vraag om de uitvoer ("Eerst
+    …") valt weg: die stelt `uitvoer_vraag`. Wat geen vraag om een begrip is, gaat naar de signalen."""
+    namen: list[str] = []
+    gezien: set[str] = set()
+    overig: list[str] = []
+    for o in ruw:
+        if o.startswith("Eerst "):
+            continue
+        m = _VRAAG_BEGRIP.match(o)
+        if not m:
+            if o not in overig:
+                overig.append(o)
+            continue
+        tekst = m.group("t")
+        naam = als_naam(tekst)
+        if not naam:
+            signaal = (f"Geen begrip voor “{citaat(tekst, 120)}”: dat is een zin, geen naam. Markeer de begrippen erin, "
+                       f"of laat Lex ze voorstellen.")
+            if signaal not in overig:
+                overig.append(signaal)
+            continue
+        b = d.begrip_op_naam(naam)
+        if is_waarde(naam) or jas_operatoren.herken(naam) or (b and d.is_operator(b["id"])):
+            continue
+        if (s := naamsleutel(naam)) not in gezien:
+            gezien.add(s)
+            namen.append(naam)
+    return namen, overig
+
+
+def heeft_inhoud(v: dict[str, Any]) -> bool:
+    """Zegt het voorstel iets: een uitvoerbegrip, of een begrip of bewerking in een uitkomst of voorwaarde? Zonder dat is
+    er geen kaartje (beoordeling 18 dec 2026: "In dat geval worden de voorlopige teruggaven in één keer uitbetaald")."""
+    if v.get("uitvoer_begrip_id"):
+        return True
+    for g in (v.get("concept") or {}).get("gevallen") or []:
+        delen = (g.get("voorwaarden") or {}).get("delen") or []
+        if any(t.get("soort") in ("begrip", "woord")
+               for t in [*(g.get("uitkomst") or []), *(t for dl in delen for t in dl.get("termen") or [])]):
+            return True
+    return False
+
+
+def voorstel(d: Dossier, dragers: list[Drager], uitvoer_vraag: dict[str, Any] | None = None) -> dict[str, Any]:
     """Het voorstelkaartje voor één uitvoer (`POST …/regels/voorstellen`, `VoorstelInvoer`): de uitvoer, de soort, de
     markeringen waarop de regel rust en het concept in contract v2. Code beslist, zonder model. Het regelbegrip ontbreekt
-    nooit: dat maakt de api bij *Regel maken* (ADR-021 §1)."""
+    nooit: dat maakt de api bij *Regel maken* (ADR-021 §1).
+
+    Wat de jurist op het kaartje leest (beoordeling 18 dec 2026), ook uit code: `bron` (de bepaling en het letterlijke
+    citaat van de drager), `grondslag` (waarom dit een regel is, in gewone taal) en `ontbreekt` (alleen korte
+    begripsnamen; de rest staat in `signalen`). `uitvoer_vraag` is de naam die de modelstap van de run voorstelde en code
+    toetste (`regel_uitvoernaam`), alleen zonder uitvoerbegrip; dan is die naam ook de `uitvoer`."""
     c = concept(d, dragers)
-    ontbreekt = [o for o in c.ontbreekt if not o.startswith("het regelbegrip")]
+    eerste = dragers[0]
+    if c.uitvoer_begrip_id or not uitvoer_vraag:
+        uitvoer_vraag = None
+    else:
+        c.uitvoer = uitvoer_vraag["naam"]
+    # Het regelbegrip maakt de api, en de vraag om de uitvoer stelt `uitvoer_vraag`: geen van beide is iets dat het
+    # kaartje nog nodig heeft. Eruit vóór het ontdubbelen, anders slikt de vraag om de uitvoer een voorwaarde die met
+    # dezelfde woorden begint (Leidraad 9.5).
+    ontbreekt = [o for o in c.ontbreekt if not o.startswith(("het regelbegrip", "Eerst "))]
     bereik = d.waardebereik(c.uitvoer_begrip_id) if c.uitvoer_begrip_id else None
     gevallen = [geval_v2(d, g, c.soort, ontbreekt, c.invoer, bereik) for g in c.gevallen[:20]] or [
         {"label": "", "uitkomst": [], "voorwaarden": None}]
@@ -994,7 +1154,8 @@ def voorstel(d: Dossier, dragers: list[Drager]) -> dict[str, Any]:
         # Een operator is een bewerking, geen waarde: geen waardebereik (beoordeling 18 dec 2026).
         if not d.waardebereik(b) and not d.is_operator(b) and melding not in ontbreekt:
             ontbreekt.append(melding)
-    ontbreekt = ontdubbel(ontbreekt)
+    namen, overig = kaart_ontbreekt(d, ontdubbel(ontbreekt))
+    signalen = list(dict.fromkeys([*c.signalen, *overig]))
     elementen = list(dict.fromkeys([*c.grondslag, *(dr["element_id"] for dr in c.dragers)]))
     return {"sleutel": c.sleutel[:200], "uitvoer": c.uitvoer[:200], "uitvoer_begrip_id": c.uitvoer_begrip_id,
             "soort": c.soort, "waarom": c.waarom[:500], "element_ids": elementen[:100],
@@ -1004,7 +1165,10 @@ def voorstel(d: Dossier, dragers: list[Drager]) -> dict[str, Any]:
             # in een uitkomst of voorwaarde (contract v2 kent geen apart invoerveld).
             "invoer": list({i["begrip_id"]: {"begrip_id": i["begrip_id"], "naam": (i.get("naam") or "")[:200]}
                             for i in c.invoer if i.get("begrip_id")}.values())[:40],
-            "ontbreekt": ontbreekt[:40], "signalen": c.signalen[:40]}
+            "ontbreekt": namen[:40], "signalen": signalen[:40],
+            "bron": {"element_id": eerste.element_id, "label": bron_label(eerste.label, eerste.bron_iri)[:200],
+                     "citaat": citaat_kaart(eerste.tekst)},
+            "grondslag": grondslag(d, eerste, c.soort)[:500], "uitvoer_vraag": uitvoer_vraag}
 
 
 # --- volledigheidstoets ---------------------------------------------------------------------------------------------

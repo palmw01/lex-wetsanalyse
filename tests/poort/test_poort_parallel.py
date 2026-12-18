@@ -122,6 +122,19 @@ def test_elk_browserscript_staat_in_test_browser():
     assert not in_lijst - scripts, f"test:browser noemt een script dat niet bestaat: {sorted(in_lijst - scripts)}"
 
 
+def test_elk_browserscript_van_de_poort_draait_de_frontendjob():
+    """`scripts/browser*.mjs` draait alleen in de frontend-job: de shardrunner, en de preloads die hij via
+    NODE_OPTIONS laadt. Een wijziging aan één ervan moet die job dus starten (codereview I3, dec 2026: alleen
+    `browsertests.mjs` deed dat)."""
+    prefixen = re.findall(r"browser_zelf=\$\(heeft '([^']+)'\)", TEKST)
+    assert prefixen, "de detectie van de browserscripts is weg"
+    scripts = sorted(p.relative_to(WORTEL).as_posix() for p in (WORTEL / "scripts").glob("browser*.mjs"))
+    assert len(scripts) >= 3, scripts
+    los = [s for s in scripts if not any(s.startswith(p) for p in prefixen)]
+    assert not los, f"een wijziging hieraan start de browserregressie niet: {los}"
+    assert 'browser_zelf" = true ]; then echo "frontend=true"' in TEKST
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="node ontbreekt")
 def test_browsershards_dekken_test_browser():
     pakket = json.loads((WORTEL / "frontend" / "package.json").read_text(encoding="utf-8"))

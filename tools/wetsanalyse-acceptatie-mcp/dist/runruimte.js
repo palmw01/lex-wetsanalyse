@@ -57,12 +57,15 @@ export async function toetsVerwijderen(c, methode, pad, ik) {
     // Een passage losmaken van een begrip is een bewerking, geen verwijdering: de api zet de koppeling op `verwijderd` met
     // een revisie en een regel in de audit, en opnieuw koppelen herstelt haar. De werkplek heeft er *Losmaken* voor. Zonder
     // dit kon een agent een waarde die Lex bij het verkeerde begrip zette niet weghalen, en bleef "verschillende klassen"
-    // staan (review Termijnen, 15 dec 2026). Alleen precies deze route; het begrip zelf verwijderen blijft dicht.
-    if (methode.toUpperCase() === "DELETE" && soort === "werkgebieden" && delen.length === 7 && delen[3] === "begrippen"
-        && delen[5] === "koppelingen")
-        return JA;
+    // staan (review Termijnen, 15 dec 2026). Alleen precies deze route; het begrip zelf verwijderen blijft dicht. En alleen
+    // in een werkgebied van de run: werkgebieden zijn gedeeld, en een koppeling losmaken in het werkgebied van een ander
+    // is ook een bewerking die een testrun daar niet doet (codereview I10, dec 2026).
+    const losmaken = methode.toUpperCase() === "DELETE" && soort === "werkgebieden" && delen.length === 7
+        && delen[3] === "begrippen" && delen[5] === "koppelingen";
     if (!ik)
         return NEE("Het account is niet te bepalen (/api/account/me); verwijderen kan alleen na controle.");
+    if (losmaken)
+        return werkgebiedInRunruimte(c, id, ik);
     if (soort === "gesprekken")
         return gesprekInRunruimte(c, id, ik);
     if (soort === "werkgebieden")

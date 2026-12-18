@@ -229,8 +229,11 @@ Het is een versneller naast de suggesties, geen vervanging, en **geen tweede rou
   markering is zelf de knop (`role="button"`): een `<button>` is in Chrome altijd inline-block en breekt de regel. Per
   bevinding beslist de mens daar (C7: eens/oneens, overnemen/aanpassen/afwijzen, en bij *niet in de bron* met de proefvlag
   `documenten` *Behouden op beleid*: `BehoudenOpBeleid` dient een kennisvoorstel in (`lib/kennisvoorstel.ts`,
-  `POST /api/kennisvoorstellen`), en de stand ervan staat bij de bevinding; de beheerder beslist in Beheer › Kennisbank,
-  `KennisVoorstellen`, met *Document lezen* na de vrijgave, *Opnemen…* als kopie of nieuwe versie en *Aanvulling vragen…*; *Mijn voorstellen* staat bij Kennisbank in het instellingenvenster, met *Aanvullen…*; na opname zet *Opnieuw toetsen* de
+  `POST /api/kennisvoorstellen`), en de stand ervan staat bij de bevinding; *Annuleren* tijdens het uploaden of verwerken
+  breekt af, er wordt dan niets ingediend; lukt het herladen na indienen niet, dan zegt de melding dat het voorstel wél is
+  ingediend. De keuzes per bevinding zijn `FilterChip` in een `KeuzeRij`; zolang een besluit loopt staan die van die
+  bevinding uit, en uit een antwoord neemt het paneel alleen het besluit van die bevinding over; de beheerder beslist in Beheer › Kennisbank,
+  `KennisVoorstellen`, met *Document lezen* na de vrijgave (een laat antwoord van een andere pagina komt niet in beeld), *Opnemen…* als kopie of nieuwe versie en *Aanvulling vragen…*; *Mijn voorstellen* staat bij Kennisbank in het instellingenvenster, met *Aanvullen…*; na opname zet *Opnieuw toetsen* de
   toets klaar in het invoerveld via `VulInContext` (`ContextPaneel.tsx`), en Beheer › Kennisbank heeft het filter *Te
   herbeoordelen* met *Herbeoordeeld* (`teHerbeoordelen`, P7);
   plan contenttoets-bronnen; browserregressie `scripts/test-kennisvoorstel.mjs`); dat staat op het bericht, geadresseerd
@@ -976,7 +979,9 @@ bestaat los van de gesprekken.
   verwijderen, de meldingen en de bewaker van niet-bewaarde wijzigingen, en laadt de stand voor tellers en
   kaarten (`useWerkgebiedStand`: eigen gesprekken, begrippen, kandidaten, annotatie-werkvoorraad – elk faalt
   stil, dan geen getal). Vraagt een pagina tegelijk hetzelfde (de begrippen in het kader), dan deelt ze het lopende
-  verzoek (`gedeeldeGet` in `lib/api.ts`). Pagina's lezen het met `useWerkgebied()`. Een tabwissel is een navigatie (eigen URL,
+  verzoek (`gedeeldeGet` in `lib/api.ts`); een mutatie (elke niet-GET via `bff()`) vergeet die lopende verzoeken, zodat een
+  herlaadactie erna vers vraagt. `muteer` draagt `bezig` (het aantal lopende mutaties): een knop die muteert staat dan uit,
+  net als bij `useBegrip` en `useScenario`. Pagina's lezen het met `useWerkgebied()`. Een tabwissel is een navigatie (eigen URL,
   Terug werkt) maar laadt niets opnieuw: de layout blijft staan.
   - **Vijf tabs als paden, zes met de proefvlag `documenten`** (`PROJECT_TABS`, `projectPad` in `lib/werkgebiedPaden.ts`): Overzicht
     (`OverzichtTab`: tellers, de analyseopdracht met de analysevraag centraal (activiteit 1: analysevraag,
@@ -1504,11 +1509,18 @@ regels op als concept (de regels-agent, R5: *Stel regels op*, actie `regels_opst
   zonder `deel` (naast het gesprek) staat alles bij elkaar. *Markeringen* toont de akkoord bevonden afleidingsregel- en
   delegatiemarkeringen waarop geen geldende regel rust (`termenZonderRegel`: niet afgewezen of vervangen, niet onder *Geen
   begrip*), per term met `MarkeringTermen` – een afleidingsregel op wat zij afleidt (`uitvoerVan`: `afleidt`, zonder
-  uitvoer haar tekst; besluit gebruiker 18 dec 2026, één regel per uitvoer) –, uitgeklapt met een link naar elke markering. De handleiding: een formulering
-  die als afleidingsregel is geclassificeerd, krijgt eerst een begrip "bepalen <uitvoer>" en dan de regel met de
-  begrippen als invoer en uitvoer. Dat begrip ontstaat dus met de regel; Begrippen › Markeringen toont het blok *Regels*
-  daarom niet meer, maar verwijst met één regel naar deze tab (`data-naar-regelmarkeringen`). De regels opstellen doet Lex
-  (*Bespreek met Lex*), de jurist accordeert.
+  uitvoer haar tekst; besluit gebruiker 18 dec 2026, één regel per uitvoer) –, in dezelfde vorm als Begrippen › Markeringen (vraag gebruiker 18 dec 2026):
+  een vinkje per term, uitgeklapt de markeringen om aan te vinken (met *Open de markering*) en drie handelingen
+  (`TermHandelingen`): *Regel maken*, *Koppelen aan regel* en *Geen regel*. De handleiding (§3.5, 3b): een formulering
+  die als afleidingsregel is geclassificeerd, krijgt eerst een begrip dat aard en functie aangeeft, "bepalen <uitvoer>",
+  en dan de regel met de begrippen als invoer en uitvoer. *Regel maken* maakt dat regelbegrip als duiding op de gekozen
+  markeringen (`isRegelbegripNaam`: "bepalen <uitvoer>", niet "bepalen van de …"; voorstel `regelbegripVoorstel`), en
+  biedt daarna *Laat Lex de regel opstellen* (*Stel regels op*: de regels-agent herkent het regelbegrip dat de markering
+  aanduidt); de jurist accordeert. *Koppelen aan regel* voegt de markeringen als grondslag toe aan een geldende regel
+  (`voegRegelDragersToe`, `POST …/regels/{id}/dragers`; één regel per uitvoer), *Geen regel* zet ze buiten behandeling
+  (terughalen bij Begrippen › Markeringen, onder *Geen begrip*). Meer termen aangevinkt: *Eén regel maken*
+  (`SamenMaken`). Begrippen › Markeringen toont het blok *Regels* niet, maar verwijst met één regel naar deze tab
+  (`data-naar-regelmarkeringen`).
 - **Open punten op de regel** (R3, ADR-018 besluit 7.13; `components/werkgebieden/OpenPunten.tsx`, rekenkern
   `lib/openPunten.ts` met een drifttest op `open_punt_contracts.py`): per punt de soort, het geval, de vraag, de lezingen
   met hun grondslag (opklapbaar, de vorm van `DefinitieOnderbouwing`), wat nog getoetst moet worden en de keuze. Een
@@ -1600,7 +1612,8 @@ toestand ervoor, het rechtsfeit, de rechtsgevolgen (ontstaat, wijzigt, eindigt, 
   het oude veld `praktijkvoorbeeld` is de eerste). `GegevensFormulier` stuurt `praktijkvoorbeelden` (met id's, zodat een
   scenario zijn voorbeeld houdt) en nooit allebei; `DossierWaarde` toont ze genummerd met *(meest gangbaar)*.
 - **`VolgordeInvoer`** (`components/ui/VolgordeInvoer.tsx`) is de ene lijsteditor met eerder, later, verwijderen en
-  *Nog een …*: de praktijkvoorbeelden en de toestanden en rechtsgevolgen van een stap. Geen tweede; `MeerRegels` is iets
+  *Nog een …*: de praktijkvoorbeelden en de toestanden en rechtsgevolgen van een stap. Met `max` staat *Nog een …* uit bij
+  het maximum (de stappen van de scenariokaart); geef altijd de hele lijst mee, nooit een gesneden. Geen tweede; `MeerRegels` is iets
   anders (losse regels voor één beurt, zonder volgorde).
 - **Stap ↔ deelvraag** (G10d, plan methode-gaten fase 2c; `components/werkgebieden/ScenarioKoppeling.tsx`): elke stap
   heeft de regel *Deelvragen* (`StapDeelvragen`: de gekoppelde als `Lijst` met *Losmaken*, en een `Select` met de actieve
@@ -1621,7 +1634,8 @@ toestand ervoor, het rechtsfeit, de rechtsgevolgen (ontstaat, wijzigt, eindigt, 
   (`besluitScenarioSignaal`), *Terugnemen* onder *Hoort er niet in (n)* zet het weer open (`neemSignaalbesluitTerug`, DELETE
   met `?sleutel=`); *opnieuw naspelen* is niet te besluiten. Een keuze *Scenario* | *Naspelen* (`KeuzeRij` met `FilterChip`
   als tabs, `data-modus`) wisselt de hoofdkolom: `NaspeelModus` toont per stap de juridische kern (`StapJuridisch`, dezelfde
-  weergave als de tijdlijn), daarnaast de begrippen en regels met hun status (`GET …/naspelen`, `haalNaspeelContext`), en
+  weergave als de tijdlijn), daarnaast de begrippen en regels met hun status (`GET …/naspelen`, `haalNaspeelContext`,
+  alleen op `stap_id` gekoppeld; zonder eigen context staat er *Geen context bij deze stap*), en
   in een lopende naspeling per stap een oordeel (`OordeelInvoer`: *Klopt*, *Klopt niet*, *Onduidelijk*; onduidelijk vraagt een
   reden, *klopt niet* maakt bij de api een open punt aan de stap). *Naspelen beginnen* / *Opnieuw naspelen* (`beginNaspeling`),
   het oordeel via `oordeelOverStap` (`POST …/naspelingen/{n}/oordelen` met `stap_id` in de body: het pad blijft binnen de
@@ -1803,7 +1817,8 @@ terwijl de chat ernaast bereikbaar moet zijn); Escape sluit in alle varianten. D
 vaste kolom rechts, naar het voorbeeld van Claude Code.
 - **De scheiding** (`components/ui/Scheiding`, de ene versleepbare scheiding van de app; `data-paneel-scheiding`) versleep je tussen 320 px en 60% van de werkplek, en het
   gesprek houdt minstens 300 px. Met de focus erop doen ←/→ een stap van 16 px en Home/End de grenzen; dubbelklik zet de
-  standaard (`min(34rem,46%)`) terug.
+  standaard (`min(34rem,46%)`) terug. Een afgebroken sleep (`pointercancel`) bewaart niets: `onAfbreek` zet de waarde van
+  vóór het slepen terug.
 - **De bediening van een paneel** (besluit gebruiker 23 nov 2026, eenduidig). **Regel voor wie een paneel toevoegt: geef
   het een `PaneelKop` en zet het in de werkplek; bouw geen eigen knop om te vergroten, in te klappen of te sluiten, en geen
   knop naar een pagina.** Het paneel zegt wat het is; de plek bepaalt de knoppen.

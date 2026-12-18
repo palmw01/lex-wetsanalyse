@@ -48,7 +48,7 @@ def test_statisch_vergelijkt_met_de_basis_en_meldt_een_ontbrekende_tool(monkeypa
     monkeypatch.setattr(kwaliteit, "hadolint_bevindingen", lambda map_: None)
     monkeypatch.setattr(kwaliteit, "in_basis", lambda basis, meet: meet(Path("/basis")))
     uit, meldingen = kwaliteit.statisch("abc", {"scripts/a.sh": {4}})
-    assert meldingen == ["hadolint niet beschikbaar: niet gemeten"]
+    assert meldingen == ["hadolint niet beschikbaar of de meting mislukte: niet gemeten"]
     assert uit["shellcheck"]["totaal"] == 2 and uit["shellcheck"]["totaal_basis"] == 1
     assert [b["code"] for b in uit["shellcheck"]["nieuw"]] == ["SC2086"]
 
@@ -70,6 +70,43 @@ def test_knip_en_axe_uit_de_artefacten(tmp_path):
     assert tg["regels"] == [{"regel": "color-contrast", "impact": "serious", "uitleg": "Contrast",
                              "schermen": ["/workbench"], "plekken": 4}]
     assert kwaliteit.knip(tmp_path / "leeg", {}) is None and kwaliteit.toegankelijkheid(tmp_path / "leeg") is None
+
+
+def test_een_kapotte_meting_is_niet_gemeten_en_geen_nul(monkeypatch):
+    """Codereview I8 (dec 2026): een crash zonder JSON telde als nul bevindingen."""
+    def proces(code, stdout):
+        return kwaliteit.subprocess.CompletedProcess([], code, stdout, "")
+
+    assert kwaliteit._gelezen(proces(3, ""), kwaliteit.lees_shellcheck) is None, "shellcheck zelf faalde"
+    assert kwaliteit._gelezen(proces(1, '{"comments": [{"file": "a.sh"'), kwaliteit.lees_shellcheck) is None
+    assert kwaliteit._gelezen(proces(0, "[{}]"), kwaliteit.lees_hadolint) is None, "JSON zonder de velden"
+    assert kwaliteit._gelezen(proces(0, ""), kwaliteit.lees_shellcheck) == [], "geen uitvoer zonder fout is nul"
+    assert len(kwaliteit._gelezen(proces(1, SHELLCHECK), kwaliteit.lees_shellcheck)) == 2
+
+    monkeypatch.setattr(kwaliteit, "shellcheck_bevindingen", lambda map_: None)
+    monkeypatch.setattr(kwaliteit, "hadolint_bevindingen", lambda map_: [])
+    monkeypatch.setattr(kwaliteit, "in_basis", lambda basis, meet: {"hadolint": []})
+    uit, meldingen = kwaliteit.statisch("origin/master", {})
+    assert "shellcheck" not in uit and any("shellcheck" in m and "niet gemeten" in m for m in meldingen)
+
+
+def test_een_half_geschreven_artefact_geeft_een_melding_en_geen_crash(tmp_path):
+    (tmp_path / "frontend").mkdir()
+    (tmp_path / "frontend" / "knip.json").write_text('{"issues": [{"file": "lib/a', encoding="utf-8")
+    axe = tmp_path / "frontend-browser" / "axe"
+    axe.mkdir(parents=True)
+    (axe / "test-a-1.json").write_text('{"paginas": [', encoding="utf-8")
+    (axe / "test-b-1.json").write_text(json.dumps({"paginas": [{"pad": "/workbench", "overtredingen": []}]}),
+                                       encoding="utf-8")
+    meldingen: list[str] = []
+    assert kwaliteit.knip(tmp_path, {}, meldingen) is None
+    tg = kwaliteit.toegankelijkheid(tmp_path, meldingen)
+    assert tg["schermen"] == 1, "het kapotte bestand valt weg, de andere blijven"
+    assert [m.split("`")[1] for m in meldingen] == ["knip.json", "test-a-1.json"]
+
+
+def test_hadolint_draait_op_een_vaste_digest():
+    assert re.fullmatch(r"hadolint/hadolint:v[\d.]+@sha256:[0-9a-f]{64}", kwaliteit.HADOLINT_IMAGE)
 
 
 def test_het_rapport_toont_de_nieuwe_metingen():

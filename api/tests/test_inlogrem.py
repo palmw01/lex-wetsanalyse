@@ -177,3 +177,43 @@ def test_een_volle_tabel_sluit_de_login_niet(monkeypatch):
     finally:
         ratelimit.reset()
         get_settings.cache_clear()
+
+
+@pytest.mark.parametrize(("workers", "verwacht"), [("1", 4), ("2", 2), ("4", 1), ("3", 2), ("", 4), ("x", 4)])
+def test_de_remmen_delen_hun_grens_door_het_aantal_workers(monkeypatch, workers, verwacht):
+    """Elke uvicorn-worker telt in zijn eigen geheugen. Zonder deling mocht een aanvaller met 2 of 4 workers 2–4×
+    zoveel wachtwoorden of TOTP-codes raden (codereview I2, dec 2026): de grens per worker is de knop gedeeld door
+    `WEB_CONCURRENCY`, naar boven afgerond en minimaal 1."""
+    from app import ratelimit
+    from app.config import get_settings
+
+    monkeypatch.setenv("WETSANALYSE_RATE_LIMIT_MAX", "4")
+    monkeypatch.setenv("WEB_CONCURRENCY", workers)
+    get_settings.cache_clear()
+    ratelimit.reset()
+    try:
+        for _ in range(verwacht):
+            assert ratelimit.login_allowed("baas", "203.0.113.9") is not None
+            assert ratelimit.sensitive_allowed("baas")
+        assert ratelimit.login_allowed("baas", "203.0.113.9") is None
+        assert not ratelimit.sensitive_allowed("baas")
+    finally:
+        ratelimit.reset()
+        get_settings.cache_clear()
+
+
+def test_de_registratierem_deelt_ook_door_het_aantal_workers(monkeypatch):
+    from app import ratelimit
+    from app.config import get_settings
+
+    monkeypatch.setenv("WEB_CONCURRENCY", "4")
+    get_settings.cache_clear()
+    ratelimit.reset()
+    try:
+        assert ratelimit.registratie_allowed("a@example.com")
+        assert not ratelimit.registratie_allowed("a@example.com"), "3 per adres over 4 workers is 1 per worker"
+        toegelaten = sum(ratelimit.registratie_allowed(f"b{i}@example.com") for i in range(20))
+        assert toegelaten == 8 - 2, "30 globaal over 4 workers is 8 per worker; twee waren al op"
+    finally:
+        ratelimit.reset()
+        get_settings.cache_clear()

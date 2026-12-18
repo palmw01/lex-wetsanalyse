@@ -43,7 +43,7 @@ const naam = (code: string) => {
  *  *Opslaan* wijzigt het werkgebied, in één PATCH. Op het overzicht van het werkgebied staat het `alleenLezen`, met
  *  *Dossier* als verwijzing, zoals de analyseopdracht en de deelvragen. */
 export function StartActiviteiten({ alleenLezen = false }: { alleenLezen?: boolean }) {
-  const { wg, muteer, meldOnbewaard } = useWerkgebied();
+  const { wg, muteer, bezig, meldOnbewaard } = useWerkgebied();
   const code = wg.aanleiding_code || undefined;
   const keuze = wg.activiteiten ?? null;
   const advies = wg.activiteiten_advies ?? adviesVan(code);
@@ -125,7 +125,7 @@ export function StartActiviteiten({ alleenLezen = false }: { alleenLezen?: boole
           <Voorstel data-startactiviteiten-advies
             titel={<>Bij &ldquo;{aanleidingLabel(code)}&rdquo; raadt de methode deze activiteiten aan:</>}
             acties={!alleenLezen && <>
-              <Button variant="akkoord" size="sm" onClick={() => void bewaar({ gekozen: advies.activiteiten, redenen: {} }, "Het advies is overgenomen.")}
+              <Button variant="akkoord" size="sm" disabled={bezig} onClick={() => void bewaar({ gekozen: advies.activiteiten, redenen: {} }, "Het advies is overgenomen.")}
                 data-startactiviteiten-overnemen>Overnemen</Button>
               <Button size="sm" variant="secondary" onClick={startMetSet}>Aanpassen</Button>
             </>}>

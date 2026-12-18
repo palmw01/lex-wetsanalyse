@@ -336,7 +336,8 @@ async def graaf(bwbs: list[str] | None = None, deel: str = "alles") -> dict:
     wettekst = await _omgezet(await _delen(_keuze(bwbs)))
     if deel == "annotaties":
         return await _annotaties(wettekst)
-    basis = json.loads(gzip.decompress(wettekst["gz"]))
+    # In een thread: de wettekst van de hele graaf is ±35 MB JSON, en die parsen hield de event loop anders seconden bezet.
+    basis = await asyncio.to_thread(_lees_gz, wettekst["gz"])
     if deel == "wettekst":
         return basis
     annotaties = await _annotaties(wettekst)
@@ -368,6 +369,11 @@ def _klaar(sleutel: tuple, taak: asyncio.Task) -> None:
     # Haakte iedereen af, dan haalt niemand de fout op; log hem zelf in plaats van asyncio's ongestructureerde melding.
     if not taak.cancelled() and (fout := taak.exception()) is not None:
         logger.warning("graaf_bouw_mislukt", extra={"fout": type(fout).__name__})
+
+
+def _lees_gz(gz: bytes) -> dict:
+    """De bewaarde, gecomprimeerde wettekst als dict; zwaar, dus buiten de event loop (`asyncio.to_thread`)."""
+    return json.loads(gzip.decompress(gz))
 
 
 def _json(graaf_: dict) -> bytes:

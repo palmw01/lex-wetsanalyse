@@ -66,6 +66,9 @@ async def get_export(werkgebied_id: str, geadresseerde: Literal["beleid", "wetge
 
 @router.post("/open-punten", status_code=201)
 async def post_punt(werkgebied_id: str, req: OpenPuntAanmaak, actor: str = Depends(actieve_userid)):
+    if huidige_client.get() == AGENT_CLIENT and req.herkomst != "lex":
+        # Wat Lex vastlegt, heet zo (zoals bij scenario's en regels): een punt van de jurist maakt het agent-token niet.
+        raise HTTPException(403, {"fout": "herkomst", "melding": "Lex maakt alleen een open punt met herkomst lex."})
     return await store.maak(werkgebied_id, req, actor)
 
 

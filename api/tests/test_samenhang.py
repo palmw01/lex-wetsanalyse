@@ -367,3 +367,22 @@ async def test_meer_doelen_een_regeling_die_niet_komt_is_een_melding_voor_haar_d
         r = await client.get("/v1/annotatie/samenhang/meer", **vraag)
         assert r.status_code == 503
     get_settings.cache_clear()
+
+
+async def test_samenhangen_zet_een_fout_van_de_verwijzingen_op_de_plek_van_zijn_doelen(monkeypatch):
+    """Review dec 2026, AW7: een fout bij het ophalen van de verwijzingen van een artikel komt als exceptie op de plek
+    van zijn doelen, zoals de docstring belooft, en breekt niet het hele verzoek."""
+    async def faalt(iris):
+        raise RuntimeError("graaf weg")
+    monkeypatch.setattr(samenhang, "_verwijzingen", faalt)
+    een, twee = await samenhang.samenhangen([snapshot(ONE), snapshot(TWO)])
+    assert isinstance(een, RuntimeError) and isinstance(twee, RuntimeError)
+
+
+async def test_markeringen_bij_leest_het_spoor_niet(monkeypatch):
+    """Review dec 2026, AW7: de samenhang leest van het spoor alleen beslissing en twijfel (`graaf_element`)."""
+    snap = snapshot()
+    await store.batch(request(snap, [element(snap)]), snap, "a")
+    [uit] = await store.markeringen_bij([(store.nodes_van(snap), store.bereik_van(snap))])
+    [el] = uit["elementen"]
+    assert "geproduceerd_door" not in el and set(el["trace"]) == {"beslissing", "twijfel"}

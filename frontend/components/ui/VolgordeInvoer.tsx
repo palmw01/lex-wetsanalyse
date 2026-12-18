@@ -18,7 +18,7 @@ export const nieuweSleutel = () => `nieuw-${++teller}`;
  *  scenario. Eén component voor dat patroon. Wat een regel verder draagt (een id, een verwijzing), houdt de aanroeper
  *  bij op de `sleutel`; de invoer kent alleen de tekst. `MeerRegels` is iets anders: losse regels voor één beurt van
  *  Lex, zonder volgorde. */
-export function VolgordeInvoer<T extends VolgordeRegel>({ regels, onWijzig, nieuw, wat, label, voor, maxLength = 4000 }: {
+export function VolgordeInvoer<T extends VolgordeRegel>({ regels, onWijzig, nieuw, wat, label, voor, maxLength = 4000, max }: {
   regels: T[];
   onWijzig: (regels: T[]) => void;
   /** Een lege nieuwe regel. */
@@ -30,7 +30,11 @@ export function VolgordeInvoer<T extends VolgordeRegel>({ regels, onWijzig, nieu
   /** Iets vóór het veld (een keuze die bij de regel hoort, een label). */
   voor?: (r: T, i: number) => React.ReactNode;
   maxLength?: number;
+  /** Hoogstens zoveel regels: daarna staat *Nog een …* uit. Geef de hele lijst mee, nooit een gesneden: dan zou een
+   *  wijziging de rest wissen (codereview dec 2026, FC11). */
+  max?: number;
 }) {
+  const vol = max !== undefined && regels.length >= max;
   const zet = (i: number, r: T) => onWijzig(regels.map((x, j) => (j === i ? r : x)));
   return (
     <div className="space-y-2" data-volgorde-invoer>
@@ -56,7 +60,8 @@ export function VolgordeInvoer<T extends VolgordeRegel>({ regels, onWijzig, nieu
           ))}
         </ol>
       )}
-      <Button type="button" size="sm" variant="secondary" onClick={() => onWijzig([...regels, nieuw()])} data-volgorde-erbij>
+      <Button type="button" size="sm" variant="secondary" onClick={() => onWijzig([...regels, nieuw()])} data-volgorde-erbij
+        disabled={vol} title={vol ? `Hoogstens ${max}` : undefined}>
         <Plus className="text-sm" />Nog een {wat}
       </Button>
     </div>

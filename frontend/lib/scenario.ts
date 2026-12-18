@@ -285,6 +285,8 @@ interface NaspelingKort {
   telling: NaspelingTelling;
   /** De inhoud veranderde na deze naspeling (K4): speel opnieuw na. */
   opnieuw_naspelen: boolean;
+  /** Een nieuwe naspeling op dezelfde inhoud loopt nog: tot die af is, telt deze (de laatste afgeronde). */
+  lopend?: string;
 }
 
 export interface Naspeling {

@@ -502,3 +502,31 @@ def test_het_lidwoord_komt_uit_de_tekst():
     x = kern.inventaris(dos)[0]
     x.uitvoer_element, x.begrip_id, x.regelbegrip_id = "", "", "rb"
     assert kern.lidwoord(dos, [x]) == "de"
+
+
+def test_het_dossier_leest_de_weergaven_tegelijk_begrensd_en_in_volgorde():
+    """Review dec 2026, GK7: niet tot 120 aanroepen achter elkaar, maar hoogstens `PARALLEL_LEZEN` tegelijk; de volgorde
+    van de bepalingen blijft die van de bronnen."""
+    class Traag(NepApi):
+        def __init__(self, n: int) -> None:
+            super().__init__()
+            self.iris = [f"urn:bwb:BWBR0000001:artikel:{i}" for i in range(n)]
+            self.tegelijk = self.hoogst = 0
+
+        async def haal_werkgebied(self, wg):
+            return {"id": wg, "bronnen": [{"id": f"s{i}", "bron_iri": iri, "label": f"Art. {i}", "rol": "analyseren"}
+                                          for i, iri in enumerate(self.iris)]}
+
+        async def haal_weergave(self, bron_iri, vorm):
+            self.tegelijk += 1
+            self.hoogst = max(self.hoogst, self.tegelijk)
+            # De latere bepalingen zijn sneller klaar: de volgorde mag daar niet van afhangen.
+            await asyncio.sleep(0.001 * (len(self.iris) - self.iris.index(bron_iri)))
+            self.tegelijk -= 1
+            return {"elementen": [{"id": bron_iri}], "relaties": []} if vorm == "lijst" else {"regels": []}
+
+    api = Traag(20)
+    d, afgekapt = asyncio.run(regels.lees_dossier(api, "wg"))
+    assert afgekapt == 0 and [b["bron_iri"] for b in d.bepalingen] == api.iris
+    assert [b["lijst"]["elementen"][0]["id"] for b in d.bepalingen] == api.iris
+    assert 1 < api.hoogst <= regels.PARALLEL_LEZEN

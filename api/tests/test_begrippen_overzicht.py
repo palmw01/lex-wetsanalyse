@@ -163,7 +163,8 @@ async def test_een_geaccordeerd_begrip_met_een_veranderde_passage_vraagt_herbeoo
     # ook (accorderen); de chips sluiten elkaar uit en de opgeslagen status blijft in per_status voor Lex.
     assert rijen[b["id"]]["stand"] == {"status": "te_doen",
                                        "reden": "Herbeoordelen: 1 dragende passage veranderde na het accorderen."}
-    assert rijen[concept["id"]]["stand"] == {"status": "te_doen", "reden": "Beoordelen en accorderen."}
+    assert rijen[concept["id"]]["stand"] == (await client.get(_url(wg, concept))).json()["stand"]
+    assert rijen[concept["id"]]["stand"]["status"] == "te_doen"
     alles = await _zoek(client)
     assert alles["per_stand"] == {"te_doen": 2} and alles["per_status"] == {"geaccordeerd": 1, "concept": 1}
     assert [x["id"] for x in (await _zoek(client, stand="geaccordeerd"))["resultaten"]] == []
@@ -187,3 +188,24 @@ async def test_door_mij_bewerkt_en_de_tellers_per_status(client):
     alles = await _zoek(client, status="geaccordeerd")
     assert alles["totaal"] == 0 and alles["per_status"] == {"concept": 2} and alles["per_stand"] == {"te_doen": 2}
     assert (await _zoek(client, q="termijn"))["per_status"] == {"concept": 1}
+
+
+async def test_het_overzicht_geeft_dezelfde_status_als_de_kaart(client):
+    """Eén berekening (`begrip_store.stand_van`): een geaccordeerd begrip waarvan een dragende annotatie weer open staat,
+    is op de kaart Te doen, en dus ook in het overzicht, in het filter `stand` en in `per_stand`; een concept draagt de
+    reden van de poort."""
+    ids = await _annoteer()
+    await _beslis(ids["lid1"], "approve", snapshot())
+    wg = await _werkgebied(client)
+    b = await _geaccordeerd(client, wg, [ids["lid1"]])
+    concept = await _begrip(client, wg, [ids["lid2"]], naam="Ander")
+    await _beslis(ids["lid1"], "heropen", snapshot())
+    kaart = {x["id"]: (await client.get(_url(wg, x))).json()["stand"] for x in (b, concept)}
+    assert kaart[b["id"]] == {"status": "te_doen",
+                              "reden": "Herbeoordelen: 1 dragende annotatie is nog niet door een jurist beoordeeld."}
+    alles = await _zoek(client)
+    assert {x["id"]: x["stand"] for x in alles["resultaten"]} == kaart
+    assert alles["per_stand"] == {"te_doen": 2}
+    assert (await _zoek(client, stand="geaccordeerd"))["totaal"] == 0
+    # Ook met het werkgebied als filter, en via één begrip.
+    assert {x["id"]: x["stand"] for x in (await _zoek(client, werkgebied_id=wg["id"]))["resultaten"]} == kaart

@@ -76,16 +76,23 @@ def _naspeling(row, inhoud_toen: dict, inhoud_nu: dict | None, sid: str) -> dict
 
 
 async def laatste_in(conn, rows) -> dict[str, dict]:
-    """Per scenario de laatste naspeling in het kort, met `opnieuw_naspelen`: de inhoud veranderde na die naspeling."""
+    """Per scenario de laatste naspeling in het kort, met `opnieuw_naspelen`: de inhoud veranderde na die naspeling.
+
+    Loopt er een nieuwe naspeling op dezelfde inhoud als de laatste afgeronde, dan telt de afgeronde tot de nieuwe af is
+    (review dec 2026, AW5): opnieuw naspelen haalt een gevalideerd scenario niet terug naar Geaccordeerd zolang het loopt.
+    `lopend` is dan het id van de nieuwe."""
     n = db.scenario_naspelingen
     ids = [r.id for r in rows]
     laatste: dict[str, Any] = {}
+    afgerond: dict[str, Any] = {}
     for x in (await conn.execute(select(n).where(n.c.scenario_id.in_(ids)).order_by(n.c.begonnen, n.c.id))).all():
         laatste[x.scenario_id] = x
+        if x.afgerond is not None:
+            afgerond[x.scenario_id] = x
     # De inhoud van elke genaspeelde revisie in één leesronde, niet één query per scenario (plan methode-gaten fase 3
     # §7: de toets leest dit voor elk scenario). De ruimere selectie op id én revisie filtert hieronder op het paar.
     r_ = db.scenario_revisies
-    paren = {(x.scenario_id, x.scenario_revisie) for x in laatste.values()}
+    paren = {(x.scenario_id, x.scenario_revisie) for x in [*laatste.values(), *afgerond.values()]}
     inhoud: dict[tuple[str, int], dict] = {}
     if paren:
         q = select(r_.c.scenario_id, r_.c.revisie, r_.c.inhoud).where(
@@ -97,10 +104,14 @@ async def laatste_in(conn, rows) -> dict[str, dict]:
         if x is None:
             continue
         toen = inhoud.get((r.id, x.scenario_revisie), {})
+        lopend = ""
+        vorige = afgerond.get(r.id)
+        if x.afgerond is None and vorige is not None and inhoud.get((r.id, vorige.scenario_revisie), {}) == toen:
+            x, lopend = vorige, x.id
         stappen = toen.get("stappen", [])
         uit[r.id] = {"id": x.id, "scenario_revisie": x.scenario_revisie, "door": x.door, "begonnen": _iso(x.begonnen),
                      "afgerond": _iso(x.afgerond), "telling": _telling(stappen, x.oordelen or {}),
-                     "opnieuw_naspelen": toen != r.inhoud}
+                     "opnieuw_naspelen": toen != r.inhoud, **({"lopend": lopend} if lopend else {})}
     return uit
 
 

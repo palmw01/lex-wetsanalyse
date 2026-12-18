@@ -31,7 +31,7 @@ export function Input(props: React.ComponentProps<"input">) {
   return <input {...props} className={`${inputBase} ${props.className ?? ""}`} />;
 }
 
-export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Textarea(props: React.ComponentProps<"textarea">) {
   return <textarea {...props} className={`${inputBase} resize-y ${props.className ?? ""}`} />;
 }
 

@@ -239,7 +239,8 @@ async def maak(werkgebied_id: str, invoer: OpenPuntAanmaak, actor: str) -> dict:
 
 async def maak_in(conn, werkgebied_id: str, inhoud: dict, herkomst: str, actor: str) -> str:
     """Een punt vastleggen in de transactie van de aanroeper, die het werkgebiedslot al heeft. `herkomst` mag hier ook
-    `systeem` zijn (een voorstel dat de api zelf afleidt, G13); de route laat dat een client niet zeggen."""
+    `systeem` zijn (een voorstel dat de api zelf afleidt, G13); de route laat dat een client niet zeggen. Een punt met
+    herkomst `lex` zet een geaccordeerde regel niet terug naar concept (review dec 2026, AW4); de andere wel."""
     pid, nu = str(uuid.uuid4()), db.utcnow()
     await _toets_aanhakingen(conn, werkgebied_id, inhoud)
     await _toets_gevallen(conn, werkgebied_id, inhoud["hangt_aan"])
@@ -250,7 +251,10 @@ async def maak_in(conn, werkgebied_id: str, inhoud: dict, herkomst: str, actor: 
     await _revisieregel(conn, werkgebied_id, pid, 1, "open-punt-aangemaakt", detail, "open", inhoud, None, actor, nu)
     await werkgebied_audit(conn, werkgebied_id, actor, "open-punt-aangemaakt",
                            {**detail, "open_punt_id": pid, "open_punt_revisie": 1})
-    await _regels_naar_concept(conn, werkgebied_id, inhoud, "open", actor, pid, "open-punt-aangemaakt")
+    if herkomst != "lex":
+        # De AI stelt voor, de mens beoordeelt: een punt van Lex zet een geaccordeerde regel niet terug naar concept.
+        # Het telt wel in de poort zodra de regel weer een concept is; de jurist beslist erover.
+        await _regels_naar_concept(conn, werkgebied_id, inhoud, "open", actor, pid, "open-punt-aangemaakt")
     return pid
 
 

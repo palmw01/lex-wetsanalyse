@@ -205,7 +205,9 @@ def test_een_begrip_wordt_gevonden_als_geen_enkel_begrip_een_alternatieve_term_h
     ds.parse(data=PROJECTIE.replace('skos:altLabel "Tijdvak"@nl ; ', ""), format="trig")
     assert _zoals_graphdb(q_begrippen("termijn", [], "", 50), ds) == {"b1"}
     assert _zoals_graphdb(q_begrippen("uitstel", ["geaccordeerd", "concept"], WG, 50), ds) == {"b2"}
-    assert _zoals_graphdb(anker._q_begrippen(WG), ds) == {"b1", "b2"}
+    assert _zoals_graphdb(anker._q_begrippen(WG, "Welke termijn geldt bij uitstel van betaling?"), ds) == {"b1", "b2"}
+    # De graaf filtert al op de vraag (review dec 2026, GT11): een begrip dat de vraag niet noemt, komt niet terug.
+    assert _zoals_graphdb(anker._q_begrippen(WG, "Welke termijn geldt?"), ds) == {"b1"}
 
 
 def test_een_zoekterm_wordt_geen_sparql():

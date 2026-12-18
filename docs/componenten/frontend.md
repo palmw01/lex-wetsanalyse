@@ -252,6 +252,8 @@ Het is een versneller naast de suggesties, geen vervanging, en **geen tweede rou
   sneltoets: niets reageert op `/` buiten het veld (`app/commandos.test.ts`).
 - **Toegankelijk**: zolang het menu openstaat is het veld een combobox (`aria-expanded`, `aria-controls`,
   `aria-activedescendant`) met een listbox; de focus blijft in het veld en een `aria-live`-regel telt de treffers.
+  De toetsen en de ARIA komen uit de generieke `useComboKeuze`, de lijst uit `ComboLijst` (`components/ui`), dezelfde
+  als die van de terminvoer (§*Generieke terminvoer*).
   Daarbuiten is het een gewoon tekstveld. Op een telefoon zijn de regels 44 px en voert een tik uit.
 - **Eén regel per commando**, zoals het slash-menu van Claude: de naam, dan de hulp die afkapt (voluit in de tooltip);
   waarom een commando nu niet kan, staat apart aan het eind en kapt nooit af.
@@ -1579,6 +1581,36 @@ regels op als concept (de regels-agent, R5: *Stel regels op*, actie `regels_opst
   exportmenu). Het lezen van de regels en open punten van een werkgebied staat in `SCHIL`
   (`nepApi.mjs`): de artefactkaarten en de begripskaart vragen het op elke werkgebiedpagina; `SCHIL_LEEG` geeft daar de
   lege vorm van die lijsten.
+
+### Generieke terminvoer
+
+Een regel verwijst alleen naar begrippen, vaste taal en waarden (afleidingsregels terug naar de basis, besluit gebruiker
+18 dec 2026). De bouwsteen daarvoor is `TermInvoer` (`components/ui/TermInvoer.tsx`), met de logica in `lib/termen.ts`:
+
+- **De waarde is `Term[]`**, het contract van ADR-021 bijlage A: `{soort: "begrip", begrip_id}`, `{soort: "woord", woord}`
+  (een `WoordCode` uit het register `lib/regelWoorden.ts`, zoals `kleiner_dan`) of `{soort: "waarde", waarde}` (een getal,
+  een datum als `JJJJ-MM-DD`, een duur, `onbekend` of een waarde uit een bereik; hoogstens 200 tekens). De termen staan als
+  chips op één regel voor het veld; een begrip toont zijn naam, een woord zijn label (beide uit de keuzes), of
+  "onbekend begrip" en de code met spaties.
+- **De keuzes geeft de aanroeper mee** (`keuzes: TermKeuze[]`): de begrippen van het werkgebied, de woorden uit het register
+  (code en label) en de waarden van een bereik. `TermInvoer` en `lib/termen.ts` importeren het register niet; een woord vind
+  je op zijn label en op zijn code.
+- **Kiezen gaat met `/`**, ook midden in de regel: de tekst na de laatste `/` is de zoekterm (`zoekVan`), en een combobox
+  toont de keuzes van de aanroeper (`keuzes: TermKeuze[]`) in drie groepen in vaste volgorde: Begrippen, Woorden, Waarden
+  (`termOpties`). Binnen een groep staat de beste treffer eerst (exact, begin, woordbegin, erin, in de hulp: `treffer`);
+  Enter kiest de beste treffer over alle groepen. Na de keuze houdt het veld alleen wat vóór de `/` stond (`kiesTerm`).
+- **Een waarde mag je typen** (`herkenWaarde`; `1-1-2027` wordt `2027-01-01`): na `/` staat ze bovenaan de waarden als beste treffer, en zonder `/`
+  bevestigt Enter haar (`bevestigWaarde`). **Vrije tekst wordt nooit een term**: Enter laat de tekst staan en toont de
+  uitleg (`data-term-hint`).
+- **Verwijderen**: Backspace in een leeg veld verwijdert de laatste chip (`zonderLaatste`), het kruisje op een chip die chip
+  (`zonderTerm`).
+- **Toetsen en toegankelijkheid** zijn die van elke combobox in de app, uit één hook: `useComboKeuze` (↑/↓, Enter, Tab als
+  de aanroeper aanvullen kent, Escape tot de tekst verandert; geen keuze tijdens een IME-compositie) met `comboboxAria`
+  (`aria-expanded`, `aria-controls`, `aria-activedescendant`) en de lijst `ComboLijst` (`listbox` met `role="group"` per
+  groep, `mousedown` met `preventDefault` zodat de focus in het veld blijft). Het `/`-menu van de werkplek gebruikt dezelfde
+  twee. Een nieuwe combobox bouwt daarop en schrijft geen eigen toetsafhandeling.
+- Tests: `lib/termen.test.ts` en `components/ui/TermInvoer.dom.test.ts`, `useComboKeuze.dom.test.ts`,
+  `components/werkplek/CommandoMenu.dom.test.ts`.
 
 ## Juridische scenario's en praktijkvoorbeelden (plan methode-gaten fase 2b, G7 en G10b)
 

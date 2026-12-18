@@ -10,7 +10,7 @@ import { afronding } from "@/lib/beurtStroom";
 import { weergaveUitStroom } from "@/lib/delegatie";
 import { useBeurt, type BeurtScherm } from "@/lib/useBeurt";
 import { type NodeDoel } from "@/lib/annotatieNode";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { VraagLexContext } from "@/components/werkplek/VraagLexKnop";
 import type { GraafOpties } from "@/components/graaf/useGraafStand";
 
@@ -62,6 +62,7 @@ import { ConnectorsMenu } from "@/components/werkplek/ConnectorsMenu";
 import { actievePlugins, beurtPlugins, wisselPlugin, type PluginStand } from "@/lib/plugins";
 import { usePlugins } from "@/lib/usePlugins";
 import { CommandoMenu } from "@/components/werkplek/CommandoMenu";
+import { comboboxAria, useComboKeuze } from "@/components/ui/useComboKeuze";
 import { hulpOverzicht, menuRegels, type Regel, type Uitvoer } from "@/lib/commandos";
 import { actieveConnectors, beurtBronnen, moetVerversen, toonMenu, wissel as wisselConnector, zelfAanTeZetten, type BronUit, type ConnectorStand } from "@/lib/connectorsMenu";
 import { useConnectorLijst } from "@/lib/useConnectorLijst";
@@ -193,10 +194,8 @@ export function WerkplekClient({
   // De open vraag die je met ✕ wegklikte (het item-id); "Een vraag stellen ›" opent hem weer.
   const [weggeklikt, setWeggeklikt] = useState<string | null>(null);
   const [invoer, setInvoer] = useState("");
-  // Het commandomenu bij `/` vooraan: de actieve regel, en of Escape het voor deze tekst dichtdeed.
-  const [menuCursor, setMenuCursor] = useState(0);
-  const [menuDicht, setMenuDicht] = useState(false);
-  const commandoId = useId();
+  // Het commandomenu bij `/` vooraan: de actieve regel, en of Escape het voor deze tekst dichtdeed (`useComboKeuze`).
+  const menu = useComboKeuze();
   // Het concept van de vraag per gesprek (UI-08, `lib/conceptVraag.ts`). Eerst lezen, pas daarna schrijven: anders wist
   // de lege begininvoer het concept voordat het terug is. Lezen in een effect, want `sessionStorage` bestaat niet
   // tijdens de server-render. Na versturen is de invoer leeg en het concept dus weg.
@@ -957,8 +956,7 @@ export function WerkplekClient({
       openGesprek: (id) => onOpenGesprek?.(id),
       vulIn: (tekst) => {
         setInvoer(tekst);
-        setMenuDicht(false);
-        setMenuCursor(0);
+        menu.herstel();
         taRef.current?.focus();
         requestAnimationFrame(() => taRef.current?.setSelectionRange(tekst.length, tekst.length));
       },
@@ -1012,25 +1010,17 @@ export function WerkplekClient({
   function kiesRegel(regel: Regel) {
     if (regel.uit) return;
     if (regel.uitvoer) voerCommandoUit(regel.uitvoer);
-    else { setInvoer(regel.aanvulling); setMenuCursor(0); }
+    else { setInvoer(regel.aanvulling); menu.herstel(); }
     taRef.current?.focus();
   }
 
   function opToets(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     // Het commandomenu (`/` vooraan): ↑/↓ kiezen, Tab vult aan, Enter voert uit, Escape sluit het menu. Zonder treffer
     // gaat Enter gewoon door: de tekst is dan een vraag.
-    if (commandoRegels && !e.nativeEvent.isComposing) {
-      const regel = commandoRegels[actieveRegel];
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setMenuDicht(true); return; }
-      if (commandoRegels.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
-        e.preventDefault();
-        const n = commandoRegels.length;
-        setMenuCursor((actieveRegel + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
-        return;
-      }
-      if (regel && e.key === "Tab" && !e.shiftKey) { e.preventDefault(); setInvoer(regel.aanvulling); setMenuCursor(0); return; }
-      if (regel && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); kiesRegel(regel); return; }
-    }
+    if (menu.opToets(e, commandoRegels, {
+      onKies: kiesRegel,
+      onAanvul: (regel) => { setInvoer(regel.aanvulling); menu.herstel(); },
+    })) return;
     // `isComposing`: met een IME (of een Android-toetsenbord dat een woordsuggestie met Enter
     // bevestigt) hoort Enter de compositie af te ronden, niet de beurt te versturen.
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -1083,9 +1073,10 @@ export function WerkplekClient({
   const invoerUit = Boolean(demo) || geblokkeerd;
   // Eigen documenten (ADR-019, fase 3): paperclip, slepen en de chips; zonder de proefvlag staat er niets van.
   const eigenDocs = useDocumentInvoer(gesprekId ?? undefined, !invoerUit, werkgebiedId ?? undefined);
-  const { contextSuggesties, suggesties, toonSuggesties, commandoRegels, actieveRegel } = invoerStand({
-    onderwerp, werkgebiedId, overzicht: items.length === 0 ? beginOverzicht : null, demo: !!demo, invoer, menuDicht, menuCursor, connectorStand, pluginStand, bezig, geblokkeerd,
+  const { contextSuggesties, suggesties, toonSuggesties, commandoRegels } = invoerStand({
+    onderwerp, werkgebiedId, overzicht: items.length === 0 ? beginOverzicht : null, demo: !!demo, invoer, menuDicht: menu.dicht, connectorStand, pluginStand, bezig, geblokkeerd,
     documenten: eigenDocs.aan });
+  const actieveRegel = menu.actief(commandoRegels?.length ?? 0);
 
   // Hoort de open annotatie bij een reeks in dit gesprek, dan bladert het paneel door de leden.
   const nodeReeksNav = (() => {
@@ -1305,7 +1296,7 @@ export function WerkplekClient({
           {/* Wat Lex met het onderwerp kan; zonder onderwerp, in een werkgebied, wat hij met het werkgebied kan
               (F3d: dat waren de knoppen in de werkgebiedbalk). Die laatste wijken zodra je typt. */}
           {commandoRegels && (
-            <CommandoMenu id={commandoId} regels={commandoRegels} actief={actieveRegel} onKies={kiesRegel} onActief={setMenuCursor} />
+            <CommandoMenu id={menu.lijstId} regels={commandoRegels} actief={actieveRegel} onKies={kiesRegel} onActief={menu.zetActief} />
           )}
           {toonSuggesties && (
             <SuggestieBalk suggesties={suggesties} onderwerp={onderwerp} geblokkeerd={geblokkeerd}
@@ -1329,11 +1320,11 @@ export function WerkplekClient({
             <textarea
               ref={taRef}
               value={invoer}
-              onChange={(e) => { setInvoer(e.target.value); setMenuCursor(0); setMenuDicht(false); }}
+              onChange={(e) => { setInvoer(e.target.value); menu.herstel(); }}
               onKeyDown={opToets}
               // Een combobox (ARIA 1.2) zolang `/` vooraan staat: de focus blijft hier, de actieve regel heet in het menu.
               // Daarbuiten is het een gewoon tekstveld.
-              {...comboboxAria(!!commandoRegels, commandoId, actieveRegel)}
+              {...comboboxAria(!!commandoRegels, menu.lijstId, actieveRegel)}
               rows={1}
               disabled={invoerUit}
               placeholder={plaatshouder(Boolean(demo), geblokkeerd)}
@@ -1565,17 +1556,6 @@ function SuggestieBalk({ suggesties, onderwerp, geblokkeerd, voerSuggestieUit }:
   );
 }
 
-/** Een combobox (ARIA 1.2) zolang het commandomenu openstaat; daarbuiten een gewoon tekstveld. */
-function comboboxAria(menu: boolean, id: string, actieveRegel: number) {
-  return {
-    role: menu ? "combobox" : undefined,
-    "aria-autocomplete": menu ? ("list" as const) : undefined,
-    "aria-expanded": menu ? true : undefined,
-    "aria-controls": menu ? id : undefined,
-    "aria-activedescendant": actieveRegel >= 0 ? `${id}-${actieveRegel}` : undefined,
-  };
-}
-
 function plaatshouder(demo: boolean, geblokkeerd: boolean): string {
   if (demo) return "Tijdens de rondleiding staat het invoerveld stil";
   return geblokkeerd ? "Je tokenbudget is op" : "Vraag of opdracht voor Lex…";
@@ -1735,7 +1715,7 @@ function dockStand(open: ReturnType<typeof openVraag>, { bezig, demo, weggeklikt
  *  het gesprek vandaan kwam (tot de eerste beurt). De rij boven het invoerveld
  *  toont die van het werkgebied alleen zolang je niet typt; het commandomenu kent ze altijd (`lib/commandos.ts`). */
 function invoerStand(v: {
-  onderwerp?: Onderwerp; werkgebiedId: string | null; overzicht: OverzichtPagina | null; demo: boolean; invoer: string; menuDicht: boolean; menuCursor: number;
+  onderwerp?: Onderwerp; werkgebiedId: string | null; overzicht: OverzichtPagina | null; demo: boolean; invoer: string; menuDicht: boolean;
   connectorStand: ConnectorStand; pluginStand: PluginStand; bezig: boolean; geblokkeerd: boolean; documenten: boolean;
 }) {
   const contextSuggesties = v.onderwerp ? suggestiesVan(v.onderwerp) : v.werkgebiedId && !v.demo ? werkgebiedSuggesties()
@@ -1744,10 +1724,8 @@ function invoerStand(v: {
   const commandoRegels = v.demo || v.menuDicht ? null
     : menuRegels(v.invoer, { suggesties: contextSuggesties, connectors: v.connectorStand, bezig: v.bezig, geblokkeerd: v.geblokkeerd,
       plugins: actievePlugins(v.pluginStand), vlaggen: v.documenten ? ["documenten"] : [] });
-  const actieveRegel = commandoRegels?.length ? Math.min(v.menuCursor, commandoRegels.length - 1) : -1;
   // De suggesties wijken voor het commandomenu en zolang er een beurt loopt.
-  return { contextSuggesties, suggesties, toonSuggesties: !commandoRegels && !v.bezig && suggesties.length > 0, commandoRegels,
-    actieveRegel };
+  return { contextSuggesties, suggesties, toonSuggesties: !commandoRegels && !v.bezig && suggesties.length > 0, commandoRegels };
 }
 
 /** Breed een kolom naast de chat; op een telefoon een sheet, of vergroot over het hele scherm. */

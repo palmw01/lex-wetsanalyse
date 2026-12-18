@@ -51,11 +51,16 @@ async def _budget_op(settings: Settings, user_id: str,
 
 
 def _slot(uitkomst: rka.Uitkomst, api_run_id: str, opgeslagen: dict[str, Any]) -> list[dict[str, Any]]:
-    """De events na het opslaan. De api kan een voorstel laten vallen (met een regel in haar `melding`): het aantal en de
-    melding komen dan uit haar antwoord, niet uit wat Lex aanbood."""
-    aantal = len(opgeslagen["voorstellen"]) if isinstance(opgeslagen.get("voorstellen"), list) \
+    """De events na het opslaan. De api kan een voorstel laten vallen (met een regel in de `melding` van de run): het aantal
+    en de melding komen dan uit haar antwoord (`{voorstellen, runs}`, alle voorstellen van de regel), niet uit wat Lex
+    aanbood. Alleen de voorstellen van deze run tellen."""
+    alle = opgeslagen.get("voorstellen")
+    aantal = sum(1 for v in alle if isinstance(v, dict) and v.get("run_id") == api_run_id) if isinstance(alle, list) \
         else len(uitkomst.voorstellen)
-    melding = str(opgeslagen.get("melding") or uitkomst.melding or "")
+    runs = opgeslagen.get("runs") if isinstance(opgeslagen.get("runs"), dict) else {}
+    van_run = next((str(r.get("melding") or "") for r in runs.values() if isinstance(r, dict)
+                    and r.get("id") == api_run_id), "")
+    melding = van_run or uitkomst.melding or ""
     regel = _status(f"{aantal} {'voorstel' if aantal == 1 else 'voorstellen'} bij de regel" if aantal
                     else (melding or "Geen voorstel"))
     return [regel, {"type": "opgeslagen", "kaart_run": api_run_id, "voorstellen": aantal, "aangeboden":

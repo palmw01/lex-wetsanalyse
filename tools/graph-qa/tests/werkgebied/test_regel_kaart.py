@@ -198,7 +198,10 @@ class NepApi:
         if self.weiger_uitkomst:
             raise WetsanalyseApiFout("nee", self.weiger_uitkomst, "ongeldig")
         self.uitkomst = u
-        return {"melding": u["melding"]}
+        # Zoals de api: alle voorstellen van de regel (ook van een andere run) en per actie de laatste run.
+        eigen = [{"id": f"v{i}", "run_id": run} for i, _ in enumerate(u["voorstellen"])]
+        return {"voorstellen": [*eigen, {"id": "ander", "run_id": "k0"}],
+                "runs": {"regel": {"id": run, "melding": u["melding"]}}}
 
     async def meld_regelkaart_mislukt(self, wg, r, run, reden):
         self.mislukt.append(reden)
@@ -256,7 +259,7 @@ def test_regel_rekent_boekt_en_zet_de_voorstellen_terug():
     assert api.uitkomst["promptversie"] == rka.promptversie("regel")
     assert model.verzoeken[0]["tools"][0]["strict"] is True
     assert [e["type"] for e in events] == ["status", "status", "opgeslagen", "done"]
-    assert events[2]["voorstellen"] == 1
+    assert events[2]["voorstellen"] == 1, "alleen de voorstellen van deze run tellen"
 
 
 @pytest.mark.risico("R05")
@@ -275,6 +278,16 @@ def test_een_falend_model_is_een_mislukte_run_met_boeking():
     events = asyncio.run(_verloop(api, maak_llm=lambda s: Faalt(), budget_toegestaan=_ja))
     assert api.uitkomst is None and api.mislukt[0].startswith("Gevallen voorstellen faalde")
     assert events[-1]["soort"] == "model"
+
+
+def test_wat_de_api_liet_vallen_staat_in_de_melding_van_de_run():
+    class Valt(NepApi):
+        async def zet_regelkaart_uitkomst(self, wg, r, run, u):
+            self.uitkomst = u
+            return {"voorstellen": [], "runs": {"regel": {"id": run, "melding": "Voorstel 1 viel weg: contract"}}}
+    events = asyncio.run(_verloop(Valt(), maak_llm=lambda s: NepModel(), budget_toegestaan=_ja))
+    assert events[-2]["voorstellen"] == 0 and events[-2]["aangeboden"] == 1
+    assert events[-2]["melding"] == "Voorstel 1 viel weg: contract"
 
 
 def test_een_weigering_van_de_api_is_zichtbaar():

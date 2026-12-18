@@ -103,6 +103,29 @@ describe("open", () => {
       { type: "edit", wijziging: { jas_subtype: "verbijzondert variabele" } } satisfies BeslissingInvoer));
   });
 
+  it("een afleidingsregel zegt wat zij afleidt, en een geneste met dezelfde uitvoer krijgt een melding", async () => {
+    const anker = (start: number, eind: number) => ({ lid: "2", start, eind, voor: "", na: "", bron_hash: "h" });
+    const lang = el({ id: "lang", klasse: "Afleidingsregel", tekst: "zoveel gelijke termijnen als er maanden zijn",
+      afleidt: "aantal termijnen", anker: anker(0, 44) });
+    const kort = el({ id: "kort", klasse: "Afleidingsregel", tekst: "gelijke termijnen", afleidt: "Aantal termijnen",
+      anker: anker(7, 24) });
+    render(h(Lijst, { s, elementen: [lang, kort] }));
+    fireEvent.click(rij(/“gelijke termijnen”/));
+    expect(screen.getByText(/Ligt binnen “zoveel gelijke termijnen als er maanden zijn”/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Aantal termijnen" }));
+    fireEvent.change(screen.getByPlaceholderText(/Wat leidt deze regel af/), { target: { value: "termijnbedrag" } });
+    fireEvent.click(screen.getByRole("button", { name: "Opslaan" }));
+    await waitFor(() => expect(s.onBeslissing).toHaveBeenCalledWith("kort",
+      { type: "edit", wijziging: { afleidt: "termijnbedrag" } } satisfies BeslissingInvoer));
+  });
+
+  it("zonder uitvoer of op slot: 'Nog niet benoemd' of de uitvoer als tekst", () => {
+    render(h(Lijst, { s, docVergrendeld: true, elementen: [el({ klasse: "Afleidingsregel", tekst: "zoveel" })] }));
+    fireEvent.click(rij(/“zoveel”/));
+    expect(screen.getByText("Nog niet benoemd.")).toBeTruthy();
+    expect(screen.queryByPlaceholderText(/Wat leidt deze regel af/)).toBeNull();
+  });
+
   it("Verwerpen vraagt een reden", async () => {
     render(h(Lijst, { s, elementen: [el()] }));
     fireEvent.click(rij(/Rechtssubject/));

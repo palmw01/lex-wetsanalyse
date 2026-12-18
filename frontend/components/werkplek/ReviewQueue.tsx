@@ -24,6 +24,9 @@ import { kortCitaat } from "@/lib/begripVoorstellen";
 import { FilterChip, KeuzeRij } from "@/components/ui/FilterChip";
 import { Button, SCHERP, knopKlasse } from "@/components/ui/Button";
 import { focusBijOpenen } from "@/lib/focusBijOpenen";
+import { AFLEIDINGSREGEL, omvattendMetZelfdeUitvoer } from "@/lib/afleiding";
+import { LeegWaarde } from "@/components/ui/Leeg";
+import { Melding } from "@/components/ui/Melding";
 
 const REDENEN: { waarde: ReviewReason; label: string }[] = [
   { waarde: "verkeerde_klasse", label: "verkeerde klasse" },
@@ -166,8 +169,11 @@ function DecisionCard({
   docVergrendeld,
   toonLid,
   tourAnker,
+  dubbel,
 }: {
   el: AnnotatieElement;
+  /** De afleidingsregel waar deze binnen ligt met dezelfde uitvoer (`omvattendMetZelfdeUitvoer`). */
+  dubbel?: AnnotatieElement | null;
   actief: boolean;
   onKies: () => void;
   onBeslissing: (req: BeslissingInvoer) => Promise<void>;
@@ -303,7 +309,7 @@ function DecisionCard({
             </p>
           )}
           <KaartDetails el={el} slot={k.slot} bezig={k.bezig} wijzig={wijzig} verstuur={verstuur} extra={extra} vraag={vraag}
-            verklaringen={verklaringen} />
+            verklaringen={verklaringen} dubbel={dubbel} />
           {k.verwerpOpen && !k.slot && <VerwerpRij k={k} onVerwijder={onVerwijder} onOpen={onOpen} verstuur={verstuur} />}
           <KaartBeslissing el={el} k={k} openRij={openRij} verstuur={verstuur} onAkkoord={onAkkoord} />
           <KaartMeta el={el} uitgeklapt={uitgeklapt} notitieDicht={notitieDicht} notitie={notitie} setNotitie={setNotitie} verstuur={verstuur} />
@@ -495,8 +501,10 @@ function VerwerpRij({ k, onVerwijder, onOpen, verstuur }: {
 
 /** De uitgeklapte kaart: toelichting, de uitleg van de review, waarom, de pagina, de alternatieven en grenzen, de relaties
  *  en *Vraag Lex*. */
-function KaartDetails({ el, slot, bezig, wijzig, verstuur, extra, vraag, verklaringen }: {
+function KaartDetails({ el, slot, bezig, wijzig, verstuur, extra, vraag, verklaringen, dubbel }: {
   el: AnnotatieElement; slot: boolean; bezig: boolean; wijzig: (w: Wijziging) => Promise<void>;
+  /** De afleidingsregel waar deze binnen ligt met dezelfde uitvoer (`omvattendMetZelfdeUitvoer`). */
+  dubbel?: AnnotatieElement | null;
   verstuur: (req: BeslissingInvoer) => Promise<void>; extra?: ReactNode; vraag?: Onderwerp;
   verklaringen: ReturnType<typeof useVerklaringen>;
 }) {
@@ -513,6 +521,26 @@ function KaartDetails({ el, slot, bezig, wijzig, verstuur, extra, vraag, verklar
             />
           )}
         </div>
+      )}
+
+      {/* Wat een afleidingsregel afleidt (besluit gebruiker 18 dec 2026): zo is een afleidingsregel binnen een andere met
+          dezelfde uitvoer als dubbeling te zien; met een andere uitvoer mag zij (skill afleidingsregels.md). */}
+      {el.klasse === AFLEIDINGSREGEL && (
+        <div className="mt-1.5 flex items-start gap-2 text-xs text-muted" data-leidt-af>
+          <span className="shrink-0 px-1 py-0.5">Leidt af</span>
+          <div className="min-w-0 flex-1">
+            {slot
+              ? <p className="px-1 py-0.5 text-ink">{el.afleidt || <LeegWaarde>Nog niet benoemd.</LeegWaarde>}</p>
+              : <InlineVeld waarde={el.afleidt ?? ""} placeholder="Wat leidt deze regel af? Bijvoorbeeld: aantal termijnen"
+                  onBewaar={(nieuw) => wijzig({ afleidt: nieuw })} />}
+          </div>
+        </div>
+      )}
+      {dubbel && (
+        <Melding type="waarschuwing" compact data-dubbele-uitvoer="">
+          Ligt binnen “{kortCitaat(dubbel.tekst, 60)}”, die ook {el.afleidt} afleidt. Eén regel per uitvoer: wijs er een af,
+          of noem bij deze een andere uitvoer.
+        </Melding>
       )}
 
       {/* De uitleg van de gerichte review bij een twijfelgeval (resolver, ADR-001). */}
@@ -743,6 +771,7 @@ export function ReviewQueue({
           extra={el.id === actiefId ? elementExtra?.(el) : undefined}
           docVergrendeld={docVergrendeld}
           toonLid={toonLid}
+          dubbel={omvattendMetZelfdeUitvoer(el, elementen)}
         />
       ))}</ul>}
     </div>

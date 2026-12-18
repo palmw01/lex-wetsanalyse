@@ -49,7 +49,7 @@ export interface NodeElement {
   verouderd?: boolean; beslissingen?: import("./types").Beslissing[];
   alternatieven?: import("./types").Alternatief[];
   aandacht?: string | null; review_uitleg?: string;
-  trace?: import("./types").ElementTrace; jas_subtype?: string;
+  trace?: import("./types").ElementTrace; jas_subtype?: string; afleidt?: string;
   geproduceerd_door?: import("./types").AgentRun | null;
   provenance?: Partial<import("./types").AgentRun>;
 }

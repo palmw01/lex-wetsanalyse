@@ -143,7 +143,7 @@ describe("het waardebereik in de regel (bijlage A, 18 dec 2026)", () => {
   it("biedt aan het begin van een voorwaarde de begrippen, na een begrip de woorden van zijn soort", () => {
     expect(namen(keuzesNa([], alle, bereiken, voorwaarde))).toEqual([...bereiken.keys()]);
     expect(namen(keuzesNa([b("datum")], alle, bereiken, voorwaarde)))
-      .toEqual(["gelijk_aan", "ongelijk_aan", "groter_dan", "kleiner_dan", "ten_minste", "ten_hoogste", "eerder_dan", "later_dan", "na"]);
+      .toEqual(["plus", "min", "gelijk_aan", "ongelijk_aan", "groter_dan", "kleiner_dan", "ten_minste", "ten_hoogste", "eerder_dan", "later_dan", "na"]);
     expect(namen(keuzesNa([b("maand")], alle, bereiken, voorwaarde))).toEqual(["gelijk_aan", "ongelijk_aan"]);
     // Een begrip zonder waardebereik: alle woorden (het ontbreken zegt de poort).
     expect(keuzesNa([b("los")], alle, bereiken, voorwaarde).filter((k) => k.soort === "woord")).toHaveLength(13);

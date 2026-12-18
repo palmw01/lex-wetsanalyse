@@ -4,6 +4,7 @@
 // de frontend typt hem nooit na, zodat kaart, paneel en export dezelfde tekst tonen.
 
 import type { RegelVoorbeeld, RegelVoorbeeldOordeel } from "@/lib/regelVoorbeelden";
+import { REGEL_WOORDEN as WOORDEN } from "@/lib/regelWoorden";
 import type { Stand } from "@/lib/status";
 import type { Term, TermKeuze } from "@/lib/termen";
 import type { Interpretatiebron, Waardebereik } from "@/lib/types";
@@ -19,14 +20,10 @@ export type PassageBeoordeling = "open" | "akkoord" | "afgewezen";
 
 export type { Term, TermKeuze };
 
-/** De vaste taal van een regel (ADR-021 §3), met het label dat de regel toont.
- *  TODO(ADR-021 PR 1a): uit `lib/regelWoorden.ts` (`WOORD_LABEL`), gegenereerd uit `operatoren.json`, zodra dat er is;
- *  de labels zijn die van de generator. */
-export const REGEL_WOORDEN: Readonly<Record<string, string>> = {
-  plus: "plus", min: "min", maal: "maal", gedeeld_door: "gedeeld door", gelijk_aan: "gelijk aan",
-  ongelijk_aan: "ongelijk aan", groter_dan: "groter dan", kleiner_dan: "kleiner dan", ten_minste: "groter of gelijk aan",
-  ten_hoogste: "kleiner of gelijk aan", eerder_dan: "eerder dan", later_dan: "later dan", na: "na",
-};
+/** De vaste taal van een regel (ADR-021 §3), met het label dat de regel toont: uit het gegenereerde register
+ *  `lib/regelWoorden.ts` (`operatoren.json`). */
+export const REGEL_WOORDEN: Readonly<Record<string, string>> =
+  Object.fromEntries(WOORDEN.map((w) => [w.code, w.label]));
 
 // --- De inhoud ----------------------------------------------------------------------------------------------------------
 
@@ -267,24 +264,9 @@ export function termKeuzes(begrippen: readonly { id: string; status: string; inh
 // ontbreken zegt de poort), en een soort die de frontend niet kent ook niet.
 
 
-/** Welke soorten een woord verbindt en wat eruit komt (`zelfde`: de soort van de linkerterm).
- *  TODO(ADR-021 PR 1a): `soorten_in`/`soort_uit` uit `lib/regelWoorden.ts` zodra de generator ze maakt; dit is de
- *  indeling van het onderzoek in de coördinatienotitie (punt 3). */
-export const WOORD_SOORTEN: Readonly<Record<string, { soorten_in: readonly string[]; soort_uit: string }>> = (() => {
-  const getallen = ["getal", "bedrag", "aantal", "percentage", "duur"];
-  const ordelijk = [...getallen, "datum", "tijdstip"];
-  const alles = [...ordelijk, "tekst", "opsomming", "waar_onwaar"];
-  const reken = { soorten_in: getallen, soort_uit: "zelfde" };
-  const vergelijk = { soorten_in: ordelijk, soort_uit: "waar_onwaar" };
-  return {
-    plus: reken, min: reken, maal: reken, gedeeld_door: reken,
-    gelijk_aan: { soorten_in: alles, soort_uit: "waar_onwaar" }, ongelijk_aan: { soorten_in: alles, soort_uit: "waar_onwaar" },
-    groter_dan: vergelijk, kleiner_dan: vergelijk, ten_minste: vergelijk, ten_hoogste: vergelijk,
-    eerder_dan: { soorten_in: ["datum", "tijdstip"], soort_uit: "waar_onwaar" },
-    later_dan: { soorten_in: ["datum", "tijdstip"], soort_uit: "waar_onwaar" },
-    na: { soorten_in: ["duur", "datum", "tijdstip"], soort_uit: "datum" },
-  };
-})();
+/** Welke soorten een woord verbindt en wat eruit komt (`zelfde`: de soort van de linkerterm), uit het register. */
+export const WOORD_SOORTEN: Readonly<Record<string, { soorten_in: readonly string[]; soort_uit: string }>> =
+  Object.fromEntries(WOORDEN.map((w) => [w.code, { soorten_in: w.soorten_in, soort_uit: w.soort_uit }]));
 
 /** Soorten die je met elkaar vergelijkt: getallen onderling, een datum met een tijdstip. */
 const familie = (soort: string) =>

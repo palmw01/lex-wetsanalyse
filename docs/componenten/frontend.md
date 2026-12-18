@@ -1480,7 +1480,6 @@ ADR-021 is de regelpagina de begrippagina: dezelfde blokken, dezelfde knoppen, e
 Lex stelt regels voor als kaartje (de regels-agent, ADR-021 §7: *Stel regels voor*, actie `regels_voorstellen`); de
 jurist maakt, wijzigt en accordeert.
 
-
 - **De voorstellen van Lex** (ADR-021 §7; `components/regels/RegelVoorstellen.tsx`, rekenkern `lib/regelVoorstellen.ts`)
   staan op de tab Regels vóór de regels in hetzelfde raster, als `VoorstelKaart` (`components/ui/VoorstelKaart.tsx`): het
   ene kaartje voor elk voorstel van Lex in een overzicht, ook voor de termen op Begrippen (`TermVoorstelKaart`). Status

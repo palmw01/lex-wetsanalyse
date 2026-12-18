@@ -134,7 +134,7 @@ describe("begripskenmerken G6", () => {
   });
 });
 
-describe("de soorten zijn die van de api (begrip_contracts.py, waardebereik.py)", () => {
+describe("de soorten zijn die van de api (interpretatiebron.py, waardebereik.py)", () => {
   const lees = (f: string) => readFileSync(resolve(__dirname, `../../api/app/${f}`), "utf8");
   const namen = (tekst: string) => [...tekst.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   const literal = (bron: string, naam: string) =>
@@ -144,7 +144,7 @@ describe("de soorten zijn die van de api (begrip_contracts.py, waardebereik.py)"
   const wb = lees("waardebereik.py");
   it("waardesoorten en interpretatiesoorten", () => {
     expect([...WAARDE_SOORTEN]).toEqual(literal(wb, "WaardeSoort"));
-    expect([...INTERPRETATIE_SOORTEN]).toEqual(literal(lees("begrip_contracts.py"), "InterpretatieSoort"));
+    expect([...INTERPRETATIE_SOORTEN]).toEqual(literal(lees("interpretatiebron.py"), "InterpretatieSoort"));
   });
   it("welke velden bij welke soort horen", () => {
     const numeriek = verzameling(wb, "NUMERIEK");

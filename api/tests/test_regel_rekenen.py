@@ -227,3 +227,107 @@ def test_een_vaste_waarde_buiten_het_bereik():
     assert f["waarde_buiten_bereik"] == ["De waarde \"middel\" past niet in het waardebereik van tarief.",
                                          "De uitkomst \"extra\" past niet in het waardebereik van tarief."]
     assert f["soort_past_niet"] == []
+
+
+# --- Na de code-review (18 dec 2026): R1–R7 ------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("a,op,b,verwacht", [
+    ("2 weken", "som", "3 weken", "5 weken"),
+    ("1 week", "som", "3 dagen", "10 dagen"),
+    ("3 weken", "verschil", "1 week", "2 weken"),
+    ("2 weken", "verschil", "1 dagen", "13 dagen"),
+    ("1 jaar", "som", "6 maanden", "18 maanden"),
+    ("1 jaar", "som", "1 jaar", "2 jaren"),
+    ("2 maanden", "verschil", "1 maand", "1 maand"),
+])
+def test_r1_duur_plus_of_min_duur(a, op, b, verwacht):
+    assert toon(bewerk(op, lees(a), lees(b))) == verwacht
+
+
+def test_r1_dagen_en_maanden_samen_rekent_niet_met_een_reden():
+    with pytest.raises(NietTeRekenen, match="vast aantal dagen"):
+        bewerk("som", lees("1 maand"), lees("3 dagen"))
+
+
+def test_r1_duur_plus_duur_is_geen_soortfout():
+    f = _fouten("termijn", {"uitkomst": [b("termijn"), w("plus"), b("termijn")]})
+    assert f == {"soort_past_niet": [], "waarde_buiten_bereik": []}
+
+
+def test_r2_een_duur_in_maanden_of_jaren_vergelijkt_binnen_haar_familie():
+    assert bewerk("groter_dan", lees("1 jaar"), lees("11 maanden")) == Waarde("waar_onwaar", True)
+    assert bewerk("gelijk", lees("12 maanden"), lees("1 jaar")) == Waarde("waar_onwaar", True)
+    assert bewerk("kleiner_dan", lees("2 weken"), lees("15 dagen")) == Waarde("waar_onwaar", True)
+    with pytest.raises(NietTeRekenen, match="vast aantal dagen"):
+        bewerk("groter_dan", lees("1 maand"), lees("30 dagen"))
+
+
+def test_r3_percentage_maal_of_gedeeld_door_percentage():
+    assert toon(bewerk("product", lees("10%"), lees("50%"))) == "5%"
+    # Gedeeld door dezelfde soort is een verhouding: een getal.
+    assert bewerk("quotient", lees("10%"), lees("50%")) == Waarde("getal", Decimal("0.2"))
+
+
+def test_r4_gedeeld_door_dezelfde_soort_is_een_getal():
+    assert bewerk("quotient", Waarde("bedrag", Decimal(50)), Waarde("bedrag", Decimal(200))) == Waarde(
+        "getal", Decimal("0.25"))
+    assert bewerk("quotient", Waarde("aantal", Decimal(3)), Waarde("aantal", Decimal(4))) == Waarde(
+        "getal", Decimal("0.75"))
+    with pytest.raises(NietTeRekenen, match="bedrag maal een bedrag"):
+        bewerk("product", Waarde("bedrag", Decimal(2)), Waarde("bedrag", Decimal(3)))
+    with pytest.raises(NietTeRekenen, match="gedeeld door een bedrag"):
+        bewerk("quotient", lees("12"), Waarde("bedrag", Decimal(3)))
+    # De poort volgt de evaluator: bedrag ÷ bedrag en aantal ÷ aantal zijn een getal, bedrag maal bedrag een soortfout.
+    from app.regel_rekenen import soort_uitdrukking
+    bg = {**SOORTEN, "n": {"naam": "aantal", "waardebereik": {"soort": "aantal"}}}
+    assert soort_uitdrukking([b("bedrag"), w("gedeeld_door"), b("bedrag")], bg, []) == "getal"
+    assert soort_uitdrukking([b("n"), w("gedeeld_door"), b("n")], bg, []) == "getal"
+    assert soort_uitdrukking([b("bedrag"), w("gedeeld_door"), b("n")], bg, []) == "bedrag"
+    f = _fouten("bedrag", {"uitkomst": [b("bedrag"), w("maal"), b("bedrag")]})
+    assert f["soort_past_niet"] == ["Bedrag (een bedrag) × bedrag (een bedrag) gaat niet samen."]
+
+
+def test_r6_de_voorspelling_rondt_af_op_de_decimalen_van_de_uitvoer():
+    begrippen = {**BEGRIPPEN, "uit": {"naam": "termijnbedrag", "waardebereik": {"soort": "bedrag", "decimalen": 2}}}
+    r = {**_regel(gevallen=[{"uitkomst": [b("bedrag"), w("gedeeld_door"), v("3")]}],
+                  voorbeelden=[{**vb(bedrag="100"), "uitvoer": "€ 33,33"}]), "uitvoer_begrip_id": "uit"}
+    assert voorspellingen(r, begrippen) == [{"nr": 1, "uitvoer": "€ 33,33", "kan": True, "reden": "", "wijkt_af": None}]
+    # Zonder decimalen: een vaste precisie (vier decimalen), geen eindeloze breuk.
+    zonder = {**begrippen, "uit": {"naam": "termijnbedrag", "waardebereik": {"soort": "bedrag"}}}
+    assert voorspel(r, r["voorbeelden"][0], zonder)["uitvoer"] == "€ 33,3333"
+    assert wijkt_af({"kan": True, "uitvoer": "€ 33,33"}, {"uitvoer": "€ 33,334"},
+                    {"soort": "bedrag", "decimalen": 2}) is None
+
+
+@pytest.mark.parametrize("tekst,wb,verwacht", [
+    ("10-05-2026 14:30", {"soort": "tijdstip"}, "2026-05-10T14:30"),
+    ("6", {"soort": "duur", "eenheid": "weken"}, "6 weken"),
+    ("n.v.t.", {"soort": "bedrag"}, "onbekend"),
+    ("niet waar", {"soort": "waar_onwaar"}, "ONWAAR"),
+])
+def test_r7_de_evaluator_leest_wat_het_waardebereik_aanneemt(tekst, wb, verwacht):
+    from app.regel_rekenen import lezing
+    from app.waardebereik import past_in
+    assert past_in(tekst, wb) is not False
+    soort, eenheid = lezing(wb)
+    assert toon(lees(tekst, soort, eenheid=eenheid)) == verwacht
+
+
+def test_r7_een_duur_zonder_eenheid_rekent_in_de_eenheid_van_het_bereik():
+    begrippen = {"t": {"naam": "termijn", "waardebereik": {"soort": "duur", "eenheid": "weken"}},
+                 "d": {"naam": "dag", "waardebereik": {"soort": "datum"}}}
+    assert toon(uitdrukking([b("d"), w("plus"), b("t")], vb(d="1-1-2026", t="2"), begrippen)) == "2026-01-15"
+
+
+def test_r5_ja_en_nee_als_waarden_van_een_opsomming():
+    begrippen = {"keuze": {"naam": "keuze", "waardebereik": {"soort": "opsomming", "waarden": ["ja", "nee", "weet niet"]}},
+                 "uit": {"naam": "uitkomst", "waardebereik": {"soort": "opsomming", "waarden": ["ja", "nee"]}}}
+    r = {"soort": "rekenregel", "uitvoer_begrip_id": "uit",
+         "gevallen": [{"uitkomst": [v("nee")], "voorwaarden": {"delen": [_vw(b("keuze"), w("gelijk_aan"), v("ja"))]}},
+                      {"uitkomst": [v("ja")]}]}
+    assert voorspel(r, vb(keuze="ja"), begrippen)["uitvoer"] == "nee"
+    assert voorspel(r, vb(keuze="weet niet"), begrippen)["uitvoer"] == "ja"
+    from app.regel_rekenen import soortfouten
+    from app.waardebereik import past_in
+    assert soortfouten(r, begrippen, past_in) == {"soort_past_niet": [], "waarde_buiten_bereik": []}

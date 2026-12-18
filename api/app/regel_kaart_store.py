@@ -222,7 +222,8 @@ def _toets(invoer: dict, v: VoorstelInvoer, begrippen: dict[str, dict]) -> tuple
 
 def _voorspelling(inhoud: dict, gevallen: list[dict], voorbeeld: dict, begrippen: dict[str, dict]) -> dict:
     b = regel_rekenen.voorspel({**inhoud, "gevallen": gevallen}, voorbeeld, begrippen)
-    return {"uitvoer": b["uitvoer"], "kan": b["kan"], "reden": b["reden"], "wijkt_af": regel_rekenen.wijkt_af(b, voorbeeld)}
+    return {"uitvoer": b["uitvoer"], "kan": b["kan"], "reden": b["reden"],
+            "wijkt_af": regel_rekenen.wijkt_af(b, voorbeeld, regel_rekenen.uitvoer_bereik(inhoud, begrippen))}
 
 
 def _basis(invoer: dict, blok: str) -> dict:

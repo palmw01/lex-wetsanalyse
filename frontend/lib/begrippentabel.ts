@@ -96,18 +96,25 @@ export function termenZonderRegel(dekking: Dekking | null,
   const gedragen = new Set(regels.filter((r) => r.status !== "afgewezen" && r.status !== "vervangen")
     .flatMap((r) => r.dragers.map((d) => d.element_id)));
   return perTerm(dekking.elementen.filter((e) => blokVan(e.klasse) === "regels" && e.stand !== "buiten_behandeling"
-    && e.beoordeeld !== false && !gedragen.has(e.element_id)));
+    && e.beoordeeld !== false && !gedragen.has(e.element_id)), uitvoerVan);
 }
 
-function perTerm(elementen: readonly DekkingElement[]): TermRij[] {
+/** Een afleidingsregel groepeert op wat zij afleidt (besluit gebruiker 18 dec 2026: één regel per uitvoer), zonder
+ *  benoemde uitvoer op haar tekst. Zo staan "zoveel gelijke termijnen als …" en "gelijke termijnen" niet onder
+ *  dezelfde term als ze iets anders afleiden, en wel als ze hetzelfde afleiden. */
+export function uitvoerVan(e: DekkingElement): string {
+  return e.afleidt?.trim() || e.tekst;
+}
+
+function perTerm(elementen: readonly DekkingElement[], termVan: (e: DekkingElement) => string = (e) => e.tekst): TermRij[] {
   const groep = new Map<string, DekkingElement[]>();
   for (const e of elementen) {
-    const k = `${blokVan(e.klasse)}\u0000${normTerm(e.tekst)}`;
+    const k = `${blokVan(e.klasse)}\u0000${normTerm(termVan(e))}`;
     groep.set(k, [...(groep.get(k) ?? []), e]);
   }
   return [...groep].map(([k, leden]) => {
     const [blok, term] = k.split("\u0000") as [BlokId, string];
-    return { sleutel: `${blok}:${term}`, naam: zonderLidwoord(leden[0].tekst), klasse: meestVoorkomend(leden.map((e) => e.klasse)),
+    return { sleutel: `${blok}:${term}`, naam: zonderLidwoord(termVan(leden[0])), klasse: meestVoorkomend(leden.map((e) => e.klasse)),
       blok, elementen: leden, kanWaarde: leden.some((e) => e.kan_waarde) };
   });
 }

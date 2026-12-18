@@ -1508,7 +1508,8 @@ regels op als concept (de regels-agent, R5: *Stel regels op*, actie `regels_opst
   basisgegevens; handleiding §c, een afgeleid begrip is invoer van de volgende regel). `RegelKeten` krijgt `deel`;
   zonder `deel` (naast het gesprek) staat alles bij elkaar. *Markeringen* toont de akkoord bevonden afleidingsregel- en
   delegatiemarkeringen waarop geen geldende regel rust (`termenZonderRegel`: niet afgewezen of vervangen, niet onder *Geen
-  begrip*), per term met `MarkeringTermen`, in dezelfde vorm als Begrippen › Markeringen (vraag gebruiker 18 dec 2026):
+  begrip*), per term met `MarkeringTermen` – een afleidingsregel op wat zij afleidt (`uitvoerVan`: `afleidt`, zonder
+  uitvoer haar tekst; besluit gebruiker 18 dec 2026, één regel per uitvoer) –, in dezelfde vorm als Begrippen › Markeringen (vraag gebruiker 18 dec 2026):
   een vinkje per term, uitgeklapt de markeringen om aan te vinken (met *Open de markering*) en drie handelingen
   (`TermHandelingen`): *Regel maken*, *Koppelen aan regel* en *Geen regel*. De handleiding (§3.5, 3b): een formulering
   die als afleidingsregel is geclassificeerd, krijgt eerst een begrip dat aard en functie aangeeft, "bepalen <uitvoer>",

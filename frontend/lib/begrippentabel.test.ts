@@ -135,4 +135,17 @@ describe("termenZonderRegel", () => {
       .toEqual(["b", "e"]);
     expect(termenZonderRegel(null, regels)).toEqual([]);
   });
+
+  it("groepeert een afleidingsregel op wat zij afleidt, zonder uitvoer op haar tekst (18 dec 2026)", () => {
+    const elementen = [
+      el("lang", "zoveel gelijke termijnen als maanden", "Afleidingsregel", { afleidt: "aantal termijnen" }),
+      el("kort", "gelijke termijnen", "Afleidingsregel", { afleidt: "termijnbedrag" }),
+      el("kort2", "gelijke termijnen", "Afleidingsregel", { afleidt: "Termijnbedrag " }),
+      el("los", "gelijke termijnen", "Afleidingsregel"),
+    ];
+    const rijen = termenZonderRegel(dekking(elementen), []);
+    expect(rijen.map((r) => [r.naam, r.elementen.map((e) => e.element_id)])).toEqual([
+      ["aantal termijnen", ["lang"]], ["termijnbedrag", ["kort", "kort2"]], ["gelijke termijnen", ["los"]],
+    ]);
+  });
 });

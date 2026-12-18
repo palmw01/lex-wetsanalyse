@@ -2297,7 +2297,16 @@ reeks) en `doelen`.
   opsomming → beslisregel, getal, bedrag, aantal, percentage, datum, tijdstip, duur → rekenregel; zonder waardebereik de
   dragers), een vaste uitkomst blijft binnen het bereik (`_binnen_bereik`), een woord past bij de soorten ernaast
   (`_woord_past`, op `soorten_in` uit `operatoren.json` zodra die gegenereerd is), en een begrip zonder waardebereik
-  staat in `ontbreekt`. Code beslist, geen model. **Lex schrijft geen regel**: `POST …/regels` staat niet in
+  staat in `ontbreekt`. Code beslist, geen model. Na de beoordeling Termijnen (18 dec 2026, ADR-021 bijlage B §*Na de
+  beoordeling Termijnen*): de **uitvoer** op het kaartje is een naam (`Drager.uitvoer_naam`: het uitvoerbegrip, wat het
+  regelbegrip bepaalt, een korte formulering van hoogstens 8 woorden die niet met een hoofdletter begint, anders
+  "uitvoer van <plek>"), nooit een afgekapte wetszin; zonder uitvoerbegrip opent `ontbreekt` met wat de jurist **eerst**
+  doet (`EERST_UITVOER`: het begrip maken op Begrippen, daarna *Regel maken*; `kan_maken` is bij de api waar zodra er een
+  uitvoerbegrip is); `ontbreekt` vraagt elk begrip één keer (`ontdubbel`: op de genormaliseerde tekst zonder lidwoord,
+  ook een afgekapt begin); een operand zonder markeringsbegrip is het begrip dat zo heet (`begrip_van_element`); een
+  vaste duur ("een maand", "zes weken") is een waarde; een operatorbegrip (`Dossier.is_operator`, klasse Operator of een
+  naam uit `operatoren.json`) krijgt geen vraag om een waardebereik, en "termijn na" wordt het woord *na*; een hele zin is
+  geen term; `waarom` is gewone taal. **Lex schrijft geen regel**: `POST …/regels` staat niet in
   `agent_toegang.TOEGESTAAN`; de jurist kiest *Regel maken* of *Niet nu* op het kaartje. Hoogstens `MAX_VOORSTELLEN` per
   beurt; de stand `starten` bij de api), `volledigheidstoets` (de gaten van de api, niet nagerekend), `uitsluiting_toetsen`
   (per paar gevallen: sluiten uit, sluiten niet uit, niet vast te stellen; en kringen in de keten) en `voorbeelden`
@@ -2346,6 +2355,15 @@ reeks) en `doelen`.
     minder is een andere regel, en zonder deze toets weigerde de api de hele uitkomst (review dec 2026, L2). Een
     voorbeeld met meer dan 40 waarden valt net zo weg. De lijst zegt dat de uitvoer er bewust niet in staat (meting
     [regels-uitwerken-2026-12-18](../architectuur/metingen/regels-uitwerken-2026-12-18/README.md)).
+    Na de beoordeling Termijnen (ADR-021 bijlage B §*Na de beoordeling Termijnen*): de prompt zet uitvoer, onderwerp en
+    tijd onder **VAST** (`RegelInvoer.vast`; ze staan niet in de enum en zijn geen ontbrekend begrip), operatorbegrippen
+    onder **BEWERKINGEN** (een bewerking, nooit invoer) en laat een operatorbegrip "termijn na" weg (`duur_na`): een duur
+    na een tijdstip is het woord *na* (de skill, *Tijdsaanduiding*). Code toetst de vorm zoals de poort van de api
+    (`vormfout`): waarden en bewerkingen wisselen elkaar af, een uitkomst of voorwaarde begint en eindigt niet met een
+    bewerking, een voorwaarde noemt een begrip; zo'n geval valt weg met een aandachtspunt. Hoogstens één geval zonder
+    voorwaarden, als laatste (`onderscheid`: code zet het achteraan en zegt dat); twee gevallen zonder of met dezelfde
+    voorwaarden worden een aandachtspunt, nooit een stille keuze. Een melding noemt een begrip bij naam, nooit bij uuid
+    (`met_namen`, in `_slot` en `regel_beurt.samenvatting`).
   - **`uitleg`** en **`toelichting`**: een tekst op de gevallen (de B1-toets van de begrippen loopt over de uitleg);
     **`voorbeelden`**: hoogstens vier, alleen met invoerbegrippen uit de gevallen (zonder operatorbegrippen, zoals de api
     ze telt), zonder dubbelen tegen wat er staat.
@@ -2363,7 +2381,12 @@ reeks) en `doelen`.
     de regel als vertrekpunt, één subagent voor wetsgeschiedenis en één voor rechtspraak), met de bevestiging
     `sa_start`; ook via de klik `interpretatie_zoeken` met een regel als onderwerp. Na het lezen maakt
     `leesronde._als_regelvoorstel` een kaartrun `interpretatie` en zet per geciteerde bron een voorstel
-    `interpretatie` terug (promptversie `leesronde-1`, zonder model).
+    `interpretatie` terug (promptversie `leesronde-1`, zonder model). **De ronde is afgeremd** (beoordeling Termijnen:
+    466k tokens en niets relevants): de twee subagents lopen na elkaar (`Leesplan.parallel` = 1, bewaard in het plan van
+    de delegatie) onder een eigen plafond (`PLAFOND_REGEL`, 150k samen; het laagste van dit en een kwart van het
+    weekbudget geldt, `subagent.plan_klaar(plafond_plan=)`), en de opdracht zegt: citeer geen stuk dat niets over de regel
+    zegt, en zoek niet breder als er niets is. Zegt de subagent zelf dat een stuk niets over het onderwerp zegt
+    (`leesronde.niets_relevants`), dan is het geen vondst en geen voorstel.
   - Een 404/409/422 van de api is een zin (`regel_beurt.WEIGERING`), geen fout. **Lex neemt niets over**: overnemen
     en afwijzen zijn van de jurist en staan niet in `agent_toegang.TOEGESTAAN`. Het artefact is de regel (`soort`
     `regel`, met `kaart_run_id` en `actie` in de ref). Een rol `Rol.REGEL_KAART` (`stap:regel_kaart`); de herkomst van

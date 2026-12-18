@@ -56,6 +56,10 @@ MAX_PASSAGE = 4000
 MAX_BRONNEN = 20
 #: De grens van een veld van de opdracht (`SubagentOpdracht`).
 _VELD = 1000
+#: De rem op de leesronde bij een regel (beoordeling 18 dec 2026: 466k tokens, en niets relevants gevonden). De subagents
+#: lopen na elkaar, en de volgende start alleen als ze samen onder dit plafond bleven (het mechanisme van de regie,
+#: `subagent.voer_plan_uit`). Een kind dat zijn eigen grens (300k, het profiel) opmaakt, laat de tweede dus niet starten.
+PLAFOND_REGEL = 150_000
 
 BRONSOORT_LABEL = {"wettekst": "de wettekst", "wetsgeschiedenis": "de wetsgeschiedenis", "jurisprudentie": "de rechtspraak",
                    "beleid": "het beleid", "kennisgroepstandpunt": "een kennisgroepstandpunt",
@@ -80,6 +84,10 @@ class Leesplan:
     reden: str = ""
     #: Wat `leg_vast` na de ronde nodig heeft (bij de delegatie bewaard, in `plan.leesronde`).
     meta: dict[str, Any] = field(default_factory=dict)
+    #: Een eigen plafond voor de ronde (tokens samen), onder dat van de opdracht; None = alleen dat van de opdracht.
+    plafond: int | None = None
+    #: Hoeveel subagents tegelijk; None = de grens van de regie.
+    parallel: int | None = None
 
 
 def _kort(tekst: Any, grens: int) -> str:
@@ -268,10 +276,11 @@ def plan_regel(regel: Mapping[str, Any], werkgebied_id: str) -> Leesplan:
     onderwerp += [f"Passage: “{_kort(p.get('tekst'), 160)}”" for p in passages[:3]]
     oplevering = ("Per stuk dat je las en in 'extern' citeert: wat het zegt over hoe de regel moet worden gelezen (de "
                   "uitkomst, een voorwaarde, een grens), in één zin in 'bevindingen', beginnend met het id van het "
-                  "stuk. Stel geen regel vast: de analist beslist.")
+                  "stuk. Zegt een stuk niets over deze regel, citeer het dan niet. Vind je bij de bepalingen niets, "
+                  "zeg dat en rond af: zoek niet breder. Stel geen regel vast: de analist beslist.")
     buiten = "Een nieuwe formulering van de regel; andere bronsoorten dan de jouwe."
     plan = Leesplan(meta={"soort": "regel", "werkgebied_id": werkgebied_id, "regel_id": str(regel.get("id") or ""),
-                          "naam": naam})
+                          "naam": naam}, plafond=PLAFOND_REGEL, parallel=1)
     for soort in LEESPROFIEL:
         plan.taken.append(Taak(
             profiel=LEESPROFIEL[soort], bronsoort=soort,
@@ -295,6 +304,9 @@ def toelichting(plan: Leesplan, budgetten: Mapping[str, int]) -> list[str]:
     if som:
         regels.append(f"Elke subagent stopt bij de grens van zijn profiel: samen hoogstens ~{getal(som)} tokens. Meestal "
                       "is het minder.")
+    if plan.plafond and len(plan.taken) > 1:
+        regels.append(f"Ze lopen na elkaar: de volgende start alleen als ze samen onder ~{getal(plan.plafond)} tokens "
+                      "bleven.")
     if plan.buiten:
         regels.append("Buiten dit plan: " + _of(plan.buiten) + ".")
     regels.append("Wat ze lezen en citeren, zet ik bij de lezingen als onderbouwing; ik kies geen lezing en vink niets af."
@@ -462,6 +474,19 @@ def _stuk_metadata(trace: list[Any], ident: str) -> dict[str, Any]:
     return stuk
 
 
+#: Wat een subagent schrijft als een stuk niets zegt over het onderwerp (beoordeling 18 dec 2026: voorstellen terwijl de
+#: leesronde zelf zei dat ze niets vond). Zo'n stuk is geen onderbouwing en geen voorstel.
+_NIETS = re.compile(
+    r"\b(?:zegt|bevat|vermeldt|noemt|regelt)\s+(?:hier\s+)?niets\s+over\b|\bniets\s+relevants?\b|\bniet\s+relevant\b"
+    r"|\bgeen\s+(?:relevante|bruikbare)\b|\bgaat\s+(?:niet\s+over|over\s+iets\s+anders)\b"
+    r"|\bgeen\s+(?:uitspraak|passage|aanwijzing|informatie)\s+over\b", re.IGNORECASE)
+
+
+def niets_relevants(tekst: str) -> bool:
+    """Zegt de subagent dat dit stuk (of de ronde) niets over het onderwerp zegt?"""
+    return bool(_NIETS.search(tekst or ""))
+
+
 def vondsten(kind: Mapping[str, Any], labels: Iterable[str]) -> tuple[list[dict[str, Any]], list[str]]:
     """Wat één subagent las én citeerde, als bronnen voor `POST …/onderbouwing`, elk met `lezing` (leeg = het punt). En
     wat niet als onderbouwing kon, met de reden (gevonden maar niet gelezen telt niet en staat er niet in)."""
@@ -493,6 +518,9 @@ def vondsten(kind: Mapping[str, Any], labels: Iterable[str]) -> tuple[list[dict[
             niet.append(f"{ident}: geen passage met inhoud (alleen een kopregel)")
             continue
         lezing, duiding = toewijzing(bevindingen, ident, ids, labels)
+        if niets_relevants(duiding or bevindingen):
+            niet.append(f"{blok.get('label') or ident}: volgens de subagent zegt het niets over het onderwerp")
+            continue
         vorm = in_vorm(bevindingen, ident, labels)
         bron: dict[str, Any] = {"soort": soort, "vindplaats": ident.upper() if soort == "jurisprudentie" else ident,
                                 "duiding": duiding or _kort(blok.get("kern"), MAX_DUIDING),

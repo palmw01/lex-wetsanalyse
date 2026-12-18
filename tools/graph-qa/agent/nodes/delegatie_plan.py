@@ -109,7 +109,8 @@ def leesronde_plan_node(b: Bouw, state: State) -> dict[str, Any]:
                 return plan.reden, None
             opdrachten = [(t.profiel, t.opdracht) for t in plan.taken]
             return await sub.plan_klaar({**state, "werkgebied_id": wid}, opdrachten, settings=b.settings, api=api,
-                                        leesronde=plan.meta, schatting=leesronde.toelichting(plan, budgetten))
+                                        leesronde=plan.meta, schatting=leesronde.toelichting(plan, budgetten),
+                                        plafond_plan=plan.plafond, **({"parallel": plan.parallel} if plan.parallel else {}))
 
     try:
         tekst, kaart = draai(maak, loop=b.loop, schrijf=writer)

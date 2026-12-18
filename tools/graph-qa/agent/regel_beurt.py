@@ -136,8 +136,13 @@ def regel_artefact(werkgebied_id: str, regel_id: str, naam: str, kaart_run_id: s
     return {"soort": "regel", "titel": (naam or "Regel")[:300], "ref": ref}
 
 
-def samenvatting(actie: str, naam: str, aantal: int, melding: str, al_gedaan: bool) -> str:
-    """`al_gedaan`: de run liep al of was klaar (een andere klik); `aantal` zijn dan de open voorstellen van die run."""
+def samenvatting(actie: str, naam: str, aantal: int, melding: str, al_gedaan: bool,
+                 namen: dict[str, str] | None = None) -> str:
+    """`al_gedaan`: de run liep al of was klaar (een andere klik); `aantal` zijn dan de open voorstellen van die run. Een
+    begrip in de melding heet bij zijn naam (`namen`), nooit bij zijn id (beoordeling 18 dec 2026)."""
+    from .regel_kaartacties import met_namen
+
+    melding = met_namen(melding, namen or {})
     kop = f"{NAAM.get(actie, actie)} voor *{naam or 'de regel'}*"
     plek = PLEK.get(actie, "bij de regel")
     if al_gedaan and aantal:
@@ -216,7 +221,8 @@ async def actie_kern(ctx: Context, wid: str, regel: dict[str, Any], actie: str, 
         reden, aantal, melding, meting = await _volg(ctx, wid, rid, kr["id"])
         if reden is not None:
             return Uitkomst(taak=actie, status="fout", artefact=artefact, reden=reden)
-    return Uitkomst(taak=actie, tekst=samenvatting(actie, naam, aantal, melding, al_gedaan), artefact=artefact,
+    namen = {str(i): str((b or {}).get("naam") or "") for i, b in (regel.get("begrippen") or {}).items()}
+    return Uitkomst(taak=actie, tekst=samenvatting(actie, naam, aantal, melding, al_gedaan, namen), artefact=artefact,
                     voorstellen=[kr["id"]] if aantal else [],
                     meting={"voorstellen": aantal, "model": actie in MODEL_ACTIES and not al_gedaan,
                             **({"gewacht": True} if al_gedaan else {}), **meting})
@@ -291,7 +297,8 @@ async def interpretatie(ctx: Context, wid: str, regel: dict[str, Any]) -> Uitkom
     tekst, kaart = await sub.plan_klaar(
         {"user_id": ctx.user_id, "werkgebied_id": wid, "gesprek_id": ctx.gesprek_id},
         [(t.profiel, t.opdracht) for t in plan.taken], settings=ctx.settings, api=ctx.api, leesronde=plan.meta,
-        schatting=leesronde.toelichting(plan, budgetten))
+        schatting=leesronde.toelichting(plan, budgetten), plafond_plan=plan.plafond,
+        **({"parallel": plan.parallel} if plan.parallel else {}))
     if kaart is None:
         return Uitkomst(taak=TAAK, status="fout", reden=tekst)
     return Uitkomst(taak=TAAK, status="bevestiging", tekst=tekst, vraagkaart=kaart,

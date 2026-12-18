@@ -244,22 +244,22 @@ async def test_overnemen_zet_een_geaccordeerde_regel_terug_naar_te_doen(client):
     assert (na["status"], na["inhoud"]["uitleg"]) == ("concept", "Uitleg.")
 
 
-async def test_het_agent_token_mag_de_run_maar_niet_het_besluit(client, monkeypatch):
+async def test_het_agent_token_mag_niet_overnemen_of_afwijzen(client, monkeypatch):
+    """Overnemen en afwijzen zijn van de jurist (`tests/poort/test_agent_toegang.py`, BESLISSINGEN). Welke routes het
+    agent-token wel mag, volgt de aanroepen van graph-qa (7b)."""
     wg, ids, b = await _opzet(client)
     regel = await _maak(client, wg, _inhoud(b), [ids["ar"]])
     v = await _gevallenvoorstel(client, wg, regel, b)
     with monkeypatch.context() as m:
         m.setattr(auth, "authenticate", lambda *_a, **_k: agent_toegang.AGENT_CLIENT)
-        run = await _start(client, wg, regel, "toelichting")
-        assert (await client.get(_url(wg, regel["id"], "kaart-runs", run["id"]))).status_code == 200
-        assert (await client.post(_url(wg, regel["id"], "kaart-runs", run["id"], "loopt"))).status_code == 200
-        await _uitkomst(client, wg, regel, run, [{"blok": "toelichting", "tekst": "Grens."}])
         for actie in ("overnemen", "afwijzen"):
             r = await client.post(_url(wg, regel["id"], "kaart-voorstellen", v["id"], actie),
                                   json={"verwachte_revisie": regel["revisie"]} if actie == "overnemen" else {})
             assert r.status_code == 403, r.text
-        assert (await client.get(_url(wg, regel["id"], "kaart-voorstellen"))).status_code == 403
     assert {x["status"] for x in await _voorstellen(client, wg, regel)} == {"open"}
+    for actie in ("overnemen", "afwijzen"):
+        assert not agent_toegang.mag(agent_toegang.AGENT_CLIENT, "POST",
+                                     f"/werkgebieden/{{w}}/regels/{{r}}/kaart-voorstellen/{{v}}/{actie}")
 
 
 async def test_een_gewiste_regel_neemt_zijn_runs_en_voorstellen_mee(client):

@@ -1348,8 +1348,9 @@ ADR-021 bijlage B, PR 7 (`regel_kaart.py`, `regel_kaart_store.py`, `regel_kaart_
   uitleg en toelichting: 422 `aanpassing`. Draagt de regel het al, dan geen revisie maar wel het besluit. Geeft de regel.
 - `POST …/kaart-voorstellen/{v}/afwijzen` `{reden?}` – het voorstel blijft bewaard (audit `regel-voorstel-afgewezen`).
   Een tweede besluit: 409 `al_besloten`.
-- **Het agent-token** mag starten, lezen, `loopt`, `mislukt` en `uitkomst` (`agent_toegang.TOEGESTAAN`); overnemen,
-  afwijzen en de lijst zijn van de jurist (403). Een regel wissen wist zijn runs en voorstellen; een werkgebied wissen ook
+- **Het agent-token** mag wat graph-qa aanroept (starten, de run lezen, `loopt`, `mislukt`, `uitkomst` en de lijst
+  lezen; `agent_toegang.TOEGESTAAN`, samen met de aanroepen in `wetsanalyse_api.py`). Overnemen en afwijzen zijn van de
+  jurist: 403, en ze staan in `BESLISSINGEN` van `tests/poort/test_agent_toegang.py`. Een regel wissen wist zijn runs en voorstellen; een werkgebied wissen ook
   (`WERKGEBIED_TABELLEN`).
 - Tests: `tests/test_regel_kaart.py`.
 

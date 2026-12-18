@@ -302,7 +302,9 @@ laat wegvallen, staat als "Voorstel <n> viel weg: …" in de `melding` van de ru
 revisie de termen mee (een nieuw begrip in het werkgebied is een andere invoer). `GET /kaart-voorstellen?status=open|alle`
 geeft `{voorstellen, runs, budget}` met `runs` de laatste run per actie (ook een mislukte, zodat de werkplek die kan
 tonen). Audit: `regel-kaartrun-gestart`, `regel-kaartvoorstellen`, `regel-voorstel-overgenomen` (ook de revisieregel),
-`regel-voorstel-afgewezen`.
+`regel-voorstel-afgewezen`. Het agent-token mag ook `GET /kaart-voorstellen` (Lex leest de open voorstellen);
+de regels in `agent_toegang.TOEGESTAAN` komen met de aanroepen van graph-qa in 7b, omdat
+`tests/poort/test_agent_toegang.py` lijst en aanroepen gelijk houdt. 7a zet overnemen en afwijzen in `BESLISSINGEN`.
 
 ### Routes (onder `/v1/werkgebieden/{wg}/regels/{r}`)
 
@@ -311,7 +313,7 @@ tonen). Audit: `regel-kaartrun-gestart`, `regel-kaartvoorstellen`, `regel-voorst
 | `POST /kaart-runs` | jurist, agent | start (of hergebruikt) een run |
 | `GET /kaart-runs/{run}?invoer=true` | agent | de run met `RunInvoer` |
 | `POST /kaart-runs/{run}/loopt`, `/mislukt`, `PUT /kaart-runs/{run}/uitkomst` | agent | levensloop en uitkomst |
-| `GET /kaart-voorstellen` | jurist | de voorstellen (standaard open) en lopende runs |
+| `GET /kaart-voorstellen` | jurist, agent | de voorstellen (standaard open) en de laatste run per actie |
 | `POST /kaart-voorstellen/{v}/overnemen`, `/afwijzen` | jurist | besluit; het agent-token krijgt 403 |
 
 ### Lex en de werkplek

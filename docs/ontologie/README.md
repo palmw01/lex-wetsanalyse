@@ -8,7 +8,7 @@ Gegenereerd door `tools/graph-qa/scripts/genereer_ontologie_docs.py` uit de T-Bo
 |---|---|---|
 | Wettekst (BWB) | `urn:bwb-ns:` | 1.1.1 |
 | JAS-annotatielagen | `urn:jas-ns:` | 4.0.0 |
-| Begrippen en afleidingsregels | `urn:wa-ns:` | 3.2.0 |
+| Begrippen en afleidingsregels | `urn:wa-ns:` | 4.0.0 |
 | Kennisgroepstandpunten | `urn:wa-kg-ns:` | 1.0.0 |
 
 Het **aantal** in de tabellen komt uit de shapes: `1` is verplicht, `0..1` optioneel en enkelvoudig, `0..n` optioneel en meervoudig, `0` verboden. Een lege cel betekent dat alleen het vocabulaire de eigenschap noemt, zonder eis. Een pijl (→) wijst naar een klasse.
@@ -730,12 +730,13 @@ classDiagram
   wa_Afleidingsregel : revisie 1
   wa_Afleidingsregel : status 1
   wa_Afleidingsregel : uitvoer 1
-  wa_Afleidingsregel : brontype
   wa_Afleidingsregel : geaccordeerdOp
   wa_Afleidingsregel : geaccordeerdRevisie
   wa_Afleidingsregel : herkomst
   wa_Afleidingsregel : regeltekst
   wa_Afleidingsregel : soort
+  wa_Afleidingsregel : toelichting
+  wa_Afleidingsregel : uitleg
   class wa_Begripsrelatie["wa:Begripsrelatie"]
   wa_Begripsrelatie : herkomst 1
   wa_Begripsrelatie : type 1
@@ -744,15 +745,11 @@ classDiagram
   wa_Geval : label
   wa_Geval : regeltekst
   wa_Geval : volgorde
-  wa_Geval : voorrang
   class wa_Interpretatiebron["wa:Interpretatiebron"]
   wa_Interpretatiebron : instantie
   wa_Interpretatiebron : onherroepelijk
   wa_Interpretatiebron : soort
   wa_Interpretatiebron : vindplaats
-  class wa_Invoer["wa:Invoer"]
-  wa_Invoer : rol
-  wa_Invoer : volgorde
   class wa_Koppeling["wa:Koppeling"]
   wa_Koppeling : beoordeling 1
   wa_Koppeling : elementHash 1
@@ -763,13 +760,11 @@ classDiagram
   wa_Regeldrager : bron 1..n
   wa_Regeldrager : element 1
   wa_Regeldrager : elementHash 1
-  wa_Regeldrager : rol 1
   wa_Regeldrager : passage
   class wa_Voorbeeld["wa:Voorbeeld"]
-  wa_Voorbeeld : oordeel
+  wa_Voorbeeld : oordeel 1
   wa_Voorbeeld : verwachteUitkomst
   wa_Voorbeeld : volgorde
-  wa_Voorbeeld : voorbeeldInvoer
   wa_Voorbeeld : waarde
   class wa_Voorwaarde["wa:Voorwaarde"]
   wa_Voorwaarde : tekst 1
@@ -802,25 +797,21 @@ classDiagram
   wa_Afleidingsregel --> wa_Geval : geval 1..n
   wa_Afleidingsregel --> wa_Regeldrager : drager 0..n
   wa_Afleidingsregel --> skos_ConceptScheme : inKader
-  wa_Afleidingsregel --> wa_Invoer : invoer
   wa_Afleidingsregel --> skos_Concept : onderwerp
   class jas_Markering["jas:Markering"]
   wa_Afleidingsregel --> jas_Markering : rustOp
+  wa_Afleidingsregel --> skos_Concept : tijd
   wa_Afleidingsregel --> wa_Voorbeeld : voorbeeld
   wa_Begripsrelatie --> skos_Concept : naar 1
   wa_Begripsrelatie --> skos_Concept : van 1
   wa_Geval --> skos_Concept : gebruiktBegrip
   wa_Geval --> wa_Voorwaarde : voorwaarden
   wa_Interpretatiebron --> foaf_Document : document
-  wa_Invoer --> skos_Concept : begrip
   wa_Koppeling --> jas_Markering : element 1
   class bwb_Citeerbaar["bwb:Citeerbaar"]
   wa_Koppeling --> bwb_Citeerbaar : bron 0..n
   wa_Regeldrager --> wa_Geval : inGeval
-  wa_Voorbeeld --> wa_Geval : gevalVan
   wa_Voorbeeld --> wa_Geval : inGeval
-  wa_Voorwaarde --> wa_Geval : gevalVan
-  wa_Voorwaarde --> jas_Markering : rustOp
   wa_Voorwaardengroep --> wa_Voorwaarde : deel
   skos_Concept --> wa_Koppeling : koppeling 0..n
   skos_Concept --> skos_Concept : heeftSoort
@@ -838,26 +829,27 @@ classDiagram
 
 #### `wa:Afleidingsregel`
 
-Een regel die één begrip afleidt uit invoerbegrippen, in één of meer gevallen (activiteit 3b). Fout (SPARQL-regel) als: “Een geaccordeerde regel mist het tijdstip of de revisie van het accorderen.” Fout (SPARQL-regel) als: “Een geldende regel rust op geen grondslag die niet is afgewezen.”
+Een regel die één begrip afleidt uit invoerbegrippen, in één of meer gevallen (activiteit 3b). Fout (SPARQL-regel) als: “Een geaccordeerde regel mist het tijdstip of de revisie van het accorderen.” Fout (SPARQL-regel) als: “Een geldende regel rust op geen passage die niet is afgewezen.”
 
 | eigenschap | aantal | soort | uitleg |
 |---|---|---|---|
 | `wa:geval` | 1..n | → wa:Geval | Een regel heeft ten minste één geval. |
 | `wa:regelbegrip` | 1 | – | Een regel heeft één regelbegrip. |
 | `wa:revisie` | 1 | xsd:integer; ≥ 1 | Een regel heeft precies één revisie (≥ 1). |
-| `wa:status` | 1 | "concept" · "geaccordeerd" · "geaccordeerd_als_beleidsregel" · "afgewezen" · "vervangen" | Een regel heeft precies één status. |
+| `wa:status` | 1 | "concept" · "geaccordeerd" · "afgewezen" · "vervangen" | Een regel heeft precies één status. |
 | `wa:uitvoer` | 1 | – | Een regel leidt precies één begrip af. |
 | `wa:drager` | 0..n | → wa:Regeldrager | Een drager van de regel: de koppeling met een markering. |
-| `wa:brontype` |  | – | Waar de regel op rust, standaard wet. |
 | `wa:geaccordeerdOp` |  | xsd:dateTime | Moment van accorderen. |
 | `wa:geaccordeerdRevisie` |  | – | De revisie die geaccordeerd is. |
 | `wa:herkomst` |  | – | Wie de relatie of regel voorstelde: lex, analist of systeem. |
 | `wa:inKader` |  | → skos:ConceptScheme | Het begrippenkader van het werkgebied waarin de regel staat. |
-| `wa:invoer` |  | → wa:Invoer | Een invoerbegrip van de regel. |
 | `wa:onderwerp` |  | → skos:Concept | Het begrip waarover de regel iets afleidt. |
 | `wa:regeltekst` |  | rdf:langString | De afgeleide regeltekst van de regel of het geval. |
-| `wa:rustOp` |  | → jas:Markering | De markeringen waarop een voorwaarde of regel rust. |
+| `wa:rustOp` |  | → jas:Markering | De markeringen waarop een regel rust: zijn passages die niet zijn afgewezen. |
 | `wa:soort` |  | – | Soort afleidingsregel, of de soort interpretatiebron (wetsgeschiedenis, jurisprudentie, beleid, literatuur). |
+| `wa:tijd` |  | → skos:Concept | Het tijdsbegrip van de regel: in welk tijdvak de uitvoer geldt (ADR-021 §2). |
+| `wa:toelichting` |  | – | Toelichting bij een begripsrelatie, of de grenzen en keuzes van een afleidingsregel (ADR-021). |
+| `wa:uitleg` |  | rdf:langString | De afleidingsregel in gewone taal (ADR-021 §4). |
 | `wa:voorbeeld` |  | → wa:Voorbeeld | Een uitgewerkt voorbeeld bij de regel. |
 
 #### `wa:Begripsrelatie`
@@ -870,11 +862,11 @@ Een getypeerde relatie tussen twee begrippen, met herkomst. Naast deze knoop sta
 | `wa:naar` | 1 | → skos:Concept | Eindpunt van een begripsrelatie. |
 | `wa:type` | 1 | "kwalificatie" · "inclusie" · "uitsluiting" · "hierarchie" · "verwant" · "opvolging" | kwalificatie, inclusie, uitsluiting, hierarchie, verwant of opvolging. |
 | `wa:van` | 1 | → skos:Concept | Beginpunt van een begripsrelatie. |
-| `wa:toelichting` |  | – | Toelichting bij een begripsrelatie. |
+| `wa:toelichting` |  | – | Toelichting bij een begripsrelatie, of de grenzen en keuzes van een afleidingsregel (ADR-021). |
 
 #### `wa:Geval`
 
-Eén geval van een afleidingsregel, met zijn voorwaarden en voorrang.
+Eén geval van een afleidingsregel, met zijn uitkomst en voorwaarden.
 
 | eigenschap | aantal | soort | uitleg |
 |---|---|---|---|
@@ -882,7 +874,6 @@ Eén geval van een afleidingsregel, met zijn voorwaarden en voorrang.
 | `wa:label` |  | – | Label van een geval. |
 | `wa:regeltekst` |  | rdf:langString | De afgeleide regeltekst van de regel of het geval. |
 | `wa:volgorde` |  | xsd:integer | Volgnummer binnen de ouder, om op te sorteren. |
-| `wa:voorrang` |  | xsd:integer | Voorrang van een geval boven andere gevallen. |
 | `wa:voorwaarden` |  | → wa:Voorwaarde, → wa:Voorwaardengroep | De voorwaarde of voorwaardengroep van een geval. |
 
 #### `wa:Interpretatiebron`
@@ -897,16 +888,6 @@ Een bron die de betekenis van een begrip mee bepaalt naast de wettekst: wetsgesc
 | `wa:soort` |  | – | Soort afleidingsregel, of de soort interpretatiebron (wetsgeschiedenis, jurisprudentie, beleid, literatuur). |
 | `wa:vindplaats` |  | – | Waar de interpretatiebron te vinden is: een ECLI, een Kamerstuk, een document of een vrije verwijzing. |
 
-#### `wa:Invoer`
-
-Een invoerbegrip van een afleidingsregel, met rol en volgorde.
-
-| eigenschap | aantal | soort | uitleg |
-|---|---|---|---|
-| `wa:begrip` |  | → skos:Concept | Het begrip van een invoer of van een waarde in een voorbeeld. |
-| `wa:rol` |  | – | Rol van een koppeling (duiding, afgeleid, definitie, context), een drager (grondslag, voorwaarde, invoer, uitvoer, tijd, context), een invoer, of een brondocument (definitieonderbouwing, interpretatiebron). |
-| `wa:volgorde` |  | xsd:integer | Volgnummer binnen de ouder, om op te sorteren. |
-
 #### `wa:Koppeling`
 
 Verbindt een begrip met een annotatie-element (markering) dat het begrip draagt, met rol, beoordeling en bewijsstand.
@@ -916,13 +897,13 @@ Verbindt een begrip met een annotatie-element (markering) dat het begrip draagt,
 | `wa:beoordeling` | 1 | "open" · "akkoord" · "afgewezen" | open, akkoord of afgewezen. |
 | `wa:element` | 1 | IRI; patroon ^urn:jas:element: | Een koppeling wijst naar precies één annotatie-element. |
 | `wa:elementHash` | 1 | xsd:string; lengte ≥ 1 | Een koppeling draagt haar bewijsstand (element-hash). |
-| `wa:rol` | 1 | "duiding" · "afgeleid" · "definitie" · "context" | Rol van een koppeling (duiding, afgeleid, definitie, context), een drager (grondslag, voorwaarde, invoer, uitvoer, tijd, context), een invoer, of een brondocument (definitieonderbouwing, interpretatiebron). |
+| `wa:rol` | 1 | "duiding" · "afgeleid" · "definitie" · "context" | Rol van een koppeling (duiding, afgeleid, definitie, context) of een brondocument (definitieonderbouwing, interpretatiebron). |
 | `wa:bron` | 0..n | IRI; patroon ^urn:bwb:BWB[RV][0-9]+ | De bronnode in de wettekst (urn:bwb:…), altijd als object. |
 | `wa:passage` |  | – | Het letterlijke fragment van de markering. |
 
 #### `wa:Regeldrager`
 
-Verbindt een afleidingsregel met de markering waarop een deel ervan rust (grondslag, voorwaarde, invoer, uitvoer, tijd, context).
+Een passage van een afleidingsregel: verbindt de regel met een markering waarop hij rust (ADR-021 §6).
 
 | eigenschap | aantal | soort | uitleg |
 |---|---|---|---|
@@ -930,7 +911,6 @@ Verbindt een afleidingsregel met de markering waarop een deel ervan rust (gronds
 | `wa:bron` | 1..n | IRI | Een drager noemt de bronnode van haar markering. |
 | `wa:element` | 1 | IRI | Een drager wijst naar precies één markering. |
 | `wa:elementHash` | 1 | – | Een drager draagt de bewijsstand van haar markering. |
-| `wa:rol` | 1 | "grondslag" · "voorwaarde" · "invoer" · "uitvoer" · "tijd" · "context" | Rol van een koppeling (duiding, afgeleid, definitie, context), een drager (grondslag, voorwaarde, invoer, uitvoer, tijd, context), een invoer, of een brondocument (definitieonderbouwing, interpretatiebron). |
 | `wa:inGeval` |  | → wa:Geval | Het geval van deze regel waar een voorbeeld of drager bij hoort. |
 | `wa:passage` |  | – | Het letterlijke fragment van de markering. |
 
@@ -940,24 +920,20 @@ Een uitgewerkt voorbeeld bij een regel: invoer, verwachte uitkomst en oordeel.
 
 | eigenschap | aantal | soort | uitleg |
 |---|---|---|---|
-| `wa:gevalVan` |  | → wa:Geval | Het geval van een andere regel waarnaar een voorwaarde of voorbeeld verwijst. |
+| `wa:oordeel` | 1 | "open" · "ja" · "nee" | Een voorbeeld heeft één oordeel: open, ja of nee. |
 | `wa:inGeval` |  | → wa:Geval | Het geval van deze regel waar een voorbeeld of drager bij hoort. |
-| `wa:oordeel` |  | – | Oordeel over het voorbeeld (bijvoorbeeld open of akkoord). |
 | `wa:verwachteUitkomst` |  | rdf:langString | Wat de regel bij deze invoer moet opleveren. |
 | `wa:volgorde` |  | xsd:integer | Volgnummer binnen de ouder, om op te sorteren. |
-| `wa:voorbeeldInvoer` |  | rdf:langString | De invoer van het voorbeeld als tekst. |
 | `wa:waarde` |  | – | Op een voorbeeld: een knoop met wa:begrip en wa:waarde; op die knoop: de waarde zelf als literal. |
 
 #### `wa:Voorwaarde`
 
-Een enkelvoudige voorwaarde: tekst, rustend op markeringen of verwijzend naar het geval van een andere regel. Waarschuwing (SPARQL-regel) als: “Een voorwaarde rust op geen markering en verwijst naar geen geval van een andere regel.”
+Een enkelvoudige voorwaarde: tekst, rustend op markeringen of verwijzend naar het geval van een andere regel.
 
 | eigenschap | aantal | soort | uitleg |
 |---|---|---|---|
-| `wa:tekst` | 1 | – | De tekst van een voorwaarde. |
-| `wa:gevalVan` |  | → wa:Geval | Het geval van een andere regel waarnaar een voorwaarde of voorbeeld verwijst. |
+| `wa:tekst` | 1 | – | De tekst van een voorwaarde, afgeleid uit haar termen. |
 | `wa:niet` |  | xsd:boolean | De voorwaarde is ontkend. |
-| `wa:rustOp` |  | → jas:Markering | De markeringen waarop een voorwaarde of regel rust. |
 
 #### `wa:Voorwaardengroep`
 
@@ -973,7 +949,7 @@ Een groep voorwaarden die alle of één van alle moeten gelden.
 | eigenschap | aantal | soort | uitleg |
 |---|---|---|---|
 | `wa:bron` |  | → bwb:Citeerbaar | De bronnode in de wettekst (urn:bwb:…), altijd als object. |
-| `wa:rol` |  | – | Rol van een koppeling (duiding, afgeleid, definitie, context), een drager (grondslag, voorwaarde, invoer, uitvoer, tijd, context), een invoer, of een brondocument (definitieonderbouwing, interpretatiebron). |
+| `wa:rol` |  | – | Rol van een koppeling (duiding, afgeleid, definitie, context) of een brondocument (definitieonderbouwing, interpretatiebron). |
 
 #### `skos:Concept`
 
@@ -1021,7 +997,7 @@ Fout (SPARQL-regel) als: “Een subject onder urn:bwb: in een begrippengraph –
 
 | ernst | bevinding |
 |---|---|
-| waarschuwing | 51 eigenschappen zonder eis in de shapes (alleen in het vocabulaire): `wa:begrip`, `wa:brontype`, `wa:deel`, `wa:document`, `wa:exportOmvang`, `wa:geaccordeerdOp`, `wa:geaccordeerdRevisie`, `wa:gebruiktBegrip`, `wa:gevalVan`, `wa:gevalideerdDoorDiscipline`, `wa:gevalideerdInScenario`, `wa:gevalideerdMet`, `wa:gevalideerdOp`, `wa:grensgeval`, `wa:heeftSoort`, `wa:inGeval`, `wa:inGraaf`, `wa:inKader`, `wa:instantie`, `wa:interpretatiebron`, `wa:invoer`, `wa:isKenmerkVan`, `wa:kwalificeert`, `wa:label`, `wa:niet`, `wa:nlSbbConform`, `wa:nlSbbVersie`, `wa:omvat`, `wa:omvatNiet`, `wa:onderwerp`, `wa:onherroepelijk`, `wa:oordeel`, `wa:passage`, `wa:projectieHash`, `wa:regeltekst`, `wa:rustOp`, `wa:schemaVersie`, `wa:soort`, `wa:tegenvoorbeeld`, `wa:toelichting`, `wa:verband`, `wa:verwachteUitkomst`, `wa:verwantMet`, `wa:vindplaats`, `wa:volgorde`, `wa:voorbeeld`, `wa:voorbeeldInvoer`, `wa:voorrang`, `wa:voorwaarden`, `wa:waarde`, `wa:waardesoort` |
+| waarschuwing | 47 eigenschappen zonder eis in de shapes (alleen in het vocabulaire): `wa:begrip`, `wa:deel`, `wa:document`, `wa:exportOmvang`, `wa:geaccordeerdOp`, `wa:geaccordeerdRevisie`, `wa:gebruiktBegrip`, `wa:gevalideerdDoorDiscipline`, `wa:gevalideerdInScenario`, `wa:gevalideerdMet`, `wa:gevalideerdOp`, `wa:grensgeval`, `wa:heeftSoort`, `wa:inGeval`, `wa:inGraaf`, `wa:inKader`, `wa:instantie`, `wa:interpretatiebron`, `wa:isKenmerkVan`, `wa:kwalificeert`, `wa:label`, `wa:niet`, `wa:nlSbbConform`, `wa:nlSbbVersie`, `wa:omvat`, `wa:omvatNiet`, `wa:onderwerp`, `wa:onherroepelijk`, `wa:passage`, `wa:projectieHash`, `wa:regeltekst`, `wa:rustOp`, `wa:schemaVersie`, `wa:soort`, `wa:tegenvoorbeeld`, `wa:tijd`, `wa:toelichting`, `wa:uitleg`, `wa:verband`, `wa:verwachteUitkomst`, `wa:verwantMet`, `wa:vindplaats`, `wa:volgorde`, `wa:voorbeeld`, `wa:voorwaarden`, `wa:waarde`, `wa:waardesoort` |
 
 ## Kennisgroepstandpunten
 

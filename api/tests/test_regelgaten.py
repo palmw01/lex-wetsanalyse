@@ -1,5 +1,6 @@
 """De volledigheidstoets van een afleidingsregel (ADR-018 besluit 7.6, bundel 5): de gaten van het regelobject en de
-keten, met code, plek en melding uit de skill. Een gat is een signaal en blokkeert het accorderen niet."""
+keten, met code, plek en melding uit de skill. Een gat is een signaal en blokkeert het accorderen niet. In contract v2
+(ADR-021) volgen invoer en parameters uit de termen en de klasse van het begrip."""
 from __future__ import annotations
 
 from app import regel_store
@@ -15,40 +16,42 @@ def _codes(gaten) -> list[str]:
     return [g["code"] for g in gaten]
 
 
-def _drager(eid, rol, eigenaar="urn:bwb:X:artikel:1:lid:1", beoordeling="open"):
-    return {"element_id": eid, "rol": rol, "beoordeling": beoordeling, "bewijs": {"eigenaar_iri": eigenaar}}
+def _drager(eid, eigenaar="urn:bwb:X:artikel:1:lid:1", beoordeling="open"):
+    return {"element_id": eid, "beoordeling": beoordeling, "bewijs": {"eigenaar_iri": eigenaar}}
 
 
-def _regel(**invoer):
-    return {"regelbegrip_id": "r", "uitvoer_begrip_id": "u", "invoer": [{"begrip_id": k, "rol": v} for k, v in invoer.items()]}
+def _regel(*termen: str) -> dict:
+    """Een regel in contract v2 waarvan de uitkomst de begrippen `termen` noemt."""
+    return {"soort": "rekenregel", "regelbegrip_id": "r", "uitvoer_begrip_id": "u",
+            "gevallen": [{"uitkomst": [{"soort": "begrip", "begrip_id": t} for t in termen]}]}
 
 
 BEGRIPPEN = {"r": {"naam": "bepalen termijnbedrag"}, "u": {"naam": "termijnbedrag"},
-             "p": {"naam": "drempel", "definitie": "Het bedrag van € 49."}, "i": {"naam": "aantal termijnen"}}
+             "p": {"naam": "drempel", "definitie": "Het bedrag van € 49.", "klasse": "Parameter"},
+             "i": {"naam": "aantal termijnen"}}
 
 
 def test_elke_code_van_deze_toets_staat_in_de_skill():
-    for code in ("uitvoer_zonder_begrip", "regelbegrip_zonder_bepalen", "parameter_zonder_tijdvak",
-                 "parameterwaarde_in_definitie", "rust_op_contextbron", "operator_zonder_begrip", "impliciete_invoer"):
+    for code in ("regelbegrip_zonder_bepalen", "parameter_zonder_tijdvak", "parameterwaarde_in_definitie",
+                 "rust_op_contextbron", "operator_zonder_begrip", "impliciete_invoer"):
         assert GATEN[code]["plek"] == "regel"
     assert {GATEN[c]["plek"] for c in ("zelfde_uitvoer", "regelbegrip_meer_uitvoeren")} == {"keten"}
 
 
 def test_een_volledige_regel_heeft_geen_gaten():
-    g = {**LEEG, "met_begrip": {"uit"}, "rollen": {"i": {"duiding"}}, "waarden": {"p": [{"geldig_vanaf": "2026-01-01"}]}}
-    begrippen = {**BEGRIPPEN, "p": {"naam": "drempel", "definitie": "Het bedrag waarboven de regel geldt."}}
-    assert regel_store.regel_gaten(_regel(i="invoer", p="parameter"), [_drager("uit", "uitvoer")], begrippen, g) == []
+    g = {**LEEG, "rollen": {"i": {"duiding"}}, "waarden": {"p": [{"geldig_vanaf": "2026-01-01"}]}}
+    begrippen = {**BEGRIPPEN, "p": {**BEGRIPPEN["p"], "definitie": "Het bedrag waarboven de regel geldt."}}
+    assert regel_store.regel_gaten(_regel("i", "p"), [_drager("ar")], begrippen, g) == []
 
 
 def test_de_gaten_van_het_regelobject():
     g = {**LEEG, "context": ["urn:bwb:Y:artikel:9"], "labels": {"urn:bwb:Y:artikel:9": "Leidraad 9.1"},
          "operatoren": [{"id": "op", "tekst": "meer dan", "binnen": {"ar"}}]}
-    dragers = [_drager("uit", "uitvoer"), _drager("ar", "grondslag", eigenaar="urn:bwb:Y:artikel:9:lid:1")]
+    dragers = [_drager("ar", eigenaar="urn:bwb:Y:artikel:9:lid:1")]
     begrippen = {**BEGRIPPEN, "r": {"naam": "termijnbedrag berekenen"}}
-    gaten = regel_store.regel_gaten(_regel(i="invoer", p="parameter"), dragers, begrippen, g)
-    assert _codes(gaten) == ["uitvoer_zonder_begrip", "regelbegrip_zonder_bepalen", "impliciete_invoer",
-                             "parameter_zonder_tijdvak", "parameterwaarde_in_definitie", "rust_op_contextbron",
-                             "operator_zonder_begrip"]
+    gaten = regel_store.regel_gaten(_regel("i", "p"), dragers, begrippen, g)
+    assert _codes(gaten) == ["regelbegrip_zonder_bepalen", "parameter_zonder_tijdvak", "parameterwaarde_in_definitie",
+                             "impliciete_invoer", "rust_op_contextbron", "operator_zonder_begrip"]
     assert {g["plek"] for g in gaten} == {"regel"}
     tekst = {g["code"]: g["tekst"] for g in gaten}
     assert tekst["rust_op_contextbron"] == ("De regel rust op een bron met de rol context (Leidraad 9.1). Wordt dit een bron "
@@ -57,17 +60,18 @@ def test_de_gaten_van_het_regelobject():
 
 
 def test_een_invoer_die_een_andere_regel_afleidt_is_niet_impliciet():
-    g = {**LEEG, "met_begrip": {"uit"}, "uitvoeren": {"i"}}
-    assert regel_store.regel_gaten(_regel(i="invoer"), [_drager("uit", "uitvoer")], BEGRIPPEN, g) == []
-    # Een afgewezen drager telt niet mee: zijn formulering is geen uitvoer meer.
-    assert regel_store.regel_gaten(_regel(), [_drager("x", "uitvoer", beoordeling="afgewezen")], BEGRIPPEN, LEEG) == []
+    g = {**LEEG, "uitvoeren": {"i"}}
+    assert regel_store.regel_gaten(_regel("i"), [_drager("ar")], BEGRIPPEN, g) == []
+    # Een afgewezen passage telt niet mee: ook niet als context.
+    g = {**LEEG, "uitvoeren": {"i"}, "context": ["urn:bwb:X"]}
+    assert regel_store.regel_gaten(_regel("i"), [_drager("x", beoordeling="afgewezen")], BEGRIPPEN, g) == []
 
 
 def test_de_keten_noemt_een_regelbegrip_met_meer_uitvoeren():
     def regel(id_, rb, uit):
         return {"id": id_, "status": "concept", "naam": "", "uitvoer": "", "begrippen": {},
-                "inhoud": {"regelbegrip_id": rb, "uitvoer_begrip_id": uit, "invoer": [], "soort": "rekenregel",
-                           "gevallen": [{}]}}
+                "afgeleid": {"invoer": [], "parameters": [], "operatoren": []},
+                "inhoud": {"regelbegrip_id": rb, "uitvoer_begrip_id": uit, "soort": "rekenregel", "gevallen": [{}]}}
     k = regel_store.keten([regel("a", "rb", "x"), regel("b", "rb", "y"), regel("c", "rc", "x")])
     codes = sorted(s["code"] for s in k["signalen"])
     assert codes == ["regelbegrip_meer_uitvoeren", "zelfde_uitvoer"]
@@ -80,16 +84,16 @@ async def test_de_api_geeft_de_gaten_bij_de_regel(client):
     impliciet. Zodra een tweede regel haar afleidt, verdwijnt het gat. De poort verandert er niet door."""
     wg, ids, b = await _opzet(client)
     tussen = await _begrip(client, wg, "resterende maanden", ids["ar"], rol="afgeleid")
-    inhoud = _inhoud(b, invoer=[{"begrip_id": tussen["id"]}],
-                     gevallen=[{"uitkomst": [{"soort": "begrip", "begrip_id": tussen["id"]}]}])
-    r = await client.post(_url(wg), json={"inhoud": inhoud, "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})
+    inhoud = _inhoud(b, gevallen=[{"uitkomst": [{"soort": "begrip", "begrip_id": tussen["id"]}]}])
+    r = await client.post(_url(wg), json={"inhoud": inhoud, "element_ids": [ids["ar"]]})
     assert r.status_code == 201, r.text
     regel = r.json()
     assert _codes(regel["gaten"]) == ["impliciete_invoer"]
+    assert "impliciete_invoer" in [s["code"] for s in regel["signalen"]]
     assert "resterende maanden" in regel["gaten"][0]["tekst"]
     bepalen = await _begrip(client, wg, "bepalen resterende maanden", ids["ar"], rol="afgeleid")
     tweede = {**_inhoud(b), "regelbegrip_id": bepalen["id"], "uitvoer_begrip_id": tussen["id"]}
-    r = await client.post(_url(wg), json={"inhoud": tweede, "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})
+    r = await client.post(_url(wg), json={"inhoud": tweede, "element_ids": [ids["ar"]]})
     assert r.status_code == 201, r.text
     regel = (await client.get(_url(wg, regel["id"]))).json()
     assert regel["gaten"] == []
@@ -139,11 +143,11 @@ async def test_de_lijst_en_de_kaart_noemen_het_homoniem(client):
 
 def test_bepalen_van_het_heet_bepalen_met_de_uitvoer():
     """Besluit 5b van de eigenaar (plan lessen Termijnen-bibliotheek §7): "bepalen <uitvoer>", zonder "van de/het"."""
-    g = {**LEEG, "met_begrip": {"uit"}}
+    g = LEEG
     for naam, voorstel in (("bepalen van het termijnbedrag", "bepalen termijnbedrag"),
                            ("Bepalen van de vervaldag", "Bepalen vervaldag"),
                            ("bepalen van een termijn", "bepalen termijn")):
-        gaten = regel_store.regel_gaten(_regel(), [_drager("uit", "uitvoer")], {**BEGRIPPEN, "r": {"naam": naam}}, g)
+        gaten = regel_store.regel_gaten(_regel(), [_drager("ar")], {**BEGRIPPEN, "r": {"naam": naam}}, g)
         assert _codes(gaten) == ["regelbegrip_bepalen_van"], naam
         assert f'"{voorstel}"' in gaten[0]["tekst"] and f'"{naam}"' in gaten[0]["tekst"]
     for naam in ("bepalen termijnbedrag", "bepalen termijn van betaling", "bepalen vandaag", "bepalen van"):

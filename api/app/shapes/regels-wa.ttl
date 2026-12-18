@@ -1,8 +1,8 @@
-# Eigen SHACL-shapes voor de afleidingsregels in de graph van een werkgebied (ADR-018 §7; regels herleidbaar,
+# Eigen SHACL-shapes voor de afleidingsregels in de graph van een werkgebied (ADR-018 §7, ADR-021; regels herleidbaar,
 # 20 nov 2026). Diagnostisch: deze shapes draaien nooit in het schrijfpad (app/regel_projectie.conformiteit).
 #   vorm      – status, revisie, regelbegrip, uitvoer en ten minste één geval.
-#   herleid   – een geldende regel rust op een grondslag; elke drager wijst naar een markering met haar bewijsstand en
-#               haar bronnode; een voorwaarde rust op een markering of verwijst naar een geval (anders een waarschuwing).
+#   herleid   – een geldende regel rust op een passage; elke passage (`wa:Regeldrager`) wijst naar een markering met
+#               haar bewijsstand en haar bronnode; een voorwaarde heeft een tekst (afgeleid uit haar termen).
 @prefix sh:   <http://www.w3.org/ns/shacl#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 @prefix wa:   <urn:wa-ns:> .
@@ -11,7 +11,7 @@
 wav:RegelShape a sh:NodeShape ;
   sh:targetClass wa:Afleidingsregel ;
   sh:property [ sh:path wa:status ; sh:minCount 1 ; sh:maxCount 1 ;
-                sh:in ( "concept" "geaccordeerd" "geaccordeerd_als_beleidsregel" "afgewezen" "vervangen" ) ;
+                sh:in ( "concept" "geaccordeerd" "afgewezen" "vervangen" ) ;
                 sh:message "Een regel heeft precies één status." ] ;
   sh:property [ sh:path wa:revisie ; sh:datatype xsd:integer ; sh:minCount 1 ; sh:maxCount 1 ; sh:minInclusive 1 ;
                 sh:message "Een regel heeft precies één revisie (≥ 1)." ] ;
@@ -19,13 +19,13 @@ wav:RegelShape a sh:NodeShape ;
   sh:property [ sh:path wa:uitvoer ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "Een regel leidt precies één begrip af." ] ;
   sh:property [ sh:path wa:geval ; sh:minCount 1 ; sh:class wa:Geval ; sh:message "Een regel heeft ten minste één geval." ] ;
   sh:property [ sh:path wa:drager ; sh:class wa:Regeldrager ] ;
-  # Een geldende regel rust op een formulering in de tekst (ADR-018 §2): een grondslag die niet is afgewezen.
+  # Een geldende regel rust op een passage in de tekst (ADR-021 §6) die niet is afgewezen.
   sh:sparql [
-    sh:message "Een geldende regel rust op geen grondslag die niet is afgewezen." ;
+    sh:message "Een geldende regel rust op geen passage die niet is afgewezen." ;
     sh:select """SELECT $this WHERE { $this <urn:wa-ns:status> ?s .
                  FILTER(?s NOT IN ("afgewezen", "vervangen"))
-                 FILTER NOT EXISTS { $this <urn:wa-ns:drager> ?d . ?d <urn:wa-ns:rol> "grondslag" ;
-                                     <urn:wa-ns:beoordeling> ?b . FILTER(?b != "afgewezen") } }""" ] ;
+                 FILTER NOT EXISTS { $this <urn:wa-ns:drager> ?d . ?d <urn:wa-ns:beoordeling> ?b .
+                                     FILTER(?b != "afgewezen") } }""" ] ;
   # Geaccordeerd: wanneer, en op welke revisie.
   sh:sparql [
     sh:message "Een geaccordeerde regel mist het tijdstip of de revisie van het accorderen." ;
@@ -34,8 +34,6 @@ wav:RegelShape a sh:NodeShape ;
 
 wav:RegeldragerShape a sh:NodeShape ;
   sh:targetClass wa:Regeldrager ;
-  sh:property [ sh:path wa:rol ; sh:minCount 1 ; sh:maxCount 1 ;
-                sh:in ( "grondslag" "voorwaarde" "invoer" "uitvoer" "tijd" "context" ) ] ;
   sh:property [ sh:path wa:beoordeling ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "open" "akkoord" "afgewezen" ) ] ;
   sh:property [ sh:path wa:element ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ;
                 sh:message "Een drager wijst naar precies één markering." ] ;
@@ -48,11 +46,7 @@ wav:VoorwaardeShape a sh:NodeShape ;
   sh:targetClass wa:Voorwaarde ;
   sh:property [ sh:path wa:tekst ; sh:minCount 1 ; sh:maxCount 1 ] .
 
-# Een waarschuwing, geen fout: de ernst van een SPARQL-constraint is die van zijn shape.
-wav:VoorwaardeRustShape a sh:NodeShape ;
-  sh:targetClass wa:Voorwaarde ;
-  sh:severity sh:Warning ;
-  sh:sparql [
-    sh:message "Een voorwaarde rust op geen markering en verwijst naar geen geval van een andere regel." ;
-    sh:select """SELECT $this WHERE { FILTER NOT EXISTS { $this <urn:wa-ns:rustOp> ?e }
-                 FILTER NOT EXISTS { $this <urn:wa-ns:gevalVan> ?g } }""" ] .
+wav:VoorbeeldShape a sh:NodeShape ;
+  sh:targetClass wa:Voorbeeld ;
+  sh:property [ sh:path wa:oordeel ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "open" "ja" "nee" ) ;
+                sh:message "Een voorbeeld heeft één oordeel: open, ja of nee." ] .

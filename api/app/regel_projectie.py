@@ -1,26 +1,27 @@
-"""Afleidingsregels naar de kennisgraaf (ADR-018 §7; rapport *regels-herleidbaarheid*, 20 nov 2026).
+"""Afleidingsregels naar de kennisgraaf (ADR-018 §7, ADR-021; rapport *regels-herleidbaarheid*, 20 nov 2026).
 
 De regels staan in de named graph van hun werkgebied (`urn:wa:graph:werkgebied:<id>`), naast het begrippenkader: dat is
 één graph met één PUT, dus de begrippenprojectie (`begrip_projectie.invoer` en `bouw_graaf`) neemt ze mee. Hier staan
 de invoer uit Postgres en de triples; projecteren, register, reconcile en graafcontrole zijn die van de begrippen.
 
-- **Alle regels, met hun status** (besluit van 20 nov 2026): ook concept, afgewezen en vervangen. Het doel is dat elke
-  regel naar de wettekst te herleiden is; `wa:status` zegt wat geaccordeerd is.
-- **De weg naar de wettekst**: regel → `wa:drager` (rol, geval, beoordeling) → `wa:element` (de W3C-annotatie in de
-  JAS-laag, `urn:jas:element:*`) → `oa:hasTarget/oa:hasSource` → de bronnode (`urn:bwb:…`, met `bwb:jci` of
-  `bwb:bronUrl` en `bwb:tekst`). De regel draagt ook `wa:rustOp` (de dragende markeringen) en `prov:wasDerivedFrom` (de
-  bronnodes van zijn grondslag), zodat één SPARQL-stap volstaat.
-- **Een voorbeeld** (`wa:Voorbeeld`) draagt zijn invoer (in tekst en per invoerbegrip, `wa:waarde`), het geval
-  (`wa:inGeval`), de gevallen eronder (`wa:gevalVan`), de verwachte uitkomst en het oordeel.
-- **Een voorwaarde** is een knoop met haar tekst, `wa:rustOp` naar haar markeringen en `wa:gevalVan` naar het geval
-  van een andere regel. Een groep (`alle`, `een_van`) is een `wa:Voorwaardengroep` met `wa:deel`.
+- **Alle regels, met hun status**: ook concept, afgewezen en vervangen. Het doel is dat elke regel naar de wettekst te
+  herleiden is; `wa:status` zegt wat geaccordeerd is.
+- **De weg naar de wettekst**: regel → `wa:drager` (een passage, met beoordeling) → `wa:element` (de W3C-annotatie in
+  de JAS-laag, `urn:jas:element:*`) → `oa:hasTarget/oa:hasSource` → de bronnode. De regel draagt ook `wa:rustOp` (de
+  passages die niet zijn afgewezen) en `prov:wasDerivedFrom` (hun bronnodes), zodat één SPARQL-stap volstaat.
+- **De termen** (ADR-021 §3): een geval draagt zijn regeltekst en `wa:gebruiktBegrip` naar elk begrip in zijn
+  uitkomst en voorwaarden; een voorwaarde is een knoop met haar tekst (afgeleid uit de termen), `wa:niet` en
+  `wa:gebruiktBegrip`. Een groep (`alle`, `een_van`) is een `wa:Voorwaardengroep` met `wa:deel`. De regel zelf draagt
+  `wa:gebruiktBegrip` naar alle begrippen in zijn termen.
+- **Een voorbeeld** (`wa:Voorbeeld`) draagt zijn waarden per invoerbegrip (`wa:waarde`), het geval (`wa:inGeval`), de
+  voorspelde uitvoer en het oordeel (open, ja, nee).
 - **Geen subject onder `urn:bwb:`** en geen personen: wie iets deed, staat in Postgres.
 - Zuiver: `invoer` leest, `bouw` schrijft triples in een gegeven graph. `conformiteit` is diagnostisch (SHACL,
   `shapes/regels-wa.ttl`), nooit in het schrijfpad.
 """
 from __future__ import annotations
 
-from functools import cache, partial
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +30,8 @@ from sqlalchemy import select
 
 from . import db
 from .graaf_projectie_v2 import element_iri
-from .regeltekst import genoemde_begrippen, regeltekst
+from .regel_contracts import begrippen_in_termen, termen_van
+from .regeltekst import genoemde_begrippen, regeltekst, uitdrukking
 
 WA = Namespace("urn:wa-ns:")
 DCT = Namespace("http://purl.org/dc/terms/")
@@ -37,7 +39,6 @@ PROV = Namespace("http://www.w3.org/ns/prov#")
 XSD = Namespace("http://www.w3.org/2001/XMLSchema#")
 SH = Namespace("http://www.w3.org/ns/shacl#")
 SHAPES = Path(__file__).parent / "shapes" / "regels-wa.ttl"
-from .regel_contracts import DRAGEND  # noqa: E402  (één plek, bevinding 12)
 
 
 def regel_iri(regel_id: str) -> URIRef:
@@ -53,7 +54,8 @@ def _t(waarde) -> str | None:
 
 
 async def invoer(conn, werkgebied_id: str) -> list[dict[str, Any]]:
-    """De regels van één werkgebied met hun dragers en de afgeleide regeltekst, als JSON-vorm (voor de hash)."""
+    """De regels van één werkgebied met hun passages, de afgeleide regeltekst en de namen van hun begrippen, als
+    JSON-vorm (voor de hash)."""
     r, d, b = db.regels, db.regel_dragers, db.begrippen
     rows = (await conn.execute(select(r).where(r.c.werkgebied_id == werkgebied_id).order_by(r.c.id))).all()
     if not rows:
@@ -63,7 +65,7 @@ async def invoer(conn, werkgebied_id: str) -> list[dict[str, Any]]:
                                  .order_by(d.c.id))).all():
         bewijs = x.bewijs or {}
         dragers.setdefault(x.regel_id, []).append({
-            "id": x.id, "element_id": x.element_id, "rol": x.rol, "geval": x.geval, "beoordeling": x.beoordeling,
+            "id": x.id, "element_id": x.element_id, "beoordeling": x.beoordeling,
             "element_hash": bewijs.get("element_hash", ""), "tekst": bewijs.get("tekst", ""),
             "bron": sorted({a["bron_iri"] for a in bewijs.get("ankers") or [] if a.get("bron_iri")})
                     or ([bewijs["eigenaar_iri"]] if bewijs.get("eigenaar_iri") else [])})
@@ -73,7 +75,8 @@ async def invoer(conn, werkgebied_id: str) -> list[dict[str, Any]]:
     return [{"id": x.id, "status": x.status, "revisie": x.revisie, "herkomst": x.herkomst, "inhoud": x.inhoud,
              "regeltekst": regeltekst(x.inhoud, namen), "vervangen_door": x.vervangen_door or "",
              "opvolger_van": x.opvolger_van or "", "geaccordeerd_op": _t(x.geaccordeerd_op),
-             "geaccordeerd_revisie": x.geaccordeerd_revisie, "dragers": dragers.get(x.id, [])} for x in rows]
+             "geaccordeerd_revisie": x.geaccordeerd_revisie, "dragers": dragers.get(x.id, []),
+             "namen": {i: namen.get(i, "") for i in genoemde_begrippen(x.inhoud)}} for x in rows]
 
 
 def _nl(tekst: str) -> Literal:
@@ -81,28 +84,16 @@ def _nl(tekst: str) -> Literal:
 
 
 def bouw(g: Graph, kader: URIRef, regels: list[dict[str, Any]]) -> None:
-    """De triples van de regels van één werkgebied, in `g`. Een verwijzing naar een regel die hier niet staat, wijst
-    naar de regel-IRI (en een onbekend geval naar de regel), zodat er niets stil wegvalt."""
+    """De triples van de regels van één werkgebied, in `g`."""
     g.bind("prov", PROV)
-    labels = {x["id"]: [gv.get("label", "") for gv in x["inhoud"].get("gevallen", [])] for x in regels}
-    doel = partial(_doel, labels)
     for x in regels:
         rg = regel_iri(x["id"])
         _regel(g, rg, kader, x)
-        _invoer(g, rg, x["inhoud"])
-        _gevallen(g, rg, x, doel)
-        per_label = {gv.get("label", ""): geval_iri(x["id"], n) for n, gv in enumerate(x["inhoud"].get("gevallen", []), start=1)}
-        _voorbeelden(g, rg, x["inhoud"], per_label, geval_iri(x["id"], 1), doel)
-        _dragers(g, rg, x["dragers"], per_label)
-
-
-def _doel(labels: dict[str, list[str]], v: dict) -> URIRef:
-    """Het geval van een andere regel waarnaar een voorwaarde of voorbeeld verwijst, of anders die regel."""
-    lb = labels.get(v["regel_id"])
-    if lb is None:
-        return regel_iri(v["regel_id"])
-    nr = lb.index(v["geval"]) + 1 if v.get("geval") in lb else (1 if len(lb) == 1 else 0)
-    return geval_iri(v["regel_id"], nr) if nr else regel_iri(v["regel_id"])
+        per_label = {gv.get("label", ""): geval_iri(x["id"], n)
+                     for n, gv in enumerate(x["inhoud"].get("gevallen", []), start=1)}
+        _gevallen(g, rg, x)
+        _voorbeelden(g, rg, x["inhoud"], per_label)
+        _dragers(g, rg, x["dragers"])
 
 
 def _regel(g: Graph, rg: URIRef, kader: URIRef, x: dict) -> None:
@@ -113,15 +104,20 @@ def _regel(g: Graph, rg: URIRef, kader: URIRef, x: dict) -> None:
     g.add((rg, WA.status, Literal(x["status"])))
     g.add((rg, WA.revisie, Literal(x["revisie"])))
     g.add((rg, WA.soort, Literal(i["soort"])))
-    g.add((rg, WA.brontype, Literal(i.get("brontype", "wet"))))
     g.add((rg, WA.herkomst, Literal(x["herkomst"])))
     g.add((rg, WA.regelbegrip, begrip_iri(i["regelbegrip_id"])))
     g.add((rg, WA.uitvoer, begrip_iri(i["uitvoer_begrip_id"])))
-    if i.get("onderwerp_begrip_id"):
-        g.add((rg, WA.onderwerp, begrip_iri(i["onderwerp_begrip_id"])))
+    for veld, pred in (("onderwerp_begrip_id", WA.onderwerp), ("tijd_begrip_id", WA.tijd)):
+        if i.get(veld):
+            g.add((rg, pred, begrip_iri(i[veld])))
+    for b in begrippen_in_termen(i):
+        g.add((rg, WA.gebruiktBegrip, begrip_iri(b)))
+    for veld, pred in (("uitleg", WA.uitleg), ("toelichting", WA.toelichting)):
+        if (i.get(veld) or "").strip():
+            g.add((rg, pred, _nl(i[veld])))
     if x["regeltekst"]["tekst"]:
         g.add((rg, WA.regeltekst, _nl(x["regeltekst"]["tekst"])))
-    if x["status"] in ("geaccordeerd", "geaccordeerd_als_beleidsregel") and x.get("geaccordeerd_op"):
+    if x["status"] == "geaccordeerd" and x.get("geaccordeerd_op"):
         g.add((rg, WA.geaccordeerdOp, Literal(x["geaccordeerd_op"], datatype=XSD.dateTime)))
         g.add((rg, WA.geaccordeerdRevisie, Literal(x["geaccordeerd_revisie"])))
     if x["vervangen_door"]:
@@ -130,99 +126,86 @@ def _regel(g: Graph, rg: URIRef, kader: URIRef, x: dict) -> None:
         g.add((rg, DCT.replaces, regel_iri(x["opvolger_van"])))
 
 
-def _invoer(g: Graph, rg: URIRef, i: dict) -> None:
+def _gevallen(g: Graph, rg: URIRef, x: dict) -> None:
     from .begrip_projectie import begrip_iri
-    for n, inv in enumerate(i.get("invoer", []), start=1):
-        node = URIRef(f"{rg}:invoer:{n}")
-        g.add((rg, WA.invoer, node))
-        g.add((node, RDF.type, WA.Invoer))
-        g.add((node, WA.begrip, begrip_iri(inv["begrip_id"])))
-        g.add((node, WA.rol, Literal(inv.get("rol", "invoer"))))
-        g.add((node, WA.volgorde, Literal(n)))
-
-
-def _gevallen(g: Graph, rg: URIRef, x: dict, doel) -> None:
-    from .begrip_projectie import begrip_iri
-    teksten = {gv["label"]: gv["tekst"] for gv in x["regeltekst"].get("gevallen", [])}
+    teksten = [gv["tekst"] for gv in x["regeltekst"].get("gevallen", [])]
+    namen = x.get("namen") or {}
     for n, gv in enumerate(x["inhoud"].get("gevallen", []), start=1):
         gi = geval_iri(x["id"], n)
         g.add((rg, WA.geval, gi))
         g.add((gi, RDF.type, WA.Geval))
         g.add((gi, WA.volgorde, Literal(n)))
-        g.add((gi, WA.voorrang, Literal(int(gv.get("voorrang", 0) or 0))))
         if gv.get("label"):
             g.add((gi, WA.label, Literal(gv["label"])))
-        if teksten.get(gv.get("label", "")):
-            g.add((gi, WA.regeltekst, _nl(teksten[gv.get("label", "")])))
-        for t in gv.get("uitkomst", []):
-            if t.get("begrip_id"):
+        if n <= len(teksten) and teksten[n - 1]:
+            g.add((gi, WA.regeltekst, _nl(teksten[n - 1])))
+        for t in termen_van(gv):
+            if t.get("soort") == "begrip":
                 g.add((gi, WA.gebruiktBegrip, begrip_iri(t["begrip_id"])))
         if gv.get("voorwaarden"):
-            g.add((gi, WA.voorwaarden, _voorwaarde(g, URIRef(f"{gi}:voorwaarde:1"), gv["voorwaarden"], doel)))
+            g.add((gi, WA.voorwaarden, _voorwaarden(g, URIRef(f"{gi}:voorwaarde:1"), gv["voorwaarden"], namen)))
 
 
-def _voorbeelden(g: Graph, rg: URIRef, i: dict, per_label: dict[str, URIRef], eerste: URIRef, doel) -> None:
-    """De voorbeelden: invoer per invoerbegrip, het gekozen geval en de verwachte uitkomst, met het oordeel."""
+def _voorbeelden(g: Graph, rg: URIRef, i: dict, per_label: dict[str, URIRef]) -> None:
+    """De voorbeelden: waarde per invoerbegrip, het geval, de voorspelde uitvoer en het oordeel."""
     from .begrip_projectie import begrip_iri
-    enkel = eerste if len(per_label) == 1 else None
+    enkel = next(iter(per_label.values())) if len(per_label) == 1 else None
     for n, v in enumerate(i.get("voorbeelden", []), start=1):
         vb = URIRef(f"{rg}:voorbeeld:{n}")
         g.add((rg, WA.voorbeeld, vb))
         g.add((vb, RDF.type, WA.Voorbeeld))
         g.add((vb, WA.volgorde, Literal(n)))
-        g.add((vb, WA.voorbeeldInvoer, _nl(v.get("invoer", ""))))
-        g.add((vb, WA.verwachteUitkomst, _nl(v.get("uitkomst", ""))))
+        if v.get("uitvoer"):
+            g.add((vb, WA.verwachteUitkomst, _nl(v["uitvoer"])))
         g.add((vb, WA.oordeel, Literal(v.get("oordeel", "open"))))
-        if (gi := per_label.get(v.get("geval") or "") or enkel) is not None:
+        if (gi := per_label.get(v.get("geval") or "") if v.get("geval") else enkel) is not None:
             g.add((vb, WA.inGeval, gi))
         for m, w in enumerate(v.get("waarden") or [], start=1):
             wn = URIRef(f"{vb}:waarde:{m}")
             g.add((vb, WA.waarde, wn))
             g.add((wn, WA.begrip, begrip_iri(w["begrip_id"])))
             g.add((wn, WA.waarde, Literal(w["waarde"])))
-        for geval in v.get("van_geval") or []:
-            g.add((vb, WA.gevalVan, doel(geval)))
 
 
-def _dragers(g: Graph, rg: URIRef, dragers: list[dict], per_label: dict[str, URIRef]) -> None:
+def _dragers(g: Graph, rg: URIRef, dragers: list[dict]) -> None:
     for d in dragers:
         dn = URIRef(f"urn:wa:regeldrager:{d['id']}")
         g.add((rg, WA.drager, dn))
         g.add((dn, RDF.type, WA.Regeldrager))
-        g.add((dn, WA.rol, Literal(d["rol"])))
         g.add((dn, WA.beoordeling, Literal(d["beoordeling"])))
         g.add((dn, WA.element, element_iri(d["element_id"])))
         g.add((dn, WA.elementHash, Literal(d["element_hash"])))
         if d["tekst"]:
             g.add((dn, WA.passage, Literal(d["tekst"])))
-        if d["geval"] and d["geval"] in per_label:
-            g.add((dn, WA.inGeval, per_label[d["geval"]]))
         for bron in d["bron"]:
             g.add((dn, WA.bron, URIRef(bron)))
-        if d["beoordeling"] != "afgewezen" and d["rol"] in DRAGEND:
+        if d["beoordeling"] != "afgewezen":
             g.add((rg, WA.rustOp, element_iri(d["element_id"])))
-            if d["rol"] == "grondslag":
-                for bron in d["bron"]:
-                    g.add((rg, PROV.wasDerivedFrom, URIRef(bron)))
+            for bron in d["bron"]:
+                g.add((rg, PROV.wasDerivedFrom, URIRef(bron)))
 
 
-def _voorwaarde(g: Graph, node: URIRef, v: dict, doel) -> URIRef:
-    if "delen" in v:
-        g.add((node, RDF.type, WA.Voorwaardengroep))
-        g.add((node, WA.verband, Literal(v.get("verband", "alle"))))
-        for n, deel in enumerate(v["delen"], start=1):
-            kind = _voorwaarde(g, URIRef(f"{node}.{n}"), deel, doel)
-            g.add((node, WA.deel, kind))
-            g.add((kind, WA.volgorde, Literal(n)))
-        return node
+def _voorwaarde(g: Graph, node: URIRef, v: dict, namen: dict[str, str]) -> URIRef:
+    from .begrip_projectie import begrip_iri
     g.add((node, RDF.type, WA.Voorwaarde))
-    g.add((node, WA.tekst, _nl(v["tekst"])))
+    g.add((node, WA.tekst, _nl(uitdrukking(v.get("termen") or [], namen) or "…")))
     if v.get("niet"):
         g.add((node, WA.niet, Literal(True)))
-    for e in v.get("element_ids") or []:
-        g.add((node, WA.rustOp, element_iri(e)))
-    if v.get("geval_van"):
-        g.add((node, WA.gevalVan, doel(v["geval_van"])))
+    for t in v.get("termen") or []:
+        if t.get("soort") == "begrip":
+            g.add((node, WA.gebruiktBegrip, begrip_iri(t["begrip_id"])))
+    return node
+
+
+def _voorwaarden(g: Graph, node: URIRef, groep: dict, namen: dict[str, str]) -> URIRef:
+    """De eerste laag, met daarin voorwaarden en hooguit één laag groepen."""
+    g.add((node, RDF.type, WA.Voorwaardengroep))
+    g.add((node, WA.verband, Literal(groep.get("verband", "alle"))))
+    for n, deel in enumerate(groep.get("delen") or groep.get("voorwaarden") or [], start=1):
+        sub = URIRef(f"{node}.{n}")
+        kind = _voorwaarde(g, sub, deel, namen) if "termen" in deel else _voorwaarden(g, sub, deel, namen)
+        g.add((node, WA.deel, kind))
+        g.add((kind, WA.volgorde, Literal(n)))
     return node
 
 

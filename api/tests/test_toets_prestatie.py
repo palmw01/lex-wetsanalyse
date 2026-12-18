@@ -127,14 +127,13 @@ async def _seed(client, graaf, factor: int) -> dict:
              "in": await begrip(f"aantal {i}", ids["Rechtssubject"])}
         begrippen += b.values()
         inhoud = {"soort": "rekenregel", "regelbegrip_id": b["regel"]["id"], "uitvoer_begrip_id": b["uit"]["id"],
-                  "lidwoord": "het", "invoer": [{"begrip_id": b["in"]["id"]}],
-                  "gevallen": [{"uitkomst": [{"soort": "tekst", "tekst": "het bedrag gedeeld door het"},
+                  "lidwoord": "het",
+                  "gevallen": [{"uitkomst": [{"soort": "waarde", "waarde": "1200"},
+                                             {"soort": "woord", "woord": "gedeeld_door"},
                                              {"soort": "begrip", "begrip_id": b["in"]["id"]}]}],
-                  "voorbeelden": [{"invoer": "bedrag 1200, 12 termijnen", "uitkomst": "100",
-                                   "waarden": [{"begrip_id": b["in"]["id"], "waarde": "12"}]}]}
-        r = await client.post(_regel_url(wg), json={"inhoud": inhoud, "dragers": [
-            {"element_id": ids["Afleidingsregel"], "rol": "grondslag"},
-            {"element_id": ids["Rechtssubject"], "rol": "invoer"}]})
+                  "voorbeelden": [{"uitvoer": "100", "waarden": [{"begrip_id": b["in"]["id"], "waarde": "12"}]}]}
+        r = await client.post(_regel_url(wg), json={"inhoud": inhoud, "element_ids": [
+            ids["Afleidingsregel"], ids["Rechtssubject"]]})
         assert r.status_code == 201, r.text
         regels.append(r.json())
     i = 0

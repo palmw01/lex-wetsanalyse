@@ -1,136 +1,137 @@
-"""De regeltekst van een afleidingsregel, afgeleid uit de delen (ADR-018 §5). Puur: dezelfde delen geven dezelfde tekst.
+"""De regeltekst van een afleidingsregel, afgeleid uit de termen (ADR-021 §2). Puur: dezelfde inhoud geeft dezelfde tekst.
 
-De taalpatronen komen uit de methode (M02 §3.5.2b en het praktijkvoorbeeld van de zorgtoeslag); de vorm voor gevallen is
-een projectkeuze. Begrippen staan in de Markdown cursief, operatorbegrippen vet, naar de schrijfwijze van het boek. De
-Markdown geeft voorwaarden en gevallen als lijsten, nooit als tabel: het is kopieertekst.
+De zinnen komen uit de handleiding (§3.5 b): een zin per soort, met onderwerp en tijd optioneel bij elke soort. Eén
+voorwaarde staat in de zin; meer worden een lijst onder "indien aan alle volgende voorwaarden is voldaan:" of "indien aan
+één van de volgende voorwaarden is voldaan:", met hooguit één groep erin. In de Markdown staan woorden vet en begrippen
+cursief, naar de schrijfwijze van het boek; de Markdown geeft lijsten, nooit een tabel: het is kopieertekst. Meer gevallen
+met dezelfde uitvoer staan als blokken onder elkaar, elk een eigen zin.
 """
 from __future__ import annotations
 
 from typing import Any
 
+from .jas_operatoren import WOORDEN
+from .regel_contracts import begrippen_in_termen
+
 ONBEKEND = "(onbekend begrip)"
+#: Wat er staat waar de regel nog niets heeft (een lege uitkomst in een concept).
+LEEG = "…"
 
 
 def _naam(namen: dict[str, str], begrip_id: str) -> str:
     return namen.get(begrip_id) or ONBEKEND
 
 
+def _begrip(namen: dict[str, str], begrip_id: str, md: bool) -> str:
+    naam = _naam(namen, begrip_id)
+    return f"_{naam}_" if md else naam
+
+
 def _term(t: dict, namen: dict[str, str], md: bool) -> str:
-    if t["soort"] == "tekst":
-        return t["tekst"].strip()
-    naam = _naam(namen, t.get("begrip_id", ""))
-    if not md:
-        return naam
-    return f"**{naam}**" if t["soort"] == "operator" else f"_{naam}_"
+    if t["soort"] == "woord":
+        label = (WOORDEN.get(t.get("woord") or "") or {}).get("label") or (t.get("woord") or "")
+        return f"**{label}**" if md else label
+    if t["soort"] == "waarde":
+        return (t.get("waarde") or "").strip()
+    return _begrip(namen, t.get("begrip_id", ""), md)
 
 
 def uitdrukking(termen: list[dict], namen: dict[str, str], md: bool = False) -> str:
-    return " ".join(x for x in (_term(t, namen, md) for t in termen) if x)
+    return " ".join(x for x in (_term(t, namen, md) for t in termen or []) if x)
 
 
 def _kop(verband: str) -> str:
     return "aan alle volgende voorwaarden is voldaan" if verband == "alle" \
-        else "aan ten minste één van de volgende voorwaarden is voldaan"
+        else "aan één van de volgende voorwaarden is voldaan"
 
 
-def _blad(v: dict) -> str:
-    tekst = v["tekst"].strip().rstrip(";.")
+def _voorwaarde(v: dict, namen: dict[str, str], md: bool) -> str:
+    tekst = uitdrukking(v.get("termen") or [], namen, md) or LEEG
     return f"niet: {tekst}" if v.get("niet") else tekst
 
 
-def _voorwaarden_regels(groep: dict, diepte: int, md: bool) -> list[str]:
-    """De delen van een groep als lijst; een geneste groep als "voldoet aan …" met haar eigen lijst eronder."""
-    uit: list[str] = []
-    inspring = "  " * diepte
-    teken = "- " if md else "• "
-    for deel in groep["delen"]:
-        if "delen" in deel:
-            uit.append(f"{inspring}{teken}het voldoet {_kop(deel.get('verband', 'alle')).replace('is voldaan', '').strip()}:")
-            uit += _voorwaarden_regels(deel, diepte + 1, md)
-        else:
-            uit.append(f"{inspring}{teken}{_blad(deel)}")
-    return uit
-
-
-def _indien(groep: dict | None, md: bool) -> tuple[str, list[str]]:
-    """De zin "indien …" en de lijst eronder. Eén voorwaarde zonder nesting blijft in de zin."""
-    if not groep:
+def _indien(groep: dict | None, namen: dict[str, str], md: bool) -> tuple[str, list[str]]:
+    """De zin "indien …" en de lijst eronder. Eén voorwaarde zonder groep blijft in de zin."""
+    if not groep or not groep.get("delen"):
         return "", []
     delen = groep["delen"]
-    if len(delen) == 1 and "delen" not in delen[0]:
-        return f" indien {_blad(delen[0])}", []
-    return f" indien {_kop(groep.get('verband', 'alle'))}:", _voorwaarden_regels(groep, 0, md)
+    if len(delen) == 1 and "termen" in delen[0]:
+        return f" indien {_voorwaarde(delen[0], namen, md)}", []
+    teken = "- " if md else "• "
+    lijst: list[str] = []
+    for deel in delen:
+        if "termen" in deel:
+            lijst.append(f"{teken}{_voorwaarde(deel, namen, md)}")
+        else:
+            lijst.append(f"{teken}{_kop(deel.get('verband', 'alle'))}:")
+            lijst += [f"  {teken}{_voorwaarde(v, namen, md)}" for v in deel.get("voorwaarden") or []]
+    return f" indien {_kop(groep.get('verband', 'alle'))}:", lijst
 
 
-def _uitvoer(inhoud: dict, namen: dict[str, str], md: bool) -> str:
-    """Het uitvoerbegrip met zijn lidwoord: het taalpatroon draagt het lidwoord, het begrip niet (M02 §3.5.2a)."""
-    naam = _naam(namen, inhoud["uitvoer_begrip_id"])
-    naam = f"_{naam}_" if md else naam
+def _hoofdletter(tekst: str) -> str:
+    i = next((n for n, c in enumerate(tekst) if c.isalpha()), None)
+    return tekst if i is None else tekst[:i] + tekst[i].upper() + tekst[i + 1:]
+
+
+def _met_lidwoord(inhoud: dict, uitvoer: str) -> str:
     lidwoord = inhoud.get("lidwoord", "de")
-    return f"{lidwoord.capitalize()} {naam}" if lidwoord else naam[:1].upper() + naam[1:]
+    return f"{lidwoord} {uitvoer}" if lidwoord else uitvoer
 
 
-def _hoofdzin(inhoud: dict, uitkomst: str, namen: dict[str, str], md: bool) -> str:
-    uitvoer = _uitvoer(inhoud, namen, md)
+def _hoofdzin(inhoud: dict, geval: dict, namen: dict[str, str], md: bool) -> str:
+    """De zin van de soort zonder de voorwaarden (ADR-021 §2)."""
+    b = lambda i: _begrip(namen, i, md)  # noqa: E731
+    uitvoer = b(inhoud["uitvoer_begrip_id"])
+    onderwerp = inhoud.get("onderwerp_begrip_id") or ""
+    tijd = f" in een {b(inhoud['tijd_begrip_id'])}" if inhoud.get("tijd_begrip_id") else ""
+    uitkomst = uitdrukking(geval.get("uitkomst") or [], namen, md)
     soort = inhoud["soort"]
     if soort == "rekenregel":
-        return f"{uitvoer} moet berekend worden als {uitkomst}"
+        van = f" van een {b(onderwerp)}" if onderwerp else ""
+        return f"{_met_lidwoord(inhoud, uitvoer)}{van}{tijd} moet berekend worden als {uitkomst or LEEG}"
     if soort == "specialisatie":
-        onderwerp = _naam(namen, inhoud.get("onderwerp_begrip_id", "")) if inhoud.get("onderwerp_begrip_id") else "het"
-        if md and inhoud.get("onderwerp_begrip_id"):
-            onderwerp = f"_{onderwerp}_"
-        naam = _naam(namen, inhoud["uitvoer_begrip_id"])
-        return f"Een {onderwerp} is een {'_' + naam + '_' if md else naam}" if uitkomst in ("", "ja") \
-            else f"Een {onderwerp} is {uitkomst}"
+        return f"een {b(onderwerp) if onderwerp else '(onderwerp)'} is {uitvoer}{tijd}"
     # beslisregel
-    return f"{uitvoer} is {uitkomst}"
+    if onderwerp:
+        kaal = " ".join(t.get("waarde", "") for t in geval.get("uitkomst") or []).casefold()
+        if not uitkomst or kaal == "waar":
+            return f"een {b(onderwerp)} heeft {uitvoer}{tijd}"
+        if kaal == "onwaar":
+            return f"een {b(onderwerp)} heeft geen {uitvoer}{tijd}"
+        return f"{_met_lidwoord(inhoud, uitvoer)} van een {b(onderwerp)}{tijd} is {uitkomst}"
+    return f"{_met_lidwoord(inhoud, uitvoer)}{tijd} is {uitkomst or LEEG}"
+
+
+def _geval(inhoud: dict, geval: dict, namen: dict[str, str], md: bool) -> list[str]:
+    zin, lijst = _indien(geval.get("voorwaarden"), namen, md)
+    return [_hoofdletter(_hoofdzin(inhoud, geval, namen, md)) + zin + ("" if lijst else "."), *lijst]
 
 
 def regeltekst(inhoud: dict[str, Any], namen: dict[str, str]) -> dict[str, Any]:
     """`{tekst, markdown, gevallen: [{label, tekst}]}`. `namen`: begrip-id → naam van alles wat de regel noemt."""
-    gevallen = sorted(inhoud["gevallen"], key=lambda g: -int(g.get("voorrang", 0) or 0)) \
-        if any(g.get("voorrang") for g in inhoud["gevallen"]) else inhoud["gevallen"]
-    regels_tekst: list[str] = []
-    regels_md: list[str] = []
+    tekst: list[str] = []
+    markdown: list[str] = []
     per_geval: list[dict[str, str]] = []
-
-    if len(gevallen) == 1:
-        g = gevallen[0]
-        for md, doel in ((False, regels_tekst), (True, regels_md)):
-            zin, lijst = _indien(g.get("voorwaarden"), md)
-            doel.append(_hoofdzin(inhoud, uitdrukking(g["uitkomst"], namen, md), namen, md) + zin + ("" if lijst else "."))
-            doel += lijst
-        # De tekst per geval draagt de voorwaarden als lijst, regel voor regel (slotmeting na #1798: "indien aan alle
-        # volgende voorwaarden is voldaan:, dan" zonder voorwaarden).
-        per_geval.append({"label": g.get("label", ""), "tekst": "\n".join(regels_tekst)})
-    else:
-        for md, doel in ((False, regels_tekst), (True, regels_md)):
-            doel.append(f"{_uitvoer(inhoud, namen, md)} moet bepaald worden volgens het geval dat geldt:")
-            for g in gevallen:
-                zin, lijst = _indien(g.get("voorwaarden"), md)
-                uitkomst = uitdrukking(g["uitkomst"], namen, md)
-                voorrang = " (gaat voor)" if g.get("voorrang") else ""
-                kop = f"Geval {g['label']}{voorrang}"
-                kop = f"**{kop}**" if md else kop
-                if lijst:
-                    doel.append(f"- {kop}:{zin}" if md else f"{kop}:{zin}")
-                    doel += ["  " + r for r in lijst]
-                    doel.append(f"  dan: {uitkomst}.")
-                else:
-                    regel = f"{kop}:{zin}, dan {uitkomst}." if zin else f"{kop}: {uitkomst}."
-                    doel.append(f"- {regel}" if md else regel)
-                if not md:
-                    per_geval.append({"label": g["label"], "tekst": "\n".join([zin.strip(), *lijst, f"dan: {uitkomst}."])
-                                      if lijst else (f"{zin.strip()}, dan {uitkomst}." if zin else f"{uitkomst}.")})
-    return {"tekst": "\n".join(regels_tekst), "markdown": "\n".join(regels_md), "gevallen": per_geval}
+    meer = len(inhoud["gevallen"]) > 1
+    for n, g in enumerate(inhoud["gevallen"]):
+        label = g.get("label", "")
+        regels, regels_md = _geval(inhoud, g, namen, False), _geval(inhoud, g, namen, True)
+        per_geval.append({"label": label, "tekst": "\n".join(regels)})
+        if n:
+            tekst.append("")
+            markdown.append("")
+        if meer and label:
+            tekst.append(f"{label}:")
+            markdown.append(f"**{label}**")
+        tekst += regels
+        markdown += regels_md
+    return {"tekst": "\n".join(tekst), "markdown": "\n".join(markdown), "gevallen": per_geval}
 
 
 def genoemde_begrippen(inhoud: dict[str, Any]) -> list[str]:
-    """Elk begrip dat de regel noemt, in de volgorde van de regel, één keer."""
-    ids = [inhoud["regelbegrip_id"], inhoud["uitvoer_begrip_id"]]
-    if inhoud.get("onderwerp_begrip_id"):
-        ids.append(inhoud["onderwerp_begrip_id"])
-    ids += [i["begrip_id"] for i in inhoud.get("invoer", [])]
-    for g in inhoud["gevallen"]:
-        ids += [t["begrip_id"] for t in g["uitkomst"] if t.get("begrip_id")]
+    """Elk begrip dat de regel noemt, in de volgorde van de regel, één keer: regelbegrip, uitvoer, onderwerp, tijd, de
+    termen en de waarden van de voorbeelden."""
+    ids = [inhoud["regelbegrip_id"], inhoud["uitvoer_begrip_id"], inhoud.get("onderwerp_begrip_id") or "",
+           inhoud.get("tijd_begrip_id") or "", *begrippen_in_termen(inhoud)]
+    ids += [w["begrip_id"] for v in inhoud.get("voorbeelden") or [] for w in v.get("waarden") or []]
     return list(dict.fromkeys(i for i in ids if i))

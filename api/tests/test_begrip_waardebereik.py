@@ -153,15 +153,15 @@ async def test_een_waarde_buiten_het_bereik_is_een_signaal_en_een_regel_heeft_ee
     assert r.status_code == 200, r.text
     invoer = begrippen["in"]["id"]
     regel = (await client.post(_url(wg), json={"inhoud": _inhoud(begrippen, eigenaar="Inning", voorbeelden=[
-        {"invoer": "drie termijnen", "uitkomst": "x", "waarden": [{"begrip_id": invoer, "waarde": "drie"}]},
-        {"invoer": "12", "uitkomst": "100", "waarden": [{"begrip_id": invoer, "waarde": "12"}]},
-    ]), "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})).json()
+        {"uitvoer": "x", "waarden": [{"begrip_id": invoer, "waarde": "drie"}]},
+        {"uitvoer": "100", "waarden": [{"begrip_id": invoer, "waarde": "12"}]},
+    ]), "element_ids": [ids["ar"]]})).json()
     assert regel["inhoud"]["eigenaar"] == "Inning"
-    melding = [s for s in regel["signalen"] if "buiten" in s or "noemt voor" in s]
-    assert melding == ['Voorbeeld 1 noemt voor aantal termijnen de waarde "drie", maar dat begrip is een aantal.']
+    melding = [s["melding"] for s in regel["signalen"] if s["code"] == "waarde_buiten_bereik"]
+    assert melding == ['Voorbeeld 1: de waarde "drie" van aantal termijnen past niet in zijn waardebereik (geheel aantal).']
     # Een regel zonder eigenaar bewaart het veld niet (geen nieuwe revisie bij een gelijke PATCH van een oude regel).
     regel2 = (await client.post(_url(wg), json={"inhoud": _inhoud(begrippen),
-                                                 "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})).json()
+                                                 "element_ids": [ids["ar"]]})).json()
     assert "eigenaar" not in regel2["inhoud"]
 
 
@@ -173,7 +173,7 @@ async def test_de_lijst_zegt_welk_begrip_een_regel_benoemt(client):
                  "uit": await _begrip(client, wg, "termijnbedrag", ids["var"]),
                  "in": await _begrip(client, wg, "aantal termijnen", ids["rs"])}
     r = await client.post(_url(wg), json={"inhoud": _inhoud(begrippen),
-                                          "dragers": [{"element_id": ids["ar"], "rol": "grondslag"}]})
+                                          "element_ids": [ids["ar"]]})
     assert r.status_code == 201, r.text
     lijst = (await client.get(f"/v1/werkgebieden/{wg['id']}/begrippen")).json()["begrippen"]
     assert {b["inhoud"]["naam"]: b["regelbegrip"] for b in lijst} == {

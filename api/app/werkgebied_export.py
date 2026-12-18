@@ -805,8 +805,8 @@ def _afleidingsregels(data: dict) -> list[Afleidingsregel]:
                                  beoordeling=d.get("beoordeling") or "open")
                      for d in map(regel_store.smalle_drager, r.get("dragers") or [])],
             voorbeelden=[RegelVoorbeeld(nr=v["nr"], geval=v.get("geval") or "", invoer=v.get("invoer") or "",
-                                        uitkomst=v.get("uitkomst") or "", oordeel=v.get("oordeel") or "open",
-                                        reden=v.get("reden") or "")
+                                        uitkomst=v.get("uitvoer") or "", oordeel=v.get("oordeel") or "open",
+                                        reden=v.get("toelichting") or "")
                          for v in regel_store.smalle_voorbeelden(r)],
             gaten=[g.get("tekst", "") for g in r.get("gaten") or []],
             open_punten=(r.get("open_punten") or {}).get("open", 0), open_punten_totaal=(r.get("open_punten") or {}).get("totaal", 0),

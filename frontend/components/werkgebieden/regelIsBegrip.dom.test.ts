@@ -53,7 +53,7 @@ const regel = {
 
 const regelStand = {
   regel, fout: null, melding: null, bezig: false, laad: vi.fn(), muteer: vi.fn(), wijzig: vi.fn(), begrippen: [], keten: null,
-  alleenLezen: false,
+  alleenLezen: false, lex: null, voorstellen: [], verouderd: null, overnemen: vi.fn(), afwijzen: vi.fn(),
 } as unknown as RegelStand;
 
 /** De blokken in volgorde, met de open punten als blok, en de knoppen die erbij horen. */

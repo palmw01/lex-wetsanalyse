@@ -17,7 +17,12 @@ from routeboek import (
 )
 
 # Bekende breuken, elk met de stap die ze oplost. Een vermelding die niet meer nodig is, laat de test falen.
-BEKEND: dict[tuple[str, str, str], str] = {}
+_PR7A = "ADR-021 bijlage B: de api-routes komen in PR 7a (regel-kaart-api); haal ze hier weg na de rebase op 7a"
+BEKEND: dict[tuple[str, str, str], str] = {
+    ("GEEN_UPSTREAM", "GET", "/api/werkgebieden/{}/regels/{}/kaart-voorstellen"): _PR7A,
+    ("GEEN_UPSTREAM", "POST", "/api/werkgebieden/{}/regels/{}/kaart-voorstellen/{}/overnemen"): _PR7A,
+    ("GEEN_UPSTREAM", "POST", "/api/werkgebieden/{}/regels/{}/kaart-voorstellen/{}/afwijzen"): _PR7A,
+}
 
 
 def _zoek(routes: list[Route], aanroep: Aanroep) -> tuple[list[Route], bool]:

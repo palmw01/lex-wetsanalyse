@@ -136,6 +136,19 @@ const keten = () => ({
     melding: "Meer regels leiden hetzelfde begrip af: hun gevallen moeten elkaar uitsluiten." }],
 });
 let botsing = false;
+/** De voorstellen van Lex per blok (ADR-021 bijlage B, de wire van 7a); alleen in het scenario *Lex werkt uit*. */
+let lexAan = false;
+const kaartVoorstellen = [{
+  id: "kv1", regel_id: "r4", run_id: "run1", actie: "uitleg", blok: "uitleg", volgorde: 0, basis: { revisie: 1, gevallen: [], tekst: "" },
+  waarde: { tekst: "Het termijnbedrag is het bedrag van de aanslag, verdeeld over de termijnen." }, motivatie: "",
+  aandacht: "groen", aandachtspunten: [], status: "open", reden: "", besloten_door: null, besloten_op: null, regel_revisie: null,
+  gemaakt: nu,
+}, {
+  id: "kv2", regel_id: "r4", run_id: "run1", actie: "voorbeelden", blok: "voorbeelden", volgorde: 1, basis: { revisie: 1, gevallen: [] },
+  waarde: { voorbeeld: { waarden: waarden("600", "12"), uitvoer: "60", toelichting: "Een kleine aanslag." } },
+  voorspelling: { uitvoer: "50", kan: true, reden: "" }, motivatie: "", aandacht: "geel", aandachtspunten: [], status: "open",
+  reden: "", besloten_door: null, besloten_op: null, regel_revisie: null, gemaakt: nu,
+}];
 const overzichtVragen = [];
 const rij = (x) => ({ id: x.id, werkgebied_id: "wg1", werkgebied_naam: "Termijnen", naam: x.naam, uitvoer: x.relaties.uitvoer.naam,
   status: x.status, revisie: x.revisie, soort: "rekenregel", brontype: "wet", gevallen: x.inhoud.gevallen.length,
@@ -204,6 +217,23 @@ await page.route("**/api/**", async (route) => {
   if (een) {
     const r = regels[een[1]], rest = een[2] ?? "";
     if (m === "GET" && !rest) return route.fulfill({ json: uit(r) });
+    if (m === "GET" && rest === "kaart-voorstellen")
+      return route.fulfill({ json: { voorstellen: lexAan ? kaartVoorstellen.filter((v) => v.regel_id === r.id && v.status === "open") : [], runs: {} } });
+    const kaart = rest.match(/^kaart-voorstellen\/(\w+)\/(overnemen|afwijzen)$/);
+    if (kaart && m === "POST") {
+      const body = req.postDataJSON();
+      mutaties.push({ m, rest, body });
+      const v = kaartVoorstellen.find((x) => x.id === kaart[1]);
+      if (kaart[2] === "afwijzen") {
+        v.status = "afgewezen";
+        return route.fulfill({ json: { voorstellen: [], runs: {} } });
+      }
+      if (body.verwachte_revisie !== r.revisie) return route.fulfill({ status: 412, json: { detail: { fout: "revisie_conflict" } } });
+      r.inhoud.uitleg = body.aanpassing ?? v.waarde.tekst;
+      v.status = body.aanpassing ? "aangepast" : "overgenomen";
+      r.revisie += 1;
+      return route.fulfill({ json: uit(r) });
+    }
     if (m === "GET" && rest === "revisies")
       return route.fulfill({ json: { revisies: [{ revisie: r.revisie, actie: "regel-aangemaakt", detail: null, status: r.status, actor: "import", tijdstip: nu }] } });
     if (m === "DELETE" && !rest) {
@@ -439,8 +469,32 @@ try {
   await keten.locator("[data-basisgegevens]").getByText("bedrag van de aanslag").waitFor();
   assert.deepEqual(await keten.locator("[data-regel-rij]").evaluateAll((els) => els.map((e) => e.getAttribute("data-regel-rij"))),
     ["r2", "r3", "r4"]);
-  // Verwijderen staat in het menu ⋯ van de regelpagina, net als bij een scenario (9 dec 2026), en gaat terug naar de keten.
+  // Lex werkt de regel uit (ADR-021 bijlage B): de voorstellen staan onder hun blok, op de kaart van het begrip.
   await page.setViewportSize({ width: 1280, height: 900 });
+  lexAan = true;
+  await page.goto(`${base}/werkgebieden/wg1/regels/r4`);
+  const uitlegVoorstel = page.locator('[data-blok="regel"] [data-voorstel="kv1"]');
+  await uitlegVoorstel.waitFor();
+  assert.equal(await uitlegVoorstel.getByRole("button", { name: "Aanpassen" }).count(), 1, "uitleg is aan te passen");
+  const vbVoorstel = page.locator('[data-blok="voorbeelden"] [data-voorstel="kv2"]');
+  await vbVoorstel.waitFor();
+  assert.equal(await vbVoorstel.locator("[data-uitvoer-lex]").textContent(), "60");
+  assert.equal(await vbVoorstel.locator("[data-voorspelling-code]").textContent(), "50");
+  await vbVoorstel.locator("[data-voorspelling-wijkt-af]").waitFor();
+  assert.equal(await vbVoorstel.getByRole("button", { name: "Aanpassen" }).count(), 0, "een voorbeeld pas je aan in de tabel");
+  await uitlegVoorstel.getByRole("button", { name: "Overnemen" }).click();
+  await uitlegVoorstel.waitFor({ state: "detached" });
+  await page.locator("[data-regel-lees]").getByText("verdeeld over de termijnen").waitFor();
+  const over = mutaties.find((x) => x.rest === "kaart-voorstellen/kv1/overnemen");
+  assert.equal(typeof over?.body.verwachte_revisie, "number", "overnemen draagt de revisie");
+  await vbVoorstel.getByRole("button", { name: "Afwijzen" }).click();
+  await vbVoorstel.getByLabel("Reden van afwijzen").fill("past niet");
+  await vbVoorstel.getByRole("button", { name: "Afwijzen" }).click();
+  await vbVoorstel.waitFor({ state: "detached" });
+  assert.deepEqual(mutaties.find((x) => x.rest === "kaart-voorstellen/kv2/afwijzen")?.body, { reden: "past niet" });
+  lexAan = false;
+
+  // Verwijderen staat in het menu ⋯ van de regelpagina, net als bij een scenario (9 dec 2026), en gaat terug naar de keten.
   await page.goto(`${base}/werkgebieden/wg1/regels/r4`);
   await page.locator("[data-regel-inhoud=r4]").waitFor();
   await page.locator("[data-paginakop]").getByRole("button", { name: "Meer voor deze regel" }).click();
@@ -452,7 +506,7 @@ try {
 
   assert.deepEqual(errors, []);
   controleerOnbekend();
-  console.log("Browser OK: open punt op een geval houdt de poort tegen, besluit op de kaart via de ene route; Afleidingsregels in de zijbalk en het overzicht met tellers, filter in de URL en doorklikken; kaart Afleidingsregels, de keten van onder naar boven met basisgegevens en signaal, de regelpagina met regeltekst, voorbeeldtabel, passages, poort en relaties; voorbeeld beoordeeld in de tabel; passage akkoord, accorderen met reden, omhangen, 412 en heropenen; smal scherm; verwijderen via ⋯.");
+  console.log("Browser OK: open punt op een geval houdt de poort tegen, besluit op de kaart via de ene route; Afleidingsregels in de zijbalk en het overzicht met tellers, filter in de URL en doorklikken; kaart Afleidingsregels, de keten van onder naar boven met basisgegevens en signaal, de regelpagina met regeltekst, voorbeeldtabel, passages, poort en relaties; voorstellen van Lex onder hun blok, overnemen en afwijzen; voorbeeld beoordeeld in de tabel; passage akkoord, accorderen met reden, omhangen, 412 en heropenen; smal scherm; verwijderen via ⋯.");
 } finally {
   await browser.close();
 }

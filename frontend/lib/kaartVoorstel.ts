@@ -1,17 +1,19 @@
-// De voorstellen van Lex per veld van een begrip (spoor D, fase E): de rekenkern achter
-// `KaartVoorstelKaart`, in `BegripInhoud`.
+// De voorstellen van Lex per veld of blok van een object (spoor D, fase E; ADR-021 bijlage B): de rekenkern achter
+// `KaartVoorstelKaart` en `VanLex`, voor een begrip (`BegripInhoud`) en een regel (`RegelInhoud`, met
+// `lib/regelKaartVoorstel.ts`).
 //
-// Een voorstel van Lex is een eigen object bij de api (`api/app/begrip_voorstel_store.py`), geen
-// wijziging: pas *Overnemen* raakt het begrip. Lex vraag je in het gesprek (de begrippen-agent, F3c);
+// Een voorstel van Lex is een eigen object bij de api (`api/app/begrip_voorstel_store.py`, `regel_kaart*.py`), geen
+// wijziging: pas *Overnemen* raakt het object. De kaart zelf is objectneutraal: ze leest een `VoorstelBeeld`, en per
+// object maakt één functie dat beeld (`begripBeeld` hieronder, `regelBeeld` voor een regel). Lex vraag je in het gesprek (de begrippen-agent, F3c);
 // hier staat wat de werkplek over een voorstel zegt – welk voorstel bij welk veld hoort, hoe de herkomst
 // heet, wanneer het verouderd is – zonder DOM, zodat het in vitest te toetsen is.
 
 import { aantal } from "./aantal";
 import { AANDACHTSPUNT } from "@/lib/begripVoorstellen";
-import { waardebereikZin } from "@/lib/begrippen";
+import { interpretatiebronZin, waardebereikZin } from "@/lib/begrippen";
 import type {
   Begrip, DefinitieOnderbouwing, DefinitieWaarde, Duiding, InterpretatieWaarde, KaartVeld, KaartVoorstel, TekstWaarde,
-  VindplaatsSoort, WaardebereikWaarde,
+  VindplaatsSoort, VoorbeeldOordeel, WaardebereikWaarde,
 } from "@/lib/types";
 
 /** De codes van graph-qa `kaartacties.TEKST`; `kaartVoorstel.test.ts` leest die bron. */
@@ -152,13 +154,21 @@ export function definitieDoor(inhoud: Begrip["inhoud"]): string {
   return "";
 }
 
-/** De open voorstellen per veld, in de volgorde van de api (nieuwste run eerst, dan de volgorde van Lex). */
-export function openPerVeld(voorstellen: readonly KaartVoorstel[]): Record<KaartVeld, KaartVoorstel[]> {
-  const uit: Record<KaartVeld, KaartVoorstel[]> = {
-    definitie: [], uitleg: [], context: [], voorbeelden: [], interpretatie: [], waardebereik: [],
-  };
-  for (const v of voorstellen) if (v.status === "open") uit[v.veld].push(v);
+/** De open voorstellen per blok, in de volgorde van de api (nieuwste run eerst, dan de volgorde van Lex). Elk blok uit
+ *  `blokken` staat erin, ook leeg; een voorstel voor een onbekend blok valt weg. */
+export function openPerBlok<V extends { status: string }, B extends string>(
+  voorstellen: readonly V[], blokVan: (v: V) => B, blokken: readonly B[],
+): Record<B, V[]> {
+  const uit = Object.fromEntries(blokken.map((b) => [b, [] as V[]])) as Record<B, V[]>;
+  for (const v of voorstellen) if (v.status === "open") uit[blokVan(v)]?.push(v);
   return uit;
+}
+
+const KAART_VELDEN: readonly KaartVeld[] = ["definitie", "uitleg", "context", "voorbeelden", "interpretatie", "waardebereik"];
+
+/** De open voorstellen per veld van een begrip. */
+export function openPerVeld(voorstellen: readonly KaartVoorstel[]): Record<KaartVeld, KaartVoorstel[]> {
+  return openPerBlok(voorstellen, (v) => v.veld, KAART_VELDEN);
 }
 
 /** De tekst die een voorstel draagt, voor het voorstel zelf en voor *Aanpassen*. Bij een interpretatiebron is dat de
@@ -188,7 +198,7 @@ export function verouderdReden(v: KaartVoorstel): string {
   return "De definitie veranderde nadat Lex dit voorstelde. Er wordt niets overschreven: vergelijk en kies opnieuw.";
 }
 
-/** De 409 bij een veranderde definitie: wat er stond, wat er staat, wat Lex voorstelde. */
+/** De 409 `voorstel_verouderd`: wat er stond, wat er staat, wat Lex voorstelde, als leestekst. */
 export interface Verouderd {
   voorstelId: string;
   toen: string;
@@ -196,13 +206,84 @@ export interface Verouderd {
   voorstel: string;
 }
 
-export function verouderdUit(e: unknown, voorstelId: string): Verouderd | null {
+/** De tekst van een definitie, of bij een uitleg, toelichting of voorbeeld op een voorgestelde definitie (B-6) de tekst. */
+const definitieOfTekst = (x: unknown): string => {
+  const w = x as { definitie?: string; tekst?: string } | undefined;
+  return w?.definitie ?? w?.tekst ?? "";
+};
+
+/** Leest de 409 `voorstel_verouderd`; `tekst` maakt van toen, nu en voorstel leestekst (bij een regel: de gevallen). */
+export function verouderdUit(e: unknown, voorstelId: string, tekst: (x: unknown) => string = definitieOfTekst): Verouderd | null {
   const d = (e as { status?: number; data?: Record<string, unknown> } | null)?.data;
   if ((e as { status?: number })?.status !== 409 || d?.fout !== "voorstel_verouderd") return null;
-  // Bij een uitleg, toelichting of voorbeeld op een voorgestelde definitie (B-6) draagt het voorstel een tekst.
-  const def = (x: unknown) => {
-    const w = x as { definitie?: string; tekst?: string } | undefined;
-    return w?.definitie ?? w?.tekst ?? "";
+  return { voorstelId, toen: tekst(d.toen), nu: tekst(d.nu), voorstel: tekst(d.voorstel) };
+}
+
+// --- Het beeld van één voorstel, voor elk object --------------------------------------------------------------------
+
+/** Alles wat `KaartVoorstelKaart` over een voorstel zegt, zonder te weten of het bij een begrip of een regel hoort. */
+export interface VoorstelBeeld {
+  id: string;
+  aandacht: "groen" | "geel";
+  /** "Letterlijk uit …", "Bedacht door Lex": achter "Voorstel van Lex ·". */
+  herkomst: string;
+  /** Kort, voor de naam van het kaartje ("Voorstel van Lex: …"). */
+  label: string;
+  /** De voorgestelde tekst: wat er staat als het voorstel geen eigen weergave heeft, en het begin van *Aanpassen*. */
+  tekst: string;
+  aanpasbaar: boolean;
+  /** De naam van het veld bij *Aanpassen*. */
+  aanpasLabel: string;
+  aanpasRijen: number;
+  /** Een zin onder het veld zodra de aangepaste tekst afwijkt van `behalve` (een aangepaste definitie heet geformuleerd). */
+  aanpasNotitie: { tekst: string; behalve: string } | null;
+  /** Bij een voorbeeld van een begrip: het verwachte oordeel, te kiezen bij *Aanpassen*. */
+  oordeel?: VoorbeeldOordeel;
+  /** Rust het op een voorstel dat nog open staat: dan neemt de kaart niets over. */
+  wacht: boolean;
+  /** Zegt de api dat het verouderd is (zonder 409)? */
+  verouderd: boolean;
+  /** Waarop het rust, als dat een voorstel van Lex is; met de tekst ervan. */
+  rustOp: { zin: string; tekst: string; id: string } | null;
+  verouderdReden: string;
+  /** Wat er stond toen Lex het voorstelde, en wat er nu staat (de vergelijking bij verouderd). */
+  toen: string;
+  nu: string;
+  /** Wat er staat als toen of nu leeg is ("geen definitie"). */
+  leeg: string;
+  /** De uitleg bij *Toch overnemen*. */
+  tochZin: string;
+  /** "Sla eerst je wijzigingen op; …" en "Het … is geaccordeerd; …". */
+  onbewaardZin: string;
+  geaccordeerdZin: string;
+  motivatie: string;
+  fragmenten: { id: string; tekst: string }[];
+  /** Een regel over wat Lex nog meer onderzocht (spoor M), of null. */
+  onderzoek: string | null;
+  /** De aandachtspunten als leestekst. */
+  aandachtspunten: string[];
+}
+
+/** Het beeld van een voorstel bij een begrip: hetzelfde gedrag als vóór de regel erbij kwam. */
+export function begripBeeld(v: KaartVoorstel): VoorstelBeeld {
+  const def = isDefinitie(v);
+  const tekst = voorstelTekst(v);
+  const rust = rustOp(v);
+  const w = v.waarde as TekstWaarde;
+  return {
+    id: v.id, aandacht: v.aandacht, herkomst: herkomstLabel(v),
+    label: (isInterpretatie(v) ? interpretatiebronZin(v.waarde.bron) : tekst).slice(0, 80),
+    tekst, aanpasbaar: !isWaardebereik(v),
+    aanpasLabel: def ? "Aangepaste definitie" : "Aangepaste tekst", aanpasRijen: def ? 3 : 2,
+    aanpasNotitie: def ? { tekst: "Een aangepaste definitie wordt “geformuleerd”, door de analist.", behalve: v.waarde.definitie } : null,
+    ...(v.veld === "voorbeelden" ? { oordeel: w.oordeel ?? "wel" } : {}),
+    wacht: !!v.wacht_op_definitie, verouderd: !!v.verouderd,
+    rustOp: rust ? { zin: rust, tekst: v.basis.definitie, id: v.basis.voorstel_id ?? "" } : null,
+    verouderdReden: verouderdReden(v), toen: v.basis.definitie, nu: v.nu?.definitie ?? "", leeg: "geen definitie",
+    tochZin: "“Toch overnemen” vervangt de definitie die er nu staat door het voorstel.",
+    onbewaardZin: "Sla eerst je wijzigingen op; overnemen werkt op het bewaarde begrip.",
+    geaccordeerdZin: "Het begrip is geaccordeerd; overnemen maakt het weer een concept.",
+    motivatie: v.motivatie, fragmenten: v.waarde.fragmenten ?? [], onderzoek: onderzoekTekst(v),
+    aandachtspunten: v.aandachtspunten.map(aandachtTekst),
   };
-  return { voorstelId, toen: def(d.toen), nu: def(d.nu), voorstel: def(d.voorstel) };
 }

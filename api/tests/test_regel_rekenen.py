@@ -193,7 +193,7 @@ def test_waar_onwaar_en_geen_geval_staan_in_een_vaste_vorm():
     in_vaste_vorm(inhoud, bg)
     g = inhoud["gevallen"][0]
     assert g["uitkomst"][0]["waarde"] == "waar"
-    assert [vw_["termen"][i]["waarde"] for vw_, i in zip(g["voorwaarden"]["delen"], (2, 0))] == ["nee", "onwaar"]
+    assert [vw_["termen"][i]["waarde"] for vw_, i in zip(g["voorwaarden"]["delen"], (2, 0), strict=True)] == ["nee", "onwaar"]
     assert inhoud["voorbeelden"][0] == {"waarden": [{"begrip_id": "keuze", "waarde": "ja"},
                                                     {"begrip_id": "recht", "waarde": "WAAR"}], "uitvoer": "ONWAAR"}
 

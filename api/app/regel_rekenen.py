@@ -23,6 +23,7 @@ import calendar
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from typing import cast
 
 from . import jas_operatoren, waardebereik
 from .regel_contracts import ONBEKEND
@@ -190,8 +191,8 @@ def _termijn(dag: date, duur: tuple[int, str], teken: int = 1) -> date:
 
 def _familie(w: Waarde) -> tuple[str, int]:
     """(familie, aantal in de kleinste eenheid van die familie) van een duur: ("dagen", n) of ("maanden", n)."""
-    n, eenheid = w.waarde  # type: ignore[misc]
-    dagen, maanden = EENHEDEN[eenheid]  # type: ignore[misc]
+    n, eenheid = cast(tuple[int, str], w.waarde)
+    dagen, maanden = cast(tuple[int, int], EENHEDEN[eenheid])
     return ("maanden", n * maanden) if maanden else ("dagen", n * dagen)
 
 
@@ -211,10 +212,12 @@ def _eenheid(n: int, enkel: str) -> str:
 
 def _duur_som(a: Waarde, b: Waarde, teken: int) -> Waarde:
     """Duur plus of min duur: in dezelfde eenheid blijft de eenheid, anders in dagen of in maanden."""
-    (na, ea), (nb, eb) = a.waarde, b.waarde  # type: ignore[misc]
+    na, ea = cast(tuple[int, str], a.waarde)
+    nb, eb = cast(tuple[int, str], b.waarde)
     familie, x, y = _twee_duren(a, b, "optellen" if teken > 0 else "aftrekken")
-    if _ENKELVOUD.get(ea, ea) == _ENKELVOUD.get(eb, eb):
-        n, enkel = na + teken * nb, _ENKELVOUD.get(ea, ea)
+    enkel: str = _ENKELVOUD.get(ea, ea)
+    if enkel == _ENKELVOUD.get(eb, eb):
+        n = na + teken * nb
     else:
         n, enkel = x + teken * y, "dag" if familie == "dagen" else "maand"
     return Waarde("duur", (n, _eenheid(n, enkel)))

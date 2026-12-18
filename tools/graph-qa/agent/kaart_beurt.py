@@ -294,17 +294,27 @@ def uit_keuze(waarde: str) -> dict[str, str]:
     return {"taak": taak, "begrip_id": begrip_id, "ander_id": ander_id}
 
 
+#: Hoe de keuzekaart het object noemt: (vraagwoord, enkelvoud, meervoud).
+_SOORT = {"begrip": ("Welk", "begrip", "begrippen"), "regel": ("Welke", "regel", "regels")}
+
+
 def keuzekaart(taak: str, werkgebied_id: str, term: str, opties: list[dict[str, Any]],
-               begrip: dict[str, Any] | None = None) -> dict[str, Any]:
+               begrip: dict[str, Any] | None = None, *, soort: str = "begrip", ander: str = "") -> dict[str, Any]:
     """Twijfel over welk begrip de analist bedoelt: een kaartje, geen gok (`Vraagkaart`, stap `begrip_kiezen`).
-    `begrip`: het begrip dat al vaststaat; dan gaat de keuze over het begrip om mee te vergelijken."""
-    vraag = (f"Met welk begrip wil je *{begrip['naam']}* vergelijken?" if begrip else f"Welk begrip bedoel je met “{term}”?")
+    `begrip`: het begrip dat al vaststaat; dan gaat de keuze over het begrip om mee te vergelijken.
+
+    Dezelfde kaart dient de regels-agent (`soort="regel"`, review dec 2026): `taak` is dan `regels/<taak>` en `ander`
+    het blok, zodat de klik (`supervisie._begrip_keuze`) bij die agent uitkomt. De stap blijft `begrip_kiezen`: een
+    eigen stap vraagt het contract van api en werkplek."""
+    woord, enkel, meer = _SOORT[soort]
+    vraag = (f"Met welk begrip wil je *{begrip['naam']}* vergelijken?" if begrip
+             else f"{woord} {enkel} bedoel je met “{term}”?")
     return {"intake_id": intake_id(werkgebied_id), "modus": "begrip", "soort": "vraag", "stap": "begrip_kiezen",
             "nr": 1, "totaal": 1, "vraag": vraag[:500], "vrije_tekst": False,
-            "toelichting": f"Er zijn {len(opties)} begrippen die bij “{term}” passen; ik kies er niet zelf een."[:1000],
+            "toelichting": f"Er zijn {len(opties)} {meer} die bij “{term}” passen; ik kies er niet zelf een."[:1000],
             "opties": [{"label": r["naam"][:300], "bron": {}, "omschrijving": _kort(r.get("definitie") or r.get("status", "")),
                         "waarde": (keuze_waarde(taak, begrip["id"], r["id"]) if begrip
-                                   else keuze_waarde(taak, r["id"], ""))} for r in opties]}
+                                   else keuze_waarde(taak, r["id"], ander))} for r in opties]}
 
 
 def _kort(tekst: str, n: int = 300) -> str:

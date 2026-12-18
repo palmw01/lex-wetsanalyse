@@ -4,6 +4,7 @@ Pydantic-modellen voor request/response van de graph-qa API.
 from __future__ import annotations
 
 import threading
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, Literal
 
@@ -349,6 +350,9 @@ class ChatRequest(BaseModel):
     # delegatie als `later_gewijzigd` staat. Met een opdracht (een subagent) of een actie (een kind van de regie: A6 eind,
     # F03: zonder deze onthield een regiekind zijn delegatie niet, en doorvragen markeerde niets). Nooit via HTTP.
     delegatie_id: str = Field(default="", pattern=r"^[A-Za-z0-9]{0,64}$")
+    # Het tokenplafond van deze subagent als het plafond van zijn opdracht lager is dan dat van zijn profiel: wat er van
+    # het plafond van de delegatie over was toen hij startte (`subagent.voer_plan_uit`; meting 18 dec 2026). Nooit via HTTP.
+    budget: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
     def _subagent_heeft_profiel_en_opdracht(self) -> "ChatRequest":
@@ -356,6 +360,8 @@ class ChatRequest(BaseModel):
             raise ValueError("een subagent heeft een profiel en een opdracht")
         if self.delegatie_id and self.opdracht is None and not self.actie:
             raise ValueError("een delegatie hoort bij de opdracht van een subagent of de actie van een regiekind")
+        if self.budget is not None and self.opdracht is None:
+            raise ValueError("een eigen tokenplafond hoort bij de opdracht van een subagent")
         return self
 
     @model_validator(mode="after")
@@ -679,6 +685,9 @@ class Verbruiksmeter:
         # De meter kent geen rolnamen: of een rol een lus is, zegt de aanroep (`llm_stap.Rol.lus`).
         self._per_rol: dict[str, dict[str, Any]] = {}
         self._lussen: dict[str, dict[str, Any]] = {}
+        # Wat deze beurt elders liet draaien en daar zelf boekte (de kaartruns van een regel, `regel_beurt`): het telt in
+        # de meting van de beurt, niet in wat de beurt boekt (`als_dict`), anders telt het budget het dubbel.
+        self.elders: dict[str, int] = {v: 0 for v in ("invoer", "uitvoer", "cache_lees", "cache_schrijf", "calls")}
 
     def tel_response(self, resp: Any, ms: int | None = None, opbouw: dict[str, Any] | None = None, *,
                      rol: str = "", lus: bool = False, model: str = "", kader: dict[str, Any] | None = None) -> None:
@@ -769,6 +778,16 @@ class Verbruiksmeter:
     @property
     def totaal(self) -> int:
         return self.invoer + self.uitvoer + self.cache_lees + self.cache_schrijf
+
+    def tel_elders(self, verbruik: Mapping[str, Any] | None) -> None:
+        """Tel het verbruik van iets dat deze beurt elders liet draaien (een kaartrun) bij `elders`."""
+        with self._lock:
+            for veld in self.elders:
+                self.elders[veld] += int((verbruik or {}).get(veld) or 0)
+
+    @property
+    def elders_totaal(self) -> int:
+        return sum(self.elders[v] for v in ("invoer", "uitvoer", "cache_lees", "cache_schrijf"))
 
     def als_dict(self) -> dict[str, int]:
         return {

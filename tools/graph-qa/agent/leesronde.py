@@ -39,7 +39,6 @@ from typing import Any
 
 from .llm_stap import Rol, vraag_tool
 from .models import MAX_DOEL, SubagentOpdracht
-from .subagent import getal
 
 logger = logging.getLogger("graph_qa.leesronde")
 
@@ -57,8 +56,9 @@ MAX_BRONNEN = 20
 #: De grens van een veld van de opdracht (`SubagentOpdracht`).
 _VELD = 1000
 #: De rem op de leesronde bij een regel (beoordeling 18 dec 2026: 466k tokens, en niets relevants gevonden). De subagents
-#: lopen na elkaar, en de volgende start alleen als ze samen onder dit plafond bleven (het mechanisme van de regie,
-#: `subagent.voer_plan_uit`). Een kind dat zijn eigen grens (300k, het profiel) opmaakt, laat de tweede dus niet starten.
+#: lopen na elkaar onder dit plafond, en het is hard (`subagent.voer_plan_uit`): de eerste krijgt het plafond als grens,
+#: de volgende alleen wat erover is, en bij het plafond start er geen meer. Tot de meting van 18 dec 2026 telde het
+#: plafond op Azure 0 (lege `run.events`) en kreeg elk kind zijn eigen 300k: ~551k voor één ronde.
 PLAFOND_REGEL = 150_000
 
 BRONSOORT_LABEL = {"wettekst": "de wettekst", "wetsgeschiedenis": "de wetsgeschiedenis", "jurisprudentie": "de rechtspraak",
@@ -297,16 +297,18 @@ def _of(delen: list[str]) -> str:
 
 # --- de bevestiging ------------------------------------------------------------------------------------------------
 
-def toelichting(plan: Leesplan, budgetten: Mapping[str, int]) -> list[str]:
-    """Wat de kaart boven het plafond zegt: de schatting uit de grenzen van de profielen, en wat buiten het plan valt."""
-    som = sum(int(budgetten.get(t.profiel) or 0) for t in plan.taken)
+def begroting(plan: Leesplan, budgetten: Mapping[str, int]) -> int:
+    """De som van de grenzen van de profielen: wat de ronde zonder plafond hoogstens kost."""
+    return sum(int(budgetten.get(t.profiel) or 0) for t in plan.taken)
+
+
+def toelichting(plan: Leesplan, budgetten: Mapping[str, int] | None = None) -> list[str]:
+    """Wat de kaart boven het plafond zegt: hoe de subagents lopen en wat buiten het plan valt. Zonder getal: het ene
+    getal op de kaart zet `subagent.startkaart` (het plafond, of anders de `begroting`; meting 18 dec 2026: ~150k en
+    ~600k stonden naast elkaar). `budgetten` blijft voor de aanroepers van vóór die meting en telt niet meer."""
     regels = []
-    if som:
-        regels.append(f"Elke subagent stopt bij de grens van zijn profiel: samen hoogstens ~{getal(som)} tokens. Meestal "
-                      "is het minder.")
-    if plan.plafond and len(plan.taken) > 1:
-        regels.append(f"Ze lopen na elkaar: de volgende start alleen als ze samen onder ~{getal(plan.plafond)} tokens "
-                      "bleven.")
+    if plan.parallel == 1 and len(plan.taken) > 1:
+        regels.append("Ze lopen na elkaar: de tweede krijgt alleen wat de eerste van het plafond overliet.")
     if plan.buiten:
         regels.append("Buiten dit plan: " + _of(plan.buiten) + ".")
     regels.append("Wat ze lezen en citeren, zet ik bij de lezingen als onderbouwing; ik kies geen lezing en vink niets af."
@@ -315,6 +317,19 @@ def toelichting(plan: Leesplan, budgetten: Mapping[str, int]) -> list[str]:
                   if plan.meta.get("soort") == "regel" else
                   "Wat ze lezen en citeren, komt als voorstel op de begripskaart; jij neemt het over of wijst het af.")
     return regels
+
+
+async def leg_voor(state: Mapping[str, Any], plan: Leesplan, *, settings: Any, api: Any) -> tuple[str, dict[str, Any] | None]:
+    """Het leesplan voor de jurist: de delegatie die wacht en de kaart `sa_start`. Eén functie voor elk onderwerp (de
+    node van de leesronde bij een open punt of begrip, `regel_beurt.interpretatie` bij een regel)."""
+    from .nodes.antwoord import MAX_TOKENS_SUBAGENT
+    from .subagent import plan_klaar
+
+    budgetten = {p: MAX_TOKENS_SUBAGENT for p in LEESPROFIEL.values()}
+    return await plan_klaar(state, [(t.profiel, t.opdracht) for t in plan.taken], settings=settings, api=api,
+                            leesronde=plan.meta, schatting=toelichting(plan), plafond_plan=plan.plafond,
+                            begroting=begroting(plan, budgetten),
+                            **({"parallel": plan.parallel} if plan.parallel else {}))
 
 
 # --- van rapport naar onderbouwing -----------------------------------------------------------------------------------
@@ -331,6 +346,9 @@ def _bevindingen(kind: Mapping[str, Any]) -> str:
 
 
 _LEZING = re.compile(r"\blezing\s+[\"'“‘(]?([A-Za-z0-9]{1,20})\b", re.IGNORECASE)
+#: Wat vóór het id mag staan als het id na een zinseinde een nieuw stuk opent: een punt (of ; of !?) en wit. Een id begint
+#: met een kleine letter (`kst-…`), dus `_ZINSGRENS` ziet daar geen grens (meting 18 dec 2026, b48a890a).
+_NA_ZIN = re.compile(r"[.;!?][\s*_]*$")
 _GEEN = re.compile(r"\bgeen\s+(?:enkele\s+)?lezing\b", re.IGNORECASE)
 #: Wat vóór het id op zijn regel mag staan als het id de regel opent: een opsommingsteken, een nummer, opmaak.
 _REGELBEGIN = re.compile(r"[\s\-*•·#>\d.)(\[\]]*")
@@ -356,8 +374,26 @@ def _zin_rond(tekst: str, begin: int, eind: int) -> str:
 def _vind(tekst: str, ident: str, vanaf: int = 0) -> int:
     """Waar het id als heel id staat, of -1: `kst-35925-3` is niet het begin van `kst-35925-30` (review graph-qa
     punt 10)."""
-    m = re.compile(rf"(?<![\w-]){re.escape(ident)}(?![\w-])", re.IGNORECASE).search(tekst, vanaf)
+    m = _id_patroon(ident).search(tekst, vanaf)
     return m.start() if m else -1
+
+
+def _id_patroon(ident: str) -> re.Pattern[str]:
+    return re.compile(rf"(?<![\w-]){re.escape(ident)}(?![\w-])", re.IGNORECASE)
+
+
+def _opent(tekst: str, begin: int) -> bool:
+    """Opent het id op `begin` zijn stuk: vooraan zijn regel (de vorm van `TOEWIJZING_AANWIJZING`), of direct na een
+    zinseinde."""
+    voor = tekst[tekst.rfind("\n", 0, begin) + 1:begin]
+    return bool(_REGELBEGIN.fullmatch(voor) or _NA_ZIN.search(voor))
+
+
+def _plek(tekst: str, ident: str) -> int:
+    """Waar het stuk over dit id begint: de eerste plek waar het id zijn stuk opent, en anders de eerste plek waar het
+    staat. Zo neemt een id dat eerst terloops in de regel van een ander stuk staat, niet de tekst van dat stuk mee."""
+    plekken = [m.start() for m in _id_patroon(ident).finditer(tekst or "")]
+    return next((p for p in plekken if _opent(tekst, p)), plekken[0] if plekken else -1)
 
 
 def toewijzing(bevindingen: str, ident: str, andere: Iterable[str], labels: Iterable[str]) -> tuple[str, str]:
@@ -367,11 +403,10 @@ def toewijzing(bevindingen: str, ident: str, andere: Iterable[str], labels: Iter
     staart die midden in een zin begint (meting leesronde 8 dec 2026: ", dossier 26219, datum …"). Noemt het precies één
     bekende lezing, dan die; 'geen lezing', geen of meer lezingen: leeg (de bron hangt dan aan het punt)."""
     tekst = bevindingen or ""
-    begin = _vind(tekst, ident)
+    begin = _plek(tekst, ident)
     if begin < 0:
         return "", ""
-    regel_begin = tekst.rfind("\n", 0, begin) + 1
-    if _REGELBEGIN.fullmatch(tekst[regel_begin:begin]):
+    if _opent(tekst, begin):
         eind = len(tekst)
         for ander in andere:
             if ander and ander.lower() != ident.lower() and (j := _vind(tekst, ander, begin + len(ident))) >= 0:
@@ -394,7 +429,7 @@ def in_vorm(bevindingen: str, ident: str, labels: Iterable[str]) -> bool:
     één bekende lezing noemt, of 'geen lezing'."""
     tekst = bevindingen or ""
     # Een heel id, zoals `toewijzing`: `kst-35925-3` opent geen regel van `kst-35925-30` (review dec 2026, GT9).
-    begin = _vind(tekst, ident)
+    begin = _plek(tekst, ident)
     if begin < 0 or not _REGELBEGIN.fullmatch(tekst[tekst.rfind("\n", 0, begin) + 1:begin]):
         return False
     regel = tekst[begin:].split("\n", 1)[0]
@@ -474,17 +509,13 @@ def _stuk_metadata(trace: list[Any], ident: str) -> dict[str, Any]:
     return stuk
 
 
-#: Wat een subagent schrijft als een stuk niets zegt over het onderwerp (beoordeling 18 dec 2026: voorstellen terwijl de
-#: leesronde zelf zei dat ze niets vond). Zo'n stuk is geen onderbouwing en geen voorstel.
-_NIETS = re.compile(
-    r"\b(?:zegt|bevat|vermeldt|noemt|regelt)\s+(?:hier\s+)?niets\s+over\b|\bniets\s+relevants?\b|\bniet\s+relevant\b"
-    r"|\bgeen\s+(?:relevante|bruikbare)\b|\bgaat\s+(?:niet\s+over|over\s+iets\s+anders)\b"
-    r"|\bgeen\s+(?:uitspraak|passage|aanwijzing|informatie)\s+over\b", re.IGNORECASE)
-
-
-def niets_relevants(tekst: str) -> bool:
-    """Zegt de subagent dat dit stuk (of de ronde) niets over het onderwerp zegt?"""
-    return bool(_NIETS.search(tekst or ""))
+def niet_relevant(kind: Mapping[str, Any]) -> set[str]:
+    """De stukken die de subagent zelf buiten de opdracht zette: het veld `niet_relevant` van zijn rapport
+    (`sjablonen/rapport.py`), in kleine letters. Zo'n stuk is geen onderbouwing en geen voorstel (beoordeling en meting
+    18 dec 2026: voorstellen uit stukken die de subagent "speelt geen rol" noemde). Code leest het veld, niet de tekst:
+    een zin in de bevindingen beslist niets."""
+    rapport = kind.get("rapport") if isinstance(kind.get("rapport"), dict) else {}
+    return {str(i).strip().lower() for i in rapport.get("niet_relevant") or [] if str(i).strip()}
 
 
 def vondsten(kind: Mapping[str, Any], labels: Iterable[str]) -> tuple[list[dict[str, Any]], list[str]]:
@@ -500,10 +531,14 @@ def vondsten(kind: Mapping[str, Any], labels: Iterable[str]) -> tuple[list[dict[
     blokken = [b for b in (kind.get("antwoord") or {}).get("blokken") or [] if b.get("soort") == "extern" and b.get("id")]
     ids = [str(b["id"]) for b in blokken]
     bevindingen = _bevindingen(kind)
+    buiten = niet_relevant(kind)
     uit: list[dict[str, Any]] = []
     niet: list[str] = []
     for blok in blokken:
         ident = str(blok["id"])
+        if ident.lower() in buiten:
+            niet.append(f"{blok.get('label') or ident}: volgens de subagent gaat het niet over de opdracht")
+            continue
         if ident.lower() not in gelezen:
             niet.append(f"{ident}: niet gelezen, alleen aangewezen")
             continue
@@ -518,9 +553,6 @@ def vondsten(kind: Mapping[str, Any], labels: Iterable[str]) -> tuple[list[dict[
             niet.append(f"{ident}: geen passage met inhoud (alleen een kopregel)")
             continue
         lezing, duiding = toewijzing(bevindingen, ident, ids, labels)
-        if niets_relevants(duiding or bevindingen):
-            niet.append(f"{blok.get('label') or ident}: volgens de subagent zegt het niets over het onderwerp")
-            continue
         vorm = in_vorm(bevindingen, ident, labels)
         bron: dict[str, Any] = {"soort": soort, "vindplaats": ident.upper() if soort == "jurisprudentie" else ident,
                                 "duiding": duiding or _kort(blok.get("kern"), MAX_DUIDING),
@@ -560,6 +592,10 @@ async def leg_vast(api: Any, meta: Mapping[str, Any], kinderen: Iterable[Mapping
     labels = list(meta.get("lezingen") or [])
     alle: list[dict[str, Any]] = []
     niet: list[str] = []
+    kinderen = list(kinderen)
+    # Het model dat de stukken las (de laatste aanroep van het laatste kind dat er een had): `door.model` van een voorstel
+    # (meting 18 dec 2026: het was leeg).
+    model = next((str(m[-1]) for k in reversed(kinderen) if (m := k.get("modellen"))), "")
     for kind in kinderen:
         v, n = vondsten(kind, labels)
         alle += v
@@ -575,9 +611,9 @@ async def leg_vast(api: Any, meta: Mapping[str, Any], kinderen: Iterable[Mapping
         regels = ["De subagents lazen niets dat ik met een letterlijke passage kan vastleggen. Er is niets toegevoegd."]
         return "\n".join([*regels, *_niet_regels(niet)])
     if meta.get("soort") == "begrip":
-        return await _als_voorstel(api, meta, [b for bs in groepen.values() for b in bs], niet)
+        return await _als_voorstel(api, meta, [b for bs in groepen.values() for b in bs], niet, model)
     if meta.get("soort") == "regel":
-        return await _als_regelvoorstel(api, meta, [b for bs in groepen.values() for b in bs], niet)
+        return await _als_regelvoorstel(api, meta, [b for bs in groepen.values() for b in bs], niet, model)
     gelukt: dict[str, list[dict[str, Any]]] = {}
     fouten: list[str] = []
     for lezing, bronnen in groepen.items():
@@ -613,7 +649,8 @@ def samenvatting(gelukt: Mapping[str, list[dict[str, Any]]], niet: list[str], fo
     return "\n".join(regels)
 
 
-async def _als_voorstel(api: Any, meta: Mapping[str, Any], bronnen: list[dict[str, Any]], niet: list[str]) -> str:
+async def _als_voorstel(api: Any, meta: Mapping[str, Any], bronnen: list[dict[str, Any]], niet: list[str],
+                       model: str = "") -> str:
     """Bij een begrip: één kaartrun `interpretatie` met een voorstel per bron (5d). Het voorstel wijzigt niets."""
     from .wetsanalyse_api import WetsanalyseApiFout
 
@@ -627,7 +664,7 @@ async def _als_voorstel(api: Any, meta: Mapping[str, Any], bronnen: list[dict[st
                 "invoer_id": data.get("invoer_id") or run.get("invoer_id"),
                 "voorstellen": [{"veld": "interpretatie", "interpretatiebron": b, "aandacht": "geel",
                                  "motivatie": _kort(b.get("duiding"), 2000)} for b in bronnen[:MAX_BRONNEN]],
-                "melding": "", "model": "", "promptversie": "leesronde-1", "tokens": 0,
+                "melding": "", "model": model[:128], "promptversie": "leesronde-1", "tokens": 0,
                 "meting": {"leesronde": True}})
         else:
             return ("Er loopt al een zoektocht naar de interpretatie van dit begrip, of er staan nog voorstellen open. "
@@ -639,7 +676,8 @@ async def _als_voorstel(api: Any, meta: Mapping[str, Any], bronnen: list[dict[st
                       *_niet_regels(niet), "", "Je neemt ze over of wijst ze af op de begripskaart."])
 
 
-async def _als_regelvoorstel(api: Any, meta: Mapping[str, Any], bronnen: list[dict[str, Any]], niet: list[str]) -> str:
+async def _als_regelvoorstel(api: Any, meta: Mapping[str, Any], bronnen: list[dict[str, Any]], niet: list[str],
+                             model: str = "") -> str:
     """Bij een regel (ADR-021 bijlage B): één kaartrun `interpretatie` met een voorstel per bron, blok `interpretatie`.
     Het voorstel wijzigt niets; *Overnemen* voegt de bron toe aan `interpretatiebronnen`."""
     from .wetsanalyse_api import WetsanalyseApiFout
@@ -657,7 +695,7 @@ async def _als_regelvoorstel(api: Any, meta: Mapping[str, Any], bronnen: list[di
             "voorstellen": [{"blok": "interpretatie", "interpretatiebron": b, "aandacht": "geel",
                              "motivatie": _kort(b.get("duiding"), 2000), "aandachtspunten": []}
                             for b in bronnen[:MAX_BRONNEN]],
-            "melding": "", "model": "", "promptversie": "leesronde-1", "tokens": 0, "meting": {"leesronde": True}})
+            "melding": "", "model": model[:128], "promptversie": "leesronde-1", "tokens": 0, "meting": {"leesronde": True}})
     except WetsanalyseApiFout as fout:
         return f"De voorstellen kon ik niet bewaren: de api weigerde ({fout.status}). Er is niets toegevoegd."
     return "\n".join([(f"Bij de regel “{meta.get('naam', '')}” staan {len(bronnen[:MAX_BRONNEN])} voorstellen voor de "

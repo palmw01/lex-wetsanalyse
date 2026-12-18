@@ -793,10 +793,12 @@ def max_rondes(settings: Any, state: State) -> int:
 
 def max_tokens(state: State) -> int:
     """Het tokenplafond van een subagent: het `budget` van zijn profiel (ADR-016 §A2), zonder waarde
-    `MAX_TOKENS_SUBAGENT`."""
+    `MAX_TOKENS_SUBAGENT`; en lager als het plafond van zijn opdracht dat vraagt (`State.budget`, wat er van het plafond
+    van de delegatie over was toen hij startte: meting 18 dec 2026, ~551k tegen een plafond van 150k)."""
     from ..agentvorm import agent_van
 
-    return agent_van(state).budget
+    eigen = agent_van(state).budget
+    return min(eigen, int(b)) if (b := state.get("budget")) else eigen
 
 
 def route_after_agent(b: Bouw, state: State) -> str:

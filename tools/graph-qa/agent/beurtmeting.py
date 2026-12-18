@@ -25,6 +25,7 @@ beurt; hun verbruik staat in het journaal van de api.
 """
 from __future__ import annotations
 
+import contextlib
 import logging
 import time
 from collections.abc import AsyncIterator, Mapping
@@ -110,8 +111,17 @@ async def gemeten(
     klaar = False
     gelogd = False
 
+    if meter is not None and run is not None:
+        # Het plafond van een delegatie leest het verbruik van een kind van de run zelf (`subagent.verbruik_van`).
+        with contextlib.suppress(AttributeError):
+            run.meter = meter
+
     def meting() -> dict[str, Any]:
-        verbruik = meter.als_dict() if meter is not None else {}
+        eigen = meter.als_dict() if meter is not None else {}
+        elders = dict(getattr(meter, "elders", None) or {})
+        # Wat de beurt elders liet draaien en daar zelf boekte (de kaartruns van een regel) telt in de meting mee, apart
+        # zichtbaar onder `elders` (meting 18 dec 2026: invoer en uitvoer 0 bij een regelbeurt met drie kaartruns).
+        verbruik = {k: int(eigen.get(k, 0) or 0) + int(elders.get(k, 0) or 0) for k in set(eigen) | set(elders)}
         if fout:
             uitkomst = "fout"
         elif getattr(run, "stop_gevraagd", False):
@@ -140,6 +150,7 @@ async def gemeten(
             **({"agentvorm": agentvorm} if agentvorm else {}),
             **({"subagent": True} if subagent else {}),
             **({"ouder_run_id": o} if (o := getattr(run, "ouder_run_id", "") or "") else {}),
+            **({"elders": elders} if any(elders.values()) else {}),
         }
 
     def log(waarden: dict[str, Any] | None = None) -> None:
@@ -176,6 +187,9 @@ async def gemeten(
                 # opruimen van de generator. Het event gaat ervoor, want na `done` leest niemand meer.
                 klaar = True
                 waarden = meting()
+                with contextlib.suppress(AttributeError):
+                    run.verbruik = sum(int(waarden.get(v) or 0) for v in ("invoer", "uitvoer", "cache_lees",
+                                                                          "cache_schrijf"))
                 log(waarden)
                 # De contextopbouw (plan contextweergave): dezelfde meter, dezelfde stand als op het bericht, want na het
                 # vastleggen volgt geen modelaanroep meer. Zonder model geen veld.

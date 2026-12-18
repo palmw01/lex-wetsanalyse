@@ -171,8 +171,12 @@ async def _wacht(ctx: Context, wid: str, rid: str, kr: dict[str, Any]) -> dict[s
 async def _volg(ctx: Context, wid: str, rid: str, run_id: str) -> tuple[str | None, int, str, dict[str, Any]]:
     """Draai de run en volg zijn events: de foutreden (of `None`), het aantal voorstellen, de melding en de meting."""
     aantal, melding, meting = 0, "", {}
+    meter = getattr(getattr(ctx, "llm", None), "meter", None)
     async for ev in regel_stroom(wid, rid, run_id, ctx.run, settings=ctx.settings, user_id=ctx.user_id, api=ctx.api,
                                  maak_llm=ctx.maak_llm, budget_toegestaan=ctx.budget_toegestaan):
+        if isinstance(ev.get("verbruik"), dict) and hasattr(meter, "tel_elders"):
+            # De kaartrun boekt zelf; de meting van deze beurt telt hem mee, apart (`elders`, meting 18 dec 2026).
+            meter.tel_elders(ev["verbruik"])
         if ev.get("type") == "status":
             ctx.melding(str(ev.get("message", "")).removeprefix("Lex · "))
         elif ev.get("type") == "opgeslagen":
@@ -249,6 +253,13 @@ GESTOPT = ("De beurt is gestopt; wat al voorgesteld is, staat op de regelpagina.
            "gaan.")
 
 
+#: Waarom *alles* de toelichting niet meeneemt (ADR-021 bijlage B: *alles* is de regel, dan op dat voorstel de uitleg en
+#: de voorbeelden). De toelichting zegt waar de regel ophoudt en welke keuzes erin zitten: dat is een oordeel over de
+#: regel die de jurist overnam, geen afgeleide van een voorstel dat nog open staat (meting 18 dec 2026).
+TOELICHTING_APART = ("De toelichting (waar de regel ophoudt en welke keuzes erin zitten) schrijf ik apart, met "
+                     "*Toelichting*, als de gevallen staan.")
+
+
 def _slotzinnen(stappen: list[Uitkomst], op: str, gestopt: bool) -> list[str]:
     """Wat Lex na *alles* zegt. Gestopt (review dec 2026, L5): dat zegt hij, met alleen de stappen die al voorstellen
     opleverden; niet "geen voorstel" of "zonder gevallen" voor een run die het stoppen afbrak."""
@@ -260,6 +271,7 @@ def _slotzinnen(stappen: list[Uitkomst], op: str, gestopt: bool) -> list[str]:
                       "dan vervallen ze.")
     elif len(stappen) == 1 and stappen[0].status != "fout":
         zinnen.append("Zonder gevallen schrijf ik geen uitleg of voorbeelden.")
+    zinnen.append(TOELICHTING_APART)
     zinnen.append("De interpretatie uit de wetsgeschiedenis en de rechtspraak zoek ik apart, met *Zoek de interpretatie*.")
     return zinnen
 
@@ -285,20 +297,16 @@ async def alles(ctx: Context, wid: str, regel: dict[str, Any]) -> Uitkomst:
 
 
 async def interpretatie(ctx: Context, wid: str, regel: dict[str, Any]) -> Uitkomst:
-    """Het leesplan uit code met de bevestiging (`sa_start`), dezelfde bronroute als bij een begrip."""
+    """Het leesplan uit code met de bevestiging (`sa_start`), dezelfde bronroute als bij een begrip. De ene ingang voor
+    een regel: de klik `regel_interpretatie`, en *Zoek de interpretatie* (`interpretatie_zoeken`) met de regel als
+    onderwerp (`supervisie._leesronde`)."""
     from . import leesronde
-    from . import subagent as sub
-    from .nodes.antwoord import MAX_TOKENS_SUBAGENT
 
     plan = leesronde.plan_regel(regel, wid)
     if not plan.taken:
         return geweigerd(TAAK, plan.reden)
-    budgetten = {p: MAX_TOKENS_SUBAGENT for p in leesronde.LEESPROFIEL.values()}
-    tekst, kaart = await sub.plan_klaar(
-        {"user_id": ctx.user_id, "werkgebied_id": wid, "gesprek_id": ctx.gesprek_id},
-        [(t.profiel, t.opdracht) for t in plan.taken], settings=ctx.settings, api=ctx.api, leesronde=plan.meta,
-        schatting=leesronde.toelichting(plan, budgetten), plafond_plan=plan.plafond,
-        **({"parallel": plan.parallel} if plan.parallel else {}))
+    tekst, kaart = await leesronde.leg_voor({"user_id": ctx.user_id, "werkgebied_id": wid, "gesprek_id": ctx.gesprek_id},
+                                            plan, settings=ctx.settings, api=ctx.api)
     if kaart is None:
         return Uitkomst(taak=TAAK, status="fout", reden=tekst)
     return Uitkomst(taak=TAAK, status="bevestiging", tekst=tekst, vraagkaart=kaart,

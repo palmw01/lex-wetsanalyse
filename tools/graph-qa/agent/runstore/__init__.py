@@ -115,6 +115,11 @@ class Run:
     # Wat een subagent opleverde (ADR-016 §A3): het rapport en zijn toolresultaten, voor de ouder op deze replica
     # (`agent/subagent.py`). Alleen in het proces; niet bewaard en niet naar de werkplek.
     resultaat: dict[str, Any] = field(default_factory=dict)
+    # Wat deze beurt kostte (`beurtmeting.gemeten`): de meter terwijl ze loopt, het totaal als ze klaar is. Alleen in het
+    # proces; het plafond van een delegatie leest het (`subagent.verbruik_van`), want op de Postgres-store blijft
+    # `events` leeg (meting 18 dec 2026).
+    meter: Any = None
+    verbruik: int = 0
     _wakker: asyncio.Condition = field(default_factory=asyncio.Condition)
 
     @property

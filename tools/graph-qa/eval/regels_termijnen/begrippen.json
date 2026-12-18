@@ -1161,7 +1161,7 @@
    "geldig_vanaf": "",
    "klasse_keuze": null,
    "waardebereik": {
-    "soort": "ja_nee",
+    "soort": "waar_onwaar",
     "eenheid": "",
     "maximum": "",
     "minimum": "",

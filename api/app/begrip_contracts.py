@@ -14,6 +14,12 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+# De soorten waarde en hun toetsen staan in `waardebereik.py` (boek h.4 klasse 7–10, handleiding §3.5 a; besluit
+# gebruiker 18 dec 2026: waar/onwaar, getal en tijdstip). `procent` en `WaardeSoort` blijven hier ook te importeren.
+from .waardebereik import WaardeSoort, grens_fout, procent
+
+__all__ = ["WaardeSoort", "procent"]  # heruitgevoerd voor wie ze hier importeert (regel_store)
+
 
 class Herkomst(str, Enum):
     letterlijk = "letterlijk"          # de definitie staat zo in de bron
@@ -54,28 +60,17 @@ class Voorbeeld(BaseModel):
     toelichting: str = Field(default="", max_length=2000)
 
 
-#: De soorten waarde die een begrip kan hebben (plan lessen Termijnen-bibliotheek, V2; D5 van het plan afleidingsregels).
-#: `percentage` (G6, plan methode-gaten fase 3a): een getal van 0 tot en met 100, met optionele decimalen.
-WaardeSoort = Literal["ja_nee", "datum", "bedrag", "aantal", "duur", "tekst", "opsomming", "percentage"]
-
-_PROCENT = re.compile(r"^\s*(\d{1,3}(?:[.,]\d+)?)\s*%?\s*$")
-
-
-def procent(tekst: str) -> float | None:
-    """Een percentage als getal ("12,5%", "12.5", "100"), of None als het geen percentage is."""
-    m = _PROCENT.match(tekst or "")
-    return float(m.group(1).replace(",", ".")) if m else None
-
-
 class Waardebereik(BaseModel):
     """Wat voor waarde een variabele of parameter heeft: zonder waardebereik is een voorbeeld niet te toetsen en een regel
-    niet te bouwen. Alles behalve de soort is optioneel; `waarden` alleen bij een opsomming."""
+    niet te bouwen. Alles behalve de soort is optioneel; `waarden` alleen bij een opsomming, decimalen alleen bij een
+    bedrag, getal of percentage, een eenheid alleen bij een getal of duur, grenzen alleen bij een getal, datum of
+    tijdstip (`waardebereik.grens_fout`)."""
     model_config = ConfigDict(extra="forbid")
 
     soort: WaardeSoort
     eenheid: str = Field(default="", max_length=80)          # "euro", "dagen", "maanden"
     decimalen: int | None = Field(default=None, ge=0, le=10)
-    minimum: str = Field(default="", max_length=40)          # als tekst: een datum, een bedrag of een aantal
+    minimum: str = Field(default="", max_length=40)          # als tekst: een getal, een datum of een tijdstip
     maximum: str = Field(default="", max_length=40)
     waarden: list[str] = Field(default_factory=list, max_length=100)
     toelichting: str = Field(default="", max_length=1000)     # "naar boven afgerond op hele euro's"
@@ -88,28 +83,21 @@ class Waardebereik(BaseModel):
             raise ValueError("elke toegestane waarde één keer")
         return uit
 
+    @field_validator("eenheid", "minimum", "maximum")
+    @classmethod
+    def _getrimd(cls, v: str) -> str:
+        return v.strip()
+
     @model_validator(mode="after")
-    def _opsomming(self) -> "Waardebereik":
-        if self.soort == "opsomming" and not self.waarden:
-            raise ValueError("een opsomming noemt haar toegestane waarden")
-        if self.soort != "opsomming" and self.waarden:
-            raise ValueError("toegestane waarden horen alleen bij een opsomming")
-        if self.soort == "percentage":
-            grenzen = []
-            for naam, v in (("minimum", self.minimum), ("maximum", self.maximum)):
-                if v.strip():
-                    p = procent(v)
-                    if p is None or p > 100:
-                        raise ValueError(f"het {naam} van een percentage ligt tussen 0 en 100")
-                    grenzen.append(p)
-            if len(grenzen) == 2 and grenzen[0] > grenzen[1]:
-                raise ValueError("het minimum ligt boven het maximum")
+    def _past_bij_soort(self) -> "Waardebereik":
+        if (fout := grens_fout(self.model_dump())):
+            raise ValueError(fout)
         return self
 
 
 class KlasseKeuze(BaseModel):
     """De klasse van het begrip als de analist afwijkt van wat de markeringen zeggen: wat de tekst als rechtsobject noemt,
-    kan in de regels een ja/nee-kenmerk zijn. De reden is optioneel (besluit gebruiker 10 dec 2026)."""
+    kan in de regels een waar/onwaar-kenmerk zijn. De reden is optioneel (besluit gebruiker 10 dec 2026)."""
     model_config = ConfigDict(extra="forbid")
 
     klasse: str = Field(min_length=1, max_length=80)

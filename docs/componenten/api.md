@@ -551,8 +551,8 @@ spoor D (*Werkgebied als node*).
   door de `analist`, geen definitie heeft geen herkomst. Letterlijk wordt een definitie alleen door een
   overgenomen brondefinitie (kaartvoorstel of het akkoord op een groep).
 - **Klasse, waardebereik en eigenaar** (plan lessen Termijnen-bibliotheek, V2/V4; besluit gebruiker 24 nov 2026: P15
-  bijgesteld). `BegripInhoud` draagt optioneel `waardebereik` (`Waardebereik`: soort `ja_nee|datum|bedrag|aantal|duur|
-  tekst|opsomming`, eenheid, decimalen, minimum, maximum, waarden alleen bij een opsomming), `klasse_keuze` (een JAS-klasse
+  bijgesteld). `BegripInhoud` draagt optioneel `waardebereik` (`Waardebereik`: soort, eenheid, decimalen, minimum,
+  maximum, waarden alleen bij een opsomming; de soorten en hun toetsen staan in `app/waardebereik.py`, zie hieronder), `klasse_keuze` (een JAS-klasse
   met een optionele reden) en `eigenaar`. Elke kaart draagt `klasse` (`begrip_store.klasse_van`): afgeleid uit de klassen van
   de dragende passages (meest voorkomend, bij gelijk in JAS-volgorde), en de keuze wint. De poort vraagt ze niet. Leeg en
   afwezig tellen bij een wijziging als gelijk (`_wijzig_inhoud`), zodat een begrip van vóór deze velden geen revisie krijgt.
@@ -560,6 +560,18 @@ spoor D (*Werkgebied als node*).
   bewaard als hij leeg is, `inhoud_van`), en een waarde in een voorbeeld die niet in het waardebereik van haar begrip past,
   is een signaal (`regel_store.past_in`, `_waarden_buiten_bereik`; een voorbeeld op `kan_niet` telt niet). De projectie
   naar NL-SBB neemt van deze velden alleen de soort van het waardebereik mee (`wa:waardesoort`, G6 hieronder). Tests: `tests/test_begrip_waardebereik.py`.
+- **Het waardebereik** (`app/waardebereik.py`; boek h.4 klasse 7–10, handleiding §3.5 a en §3.6.2 b; besluit gebruiker 18
+  dec 2026, ADR-021 bijlage A). De soorten: `waar_onwaar` (de booleaanse waarde, met de waarden *waar* en *onwaar*; als
+  invoer telt ook ja/nee), `datum`, `tijdstip` (datum met tijd), `bedrag`, `getal` (met decimalen, geen geld), `aantal`
+  (geheel), `percentage` (0 tot en met 100), `duur`, `tekst` en `opsomming`. Wat bij welke soort hoort, toetst
+  `grens_fout` in het contract (422): decimalen bij een bedrag, getal of percentage; een eenheid bij een getal of duur;
+  een minimum en maximum bij een getal, datum, tijdstip of duur (bij een duur een getal in de eenheid), als waarde van de
+  soort en niet omgekeerd; een opsomming van alleen waar en onwaar is `waar_onwaar`. `past_in(waarde, waardebereik)`
+  toetst vorm, decimalen, grenzen en toegestane waarden (`None` bij *onbekend*, tekst, of een duur in een andere
+  eenheid); de regels gebruiken hem ook. De start zet een oud waardebereik eenmalig om (`db._waardebereik_omzetten`, via
+  `waardebereik.omgezet`): `ja_nee` wordt `waar_onwaar` en wat niet bij de soort past valt weg, in de begrippen, hun
+  revisies en de voorstellen van Lex; geen nieuwe revisie, en de projectie volgt via de hash. De code leest alleen de
+  nieuwe vorm.
 - **De begripskenmerken van de methode** (G6, plan methode-gaten fase 3a, `tests/test_begrip_kenmerken.py`):
   - **`percentage`** is een `WaardeSoort`: minimum en maximum tussen 0 en 100, `regel_store.past_in` weigert 120%.
   - **`kenmerk_van`** (een begrip-id in `BegripInhoud`) wijst naar een ander begrip dat het werkgebied in beeld heeft: niet

@@ -161,7 +161,7 @@ uitdrukkingswijze geeft. De JAS-tabel telt zestien rijen; drie paren zijn hier �
 | **Rechtsfeit** | Handeling, gebeurtenis of tijdsverloop dat een wijziging in de juridische toestand teweegbrengt. | Actieve werkwoordsvorm, vaak genominaliseerd: ‘indienen van een bezwaarschrift’ |
 | **Voorwaarde** | Conditie bij een rechtssubject, rechtsobject, rechtsbetrekking, rechtsfeit of afleidingsregel. | ‘indien’, ‘als’, ‘mits’, ‘tenzij’, ‘met uitzondering van’; ook een bijwoord: ‘schriftelijk’ |
 | **Afleidingsregel** | Regel die op basis van bestaande feiten of waarden nieuwe feiten of waarden creëert. | ‘verminderd met’, ‘bedraagt’, ‘wordt gesteld op’, ‘het gezamenlijke bedrag van’ |
-| **Variabele en variabelewaarde** | Waarde die per rechtssubject, rechtsobject, rechtsbetrekking of rechtsfeit kan verschillen (+ die waarde). | Getal, datum, tekst, enumeratie (limitatieve opsomming), booleaans (ja/nee) |
+| **Variabele en variabelewaarde** | Waarde die per rechtssubject, rechtsobject, rechtsbetrekking of rechtsfeit kan verschillen (+ die waarde). | Getal, datum, tekst, enumeratie (limitatieve opsomming), booleaans (waar/onwaar) |
 | **Parameter en parameterwaarde** | Waarde die over een (bepaalde of onbepaalde) periode gelijk is voor allen (+ die waarde). | Tarief, percentage, (drempel)bedrag, vrijstelling |
 | **Operator** | Bewerking, vergelijking of logische verbinding. | ‘de som van’, ‘vermeerderd met’; ‘groter dan’, ‘is gelijk aan’; ‘en’, ‘of’, ‘niet’, ‘ten minste’ |
 | **Tijdsaanduiding** | Aanduiding van een tijdstip of tijdvak. | Concrete datum, ‘kalenderjaar’, ‘maand’, ‘week’ |

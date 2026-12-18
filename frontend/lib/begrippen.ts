@@ -222,9 +222,31 @@ export function filterBegrippen<T extends Pick<BegripSamenvatting, "status" | "i
 // --- Klasse, waardebereik en eigenaar (V2, V4) -----------------------------------------------------------------------
 
 export const WAARDE_SOORT_LABEL: Record<WaardeSoort, string> = {
-  ja_nee: "ja of nee", datum: "datum", bedrag: "bedrag", aantal: "aantal", duur: "duur", tekst: "tekst",
-  opsomming: "een van een vaste lijst", percentage: "percentage",
+  waar_onwaar: "waar of onwaar", datum: "datum", tijdstip: "tijdstip (datum en tijd)", bedrag: "bedrag", getal: "getal",
+  aantal: "aantal (geheel getal)", percentage: "percentage", duur: "duur", tekst: "tekst",
+  opsomming: "een van een vaste lijst",
 };
+
+/** Welke velden bij welke soort horen, gelijk aan `MET_DECIMALEN`, `MET_EENHEID` en `GEORDEND` in
+ *  `api/app/waardebereik.py` (drift-test in `lib/begrippen.test.ts`): decimalen bij een bedrag, getal of percentage; een
+ *  eenheid bij een getal of een duur; een minimum en maximum bij een getal, een datum, een tijdstip of een duur (bij een
+ *  duur een getal in de eenheid). */
+export const SOORTEN_MET_DECIMALEN: readonly WaardeSoort[] = ["bedrag", "getal", "percentage"];
+export const SOORTEN_MET_EENHEID: readonly WaardeSoort[] = ["bedrag", "getal", "aantal", "percentage", "duur"];
+export const SOORTEN_MET_GRENZEN: readonly WaardeSoort[] = [
+  "bedrag", "getal", "aantal", "percentage", "datum", "tijdstip", "duur",
+];
+
+/** Hoe een grens van deze soort geschreven wordt, als hint bij Vanaf en Tot en met. */
+export function grensHint(soort: string): string {
+  if (soort === "datum") return "DD-MM-JJJJ";
+  if (soort === "tijdstip") return "DD-MM-JJJJ UU:MM";
+  if (soort === "percentage") return "0 tot en met 100";
+  if (soort === "duur") return "een getal in de eenheid, bijvoorbeeld 6";
+  return "een getal, bijvoorbeeld 0";
+}
+
+const heeft = (lijst: readonly WaardeSoort[], soort: WaardeSoort) => lijst.includes(soort);
 
 /** De klassen waarbij een waardebereik hoort: een kopie van `api/app/begrip_store.MET_WAARDEBEREIK` (drift-test in
  *  `lib/begrippen.test.ts`). */
@@ -276,9 +298,13 @@ export function waardebereikUit(v: { soort: string; eenheid: string; decimalen: 
   if (!v.soort) return null;
   const soort = v.soort as WaardeSoort;
   const decimalen = v.decimalen.trim() === "" ? null : Number(v.decimalen);
+  // Wat niet bij de soort hoort, gaat niet mee: de api weigert het (`waardebereik.grens_fout`), en na een andere soort
+  // kiezen staan de oude velden nog in het formulier.
+  const grenzen = heeft(SOORTEN_MET_GRENZEN, soort);
   return {
-    soort, eenheid: v.eenheid.trim(), decimalen: Number.isFinite(decimalen) ? decimalen : null,
-    minimum: v.minimum.trim(), maximum: v.maximum.trim(), toelichting: v.toelichting.trim(),
+    soort, eenheid: heeft(SOORTEN_MET_EENHEID, soort) ? v.eenheid.trim() : "",
+    decimalen: heeft(SOORTEN_MET_DECIMALEN, soort) && Number.isFinite(decimalen) ? decimalen : null,
+    minimum: grenzen ? v.minimum.trim() : "", maximum: grenzen ? v.maximum.trim() : "", toelichting: v.toelichting.trim(),
     waarden: soort === "opsomming" ? uitRegels(v.waarden).map((x) => x.trim()).filter(Boolean) : [],
   };
 }

@@ -140,21 +140,25 @@ een open rij, geen stille weglating.
 
 **De klasse kan verschuiven.** De klasse van een markering zegt wat de formulering in de zin doet. Bij het maken van
 het begrip kan blijken dat het in de regels iets anders is: wat de tekst als rechtsobject noemt ("een voorlopige
-aanslag in de inkomstenbelasting"), is in de regel een ja/nee-kenmerk van een algemener object, afgeleid uit twee
+aanslag in de inkomstenbelasting"), is in de regel een waar/onwaar-kenmerk van een algemener object, afgeleid uit twee
 andere kenmerken. Leg dat vast bij het begrip, met de reden; de markering blijft wat ze was. Een markering als parameter
 die bij nader inzien een deel van een regel of van een variabele is, vervalt als parameter.
 
-**Een ja/nee-begrip.** Een begrip dat alleen waar of onwaar kan zijn, krijgt:
+**Een waar/onwaar-begrip.** Een begrip dat alleen waar of onwaar kan zijn (een booleaanse waarde), krijgt:
 - een naam zonder voorvoegsel ("is", "indicator") en zonder ontkenning: de woorden van de tekst, zo dicht als kan;
 - een omschrijving die de situatie beschrijft waarin het waar is ("situatie waarin …"), niet de regel die het afleidt;
 - een regel "bepalen …" die zegt wanneer het waar is (zie [afleidingsregels](afleidingsregels.md), *Ontleden in kleine
   regels*).
 
-**Het waardebereik.** Bij een variabele of parameter hoort wat voor waarde het is: ja/nee, een datum, een bedrag (met
-het aantal decimalen en de ondergrens), een aantal, een duur, of een van een vaste lijst waarden. Zonder waardebereik
-is een voorbeeld niet te toetsen en een regel niet te bouwen. Het waardebereik heeft een eigen veld op het begrip, niet
-in de toelichting, en de api toetst de waarden in een voorbeeldtabel ertegen. De waarde van een parameter hoort hier,
-niet in de omschrijving.
+**Het waardebereik.** Bij een variabele of parameter hoort wat voor waarde het is (boek h.4 klasse 7–10, handleiding
+§3.5 a): waar of onwaar, een datum, een tijdstip (datum met tijd), een bedrag (met het aantal decimalen en de
+ondergrens), een getal (met decimalen, geen geld), een aantal (geheel), een percentage, een duur (met eenheid), tekst,
+of een van een vaste lijst waarden. Een booleaanse waarde is waar of onwaar, niet ja of nee; een lijst van alleen waar
+en onwaar is die soort. Decimalen horen bij een bedrag, getal of percentage, een eenheid bij een getal of duur, en een
+minimum en maximum bij een getal, datum, tijdstip of duur, in cijfers ("ten minste nihil" is minimum 0, "ten minste
+zes weken" bij een duur in weken is 6). Zonder waardebereik is een voorbeeld niet te toetsen en een regel niet te
+bouwen. Het waardebereik heeft een eigen veld op het begrip, niet in de toelichting, en de api toetst de waarden in een
+voorbeeldtabel ertegen. De waarde van een parameter hoort hier, niet in de omschrijving.
 
 **De naam van een kenmerk noemt zijn object.** "Dagtekening" is van een aanslagbiljet, een brief of een beschikking.
 Draagt een kenmerk een naam die ook bij een ander object past, zet het object er dan bij. Geldt een begrip alleen in één

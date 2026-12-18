@@ -8,7 +8,7 @@ Gegenereerd door `tools/graph-qa/scripts/genereer_ontologie_docs.py` uit de T-Bo
 |---|---|---|
 | Wettekst (BWB) | `urn:bwb-ns:` | 1.1.1 |
 | JAS-annotatielagen | `urn:jas-ns:` | 4.0.0 |
-| Begrippen en afleidingsregels | `urn:wa-ns:` | 3.1.0 |
+| Begrippen en afleidingsregels | `urn:wa-ns:` | 3.2.0 |
 | Kennisgroepstandpunten | `urn:wa-kg-ns:` | 1.0.0 |
 
 Het **aantal** in de tabellen komt uit de shapes: `1` is verplicht, `0..1` optioneel en enkelvoudig, `0..n` optioneel en meervoudig, `0` verboden. Een lege cel betekent dat alleen het vocabulaire de eigenschap noemt, zonder eis. Een pijl (→) wijst naar een klasse.
@@ -1002,7 +1002,7 @@ Fout (SPARQL-regel) als: “De definitie heeft geen herkomst (letterlijk, sameng
 | `wa:omvatNiet` |  | → skos:Concept | Directe triple van een akkoord bevonden uitsluiting. |
 | `wa:tegenvoorbeeld` |  | – | Een voorbeeld dat buiten het begrip valt (skos:example is alleen voor wat erbinnen valt). |
 | `wa:verwantMet` |  | → skos:Concept | Directe triple van een verwantschap; daarnaast skos:related in beide richtingen. |
-| `wa:waardesoort` |  | xsd:string | De soort waarde van het waardebereik: ja_nee, datum, bedrag, aantal, duur, tekst, opsomming of percentage (0 tot en met 100). |
+| `wa:waardesoort` |  | xsd:string | De soort waarde van het waardebereik: waar_onwaar, datum, tijdstip (datum met tijd), bedrag, getal (met decimalen), aantal (geheel), percentage (0 tot en met 100), duur, tekst of opsomming. |
 
 #### `skos:ConceptScheme`
 

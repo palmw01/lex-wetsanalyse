@@ -123,7 +123,7 @@ wa:isKenmerkVan a owl:ObjectProperty ; rdfs:label "is kenmerk van"@nl ;
     rdfs:comment "Het begrip is een kenmerk van een ander begrip in hetzelfde kader (de methode: een kenmerk van een object)."@nl ;
     schema:domainIncludes skos:Concept ; schema:rangeIncludes skos:Concept .
 wa:waardesoort a owl:DatatypeProperty ; rdfs:label "soort waarde"@nl ;
-    rdfs:comment "De soort waarde van het waardebereik: ja_nee, datum, bedrag, aantal, duur, tekst, opsomming of percentage (0 tot en met 100)."@nl ;
+    rdfs:comment "De soort waarde van het waardebereik: waar_onwaar, datum, tijdstip (datum met tijd), bedrag, getal (met decimalen), aantal (geheel), percentage (0 tot en met 100), duur, tekst of opsomming."@nl ;
     schema:domainIncludes skos:Concept ; schema:rangeIncludes xsd:string .
 wa:interpretatiebron a owl:ObjectProperty ; rdfs:label "interpretatiebron"@nl ;
     rdfs:comment "Een interpretatiebron van het begrip. Een ECLI of Kamerstuk is daarnaast een dct:source."@nl ;

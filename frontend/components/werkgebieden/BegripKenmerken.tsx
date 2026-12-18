@@ -19,13 +19,14 @@ import { Lijst, LijstRij, Regel, Regels, Voorstel } from "@/components/ui/Lijst"
 import { KnopHelften } from "@/components/ui/Pagina";
 import { BegripBlok, type BegripWeergaveVorm } from "@/components/werkgebieden/BegripBlok";
 import {
-  geldigheidZin, gevalideerdZin, interpretatiebronUit, interpretatiebronZin, INTERPRETATIE_SOORT_LABEL, kanValiderenZin,
-  klasseZin, regels, VINDPLAATS_HINT, vraagtWaardebereik, waardebereikUit, waardebereikZin, WAARDE_SOORT_LABEL,
+  geldigheidZin, gevalideerdZin, grensHint, interpretatiebronUit, interpretatiebronZin, INTERPRETATIE_SOORT_LABEL,
+  kanValiderenZin, klasseZin, regels, SOORTEN_MET_DECIMALEN, SOORTEN_MET_EENHEID, SOORTEN_MET_GRENZEN, VINDPLAATS_HINT,
+  vraagtWaardebereik, waardebereikUit, waardebereikZin, WAARDE_SOORT_LABEL,
 } from "@/lib/begrippen";
 import { JAS_KLASSEN } from "@/lib/jas";
 import type { BegripStand } from "@/lib/useBegrip";
 import {
-  INTERPRETATIE_SOORTEN, WAARDE_SOORTEN, type Begrip, type BegripInhoud, type Interpretatiebron,
+  INTERPRETATIE_SOORTEN, WAARDE_SOORTEN, type Begrip, type BegripInhoud, type Interpretatiebron, type WaardeSoort,
 } from "@/lib/types";
 
 export function KenmerkenBlok({ stand, begrip, weergave, bewerkbaar, onOnbewaard, vanLex, vanLexWaarde }: {
@@ -104,6 +105,10 @@ function KenmerkenFormulier({ b, begrip, andere }: {
   const c = b.concept;
   const zet = (v: Partial<Kenmerken>) => b.zet({ ...c, ...v });
   const { omgekeerd } = kenmerkenFouten(c);
+  const soort = c.soort as WaardeSoort;
+  const metEenheid = SOORTEN_MET_EENHEID.includes(soort);
+  const metDecimalen = SOORTEN_MET_DECIMALEN.includes(soort);
+  const metGrenzen = SOORTEN_MET_GRENZEN.includes(soort);
   return (
         <div className="space-y-4" role="group" aria-label="Kenmerken bewerken" onKeyDown={b.toetsen(false)}>
           <Field label="Klasse" hint={begrip.klasse?.afgeleid ? `uit de passages: ${begrip.klasse.afgeleid}` : "nog geen passage"}>
@@ -123,14 +128,16 @@ function KenmerkenFormulier({ b, begrip, andere }: {
               {WAARDE_SOORTEN.map((s) => <option key={s} value={s}>{WAARDE_SOORT_LABEL[s]}</option>)}
             </Select>
           </Field>
-          {c.soort && c.soort !== "opsomming" && c.soort !== "ja_nee" && (
+          {(metEenheid || metDecimalen || metGrenzen) && (
             <div className="space-y-4">
-              <Field label="Eenheid" hint="euro, dagen, maanden"><Input value={c.eenheid} onChange={(e) => zet({ eenheid: e.target.value })} maxLength={80} /></Field>
-              {(c.soort === "bedrag" || c.soort === "aantal" || c.soort === "percentage") && (
+              {metEenheid && <Field label="Eenheid" hint="euro, dagen, maanden"><Input value={c.eenheid} onChange={(e) => zet({ eenheid: e.target.value })} maxLength={80} /></Field>}
+              {metDecimalen && (
                 <Field label="Decimalen"><Input inputMode="numeric" value={c.decimalen} onChange={(e) => zet({ decimalen: e.target.value.replace(/\D/g, "") })} maxLength={2} /></Field>
               )}
-              <Field label="Vanaf"><Input value={c.minimum} onChange={(e) => zet({ minimum: e.target.value })} maxLength={40} /></Field>
-              <Field label="Tot en met"><Input value={c.maximum} onChange={(e) => zet({ maximum: e.target.value })} maxLength={40} /></Field>
+              {metGrenzen && <>
+                <Field label="Vanaf" hint={grensHint(c.soort)}><Input value={c.minimum} onChange={(e) => zet({ minimum: e.target.value })} maxLength={40} /></Field>
+                <Field label="Tot en met" hint={grensHint(c.soort)}><Input value={c.maximum} onChange={(e) => zet({ maximum: e.target.value })} maxLength={40} /></Field>
+              </>}
             </div>
           )}
           {c.soort === "opsomming" && (

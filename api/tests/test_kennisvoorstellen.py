@@ -440,3 +440,129 @@ async def test_een_regeling_die_al_in_de_graaf_staat_is_geen_importverzoek(clien
 async def test_zonder_graaf_is_het_onbekend():
     from app import kennisvoorstellen
     assert await kennisvoorstellen.regeling_in_graaf("BWBR0005537") is None
+
+
+# --- codereview dec 2026 (AD5, AD6, AD8, AD9, AD12) -----------------------------------------------------------------
+
+async def test_alleen_de_eigenaar_stelt_een_gedeeld_document_voor(client):
+    """AD5: een document dat B in een werkgebied deelde, leest C, maar C brengt het niet naar de kennisbank."""
+    from test_documenten_delen import _gedeeld
+
+    r = await client.post("/v1/werkgebieden", json={"naam": "Invordering", "analysevraag": "Wanneer?"}, headers=B)
+    doc = await _gedeeld(client, r.json()["id"])
+    g = await toets(client, wie=C, run_id="r2")
+    fout = await dien_in(client, g, wie=C, run_id="r2", bron=_doc_bron(doc["id"]), status=403)
+    assert fout["detail"]["fout"] == "niet_eigenaar"
+    # De eigenaar zelf wel.
+    assert (await dien_in(client, await toets(client), bron=_doc_bron(doc["id"])))["bronsoort"] == "document"
+
+
+async def test_verwijderen_wist_de_passage_uit_een_open_voorstel(client):
+    """AD5: tekst uit een verwijderd document blijft niet in de herkomst van een open voorstel staan."""
+    doc = await _klaar_doc(client)
+    v = await dien_in(client, await toets(client), bron=_doc_bron(doc["id"]))
+    assert v["herkomst"][0]["passage"]["tekst"] == "uitstel van betaling"
+    assert (await client.delete(f"/v1/documenten/{doc['id']}", headers=B)).status_code == 200
+    [beheer] = (await client.get("/v1/admin/kennisvoorstellen", headers=_ADMIN)).json()
+    assert beheer["herkomst"][0]["passage"] is None and beheer["status"] == "ingediend"
+
+
+async def test_opnemen_toetst_onder_het_slot_van_het_voorstel_voor_de_kopie(client, monkeypatch):
+    """AD6: de status werd zonder slot getoetst en de kopie al gecommit voor de tweede toets; na een 409 bleef een
+    onverwerkte kopie in de kennisbank staan. Nu eerst het slot en de toets, dan de kopie, in één transactie."""
+    from app import documenten_store as docs
+    from app import kennisvoorstellen as kv
+
+    doc = await _klaar_doc(client)
+    v = await dien_in(client, await toets(client), bron=_doc_bron(doc["id"]))
+    volgorde = []
+    echt_rij, echt_bewaar = kv._rij, docs.bewaar
+
+    async def rij(conn, voorstel_id, *, slot=False):
+        volgorde.append(("rij", slot))
+        return await echt_rij(conn, voorstel_id, slot=slot)
+
+    async def bewaar(*a, **k):
+        volgorde.append(("kopie", None))
+        return await echt_bewaar(*a, **k)
+
+    monkeypatch.setattr(kv, "_rij", rij)
+    monkeypatch.setattr(docs, "bewaar", bewaar)
+    klaar = await besluit(client, v["id"], besluit="opgenomen")
+    assert klaar["status"] == "opgenomen"
+    # Het slot op het voorstel komt vóór de kopie (de route las het voorstel eerst zonder slot, voor de bronsoort).
+    assert ("rij", True) in volgorde[:volgorde.index(("kopie", None))], volgorde
+    # Een besloten voorstel: 409 en geen tweede kopie.
+    assert (await besluit(client, v["id"], besluit="opgenomen", status=409))["detail"]["fout"] == "besloten"
+    assert len(await _kennisbank(client)) == 1
+
+
+async def test_een_geweigerde_kopie_laat_het_voorstel_open_en_niets_achter(client):
+    """AD6: haalt de kopie de controle van de kennisbank niet, dan draait alles terug; de weigering noemt de
+    beheerder."""
+    from test_documenten import audit_rijen
+    from test_kennisbank import stuk
+
+    await stuk(client)
+    r = await client.put("/v1/admin/documenten/instellingen", json={"max_kennisbank": 1}, headers={**_ADMIN, **A})
+    assert r.status_code == 200, r.text
+    doc = await _klaar_doc(client)
+    v = await dien_in(client, await toets(client), bron=_doc_bron(doc["id"]))
+    fout = await besluit(client, v["id"], besluit="opgenomen", status=409)
+    assert fout["detail"]["code"] == "limiet_aantal"
+    assert len(await _kennisbank(client)) == 1
+    [beheer] = [x for x in (await client.get("/v1/admin/kennisvoorstellen", headers=_ADMIN)).json() if x["id"] == v["id"]]
+    assert beheer["status"] == "ingediend"
+    geweigerd = [a for a in await audit_rijen() if a["actie"] == "geweigerd"][-1]
+    assert (geweigerd["actor"], geweigerd["rol"], geweigerd["details"]["voorstel"]) == ("gebruiker-a", "beheerder", v["id"])
+
+
+async def test_na_afwijzen_kan_de_bevinding_opnieuw_worden_voorgesteld(client):
+    """AD8: de herkomst van een afgewezen voorstel blokkeerde de bevinding voor altijd (409 bij indienen én bij
+    terugtrekken)."""
+    g = await toets(client)
+    v1 = await dien_in(client, g)
+    await besluit(client, v1["id"], besluit="afgewezen", reden="Geen beleid.")
+    v2 = await dien_in(client, g, toelichting="Nu met het vastgestelde beleid.")
+    assert v2["id"] != v1["id"] and v2["status"] == "ingediend"
+    [b] = (await client.get(f"/v1/gesprekken/{g}/runs/r1/toetsbesluiten", headers=B)).json()
+    assert b["voorstel_id"] == v2["id"]
+    # Het afgewezen voorstel houdt zijn herkomst; de indiener ziet beide.
+    beheer = {x["id"]: x for x in (await client.get("/v1/admin/kennisvoorstellen", headers=_ADMIN)).json()}
+    assert beheer[v1["id"]]["aantal_toetsen"] == 1 and beheer[v1["id"]]["herkomst"][0]["nr"] == 1
+    assert {x["id"] for x in (await client.get("/v1/kennisvoorstellen", headers=B)).json()} == {v1["id"], v2["id"]}
+    # Een open voorstel blijft één per bevinding, en terugtrekken van het nieuwe gaat.
+    assert (await dien_in(client, g, status=409))["detail"]["fout"] == "al_voorgesteld"
+    r = await client.post(f"/v1/kennisvoorstellen/{v2['id']}/terugtrekken", headers=B)
+    assert r.status_code == 200 and r.json()["status"] == "teruggetrokken"
+    acties = [a["actie"] for a in (await client.get(f"/v1/admin/kennisvoorstellen/{v1['id']}/audit", headers=_ADMIN)).json()]
+    assert acties == ["ingediend", "afgewezen", "herkomst-gearchiveerd"]
+
+
+async def test_een_samengevoegd_voorstel_toont_een_ander_niets_van_het_document_van_de_eerste(client):
+    """AD9: C zag het id en de bestandsnaam van het privédocument van B, en wie het indiende."""
+    doc = await _klaar_doc(client)
+    v = await dien_in(client, await toets(client), bron=_doc_bron(doc["id"]))
+    doc_c = await _klaar_doc(client, wie=C)
+    v_c = await dien_in(client, await toets(client, wie=C, run_id="r2"), wie=C, run_id="r2", bron=_doc_bron(doc_c["id"]))
+    assert v_c["id"] == v["id"]
+    for gezien in (v_c, *(await client.get("/v1/kennisvoorstellen", headers=C)).json()):
+        assert not {"document_id", "bestandsnaam", "sha256"} & set(gezien["gegevens"])
+        assert gezien["ingediend_door"] == "" and gezien["indieners"] == ["gebruiker-c"]
+        assert gezien["aantal_toetsen"] == 2 and gezien["gegevens"]["kennis"]["versie"] == "3"
+    # De eerste indiener en de beheerder zien alles.
+    [eigen] = (await client.get("/v1/kennisvoorstellen", headers=B)).json()
+    assert eigen["gegevens"]["document_id"] == doc["id"] and eigen["ingediend_door"] == "gebruiker-b"
+    [beheer] = (await client.get("/v1/admin/kennisvoorstellen", headers=_ADMIN)).json()
+    assert beheer["indieners"] == ["gebruiker-b", "gebruiker-c"] and beheer["gegevens"]["bestandsnaam"]
+
+
+async def test_een_graaf_die_geen_json_geeft_is_onbekend(monkeypatch):
+    """AD12: een `ValueError` uit `r.json()` gaf een 500 bij het indienen."""
+    from app import graaf_client, kennisvoorstellen
+
+    async def geen_json(_client, _query):
+        raise ValueError("Expecting value")
+
+    monkeypatch.setattr(graaf_client, "sparql_ask", geen_json)
+    assert await kennisvoorstellen.regeling_in_graaf("BWBR0005537") is None

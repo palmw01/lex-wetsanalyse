@@ -1865,16 +1865,21 @@ de vlag geven alle routes 404 en draait de bewaartaak niet, behalve `GET /v1/doc
     (`_gesprekken_van(…, gebruiker)`); de beheerder ziet ze allemaal als metadata.
   - **De lijsten**: `GET /v1/documenten?werkgebied_id=` geeft de gedeelde documenten van dat werkgebied (iedereen; met
     `met_verwijderd` ook de grafstenen); `?gesprek_id=&met_werkgebied=true` de gekoppelde én de gedeelde van het
-    werkgebied van dat (eigen) gesprek, gekoppeld eerst. Beide tegelijk: 422.
+    werkgebied van dat (eigen) gesprek, gekoppeld eerst. Beide tegelijk: 422. Het gesprek van een ander is een 404
+    (`_eigen_gesprek`, AD11). Uploaden met `werkgebied_id` bewaart en deelt in één transactie (`ontvang(…,
+    werkgebied_id=)`): lukt delen niet, dan blijft er geen privédocument achter.
   - **Privé maken** (`_naar_prive`) haalt het document uit de gesprekken van anderen (wat Lex er toen uit las, blijft
     staan: dat las hij terecht). Een **gewist werkgebied** maakt elk gedeeld document weer privé
-    (`los_van_werkgebied`, vanuit `werkgebied_store.wis`): het document is van wie het uploadde.
+    (`los_van_werkgebied`, vanuit `werkgebied_store.wis`): het document is van wie het uploadde. Vóór `wis` de
+    gesprekken loskoppelt, legt de audit (`werkgebied-weg`, `WERKGEBIED_WEG`) bij elk document dat er ooit gedeeld was
+    de gesprekken van het werkgebied vast, zodat een later verwijderen ze nog opschoont (AD1).
     `documenten` staat daarom niet in `WERKGEBIED_TABELLEN`.
   - **De audit** noemt het werkgebied in `details.werkgebied_id` bij `gedeeld`, `prive`, `gekoppeld`, `ontkoppeld` en
     `verwijderd`, met als actor wie het deed en als eigenaar wie uploadde.
   - **Bewaren en opschonen**: de bewaartermijn schuift op bij gebruik door wie dan ook (`_gebruikt` is per document).
     Verwijderen schoont naast de gekoppelde gesprekken ook **elk gesprek in een werkgebied waarin het gedeeld was** (uit de
-    audit `gedeeld`), van iedereen: Lex las het daar zonder koppeling. Een grafsteen houdt zijn `werkgebied_id`.
+    audit `gedeeld`), van iedereen: Lex las het daar zonder koppeling; is het werkgebied gewist, dan uit de audit
+    `werkgebied-weg`. Een grafsteen houdt zijn `werkgebied_id`.
   - **Het rapport** (besluit F3): de bijlage *Eigen documenten* van het werkgebiedrapport (ADR-009) noemt elk document
     dat in het werkgebied gedeeld is (ook een grafsteen) met bestandsnaam, `sha256`, uploaddatum en wie het deelde, en per
     citaat de vindplaats `doc:<id>:p<n>` (`rapport_documenten`). De citaten komen uit de antwoorden van Lex in de
@@ -1899,6 +1904,12 @@ de vlag geven alle routes 404 en draait de bewaartaak niet, behalve `GET /v1/doc
     (`kennisbank_velden`) en, behalve het intrekken, op een zoektreffer. Een datum is een ISO-string.
   - **Een nieuwe versie** (`vervangt`, alleen van een geldend stuk: anders 409 `niet_geldend`) trekt de vorige in zodra ze
     `klaar` is, in de transactie van `_leg_vast` (`_vervang_versie`, reden "nieuwe versie", `vervangen_door` in de audit).
+    Er is hoogstens één nieuwe versie per stuk onderweg: de upload toetst onder het slot van de kennisbank
+    (`toets_vervangt`, 409 `al_vervangen`), en geldt de vorige bij het vastleggen niet meer, dan weigert de verwerking
+    de nieuwe (`vervangt_niet_geldend`), zodat er nooit twee versies naast elkaar gelden (AD7).
+  - **De lijst** (`GET /v1/kennisbank`) noemt alleen wat geldt of nog verwerkt wordt (`ACTIEF`); een geweigerde upload
+    staat alleen in de lijst van de beheerder (AD14). Een nieuwe titel vult de fulltext opnieuw (`_vul_fulltext`, AD10).
+    Een geweigerde upload noemt in de audit de beheerder als actor (`weiger_vooraf(…, actor=, rol=)`, AD13).
   - **Intrekken is niet wissen**: status `ingetrokken` (`INGETROKKEN`). De pagina's, het origineel en het beeld blijven te
     lezen (`_klaar`), voor een oud citaat; zoeken met `kennisbank` en `GET /v1/kennisbank` laten het weg, koppelen kan niet
     (409). Hetzelfde bestand opnieuw is 409 `ingetrokken`. Echt verwijderen blijft de beheerroute, met een optionele reden; het
@@ -1938,7 +1949,11 @@ de vlag geven alle routes 404 en draait de bewaartaak niet, behalve `GET /v1/doc
 - **De verwerking** (`verwerk`, een `BackgroundTask` na het antwoord): `ontvangen → controle → verwerken → klaar |
   geweigerd`, elke stap een conditionele UPDATE (een intussen verwijderd document verwerkt niemand meer). De extractie
   draait als **eigen proces** (`_extraheer_in_proces`: `python -I documenten_extractie.py`, bytes op stdin, JSON op
-  stdout, tijdgrens `DOCUMENTEN_EXTRACTIE_TIMEOUT`; het script zet zelf een geheugen- en CPU-grens). Het script importeert
+  stdout, tijdgrens `DOCUMENTEN_EXTRACTIE_TIMEOUT`; het script zet zelf een geheugen- en CPU-grens). Extractie en render
+  lopen in een eigen pool van `MAX_PROCESSEN` (1) per api-proces (`_in_proces`), niet in de standaard-executor: elk
+  proces mag 512 MiB, een uvicorn-worker heeft 1 GiB, en de andere routes houden hun threads (AD2). Het rekenwerk erna
+  (masker, chunks, hashes, beeldstand in `_vastlegging`; de verwijzingen; het opschonen van berichten; de citaten van het
+  rapport) draait via `asyncio.to_thread`, niet op de event loop (AD3). Het script importeert
   niets uit `app`. Geweigerd wordt een versleutelde PDF (ook met alleen een eigenaarswachtwoord), een kapotte, een te
   trage, een met meer dan `max_paginas` pagina's, en een scan (minder dan de helft van de pagina's heeft tekst; geen OCR).
   Een geweigerd document houdt geen inhoud.
@@ -1985,6 +2000,11 @@ de vlag geven alle routes 404 en draait de bewaartaak niet, behalve `GET /v1/doc
 - **Gebruik schuift de vervaldatum op** (`_gebruikt`: lezen, zoeken, koppelen, opnieuw uploaden): `verloopt_op` = nu plus
   `bewaardagen` (K7). De bewaartaak (`ruim_op`, elk `DOCUMENTEN_OPRUIM_INTERVAL`, idempotent en dus veilig op elke
   replica) verwijdert wat verlopen is (actie `verlopen`) en weigert een verwerking die langer dan een kwartier hangt.
+  Elke ronde (`ronde`) heeft per deeltaak (opruimen, herindexeren, herkennen) een eigen `try`, en elk document een eigen
+  transactie of savepoint: één falend document staat in het log en houdt de rest niet tegen (AD4). Een document waarbij
+  herindexeren faalde, krijgt `index_versie = -INDEX_VERSIE`; een document waarbij herkennen faalde,
+  `verwijzingen_graaf = mislukt_merk(stand)`. Zo komt het pas bij een volgende versie of graafstand terug, en loopt de
+  lus er niet elke ronde op vast.
 - **Verwijderen is echt verwijderen** (D8, `_verwijder_in`): bytes, pagina's, chunks en gebruik weg in één transactie; in
   `documenten` blijft een grafsteen met status `verwijderd`, hash en metadata, zodat een oud citaat verklaarbaar blijft.
   Nog eens verwijderen geeft de grafsteen zonder nieuwe auditregel. Het opschonen van gesprekken (D8.2) is fase 4. Een

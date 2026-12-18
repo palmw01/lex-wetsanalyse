@@ -16,6 +16,8 @@
       "melding": "Een voorwaarde in deze bepaling hangt aan een andere drager, niet aan deze regel. Geldt ze ook voor de regel?"},
     "afwijking_zonder_uitzondering": {"plek": "skelet", "herkomst": "regelspecialist", "bron": ["M01 h.4"],
       "melding": "De bepaling zegt \"in afwijking van\", maar de regel heeft geen relatie uitzondering_op."},
+    "dubbele_uitvoer": {"plek": "skelet", "herkomst": "methode", "bron": ["M01 h.3 stap 3b"],
+      "melding": "Deze afleidingsregel ligt binnen \"{ouder}\" en leidt hetzelfde af ({uitvoer}); één regel per uitvoer."},
     "uitvoer_zonder_begrip": {"plek": "regel", "herkomst": "regelspecialist", "bron": ["M01 h.3 stap 3b"],
       "melding": "De uitvoerformulering van de regel draagt geen begrip."},
     "regelbegrip_zonder_bepalen": {"plek": "regel", "herkomst": "methode", "bron": ["M01 h.3 stap 3b"],

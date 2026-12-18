@@ -1988,6 +1988,12 @@ die erover gaat, zet je in `TekstEnLijst`; bouw geen eigen kolommen of eigen hoo
   beslissing als twee gelijke helften (`KnopHelften`): *Akkoord* (`BeslisKnop`, een tweede klik beslist) en *Verwerpen*
   of *Wissen* die rood kleurt, zoals *Openen* · *Verwijderen* op een overzichtskaart; een beoordeelde rij toont *Heropenen*. Een rij openen is de
   markering kiezen (`onKies`), dus de tekst ernaast licht dezelfde markering uit.
+- **Een afleidingsregel zegt wat zij afleidt** (besluit gebruiker 18 dec 2026): open staat onder de toelichting
+  *Leidt af* (`InlineVeld`, de wijziging `afleidt`; op slot als tekst, leeg *Nog niet benoemd.*). Ligt de markering binnen
+  een andere afleidingsregel met dezelfde uitvoer (`omvattendMetZelfdeUitvoer` in `lib/afleiding.ts`, de spiegel van
+  api `regelskelet.omvattend_met_zelfde_uitvoer`), dan staat er een gele `Melding`: één regel per uitvoer. Met een
+  andere uitvoer mag de nesting ("gelijke termijnen" leidt het termijnbedrag af binnen "zoveel gelijke termijnen als …",
+  het aantal).
 - **De aandacht is een label met tekst** (`StatusLabel`), geen gekleurde rand of tint (17 dec 2026).
 - **Het lidnummer staat alleen op de kaart als het document meer dan één lid beslaat** (`toonLid`,
   afgeleid van `doc.lid`, niet van de elementen – anders verschijnt en verdwijnt het tijdens het

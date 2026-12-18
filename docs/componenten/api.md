@@ -1157,6 +1157,18 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
 - **Een regel noemt alleen bestaande begrippen** (422 `begrip_onbekend`), geen vervangen begrip (409), en de uitvoer is
   geen term en niet ook het regelbegrip, onderwerp of tijdsbegrip (422). Een waarde in een voorbeeld hoort bij een
   begrip dat de regel noemt (422 `waarde_geen_invoer`).
+- **Regel maken** (ADR-021 §7, `regel_store.maak_leeg`): `POST …/regels {uitvoer_begrip_id, soort, element_ids, naam?,
+  herkomst?}` maakt in één transactie het regelbegrip "bepalen ‹uitvoer›" (of `naam`) en een regel met één leeg geval;
+  de elementen worden passages. Een begrip met die naam in het werkgebied (niet vervangen) wordt hergebruikt; een nieuw
+  regelbegrip duidt de markeringen van de klasse Afleidingsregel die nog geen begrip duiden, en rust anders als context
+  op de eerste passage (geen begrip zonder grondslag). Met een hele inhoud (`RegelAanmaak {inhoud, element_ids,
+  herkomst}`) legt de import een regel in één keer vast.
+- **Wijzigen per deel** (`regel_store.wijzig`): `PATCH …/regels/{id} {verwachte_revisie, inhoud?: RegelInhoudDeel,
+  naam?, akkoord?}` legt alleen de meegestuurde velden over de bewaarde inhoud en toetst het geheel (422 `contract` als de
+  samenhang breekt). `naam` hernoemt het regelbegrip, met zijn eigen revisie, in dezelfde transactie; `akkoord` houdt een
+  geaccordeerde regel geaccordeerd als de poort het na de wijziging toelaat. Een gelijke wijziging geeft geen revisie.
+  `RegelInhoudDeel` is afgeleid van `RegelInhoud` (elk veld optioneel), zodat het nooit afwijkt. Het overnemen van een
+  voorstel van Lex (PR 6) roept `maak_leeg` en `wijzig` direct aan.
 - **Lex maakt geen regel** (ADR-021 §7): `POST …/regels` geeft het agent-token een 403 `alleen_voorstellen`. Lex stelt
   voor; de jurist maakt.
 - **Eén schrijfpad** (`regel_store._gewijzigd_in`): werkgebiedslot, dan het regelslot, `verwachte_revisie` → 412,

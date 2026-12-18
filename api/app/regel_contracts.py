@@ -9,9 +9,9 @@ invoer, de parameters en de keten leidt code af uit de termen. Voorwaarden zijn 
 from __future__ import annotations
 
 from enum import Enum
-from typing import Literal, Union
+from typing import Any, Literal, Union
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, create_model, field_validator, model_validator
 
 from .begrip_contracts import datum_of_leeg
 from .interpretatiebron import Interpretatiebron
@@ -250,9 +250,22 @@ class RegelInhoud(BaseModel):
 Herkomst = Literal["lex", "import", "jurist", "regelspecialist"]
 
 
+class RegelMaken(BaseModel):
+    """*Regel maken* (ADR-021 §7): de uitvoer, de soort en de markeringen. De api maakt (of hergebruikt) het regelbegrip
+    "bepalen ‹uitvoer›" en een regel met één leeg geval; de elementen worden passages. `naam` geeft het regelbegrip een
+    andere naam."""
+    model_config = ConfigDict(extra="forbid")
+
+    uitvoer_begrip_id: str = Field(pattern=_ID)
+    soort: RegelSoort
+    element_ids: list[str] = Field(min_length=1, max_length=60)
+    naam: str = Field(default="", max_length=200)
+    herkomst: Herkomst = "jurist"
+
+
 class RegelAanmaak(BaseModel):
-    """Een regel met zijn inhoud en de markeringen waarop hij rust (de passages). Voor de import en tot PR 3 de
-    handmatige weg; daarna maakt `POST …/regels` met uitvoer en soort een regel met een leeg geval."""
+    """Een regel met zijn hele inhoud en de markeringen waarop hij rust: de weg van de import, die de regel in één
+    keer vastlegt (idempotent op de sleutel in de toelichting). De werkplek en Lex gebruiken `RegelMaken`."""
     model_config = ConfigDict(extra="forbid")
 
     inhoud: RegelInhoud
@@ -268,8 +281,26 @@ class Revisie(BaseModel):
     verwachte_revisie: int = Field(ge=1)
 
 
+def _deelmodel() -> type[BaseModel]:
+    """`RegelInhoudDeel`: elk veld van `RegelInhoud`, optioneel. Afgeleid, zodat het deel nooit van de inhoud afwijkt;
+    de samenhang toetst de store op de inhoud ná de wijziging."""
+    velden: dict[str, Any] = {n: (f.annotation | None, None) for n, f in RegelInhoud.model_fields.items()}
+    return create_model("RegelInhoudDeel", __config__=ConfigDict(extra="forbid"), **velden)
+
+
+RegelInhoudDeel = _deelmodel()
+
+
 class RegelWijziging(Revisie):
-    inhoud: RegelInhoud
+    """Wijzigt alleen de meegestuurde velden (ADR-021 bijlage A). `naam` hernoemt het regelbegrip; `akkoord` houdt een
+    geaccordeerde regel geaccordeerd als de poort het na de wijziging toelaat."""
+    naam: str | None = Field(default=None, min_length=1, max_length=200)
+    inhoud: RegelInhoudDeel = Field(default_factory=RegelInhoudDeel)  # type: ignore[valid-type]
+    akkoord: bool = False
+
+    def deel(self) -> dict:
+        """De meegestuurde velden van de inhoud, zoals de store ze over de bewaarde inhoud legt."""
+        return {k: v for k, v in self.inhoud.model_dump(mode="json", exclude_unset=True).items() if v is not None}
 
 
 class PassagesKoppelen(Revisie):

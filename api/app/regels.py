@@ -11,8 +11,8 @@ from . import regel_store as store, weergavestatus, werkgebied_store
 from .agent_toegang import AGENT_CLIENT
 from .auth import huidige_client, require_client
 from .regel_contracts import (
-    Accordering, Afwijzing, PassagesBeoordelen, PassagesKoppelen, ParameterWaardeInvoer, RegelAanmaak, RegelWijziging,
-    Revisie, VoorbeeldBeoordeling,
+    Accordering, Afwijzing, ParameterWaardeInvoer, PassagesBeoordelen, PassagesKoppelen, RegelAanmaak, RegelMaken,
+    RegelWijziging, Revisie, VoorbeeldBeoordeling,
 )
 from .routers.auth import actieve_userid
 from .werkgebieden import resolve_bron
@@ -45,9 +45,16 @@ async def get_lijst(werkgebied_id: str, vorm: Vorm = "volledig", actor: str = De
 
 
 @router.post("/regels", status_code=201)
-async def post_regel(werkgebied_id: str, req: RegelAanmaak, vorm: Vorm = "volledig", actor: str = Depends(actieve_userid)):
+async def post_regel(werkgebied_id: str, req: RegelMaken | RegelAanmaak, vorm: Vorm = "volledig",
+                     actor: str = Depends(actieve_userid)):
+    """*Regel maken* (`RegelMaken`): het regelbegrip en een regel met één leeg geval. Met een hele inhoud
+    (`RegelAanmaak`) legt de import een regel in één keer vast."""
     _geen_agent()
-    return _vorm(await store.maak(await werkgebied_store.haal(werkgebied_id), req, actor, resolve_bron), vorm)
+    werkgebied = await werkgebied_store.haal(werkgebied_id)
+    if isinstance(req, RegelMaken):
+        return _vorm(await store.maak_leeg(werkgebied, req.uitvoer_begrip_id, req.soort.value, req.element_ids, actor,
+                                           resolve_bron, naam=req.naam, herkomst=req.herkomst), vorm)
+    return _vorm(await store.maak(werkgebied, req, actor, resolve_bron), vorm)
 
 
 def _geen_agent() -> None:
@@ -94,8 +101,11 @@ async def get_passages(werkgebied_id: str, regel_id: str, actor: str = Depends(a
 @router.patch("/regels/{regel_id}")
 async def patch_regel(werkgebied_id: str, regel_id: str, req: RegelWijziging, vorm: Vorm = "volledig",
                       actor: str = Depends(actieve_userid)):
+    """Wijzigt alleen de meegestuurde velden; `naam` hernoemt het regelbegrip, `akkoord` houdt een geaccordeerde regel
+    geaccordeerd als de poort het toelaat."""
     werkgebied = await werkgebied_store.haal(werkgebied_id)
-    return _vorm(await store.wijzig(werkgebied, regel_id, req, actor, resolve_bron), vorm)
+    return _vorm(await store.wijzig(werkgebied, regel_id, req.verwachte_revisie, req.deel(), actor, naam=req.naam,
+                                    akkoord=req.akkoord), vorm)
 
 
 @router.post("/regels/{regel_id}/voorbeelden/{nr}/oordeel")

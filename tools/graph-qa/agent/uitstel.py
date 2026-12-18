@@ -42,6 +42,9 @@ class Klaar:
     label: str
     tool: str
     args: tuple[tuple[str, str], ...]
+    #: Komt de bron uit het beleid (het beleid bij het anker, of een rij beleidsregels van `omgeving`)? Alleen dan raakt
+    #: een zin over "beleid" in het algemeen haar (`_noemt`; review dec 2026, GK5).
+    beleid: bool = False
 
     def leesregel(self) -> str:
         return f"{self.tool}({', '.join(f'{k}={v}' for k, v in self.args)})"
@@ -55,10 +58,10 @@ def _json(tekst: str) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def _klaar(id_: str, label: str, lezen: Any) -> Klaar | None:
+def _klaar(id_: str, label: str, lezen: Any, *, beleid: bool = False) -> Klaar | None:
     if not isinstance(lezen, dict) or not isinstance(lezen.get("args"), dict) or not lezen.get("tool"):
         return None
-    return Klaar(id_, label, str(lezen["tool"]), tuple((str(k), str(v)) for k, v in lezen["args"].items()))
+    return Klaar(id_, label, str(lezen["tool"]), tuple((str(k), str(v)) for k, v in lezen["args"].items()), beleid)
 
 
 def klaarstaand(ankers: Iterable[dict[str, Any]] | None, trace: Iterable[tuple[str, str]]) -> list[Klaar]:
@@ -67,19 +70,24 @@ def klaarstaand(ankers: Iterable[dict[str, Any]] | None, trace: Iterable[tuple[s
     for a in ankers or []:
         if a.get("soort") == "beleidsregel" and a.get("argumenten"):
             tool = str(a.get("toestand", "")).rsplit(" ", 1)[-1]
-            if k := _klaar(a.get("id", ""), a.get("label", ""), {"tool": tool, "args": a["argumenten"]}):
+            if k := _klaar(a.get("id", ""), a.get("label", ""), {"tool": tool, "args": a["argumenten"]}, beleid=True):
                 uit.append(k)
     for naam, tekst in trace:
         if naam != "omgeving":
             continue
         data = _json(tekst)
-        rijen = [r for g in data.get("resultaten") or [] if isinstance(g, dict)
+        rijen = [(r, "beleid" in str(g.get("soort") or "")) for g in data.get("resultaten") or [] if isinstance(g, dict)
                  for r in ([g] if "lezen" in g else g.get("eerste") or []) if isinstance(r, dict)]
-        for r in rijen:
+        for r, beleid in rijen:
             label = ", ".join(x for x in (r.get("regeling"), r.get("label")) if x)
-            if k := _klaar(str(r.get("id", "")), label, r.get("lezen")):
+            if k := _klaar(str(r.get("id", "")), label, r.get("lezen"), beleid=beleid):
                 uit.append(k)
-    return list({(k.tool, k.args): k for k in uit}.values())
+    # Eén keer per aanroep; draagt één van de twee hem als beleid, dan is hij beleid.
+    per: dict[tuple[str, tuple[tuple[str, str], ...]], Klaar] = {}
+    for k in uit:
+        eerder = per.get((k.tool, k.args))
+        per[(k.tool, k.args)] = eerder if eerder and (eerder.beleid or not k.beleid) else k
+    return list(per.values())
 
 
 def _gelezen(k: Klaar, trace: Iterable[tuple[str, str]]) -> bool:
@@ -89,14 +97,16 @@ def _gelezen(k: Klaar, trace: Iterable[tuple[str, str]]) -> bool:
     for naam, tekst in trace:
         if not naam.startswith(_LEESTOOLS) or naam in _GEEN_LEZING:
             continue
-        if (k.id and k.id in tekst) or (args.get("bwb_id", "") in tekst and f'"{nummer}"' in tekst):
+        # Zonder regeling of nummer telt die tak niet: een lege string staat in elke tekst (review dec 2026, GK6).
+        bwb_id = args.get("bwb_id", "")
+        if (k.id and k.id in tekst) or (bwb_id and nummer and bwb_id in tekst and f'"{nummer}"' in tekst):
             return True
     return False
 
 
 def _noemt(zin: str, k: Klaar) -> bool:
     """Gaat deze zin over die bron: haar regeling bij het eerste woord van de naam, haar nummer, of beleid in het
-    algemeen (bij een bron uit het beleid)?"""
+    algemeen (alleen bij een bron uit het beleid, `Klaar.beleid`)?"""
     z = zin.casefold()
     eerste = k.label.split(",")[0].split()
     if eerste and len(eerste[0]) >= 5 and eerste[0].casefold() in z:
@@ -104,7 +114,7 @@ def _noemt(zin: str, k: Klaar) -> bool:
     nummer = dict(k.args).get("nummer") or dict(k.args).get("artikel") or ""
     if nummer and re.search(rf"(?<![\w.]){re.escape(nummer)}(?![\w])", zin):
         return True
-    return bool(re.search(r"\b(?:beleid|beleidsregel|circulaire|leidraad)", z))
+    return k.beleid and bool(re.search(r"\b(?:beleid|beleidsregel|circulaire|leidraad)", z))
 
 
 def uitgesteld(tekst: str, ankers: Iterable[dict[str, Any]] | None, trace: list[tuple[str, str]]) -> list[str]:

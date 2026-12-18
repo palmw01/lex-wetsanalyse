@@ -578,7 +578,7 @@ def test_een_blok_uit_de_kennisbank_heet_blok():
     lees = json.dumps({"document": {"titel": "Memo", "kennisbank": True},
                        "resultaten": [{"blok": 4, "vindplaats": f"doc:{KB}:b4", "tekst": "x"}, {"vindplaats": 3}]})
     assert kennisbank_paginas([("lees_document", lees), ("lees_document", "geen json"), ("get_lid", "{}")]) == {
-        f"doc:{KB}:b4": {"tekst": "x", "titel": "Memo", "versie": "", "plek": "blok 4"}}
+        f"doc:{KB}:b4": {"tekst": "x", "titel": "Memo", "versie": "", "plek": "blok 4", "geldigheid": ""}}
 
 
 def test_de_controle_keurt_een_citaat_uit_de_kennisbank_niet_af():
@@ -628,3 +628,44 @@ def test_na_het_lezen_vooraf_is_het_juist_volgens_beleid():
     met = rapport(vul(NAAM, aanroep, [*trace(CONTENT_BELEID), gevonden(), gelezen()])).bevindingen[0]
     assert (zonder.oordeel, zonder.grond) == ("niet_in_de_bron", "wet")
     assert (met.oordeel, met.grond, met.bronnen[0].vindplaats.iri) == ("juist", "beleid", KB_P2)
+
+
+# --- review dec 2026 -------------------------------------------------------------------------------------------------
+
+def _gelezen_met(kennis: dict, tekst: str = KB_TEKST) -> tuple[str, str]:
+    naam, raw = gelezen(tekst=tekst)
+    data = json.loads(raw)
+    data["document"]["kennisbank"] = {**data["document"]["kennisbank"], **kennis}
+    return naam, json.dumps(data, ensure_ascii=False)
+
+
+@pytest.mark.parametrize(("kennis", "reden"), [
+    ({"geldig_tot": "2026-06-30", "niet_meer_geldig": True}, "geldt niet meer (geldig tot 2026-06-30)"),
+    ({"ingetrokken": "2026-09-01"}, "is ingetrokken op 2026-09-01"),
+    ({"op_peildatum": "nee"}, "gold niet op de peildatum"),
+    ({"op_peildatum": "onbekend"}, "gold misschien niet op de peildatum"),
+])
+def test_een_oordeel_op_beleid_dat_niet_meer_geldt_krijgt_twijfel(kennis, reden):
+    """GT6: een kennisbankpagina die niet meer geldt, droeg zonder voorbehoud "Juist volgens beleid"."""
+    a = vul(NAAM, invoer(bevinding("als uw schuld niet hoger is dan € 90.000", "juist", "", [NEGENTIG])),
+            [*trace(CONTENT_BELEID), _gelezen_met(kennis)])
+    b = rapport(a).bevindingen[0]
+    assert (b.oordeel, b.grond) == ("juist", "beleid")
+    assert reden in b.twijfel and "beleid dat niet (zeker) geldt" in b.twijfel
+
+
+def test_een_oordeel_op_geldend_beleid_krijgt_geen_twijfel_over_de_geldigheid():
+    a = vul(NAAM, invoer(bevinding("als uw schuld niet hoger is dan € 90.000", "juist", "", [NEGENTIG])),
+            [*trace(CONTENT_BELEID), gelezen()])
+    assert "geldt" not in rapport(a).bevindingen[0].twijfel
+
+
+@pytest.mark.parametrize("teken", ["￾", "­"])
+def test_een_passage_over_een_afgebroken_woord_wordt_gevonden_en_zonder_afbreekteken_getoond(teken):
+    """GT7: een PDF breekt "ingediend" af met U+FFFE; de passage zoals het model haar overnam, stond er niet."""
+    tekst = KB_TEKST.replace("worden ingediend", f"worden inge{teken}diend")
+    a = vul(NAAM, invoer(bevinding("als uw schuld niet hoger is dan € 90.000", "juist", "", [NEGENTIG])),
+            [*trace(CONTENT_BELEID), gelezen(tekst=tekst)])
+    b = rapport(a).bevindingen[0]
+    assert (b.oordeel, b.grond) == ("juist", "beleid")
+    assert b.bronnen[0].tekst == "kan online worden ingediend als de belastingschuld niet hoger is dan € 90.000"

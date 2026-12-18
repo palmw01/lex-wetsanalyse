@@ -267,7 +267,8 @@ knop zelf). Niemand anders roept `navigator.clipboard` aan.
 
 **Een aantal met het juiste woord** (generieke componenten, 15 nov 2026; `app/aantal.test.ts`) is `aantal(n, "bron",
 "bronnen")` uit `lib/aantal.ts`: "1 bron", "3 bronnen"; het woord mag een woordgroep zijn ("passage veranderde"). Niet
-zelf `n === 1 ? "1 …" : …`, `${n} ${n === 1 ? … }` of `regeling{n === 1 ? "" : "en"}`, en geen eigen hulpje.
+zelf `n === 1 ? "1 …" : …`, `${n} ${n === 1 ? … }`, `{n} open {n === 1 ? "punt" : "punten"}` (een woord ertussen),
+`n === 1 ? "Eén stap heeft" : …` of `regeling{n === 1 ? "" : "en"}`, en geen eigen hulpje.
 
 **Het afgelegde pad** (plan kennis-retrieval X3a, `lib/pad.ts`): het `pad`-event van graph-qa (`onPad`) en `Bericht.pad`
 (na herladen) staan op het antwoorditem; `ThreadRij` geeft `pad.knopen` mee in de samenhang van het bericht
@@ -348,8 +349,9 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
       `variant="akkoord"` (akkoord, klopt nog, valideren, overnemen) heeft de blauwe tekst van *Openen*,
       `variant="afwijzen"` (afwijzen, verwerpen, uitsluiten) kleurt rood zoals `VerwijderKnop`. Geen groen. Met een tweede
       klik is het `BeslisKnop` (*Akkoord?* blauw gevuld, *Verwijderen?* rood, `SCHERP`).
-      Een paar beslissingen staat als twee gelijke helften in `KnopHelften` (*Valideren* · *Heropenen*, *Akkoord* ·
-      *Afwijzen*).
+      De knoppen van een blok staan als gelijke delen in één rij, `KnopHelften` (*Valideren* · *Heropenen*, *Akkoord* ·
+      *Afwijzen*, bij een relatie ook *Verwijderen*/*Wissen*; niet los rechtsboven). Passen ze niet naast elkaar, dan
+      vallen ze onder elkaar, elk over de volle breedte (melding gebruiker 17 dec 2026).
     - **Icoonknop**: `IcoonKnop`/`ICOON_KNOP` (vorm `ICOON_VORM`), een vierkant van 32px in dezelfde vorm, alleen voor
       gereedschap: ⋯, bewerken (het potlood), ‹ ›, sluiten. Geen icoon voor een beslissing. De enige ronde knop is de
       verstuurknop van het invoerveld.
@@ -382,6 +384,8 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
     artefactkaartje in het gesprek) – de tellers, de artefactkaarten en de drie overzichtskaarten. Een rij die een eigen
     vak is (`RIJ_KADER`, `ObjectRij`) heeft dezelfde vorm, zonder gekleurde linkerrand. Een lijst rijen die openklappen is
     `GroepRij` in `GROEP_LIJST` (`Groep`): het tabblad Markeringen en de review van een annotatie (17 dec 2026);
+    markeringen per term zijn `MarkeringTermen` met `TermRegel` en `MarkeringKeuze` (Begrippen › Markeringen, *Passages
+    toevoegen*, Afleidingsregels › Markeringen; `app/markeringTermen.test.ts`);
   - **een beslissing met een tweede klik in een rij** is `BeslisKnop` (`components/ui/BeslisKnop`, tot 17 dec 2026 het
     icoon-idioom `IcoonBevestig`): *Akkoord* of *Verwijderen* als knop met tekst, die bij de eerste klik groen *Akkoord?*
     of rood *Verwijderen?* toont; de tweede voert uit (een `BevestigKnop`, dus ontwapenen na een paar seconden, bij blur
@@ -389,8 +393,12 @@ Samenhang van een werkgebied (begrippen als toevoeging) roept `useGraafStand` no
   - **bewerken gaat overal ter plekke** (4 nov 2026, naar het voorbeeld van Claude: een bericht aanpassen;
     `components/ui/Bewerkbaar`): *Bewerken* (`BewerkKnop`, een icoonknop met het potlood, "… bewerken" als naam en tooltip; 17 dec
     2026) staat bij het blok of de rij zelf,
-    de tekst wordt op dezelfde plek een invoerveld, en daaronder staat rechts *Annuleren* · *Opslaan* (`BewerkVoet`).
+    de tekst wordt op dezelfde plek een invoerveld, en daaronder staan *Annuleren* · *Opslaan* als gelijke helften
+    (`BewerkVoet` op `KnopHelften`, besluit gebruiker 17 dec 2026).
     Escape annuleert, Ctrl/⌘+Enter slaat op, Enter in een veld van één regel ook (`useBewerken`, `lib/bewerken.ts`);
+    opslaan zonder wijziging is annuleren (ook voor de eigenaar, `onAnnuleer`). Verplichte velden gaan in het predicaat
+    `kan` van `useBewerken`, dat knop én sneltoets bewaakt: geef `BewerkVoet` dan `gewijzigd={b.magOpslaan}`, geen eigen
+    `b.gewijzigd && …` ernaast;
     wat onbewaard openstaat meldt zich bij de bewaker. Geen venster om tekst te bewerken. De gegevens van een werkgebied bewerk je op het
     artefact Dossier (`GegevensFormulier`, de startactiviteiten); het overzicht (*Dossier* bij elk blok)
     verwijst daarheen en de kop bewerkt niets (8 dec 2026; de knop *Dossier* in de kop is weg sinds 9 dec 2026). `?bewerk=1` opent het formulier nog meteen. Een keuze die meteen geldt (klasse,

@@ -105,6 +105,31 @@ describe("een klik zonder slepen", () => {
     expect(waarde(s)).toBe(47);
   });
 
+  it("een afgebroken sleep (pointercancel) zet de waarde van vóór het slepen terug en bewaart niets (FC13)", () => {
+    teken();
+    const s = tekstScheiding();
+    fireEvent.pointerDown(s, { button: 0, pointerId: 1, clientX: 570, clientY: 0 });
+    fireEvent.pointerMove(s, { pointerId: 1, clientX: 470, clientY: 0 });
+    expect(waarde(s)).toBe(47);
+    fireEvent.pointerCancel(s, { pointerId: 1, clientX: 300, clientY: 0 });
+    expect(waarde(s)).toBe(AANDEEL_STANDAARD);
+    expect(localStorage.getItem(OPSLAG_AANDEEL)).toBeNull();
+    expect(s.className).not.toContain("bg-lint/30");
+    // De luisteraars zijn weg: verder bewegen doet niets meer.
+    fireEvent.pointerMove(s, { pointerId: 1, clientX: 400, clientY: 0 });
+    expect(waarde(s)).toBe(AANDEEL_STANDAARD);
+  });
+
+  it("afgebroken zonder te bewegen verandert niets", () => {
+    localStorage.setItem(OPSLAG_ONDER, "50");
+    teken();
+    const s = onderScheiding();
+    fireEvent.pointerDown(s, { button: 0, pointerId: 1, clientX: 0, clientY: 600 });
+    fireEvent.pointerCancel(s, { pointerId: 1, clientX: 0, clientY: 900 });
+    expect(waarde(s)).toBe(50);
+    expect(localStorage.getItem(OPSLAG_ONDER)).toBe("50");
+  });
+
   it("een andere knop dan de linker begint geen sleep", () => {
     teken();
     const s = tekstScheiding();

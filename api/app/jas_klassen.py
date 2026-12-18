@@ -84,3 +84,12 @@ JAS_SUBTYPEN: dict[str, tuple[str, ...]] = {
 def subtype_past(klasse: str, subtype: str) -> bool:
     """Leeg past altijd (onbepaald); anders moet het subtype bij de klasse horen."""
     return not subtype or subtype in JAS_SUBTYPEN.get(klasse, ())
+
+
+#: De klasse waarvan een markering zegt wat zij afleidt (`Element.afleidt`).
+AFLEIDINGSREGEL = "Afleidingsregel"
+
+
+def afleidt_past(klasse: str, afleidt: str) -> bool:
+    """Leeg past altijd; een uitvoer alleen bij een Afleidingsregel."""
+    return not afleidt.strip() or klasse == AFLEIDINGSREGEL

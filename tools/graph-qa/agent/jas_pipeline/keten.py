@@ -34,6 +34,7 @@ from .broncontext import BronContext
 from .classificatie import batches, classificeer, kandidaatregel, optie_ids, promptversie, toolschema
 from .dekking import controleer_a, structureel
 from .onzekerheid import REVIEWBAAR, signaleer
+from .afleiding import afleidt_uit, ontdubbel_afleiding
 from .subtype import bepaal as bepaal_subtype, codes_van
 from .resolver import los_op
 from .reviewload import splits
@@ -156,6 +157,7 @@ def _voorstel(k: Candidate, b: Beslissing, kaart: CorpusMap, corpus: str, lid: s
         alternatieven=alternatieven, grounded=True, vindplaats=vindplaats,
         anker=anker, ankers=[span.anker()],
         jas_subtype=bepaal_subtype(b.klasse, codes_van(k.evidence)),
+        afleidt=afleidt_uit(b.klasse, k.evidence),
         trace=_spoor(k, b, spankeuze),
     ).model_dump()
 
@@ -339,6 +341,7 @@ def analyseer(*, snapshot: dict[str, Any], corpus_segmenten: list[dict[str, Any]
     beslissingen = _verwerp(beslissingen, na)
     voorstellen, beslissingen, alternatieven = ontdubbel_tijd(voorstellen, beslissingen, per_id)
     meting["alternatieve_tijdgrenzen"] = alternatieven
+    voorstellen, beslissingen, meting["dubbele_uitvoer"] = ontdubbel_afleiding(voorstellen, beslissingen)
     moment_van_object(voorstellen, {t.bron_iri: t.tekst for t in teksten})
     meting["validatie"] = [x.model_dump() for x in (*bevindingen, *(x for x in na if x.ernst == "fout"))]
     _vervolledig(voorstellen, beslissingen, (*bevindingen, *na), twijfels, transities)

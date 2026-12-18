@@ -68,6 +68,8 @@ vraagt de revisie die je las: een 412 betekent opnieuw lezen. `<wg>` is `/api/we
 - `PATCH /<id>?vorm=stand`: `{"verwachte_revisie": n, "inhoud": {"definitie": "…"}}`. Alleen de velden die veranderen;
   leegmaken is `""`.
 - `PATCH /<id>/koppelingen/<kid>`: `{"verwachte_revisie": n, "beoordeling": "akkoord", "motivatie": "…", "motivatie_aanvullen": true}`.
+- `DELETE /<id>/koppelingen/<kid>?verwachte_revisie=n`: een passage losmaken (een bewerking met revisie en audit). De
+  vangrail laat dat alleen toe in een werkgebied van de run (het voorvoegsel, door dit account gemaakt).
 - `GET /<id>` en `GET /<id>/revisies`: een uniek voorvoegsel van het id (minstens 6 tekens) mag ook.
 
 **Begriprelaties** (`<wg>/relaties…`, niet onder `/begrippen`). Elke schrijfroute kent `?vorm=stand`: de tellingen

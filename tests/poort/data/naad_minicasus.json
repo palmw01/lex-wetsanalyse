@@ -148,6 +148,7 @@
     "elementen": [
       {
         "aandacht": "geel",
+        "afleidt": "",
         "alternatieven": [
           {
             "klasse": "Rechtsobject",

@@ -50,7 +50,8 @@ describe("op de pagina: kaartjes", () => {
     expect(within(document.querySelector('[data-regel-kaart="r4"]') as HTMLElement).getByText(/vervangen door rx/)).toBeTruthy();
     expect(document.querySelector('[data-keten-signaal="zelfde_uitvoer"]')).toBeTruthy();
     expect(within(document.querySelector("[data-basisgegevens]") as HTMLElement).getByText("b9")).toBeTruthy();
-    expect(screen.getByText("Afgewezen en vervangen")).toBeTruthy();
+    expect(screen.getByText(/^Afgewezen en vervangen \(\d+\)$/)).toBeTruthy();
+    expect(screen.queryByText("Regels in de volgorde van de keten")).toBeNull();
   });
 
   it("verwijdert een regel en laadt opnieuw; een fout staat erboven", async () => {
@@ -94,5 +95,39 @@ describe("naast het gesprek: rijen", () => {
     expect(within(document.querySelector('[data-regel-rij="r4"]') as HTMLElement).getByText(/vervangen door rx/)).toBeTruthy();
     fireEvent.click(within(rij).getAllByRole("button")[0] ?? within(rij).getAllByRole("link")[0]);
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: "r2" }));
+  });
+});
+
+describe("de tabs Regels en Samenhang (17 dec 2026)", () => {
+  it("Regels: de kaartjes zonder signalen en basisgegevens", async () => {
+    render(h(RegelKeten, { werkgebiedId: "wg1", deel: "lijst" }));
+    await waitFor(() => expect(kaarten()).toEqual(["r1", "r2", "r3", "r4"]));
+    expect(document.querySelector("[data-keten-signaal]")).toBeNull();
+    expect(document.querySelector("[data-basisgegevens]")).toBeNull();
+  });
+
+  it("Samenhang: de keten als rijen, met signalen en basisgegevens", async () => {
+    render(h(RegelKeten, { werkgebiedId: "wg1", deel: "samenhang" }));
+    await waitFor(() => expect([...document.querySelectorAll("[data-regel-rij]")].map((r) => r.getAttribute("data-regel-rij")))
+      .toEqual(["r1", "r2", "r3", "r4"]));
+    expect(kaarten()).toEqual([]);
+    expect(document.querySelector('[data-keten-signaal="zelfde_uitvoer"]')).toBeTruthy();
+    expect(document.querySelector("[data-basisgegevens]")).toBeTruthy();
+  });
+
+  it("Regels: filters en zoeken zeggen wat er leeg is; afgewezen en vervangen in een uitklap", async () => {
+    render(h(RegelKeten, { werkgebiedId: "wg1", deel: "lijst" }));
+    await waitFor(() => expect(kaarten()).toEqual(["r1", "r2", "r3", "r4"]));
+    expect(document.querySelector("[data-regels-weg]")).toBeTruthy();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "bestaat niet" } });
+    expect(await screen.findByText("Geen afleidingsregels bij deze keuze.")).toBeTruthy();
+    expect(document.querySelector("[data-regels-weg]")).toBeNull();
+  });
+
+  it("Samenhang zonder regels: de lege keten in de kaart", async () => {
+    api.lijstRegels.mockResolvedValue([]);
+    render(h(RegelKeten, { werkgebiedId: "wg1", deel: "samenhang" }));
+    expect(await screen.findByText(/Nog geen afleidingsregels/)).toBeTruthy();
+    expect(screen.getByText("Regels in de volgorde van de keten")).toBeTruthy();
   });
 });

@@ -125,9 +125,12 @@ export function useBegrip({ context, begripId, opname, onGewijzigd, onVerwijderd
     return () => { levend = false; };
   }, [generiek, id, begripId, revisie, gezien, alleenLezen, laadLex]);
 
+  // Loopt er een mutatie? Een knop die muteert staat dan uit, anders geeft een dubbelklik een 412 (FC6).
+  const [lopend, setLopend] = useState(0);
   const muteer: BegripMutatie = useCallback(async (actie, { gelukt, opFout } = {}) => {
     if (!begrip) return false;
     setMelding(null);
+    setLopend((n) => n + 1);
     try {
       const uit = await actie(begrip.revisie);
       // Een besluit over passages geeft alleen de stand; de kaart die er ligt blijft staan.
@@ -146,6 +149,8 @@ export function useBegrip({ context, begripId, opname, onGewijzigd, onVerwijderd
         setMelding({ type: "waarschuwing", tekst: foutTekst(e) });
       }
       return false;
+    } finally {
+      setLopend((n) => n - 1);
     }
   }, [begrip, laad, laadLijst, onGewijzigd]);
 
@@ -193,7 +198,7 @@ export function useBegrip({ context, begripId, opname, onGewijzigd, onVerwijderd
 
   return { context, id, generiek, begripId, begrip, lijst, fout, melding, verwijderd, verouderd, herbeoordeling, alleenLezen,
     relatiesOpname: opname?.relaties ?? null, relatiesGeneriek, voorstellen: lex?.voorstellen ?? [], api, laad, herbeoordeel,
-    muteer, verwijder, overnemen, afwijzen };
+    muteer, bezig: lopend > 0, verwijder, overnemen, afwijzen };
 }
 
 export type BegripStand = ReturnType<typeof useBegrip>;

@@ -164,7 +164,7 @@ function KennisRij({ d, stukken, onUpload, onWijzig, onTrekIn, onHerbeoordeeld }
                 try { await onHerbeoordeeld(); } catch (e) { setFout(foutTekst(e, "Het stuk is niet bijgewerkt.")); } finally { setBezig(false); }
               }}>{bezig ? "Bezig…" : "Herbeoordeeld"}</Button>
           )}
-          <Button size="sm" variant="danger" onClick={() => setOpen("intrekken")} data-kennisbank-intrekken>Intrekken…</Button>
+          <Button size="sm" variant="afwijzen" onClick={() => setOpen("intrekken")} data-kennisbank-intrekken>Intrekken…</Button>
         </>
       ) : undefined}>
       {open === "versie" && (
@@ -331,7 +331,7 @@ function IntrekFormulier({ onBevestig, onAnnuleer }: { onBevestig: (reden: strin
       <p className="text-xs text-muted">Lex zoekt er daarna niet meer in. De inhoud blijft bewaard, zodat een oud citaat te openen blijft.</p>
       {fout && <Melding type="fout" compact>{fout}</Melding>}
       <FormKnoppen>
-        <Button size="sm" variant="danger" disabled={bezig}
+        <Button size="sm" variant="afwijzen" disabled={bezig}
           onClick={() => void doe(() => onBevestig(reden.trim()), "Het stuk is niet ingetrokken.")} data-kennisbank-trek-in>
           {bezig ? "Bezig…" : "Intrekken"}</Button>
         <Button size="sm" variant="secondary" onClick={onAnnuleer}>Annuleren</Button>

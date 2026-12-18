@@ -41,6 +41,8 @@ on:
   # Daarom ook na elke poort-run: die draaien op elke PR en elke push naar master, dus vaker en
   # betrouwbaarder dan het schema. Een Dependabot-merge (geen event) wordt zo bij de volgende
   # poort-run van welke PR ook opgemerkt. De wacht leest alleen master; van de PR neemt hij niets.
+  # Een poort-run van een fork-PR start de wacht niet (de `if` op de job): wie een fork heeft, mag de
+  # wacht met zijn schrijfrechten niet naar believen laten draaien.
   workflow_run:
     workflows: [poort]
     types: [completed]
@@ -57,6 +59,9 @@ permissions:
 
 jobs:
   wacht:
+    # Niet na een poort-run van een fork-PR. `head_repository.full_name` zet GitHub zelf; het is geen
+    # actor-controle (Sonar githubactions:S8232) maar de herkomst van de run.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -78,6 +83,10 @@ jobs:
         env:
           OWNER: ${{ github.repository_owner }}
           EVENT: ${{ github.event_name }}
+          # Wie de poort-run veroorzaakte (leeg buiten `workflow_run`). Alleen voor de ernst van een
+          # geweigerde dispatch, niet om iets toe te laten of te weigeren.
+          POORT_ACTOR: ${{ github.event.workflow_run.actor.login }}
+          POORT_STARTER: ${{ github.event.workflow_run.triggering_actor.login }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 - <<'PYEOF'
@@ -87,8 +96,11 @@ jobs:
           MAX_POGINGEN = 3  # de run zelf en hoogstens twee herstarts van de deploy-job
           # Na een poort-run van Dependabot is het token alleen-lezen: dispatchen en herstarten worden
           # geweigerd. Dat is dan geen fout van de wacht; de volgende run (schema of poort) pakt het op.
-          NA_POORT = os.environ.get("EVENT") == "workflow_run"
-          FOUT = "warning" if NA_POORT else "error"
+          # Na elke andere poort-run is een geweigerde dispatch wél een fout: anders blijft acceptatie
+          # stil achter (codereview I1, dec 2026).
+          NA_DEPENDABOT = os.environ.get("EVENT") == "workflow_run" and "dependabot[bot]" in {
+              os.environ.get("POORT_ACTOR", ""), os.environ.get("POORT_STARTER", "")}
+          FOUT = "warning" if NA_DEPENDABOT else "error"
           HEAD = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
                                 check=True).stdout.strip()
 
@@ -143,7 +155,7 @@ jobs:
               d = draai(["gh", "run", "rerun", str(run["databaseId"]), "--failed"])
               if d.returncode != 0:
                   print(f"::{FOUT}::{workflow}: deploy-job niet herstart: {d.stderr.strip()}")
-                  return NA_POORT
+                  return NA_DEPENDABOT
               print(f"::notice::{workflow}: de uitrol van {rev[:8]} was mislukt → deploy-job opnieuw gestart "
                     f"(poging {run['attempt'] + 1})")
               return True
@@ -199,7 +211,7 @@ jobs:
               d = draai(["gh", "workflow", "run", pad.name, "--ref", "master"])
               if d.returncode != 0:
                   print(f"::{FOUT}::{pad.name} kon niet worden gestart: {d.stderr.strip()}")
-                  if NA_POORT:
+                  if NA_DEPENDABOT:
                       continue
                   sys.exit(1)
               gestart.append(pad.name)

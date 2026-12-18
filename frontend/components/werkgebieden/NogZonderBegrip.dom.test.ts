@@ -198,3 +198,63 @@ describe("nog zonder begrip", () => {
     expect((screen.getByLabelText("Naam van het begrip") as HTMLInputElement).value).not.toBe(voor);
   });
 });
+
+describe("passages toevoegen aan een begrip (?voor=, 17 dec 2026)", () => {
+  async function toevoegen() {
+    api.haalBegrip.mockResolvedValue({ id: "T", revisie: 4, status: "concept", inhoud: { naam: "termijn" }, koppelingen: [] });
+    const r = render(h(NogZonderBegrip, { id: "wg", begrippen, onGewijzigd: vi.fn(), voor: "T" }));
+    await waitFor(() => expect(r.container.querySelector("[data-passages-toevoegen='T']")).toBeTruthy());
+    return r.container;
+  }
+
+  it("kiest termen en losse markeringen, met een rol, en gaat terug naar het begrip", async () => {
+    api.koppelElementen.mockResolvedValue({});
+    const c = await toevoegen();
+    expect(c.querySelector("[data-geen-begrip]")).toBeNull();
+    const knop = screen.getByRole("button", { name: "Toevoegen" });
+    expect((knop as HTMLButtonElement).disabled).toBe(true);
+    // Een term met twee markeringen: uitklappen en er één kiezen geeft een half vinkje.
+    fireEvent.click(c.querySelector("[data-term-rij='sokkel:aanslag'] button[aria-expanded]")!);
+    fireEvent.click(screen.getAllByRole("checkbox", { name: /“aanslag”/ }).at(-1)!);
+    expect((screen.getByRole("checkbox", { name: "Kies de term “aanslag”" }) as HTMLInputElement).indeterminate).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “zes weken”" }));
+    fireEvent.change(screen.getByLabelText("Rol van de nieuwe passages"), { target: { value: "definitie" } });
+    fireEvent.click(screen.getByRole("button", { name: "2 passages toevoegen" }));
+    await waitFor(() => expect(api.koppelElementen).toHaveBeenCalledWith("wg", "T",
+      { verwachte_revisie: 4, element_ids: ["d", "g"], rol: "definitie" }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/werkgebieden/wg/begrippen/T"));
+  });
+
+  it("alle markeringen toont ook wat een ander begrip aanduidt; een fout zegt het", async () => {
+    api.koppelElementen.mockRejectedValue(new Error("x"));
+    const c = await toevoegen();
+    expect(c.querySelector("[data-term-rij='sokkel:ontvanger']")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Alle markeringen" }));
+    expect(c.querySelector("[data-term-rij='sokkel:ontvanger']")).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “indien”" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “indien”" }));
+    expect((screen.getByRole("button", { name: "Toevoegen" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Kies de term “indien”" }));
+    fireEvent.click(screen.getByRole("button", { name: "1 passage toevoegen" }));
+    expect(await screen.findByText("De passages zijn niet toegevoegd.")).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("een begrip dat niet laadt, zegt het", async () => {
+    api.haalBegrip.mockRejectedValue(new Error("x"));
+    render(h(NogZonderBegrip, { id: "wg", begrippen, onGewijzigd: vi.fn(), voor: "T" }));
+    expect(await screen.findByText("Het begrip kon niet worden geladen.")).toBeTruthy();
+  });
+});
+
+describe("afleidingsregels horen bij de regels (handleiding 3b, 17 dec 2026)", () => {
+  it("toont geen blok Regels maar verwijst naar Afleidingsregels › Markeringen", async () => {
+    api.haalDekking.mockResolvedValue({ werkgebied_id: "wg", totaal: 2, nieuw_sinds_run: 0, laatste_run: null, volledig: true,
+      totalen: {}, elementen: [el("r", "invorderbaar zes weken na de dagtekening", "Afleidingsregel"), el("v", "indien", "Voorwaarde")] });
+    const c = await blok();
+    expect(c.querySelector("[data-blok='regels']")).toBeNull();
+    const link = screen.getByRole("link", { name: "Afleidingsregels › Markeringen" });
+    expect(link.getAttribute("href")).toBe("/werkgebieden/wg/artefacten/regels?deel=markeringen");
+    expect(c.querySelector("[data-naar-regelmarkeringen]")!.textContent).toContain("1 afleidingsregel staat nog zonder regel");
+  });
+});

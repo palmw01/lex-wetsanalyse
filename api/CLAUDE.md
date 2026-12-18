@@ -357,3 +357,8 @@ De inlogrem op `/v1/auth/verify` telt alleen **missers** (fout wachtwoord, foute
 plus een globale teller op twintig keer die grens. Het IP komt uit `X-Client-IP`, en alleen van de client
 `frontend` (`IP_VERTROUWD` in `routers/auth.py`); de BFF leest het in `frontend/lib/clientIp.ts`. Zonder
 vertrouwd IP remt hij op de userid alleen. Zo sluiten de missers van een ander de echte gebruiker niet buiten.
+
+De tellers staan in het geheugen van elke uvicorn-worker. De remmen tegen raden (login, wachtwoord en 2FA,
+registratie) delen hun grens daarom door `WEB_CONCURRENCY` (naar boven afgerond, minimaal 1; `_per_worker` in
+`ratelimit.py`), zodat 2 of 4 workers samen niet 2–4× zoveel pogingen toelaten. Over replica's heen telt elke
+replica apart.

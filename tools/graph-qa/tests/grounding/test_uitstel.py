@@ -69,3 +69,24 @@ def test_een_beurt_die_uitstelt_krijgt_een_correctieronde_met_de_aanroep():
     assert len(llm.calls) == 3, "één correctieronde"
     laatste = json.dumps(llm.calls[2]["messages"][-1], ensure_ascii=False)
     assert "de leesaanroep stond al klaar" in laatste and "get_bepaling(bwb_id=BWBR0024096, nummer=25.1)" in laatste
+
+
+# -- Review dec 2026, GK5 en GK6 ------------------------------------------------------------------------------------------
+
+KAMERSTUK = ("omgeving", json.dumps({"status": "ok", "resultaten": [
+    {"soort": "kamerstukken", "telling": 1, "eerste": [{"id": "kst-35496-3", "label": "Memorie van toelichting",
+                                                       "regeling": "", "lezen": {"tool": "lees_kamerstuk",
+                                                                                 "args": {"id": "kst-35496-3"}}}]}]}))
+
+
+def test_een_zin_over_beleid_raakt_alleen_een_bron_uit_het_beleid():
+    zin = "Het beleid hierover kun je apart opzoeken."
+    assert uitstel.uitgesteld(zin, None, [KAMERSTUK]) == [], "een Kamerstuk is geen beleid"
+    [b] = uitstel.uitgesteld(zin, [ANKER_BELEID], [KAMERSTUK])
+    assert "get_bepaling(bwb_id=BWBR0024096, nummer=25.1)" in b
+
+
+def test_een_bron_zonder_regeling_of_nummer_is_niet_vanzelf_gelezen():
+    zonder = uitstel.Klaar("", "Memorie van toelichting", "lees_kamerstuk", (("id", "kst-35496-3"),))
+    iets_gelezen = ("get_artikel", json.dumps({"status": "ok", "tekst": "", "lid": ""}))
+    assert not uitstel._gelezen(zonder, [iets_gelezen])

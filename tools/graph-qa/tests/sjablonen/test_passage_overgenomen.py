@@ -38,3 +38,21 @@ def test_hoogstens_max_aanvullen_passages():
 def test_de_overgenomen_passage_telt_als_doel():
     a = vul("antwoord_duiding", duiding(twijfel=["Ook artikel 29 Wet OB 1968 speelt mee."]), [tien(tekst=ZIN_29)])
     assert TIEN_2 in {d.iri for d in a.doelen} and len(_citaten(a)) == 2
+
+
+# ── review dec 2026, GT2: een zin uit een andere regeling is geen citaat zonder voorbehoud ─────────────────────────────
+
+def test_een_overgenomen_passage_krijgt_een_leemte_dat_het_artikel_zelf_niet_gelezen_is():
+    a = vul("antwoord_duiding", duiding(twijfel=["Ook artikel 29 Wet OB 1968 speelt mee."]), [tien(tekst=ZIN_29)])
+    [leemte] = [b for b in a.blokken if b.soort == "leemte"]
+    assert "artikel 29" in leemte.tekst and "niet gelezen" in leemte.tekst
+
+
+@pytest.mark.parametrize("twijfel", [
+    "Ook artikel 29 Invorderingswet 1990 speelt mee.",   # een andere regeling dan die van de zin
+    "Ook artikel 29 speelt mee.",                        # de uitleg noemt geen regeling, de zin wel
+])
+def test_een_zin_uit_een_andere_regeling_wordt_geen_citaat(twijfel):
+    with pytest.raises(Onvulbaar) as fout:
+        vul("antwoord_duiding", duiding(twijfel=[twijfel]), [tien(tekst=ZIN_29)])
+    assert fout.value.code == "genoemd_in_tekst"

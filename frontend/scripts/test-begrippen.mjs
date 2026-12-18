@@ -274,13 +274,18 @@ try {
   const passages = page.getByRole("list", { name: "Passages van dit begrip" }).getByRole("listitem");
   await page.getByRole("heading", { name: "Passages 3" }).waitFor();
   assert.equal(await passages.count(), 3);
-  // Spoor N: passages toevoegen gaat in een venster, als boom; wat een ander begrip aanduidt zegt dat, en een rol kies je
-  // achter het menu van de rij.
-  await page.getByRole("button", { name: "Passages toevoegen" }).click();
-  const dialoog = page.locator("[data-passages-dialoog]");
-  await dialoog.getByRole("checkbox", { name: "Kies “de ontvanger”" }).waitFor();
-  await dialoog.getByText("duidt al “Ontvanger” aan").waitFor();
-  await dialoog.getByRole("button", { name: "Annuleren" }).click();
+  // Passages toevoegen gaat op de pagina Markeringen, met dit begrip als doel (vraag gebruiker 17 dec 2026): dezelfde termen
+  // per blok; *Alle markeringen* toont ook wat al een ander begrip aanduidt, en zegt dat erbij.
+  await page.getByRole("link", { name: "Passages toevoegen" }).click();
+  await page.waitForURL(/deel=markeringen&voor=b\d+/);
+  const toevoegen = page.locator("[data-passages-toevoegen]");
+  await toevoegen.getByRole("button", { name: "Alle markeringen" }).click();
+  await toevoegen.getByRole("checkbox", { name: "Kies de term “ontvanger”" }).waitFor();
+  await toevoegen.getByText("duidt al “Ontvanger” aan", { exact: false }).waitFor();
+  assert.equal(await toevoegen.getByRole("button", { name: /toevoegen$/i }).isDisabled(), true, "zonder keuze niets toe te voegen");
+  await toevoegen.getByRole("link", { name: "Annuleren" }).click();
+  await page.waitForURL(/\/werkgebieden\/wg1\/begrippen\/b\d+$/);
+  await page.getByRole("heading", { name: "Passages 3" }).waitFor();
 
   // 2. De poort zegt wat er nog nodig is; accorderen kan nog niet.
   const nodig = page.getByRole("list", { name: "Nog nodig om te accorderen" });

@@ -69,7 +69,7 @@ export function ScenarioKaartInvoer({ kaart, invoer, uitgeschakeld }: {
       {aanpassen ? (
         <fieldset className="space-y-3" disabled={uitgeschakeld} data-scenario-aanpassen>
           <legend className="sr-only">Stappen van het scenario</legend>
-          <VolgordeInvoer regels={stappen.slice(0, MAX_SCENARIOSTAPPEN)} onWijzig={setStappen} nieuw={nieuweRegel}
+          <VolgordeInvoer regels={stappen} onWijzig={setStappen} nieuw={nieuweRegel} max={MAX_SCENARIOSTAPPEN}
             wat="stap" label={(i) => `Gebeurtenis van stap ${i + 1}`} maxLength={300}
             voor={(r, i) => (
               <span className="flex flex-wrap items-center gap-2">

@@ -1,7 +1,7 @@
 """De peildatum over alle lagen (plan kennis-retrieval X4c, ADR-020 §6).
 
 De beurt draagt een peildatum: een datum die de vraag zelf noemt ("op 1 januari 2020", "peildatum 2020-01-01"), anders
-die van het werkgebied (`State.werkgebied_peildatum`). **De code geeft hem mee, niet het model:**
+die van het werkgebied (`State.werkgebied_peildatum`), behalve als de vraag een ander moment noemt ("in 2015"). **De code geeft hem mee, niet het model:**
 
 - **Een tool die tijd kent** (een argument `peildatum` in haar schema: de wetgeving buiten de kennisgraaf, de rechtspraak
   bij een artikel) krijgt hem in `met_peildatum`. Een peildatum die het model zelf meegeeft, wint alleen als hij uit de
@@ -36,8 +36,20 @@ _DATUM = (r"(?P<d>\d{1,2})\s+(?P<m>" + "|".join(MAANDEN) + r")\s+(?P<j>\d{4})"
           r"|(?P<j3>\d{4})-(?P<m3>\d{2})-(?P<d3>\d{2})")
 #: Een datum met een woord ervoor dat haar een peildatum maakt ("op", "per", "peildatum", "geldend op", "gold op"). Een
 #: kale datum in een vraag is vaak iets anders (de datum van een uitspraak, een besluit): die telt niet.
-_PEILDATUM = re.compile(r"\b(?:peildatum[:]?|(?:geldend|geldig|gold|golden|geldt|gelden)\s+op|per|op)\s+(?:" + _DATUM + r")\b",
-                        re.IGNORECASE)
+_PEILDATUM = re.compile(r"\b(?P<woord>peildatum[:]?|(?:geldend|geldig|gold|golden|geldt|gelden|luidde|luidden|luidt|luiden)"
+                        r"\s+op|per|op)\s+(?:" + _DATUM + r")\b", re.IGNORECASE)
+#: Een gebeurtenis in dezelfde zin (tot een komma of zinseinde) maakt van "op <datum>" of "per <datum>" de datum van die gebeurtenis, geen peildatum:
+#: "oordeelde de Hoge Raad op 12 mei 2021", "het bezwaar dat op 3 maart 2021 is ingediend" (review dec 2026, GT4). Een
+#: tijdswoord direct ervoor ("gold op", "peildatum") gaat voor.
+_GEBEURTENIS = re.compile(
+    r"\b(?:oordeelde|oordeelden|oordeelt|geoordeeld|besliste|beslisten|beslist|besloot|besloten|gewezen|"
+    r"ingediend|ingesteld|aangevraagd|verzonden|gedagtekend|ontvangen|genomen|vastgesteld|gepubliceerd|bekendgemaakt|"
+    r"ondertekend|gedaan|opgelegd|verleend|geboren|overleden|gehouden|uitgesproken)\b", re.IGNORECASE)
+_ZIN_GRENS = re.compile(r"[.?!;,\n]")
+#: Een jaar als moment: met een voorzetsel ("in 2015", "per 2015"). Dan vraagt de vraag naar de tekst op dat moment, ook als
+#: `uit_vraag` er geen dag uit kan lezen (review dec 2026, GT3).
+_JAAR = re.compile(r"\b(?:in|op|per|tot|sinds|vanaf|vóór|voor|na|rond|uit)\s+(?P<jaar>(?:19|20)\d{2})\b(?![-./]\d)",
+                   re.IGNORECASE)
 
 #: Een tool die het argument `peildatum` alleen met een ander argument aanneemt.
 VEREIST: dict[str, str] = {"zoek_uitspraken": "artikel"}
@@ -54,18 +66,71 @@ def _iso(m: re.Match[str]) -> str:
         return ""
 
 
+def _zin_om(tekst: str, m: re.Match[str]) -> str:
+    """De zin (tot een komma) om een treffer heen, zonder de treffer zelf."""
+    begin = max((g.end() for g in _ZIN_GRENS.finditer(tekst, 0, m.start())), default=0)
+    eind = g.start() if (g := _ZIN_GRENS.search(tekst, m.end())) else len(tekst)
+    return tekst[begin:m.start()] + " " + tekst[m.end():eind]
+
+
+def _is_peildatum(tekst: str, m: re.Match[str]) -> bool:
+    """Is deze "op/per <datum>" een peildatum? Een tijdswoord ervoor ("gold op", "peildatum") wel; een kaal "op" of "per"
+    niet als dezelfde zin een gebeurtenis noemt (`_GEBEURTENIS`)."""
+    if m.group("woord").casefold() not in ("op", "per"):
+        return True
+    return not _GEBEURTENIS.search(_zin_om(tekst, m))
+
+
 def uit_vraag(tekst: str) -> str:
     """De peildatum die de vraag noemt (ISO), of leeg. Noemt ze er meer dan één, dan is niet te zeggen welke bedoeld is:
-    leeg."""
-    data = {d for m in _PEILDATUM.finditer(tekst or "") if (d := _iso(m))}
+    leeg. Een datum van een gebeurtenis ("oordeelde de Hoge Raad op 12 mei 2021") is geen peildatum (`_is_peildatum`)."""
+    tekst = tekst or ""
+    data = {d for m in _PEILDATUM.finditer(tekst) if _is_peildatum(tekst, m) and (d := _iso(m))}
     return data.pop() if len(data) == 1 else ""
 
 
+def _getypt(state: Mapping[str, Any]) -> list[str]:
+    """Wat de gebruiker zelf typte: de vraag van deze beurt en zijn eerdere berichten in het gesprek."""
+    teksten = [str(state.get("question") or "")]
+    for b in state.get("messages") or []:
+        if not isinstance(b, dict) or b.get("role") != "user":
+            continue
+        inhoud = b.get("content")
+        if isinstance(inhoud, str):
+            teksten.append(inhoud)
+        elif isinstance(inhoud, list):
+            teksten += [str(d.get("text") or "") for d in inhoud if isinstance(d, dict) and d.get("type") == "text"]
+    return teksten
+
+
+def _data_in(teksten: list[str]) -> set[str]:
+    """Elke datum (ISO) die in de teksten staat, in welke vorm ook."""
+    return {d for t in teksten for m in re.finditer(_DATUM, t, re.IGNORECASE) if (d := _iso(m))}
+
+
+def noemt_ander_moment(vraag: str, peil: str) -> bool:
+    """Noemt de vraag een moment (een datum, of een jaar als "in 2015") dat niet op de peildatum `peil` valt? Dan mag de
+    peildatum van het werkgebied het niet overschrijven (review dec 2026, GT3)."""
+    vraag = vraag or ""
+    if any(_is_peildatum(vraag, m) and (d := _iso(m)) and d != peil for m in _PEILDATUM.finditer(vraag)):
+        return True
+    return any(m.group("jaar") != peil[:4] and not _GEBEURTENIS.search(_zin_om(vraag, m)) for m in _JAAR.finditer(vraag))
+
+
 def van_beurt(state: Mapping[str, Any]) -> tuple[str, str]:
-    """(peildatum, herkomst) van de beurt: `vraag` als de vraag er een noemt, anders `werkgebied`; ("", "") zonder."""
-    if d := uit_vraag(str(state.get("zelfstandige_vraag") or state.get("question") or "")):
+    """(peildatum, herkomst) van de beurt: `vraag` als de vraag er een noemt, anders `werkgebied`; ("", "") zonder.
+
+    De vraag is wat de gebruiker typte (`question`). Een datum uit de door een model herschreven vraag
+    (`zelfstandige_vraag`, `overdracht.py`) telt alleen als de gebruiker hem zelf typte, in deze vraag of eerder in het
+    gesprek: een datum die een model uit een tekst leest, komt er nooit in (review dec 2026, GT5). De peildatum van het
+    werkgebied vult aan, maar overschrijft geen moment dat de vraag noemt en dat `uit_vraag` niet tot een dag kan lezen
+    ("Hoe luidde artikel 25 in 2015?"): dan heeft de beurt geen peildatum en blijft die van het model staan (GT3)."""
+    vraag = str(state.get("question") or "")
+    if d := uit_vraag(vraag):
         return d, "vraag"
-    if d := str(state.get("werkgebied_peildatum") or "").strip()[:10]:
+    if (d := uit_vraag(str(state.get("zelfstandige_vraag") or ""))) and d in _data_in(_getypt(state)):
+        return d, "vraag"
+    if (d := str(state.get("werkgebied_peildatum") or "").strip()[:10]) and not noemt_ander_moment(vraag, d):
         return d, "werkgebied"
     return "", ""
 
@@ -95,7 +160,9 @@ def met_peildatum(naam: str, args: dict[str, Any], state: Mapping[str, Any], *,
     """De argumenten met de peildatum van de beurt, als de tool tijd kent. Ongewijzigd als er niets te zetten is.
 
     Bij een aanroep van het model wint de peildatum van de beurt (die uit de vraag, of die van het werkgebied) van een
-    andere die het model meegaf; zonder peildatum van de beurt blijft die van het model staan. Code die een tool zelf
+    andere die het model meegaf; zonder peildatum van de beurt blijft die van het model staan. Noemt de vraag een ander
+    moment dan de peildatum van het werkgebied ("in 2015"), dan heeft de beurt er geen (`van_beurt`), en blijft die van
+    het model dus ook staan (review dec 2026, GT3). Code die een tool zelf
     aanroept met een peildatum (een route die hem uit de vraag haalde), houdt de hare: daar vult dit alleen aan."""
     if naam not in tools_met_peildatum() or (VEREIST.get(naam) and not args.get(VEREIST[naam])):
         return args

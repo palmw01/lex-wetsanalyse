@@ -326,3 +326,129 @@ def test_alles_gedaan_binnen_de_set_noemt_de_set_en_niet_de_fasen_erbuiten():
     assert plan.aan_jou == (), "naspelen (4a) en de open punten (5) staan niet in de set"
     niets = asyncio.run(rg.plan_volgorde(SetApi(["1a", "1b"]), WG))
     assert not niets.taken and niets.buiten[0].startswith("Geen fase die ik doe")
+
+
+# -- Een taakagent die niets oplevert, is niet klaar (review dec 2026, GK1) ---------------------------------------------
+
+_REGELS_KLAAR = _gedaan("st-S11", "1", "2", "3a") + _gedaan(wv.BASIS, "3a")
+
+
+class AgentKinderen(Kinderen):
+    """Een kind dat als run klaar eindigt, met de uitkomst van de taakagent zoals `answer_stream` haar op de run zet."""
+
+    def __init__(self, uitkomst: dict[str, Any], **kw):
+        super().__init__(**kw)
+        self.uitkomst = uitkomst
+
+    async def start(self, verzoek, wie, ouder):
+        run = await super().start(verzoek, wie, ouder)
+        run.resultaat["agent_uitkomst"] = self.uitkomst
+        return run
+
+
+def _regels_fase(uitkomst: dict[str, Any]):
+    api = NepApi(voortgang=_REGELS_KLAAR, geannoteerd={"s2"})
+    plan = asyncio.run(rg.plan_volgorde(api, WG))
+    assert (plan.eenheid, plan.fase, plan.opdracht) == ("st-S11", "3b", "regels")
+    verzoek = ChatRequest(question="Werk dit werkgebied uit", conversation_id="regie", werkgebied_id=WG,
+                          actie="regie_uitwerken", plan_id=plan.plan_id)
+    _draai(verzoek, api, AgentKinderen(uitkomst))
+    return api
+
+
+def test_een_taakagent_zonder_voorstel_rondt_de_fase_niet_af():
+    api = _regels_fase({"status": "ok", "voorstellen": [], "taak": "opstellen"})
+    assert api.gezet == [("regie", "3b:st-S11", "starten")], "geen afronden zonder voorstel"
+    tekst = api.berichten[-1]["tekst"]
+    assert "niets opgeleverd" in tekst and "Deze fase is niet af" in tekst
+    assert "conceptregels beoordelen" not in tekst
+    assert api.wijzigingen[-1]["status"] == "klaar", "geen voorstel is geen storing van de regie"
+    assert api.berichten[-1]["bevestiging"]["plan_id"] == rg.VOLGENDE_FASE
+
+
+def test_een_taakagent_die_faalt_of_weigert_is_mislukt():
+    for uitkomst, reden in (({"status": "fout", "reden": "storing"}, "de agent haperde"),
+                            ({"status": "geweigerd", "reden": "Annoteer eerst de bepalingen."},
+                             "Annoteer eerst de bepalingen.")):
+        api = _regels_fase(uitkomst)
+        assert api.gezet == [("regie", "3b:st-S11", "starten")]
+        tekst = api.berichten[-1]["tekst"]
+        assert f"mislukt ({reden})" in tekst and "conceptregels beoordelen" not in tekst
+        assert "Werk dit werkgebied uit* opnieuw" in tekst, "geen knop, dus geen verwijzing naar de knop"
+        assert api.wijzigingen[-1]["status"] == "mislukt"
+
+
+def test_een_taakagent_met_een_voorstel_rondt_de_fase_af():
+    api = _regels_fase({"status": "ok", "voorstellen": ["r1"], "taak": "opstellen"})
+    assert api.gezet == [("regie", "3b:st-S11", "starten"), ("regie", "3b:st-S11", "afronden")]
+    assert "conceptregels beoordelen" in api.berichten[-1]["tekst"]
+
+
+def test_agent_afloop_zonder_uitkomst_is_niet_klaar():
+    assert rg.agent_afloop({})[0] == "mislukt"
+    assert rg.agent_afloop({"agent_uitkomst": {"status": "bevestiging", "voorstellen": []}})[0] == "leeg"
+
+
+# -- De revisie van de stand gaat mee (review dec 2026, GK2) ------------------------------------------------------------
+
+class RevisieApi(NepApi):
+    """Zoals de api: een stap op een bestaande rij zonder revisie is 422, `starten` vanuit *in behandeling* 409."""
+
+    def __init__(self, rij: dict[str, Any], **kw):
+        super().__init__(voortgang=[rij], **kw)
+        self.rij = dict(rij)
+        self.revisies: list[int | None] = []
+
+    async def zet_werkvoortgang(self, wid, soort, onderwerp, actie, *, verwachte_revisie=None, label=""):
+        from agent.wetsanalyse_api import WetsanalyseApiFout
+        self.revisies.append(verwachte_revisie)
+        if onderwerp == self.rij["onderwerp"]:
+            if verwachte_revisie is None:
+                raise WetsanalyseApiFout("422", 422, "verwachte_revisie")
+            if actie == "starten" and self.rij["stand"] == "in_behandeling":
+                raise WetsanalyseApiFout("409", 409, "stand")
+            assert verwachte_revisie == self.rij["revisie"]
+            self.rij = {**self.rij, "stand": "in_behandeling" if actie == "starten" else "voorlopig_afgerond",
+                        "revisie": self.rij["revisie"] + 1}
+        self.gezet.append((soort, onderwerp, actie))
+        return {"revisie": self.rij["revisie"]}
+
+
+def _uitwerken(api) -> None:
+    plan = asyncio.run(rg.plan_volgorde(api, WG))
+    assert (plan.fase, plan.eenheid) == ("1", "st-S11")
+    verzoek = ChatRequest(question="Werk dit werkgebied uit", conversation_id="regie", werkgebied_id=WG,
+                          actie="regie_uitwerken", plan_id=plan.plan_id)
+    _draai(verzoek, api, Kinderen())
+
+
+def test_na_heropenen_gaat_de_revisie_mee_en_rondt_de_fase_af():
+    api = RevisieApi({"soort": "regie", "onderwerp": "1:st-S11", "stand": "opnieuw_bekijken", "revisie": 3})
+    _uitwerken(api)
+    assert api.revisies == [3, 4]
+    assert api.rij["stand"] == "voorlopig_afgerond"
+
+
+def test_een_fase_die_in_behandeling_bleef_rondt_af_met_haar_revisie():
+    api = RevisieApi({"soort": "regie", "onderwerp": "1:st-S11", "stand": "in_behandeling", "revisie": 2})
+    _uitwerken(api)
+    assert api.revisies == [2, 2]
+    assert api.rij["stand"] == "voorlopig_afgerond"
+
+
+def test_de_run_draagt_de_uitkomst_van_de_taakagent():
+    """De regisseur leest `agent_uitkomst` op de run (`answer_stream` zet hem in `resultaat`); zonder api weigert de
+    regels-agent met een fout, en dat moet de regisseur daar kunnen zien."""
+    from agent.agent import answer_stream
+    from fakes import FakeGraph, FakeLLM, make_settings
+
+    resultaat: dict = {}
+
+    async def alles():
+        return [e async for e in answer_stream("Stel regels op", "kind-1", settings=make_settings(enable_planning=True),
+                                               llm=FakeLLM([]), graph=FakeGraph(), werkgebied_id=WG,
+                                               actie="regels_opstellen", resultaat=resultaat)]
+
+    asyncio.run(alles())
+    assert resultaat["agent_uitkomst"]["status"] == "fout"
+    assert rg.agent_afloop(resultaat)[0] == "mislukt"

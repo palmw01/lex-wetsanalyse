@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Button, IcoonKnop } from "@/components/ui/Button";
 import { Potlood } from "@/components/ui/Icoon";
+import { KnopHelften } from "@/components/ui/Pagina";
 import { foutTekst } from "@/lib/api";
 import { bewerkToets, isGewijzigd } from "@/lib/bewerken";
 
@@ -28,8 +29,10 @@ export function BewerkKnop({ wat, onClick, disabled, className = "" }: {
   );
 }
 
-/** De voet onder een veld dat je bewerkt: rechts *Annuleren* (rustig) · *Opslaan* (primair). Opslaan staat uit zolang
- *  er niets veranderd is, en zegt *Bezig…* tijdens het opslaan. `submit`: de voet staat in een `<form>`. */
+/** De voet onder een veld dat je bewerkt: *Annuleren* (rustig) · *Opslaan* (primair) als gelijke helften over de breedte
+ *  van het blok (`KnopHelften`, zoals *Valideren* · *Heropenen*; besluit gebruiker 17 dec 2026), onder elkaar als ze niet
+ *  passen. Opslaan staat uit zolang er niets veranderd is, en zegt *Bezig…* tijdens het opslaan. `submit`: de voet staat
+ *  in een `<form>`. */
 export function BewerkVoet({ onAnnuleer, onOpslaan, bezig, gewijzigd, opslaanTekst = "Opslaan", submit = false, fout }: {
   onAnnuleer: () => void;
   onOpslaan?: () => void;
@@ -42,39 +45,48 @@ export function BewerkVoet({ onAnnuleer, onOpslaan, bezig, gewijzigd, opslaanTek
   return (
     <div className="mt-2" data-bewerk-voet>
       {fout && <p role="alert" className="mb-2 text-sm text-fout">{fout}</p>}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="secondary" size="sm" onClick={onAnnuleer} disabled={bezig} className="w-full sm:w-auto">
-          Annuleren
-        </Button>
+      <KnopHelften>
+        <Button type="button" variant="secondary" size="sm" onClick={onAnnuleer} disabled={bezig}>Annuleren</Button>
         <Button type={submit ? "submit" : "button"} size="sm" onClick={submit ? undefined : onOpslaan}
-          disabled={bezig || !gewijzigd} className="w-full sm:w-auto">
+          disabled={bezig || !gewijzigd}>
           {bezig ? "Bezig…" : opslaanTekst}
         </Button>
-      </div>
+      </KnopHelften>
     </div>
   );
 }
 
 /** Concept, open/dicht, opslaan en de toetsen van één bewerkveld. `opslaan` mag gooien: de fout blijft bij het veld en
  *  het veld blijft open. `onOnbewaard` meldt aan de bewaker van niet-bewaarde wijzigingen (`useOnbewaardBewaker`) of
- *  er iets openstaat dat nog niet bewaard is. `onAnnuleer` volgt elk annuleren, ook met Escape: voor een formulier dat
- *  zijn eigenaar zelf laat verdwijnen (een stap van een scenario), zodat het niet zonder *Opslaan* blijft staan. */
-export function useBewerken<T>({ begin, opslaan, onOnbewaard, onAnnuleer }: {
+ *  er iets openstaat dat nog niet bewaard is. `onAnnuleer` volgt elk annuleren, ook met Escape en met opslaan zonder
+ *  wijziging: voor een formulier dat zijn eigenaar zelf laat verdwijnen (een stap van een scenario), zodat het niet
+ *  zonder *Opslaan* blijft staan.
+ *
+ *  `kan` is de controle van de verplichte velden (een naam, een vindplaats): zolang hij `false` geeft, staat *Opslaan*
+ *  uit (`magOpslaan`, voor `BewerkVoet gewijzigd`) en doet Ctrl/⌘+Enter niets. Zo bewaakt één predicaat knop én toets
+ *  (codereview dec 2026, FC4). `nieuw`: een object dat nog niet bestaat, dus opslaan mag ook zonder wijziging. */
+export function useBewerken<T>({ begin, opslaan, onOnbewaard, onAnnuleer, kan, nieuw = false }: {
   begin: T;
   opslaan: (nu: T) => Promise<unknown> | unknown;
   onOnbewaard?: (onbewaard: boolean) => void;
   onAnnuleer?: () => void;
+  kan?: (nu: T) => boolean;
+  nieuw?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [concept, zet] = useState<T>(begin);
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
   const gewijzigd = open && isGewijzigd(begin, concept);
+  const magOpslaan = open && (nieuw || gewijzigd) && (kan?.(concept) ?? true);
   useEffect(() => { onOnbewaard?.(gewijzigd); }, [gewijzigd, onOnbewaard]);
   const start = () => { zet(begin); setFout(null); setOpen(true); };
   const annuleer = () => { if (bezig) return; setOpen(false); setFout(null); zet(begin); onAnnuleer?.(); };
   const slaOp = async () => {
-    if (bezig || !isGewijzigd(begin, concept)) { if (!bezig) setOpen(false); return; }
+    if (bezig) return;
+    // Niets gewijzigd is annuleren: ook de eigenaar van het formulier hoort het (anders bleef het staan, dicht).
+    if (!nieuw && !isGewijzigd(begin, concept)) { annuleer(); return; }
+    if (kan && !kan(concept)) return;
     setBezig(true); setFout(null);
     try {
       const uit = await opslaan(concept);
@@ -97,5 +109,5 @@ export function useBewerken<T>({ begin, opslaan, onOnbewaard, onAnnuleer }: {
     if (wat === "annuleren") annuleer();
     else void slaOp();
   };
-  return { open, start, concept, zet, annuleer, slaOp, bezig, fout, gewijzigd, toetsen };
+  return { open, start, concept, zet, annuleer, slaOp, bezig, fout, gewijzigd, magOpslaan, toetsen };
 }

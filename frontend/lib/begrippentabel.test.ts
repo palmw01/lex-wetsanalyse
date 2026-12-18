@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BLOKKEN, blokVan, geenBegrip, koppelbaar, perBlok, samenGekozen, termenZonderBegrip } from "./begrippentabel";
+import { BLOKKEN, blokVan, geenBegrip, koppelbaar, perBlok, samenGekozen, termenVoorBegrip, termenZonderBegrip, termenZonderRegel } from "./begrippentabel";
 import { JAS_KLASSEN } from "./jas";
 import type { BegripSamenvatting, Dekking, DekkingElement, GroepenAntwoord } from "./types";
 
@@ -96,5 +96,43 @@ describe("samen één begrip en geen begrip (A4)", () => {
     ]));
     expect(lijst.map((e) => e.element_id)).toEqual(["c", "a"]);
     expect(geenBegrip(null)).toEqual([]);
+  });
+});
+
+describe("termenVoorBegrip", () => {
+  const elementen = [
+    el("a", "de ontvanger", "Rechtssubject", { stand: "gekoppeld", begrippen: [{ begrip_id: "O", naam: "Ontvanger", rol: "duiding" }] }),
+    el("b", "ontvanger", "Rechtssubject"),
+    el("t", "termijn", "Tijdsaanduiding", { stand: "gekoppeld", begrippen: [{ begrip_id: "T", naam: "termijn", rol: "duiding" }] }),
+    el("x", "binnen", "Tijdsaanduiding", { stand: "buiten_behandeling" }),
+    el("n", "nieuw", "Rechtsobject", { beoordeeld: false }),
+  ];
+  const ids = (rijen: { elementen: { element_id: string }[] }[]) => rijen.flatMap((r) => r.elementen.map((e) => e.element_id)).sort();
+
+  it("zonder begrip: wat nog te verwerken is, zoals op de pagina Markeringen", () => {
+    expect(ids(termenVoorBegrip(dekking(elementen), null, "T", false))).toEqual(["b"]);
+  });
+  it("alle: ook wat een ander begrip aanduidt, met dat begrip erbij; niet wat al bij dit begrip hoort", () => {
+    const rijen = termenVoorBegrip(dekking(elementen), null, "T", true);
+    expect(ids(rijen)).toEqual(["a", "b"]);
+    expect(rijen[0]).toMatchObject({ naam: "ontvanger", begrippen: ["Ontvanger"] });
+  });
+  it("geen geen-begrip, geen onbeoordeelde markering, en zonder dekking niets", () => {
+    expect(ids(termenVoorBegrip(dekking(elementen), null, "O", true))).toEqual(["b", "t"]);
+    expect(termenVoorBegrip(null, null, "T", true)).toEqual([]);
+  });
+});
+
+describe("termenZonderRegel", () => {
+  it("alleen afleidingsregels en delegaties, akkoord, niet onder Geen begrip en zonder geldende regel", () => {
+    const elementen = [
+      el("a", "regel a", "Afleidingsregel"), el("b", "regel b", "Afleidingsregel"),
+      el("c", "regel c", "Afleidingsregel", { beoordeeld: false }), el("d", "regel d", "Afleidingsregel", { stand: "buiten_behandeling" }),
+      el("e", "gedelegeerd", "Delegatiebevoegdheid en delegatie-invulling"), el("f", "termijn", "Tijdsaanduiding"),
+    ];
+    const regels = [{ status: "concept", dragers: [{ element_id: "a" }] }, { status: "vervangen", dragers: [{ element_id: "b" }] }];
+    expect(termenZonderRegel(dekking(elementen), regels).flatMap((r) => r.elementen.map((e) => e.element_id)).sort())
+      .toEqual(["b", "e"]);
+    expect(termenZonderRegel(null, regels)).toEqual([]);
   });
 });

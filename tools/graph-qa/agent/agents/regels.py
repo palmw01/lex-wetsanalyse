@@ -15,6 +15,7 @@ voorbeelden schrijft hij niet weg (bouwplan fase 4b): hij noemt ze in het gespre
 """
 from __future__ import annotations
 
+import asyncio
 from enum import StrEnum
 from typing import Any
 
@@ -59,6 +60,8 @@ def _als_proef(taak: Taak, u: Uitkomst) -> Uitkomst:
 SOORT = "regels"
 #: Zoveel bepalingen leest de agent per beurt; daarboven zegt hij het.
 MAX_BEPALINGEN = 60
+#: Zoveel weergaven leest het dossier tegelijk bij de api (twee per bepaling).
+PARALLEL_LEZEN = 8
 #: Zoveel conceptregels per beurt: van onder naar boven, de rest bij de volgende beurt.
 MAX_OPSTELLEN = 8
 #: Zoveel regels in een lijst in het gesprek.
@@ -118,13 +121,20 @@ async def lees_dossier(api: Any, werkgebied_id: str) -> tuple[kern.Dossier, int]
     """Het dossier uit de api, en hoeveel bepalingen er niet in pasten."""
     wg = await api.haal_werkgebied(werkgebied_id)
     bronnen = analysebronnen(wg)
-    bepalingen = []
-    for s in bronnen[:MAX_BEPALINGEN]:
-        lijst = await api.haal_weergave(s["bron_iri"], "lijst")
-        skelet = await api.haal_weergave(s["bron_iri"], "skelet")
-        bepalingen.append({"bron_iri": s["bron_iri"], "label": s.get("label", ""), "rol": "analyseren",
-                           "lijst": {"elementen": lijst.get("elementen") or [], "relaties": lijst.get("relaties") or []},
-                           "skelet": {"regels": skelet.get("regels") or []}})
+    sem = asyncio.Semaphore(PARALLEL_LEZEN)
+
+    async def weergave(iri: str, vorm: str) -> dict[str, Any]:
+        async with sem:
+            return await api.haal_weergave(iri, vorm)
+
+    async def bepaling(s: dict[str, Any]) -> dict[str, Any]:
+        lijst, skelet = await asyncio.gather(weergave(s["bron_iri"], "lijst"), weergave(s["bron_iri"], "skelet"))
+        return {"bron_iri": s["bron_iri"], "label": s.get("label", ""), "rol": "analyseren",
+                "lijst": {"elementen": lijst.get("elementen") or [], "relaties": lijst.get("relaties") or []},
+                "skelet": {"regels": skelet.get("regels") or []}}
+
+    # Tegelijk, hoogstens `PARALLEL_LEZEN` aanroepen; `gather` houdt de volgorde van de bronnen (review dec 2026, GK7).
+    bepalingen = list(await asyncio.gather(*(bepaling(s) for s in bronnen[:MAX_BEPALINGEN])))
     b = await api.lijst_begrippen(werkgebied_id)
     begrippen = [{"id": x["id"], "naam": (x.get("inhoud") or {}).get("naam", ""), "status": x.get("status", "")}
                  for x in b.get("begrippen") or []]

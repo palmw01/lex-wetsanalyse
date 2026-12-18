@@ -114,7 +114,7 @@ export function BegripInhoud({ stand, weergave, onOnbewaard, onNaarBegrip, onGew
   }
 
   const passages = (
-    <BegripPassages id={stand.id} begrip={begrip} primair={stand.lijst?.primair ?? {}} muteer={stand.muteer} weergave={weergave}
+    <BegripPassages id={stand.id} begrip={begrip} muteer={stand.muteer} weergave={weergave}
       geraakt={geraaktPerKoppeling(stand.herbeoordeling, stand.begripId)} />
   );
   const beoordeling = <BeoordelingBlok stand={stand} begrip={begrip} weergave={weergave} onbewaard={onbewaard} onNaarBegrip={onNaarBegrip} />;
@@ -292,6 +292,7 @@ function BetekenisBlok({ stand, begrip, weergave, onbewaard, onOnbewaard }: Blok
     begin, onOnbewaard,
     opslaan: ({ termen, ...rest }) => stand.muteer((r) =>
       stand.api.wijzig(r, { ...begrip.inhoud, ...rest, alternatieve_termen: uitRegels(termen).map((t) => t.trim()).filter(Boolean) } as Inhoud), { gelukt: "Opgeslagen." }),
+    kan: (c) => !!c.naam.trim(),
   });
   const c = b.concept;
   const zet = (v: Partial<typeof begin>) => b.zet({ ...c, ...v });
@@ -336,7 +337,7 @@ function BetekenisBlok({ stand, begrip, weergave, onbewaard, onOnbewaard }: Blok
             </Field>
             {vanLex("context")}
           </Groep>
-          <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.gewijzigd && !!c.naam.trim()} fout={b.fout} />
+          <BewerkVoet onAnnuleer={b.annuleer} onOpslaan={() => void b.slaOp()} bezig={b.bezig} gewijzigd={b.magOpslaan} fout={b.fout} />
         </div>
       ) : (
         <Regels data-begrip-lees>

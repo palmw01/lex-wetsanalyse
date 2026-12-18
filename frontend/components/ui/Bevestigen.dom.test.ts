@@ -103,6 +103,42 @@ describe("useBewerken", () => {
     expect(onOnbewaard).toHaveBeenLastCalledWith(false);
   });
 
+  it("opslaan zonder wijziging is annuleren: ook de eigenaar van het formulier hoort het (FC4)", async () => {
+    const onAnnuleer = vi.fn();
+    const opslaan = vi.fn();
+    const { result } = renderHook(() => useBewerken({ begin: "a", opslaan, onAnnuleer }));
+    act(() => result.current.start());
+    act(() => result.current.toetsen(false)(toets("Enter", { ctrlKey: true })));
+    await act(async () => undefined);
+    expect(opslaan).not.toHaveBeenCalled();
+    expect(onAnnuleer).toHaveBeenCalledTimes(1);
+    expect(result.current.open).toBe(false);
+  });
+
+  it("kan bewaakt knop én toets; nieuw mag ook zonder wijziging (FC4)", async () => {
+    const opslaan = vi.fn().mockResolvedValue(undefined);
+    const { result } = renderHook(() => useBewerken({ begin: { naam: "x", tekst: "" }, opslaan, kan: (c) => !!c.naam.trim() }));
+    act(() => result.current.start());
+    expect(result.current.magOpslaan).toBe(false);
+    act(() => result.current.zet({ naam: "  ", tekst: "iets" }));
+    expect(result.current.gewijzigd).toBe(true);
+    expect(result.current.magOpslaan).toBe(false);
+    act(() => result.current.toetsen(false)(toets("Enter", { ctrlKey: true })));
+    await act(async () => undefined);
+    expect(opslaan).not.toHaveBeenCalled();
+    expect(result.current.open).toBe(true);
+    act(() => result.current.zet({ naam: "y", tekst: "iets" }));
+    expect(result.current.magOpslaan).toBe(true);
+    await act(() => result.current.slaOp());
+    expect(opslaan).toHaveBeenCalledWith({ naam: "y", tekst: "iets" });
+
+    const nieuw = renderHook(() => useBewerken({ begin: "vol", opslaan, nieuw: true }));
+    act(() => nieuw.result.current.start());
+    expect(nieuw.result.current.magOpslaan).toBe(true);
+    await act(() => nieuw.result.current.slaOp());
+    expect(opslaan).toHaveBeenLastCalledWith("vol");
+  });
+
   it("opslaan sluit het veld; zonder wijziging sluit het zonder verzoek", async () => {
     const opslaan = vi.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() => useBewerken({ begin: "a", opslaan }));

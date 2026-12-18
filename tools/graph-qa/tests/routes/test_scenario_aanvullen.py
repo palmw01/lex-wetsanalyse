@@ -693,3 +693,18 @@ def test_een_onbekende_stap_of_een_opslag_zonder_nieuwe_revisie_heet_niet_opgesl
     tekst = _tekst(events)
     assert tekst.startswith(sa.NIET_OPGESLAGEN) and sa.OPGESLAGEN not in tekst
     assert _kaart(events)["deelvraag_id"] == "st-2", "dezelfde stap opnieuw"
+
+
+def test_een_modelstoring_bij_de_vraag_wordt_de_vaste_vraag():
+    """Review dec 2026, GK4: de modelstap ligt eruit (overbelast, time-out). De beurt breekt niet af: de kaart komt met
+    de vaste vraag en de kandidaten uit code, zoals `stel_vraag` belooft."""
+    class Kapot(FakeLLM):
+        def create(self, **kw):
+            raise RuntimeError("overbelast")
+
+    api = _api_met({BRON3: {"elementen": [{**DWANGBEVEL, "lifecycle": "voorgesteld"},
+                                          {**DWANGBEVEL, "id": "rb-2", "lifecycle": "voorgesteld", "tekst": "andere"}]}})
+    events, _ = _beurt("Vul het scenario aan uit de analyse", api=api, llm=Kapot([]))
+    assert not [e for e in events if e["type"] == "error"], events
+    kaart = _kaart(events)
+    assert kaart["vraag"].startswith("Welke rechtsbetrekking ontstaat bij stap") and kaart["opties"] == []

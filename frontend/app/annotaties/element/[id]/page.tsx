@@ -1,4 +1,5 @@
 import { ElementPagina } from "@/components/annotaties/ElementPagina";
+import { werkgebiedUitParam } from "@/lib/annotatieOverzicht";
 
 export const metadata = { title: "JAS-element · Wetsanalyse" };
 
@@ -7,5 +8,5 @@ export default async function Pagina({ params, searchParams }: {
   searchParams: Promise<{ werkgebied?: string }>;
 }) {
   const [{ id }, { werkgebied }] = await Promise.all([params, searchParams]);
-  return <ElementPagina key={id} id={id} werkgebiedId={typeof werkgebied === "string" ? werkgebied : undefined} />;
+  return <ElementPagina key={id} id={id} werkgebiedId={werkgebiedUitParam(werkgebied)} />;
 }

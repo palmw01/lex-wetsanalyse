@@ -69,6 +69,12 @@ Hieronder wat je moet weten om de code te wijzigen.
     elke relatie het subtype van beide eindpunten. Het subtype kiest de jurist met een `edit` (`jas_subtype`); het moet
     bij de klasse horen (`jas_klassen.JAS_SUBTYPEN`, 422 `subtype_past_niet`), en wisselt de klasse, dan vervalt een
     subtype dat niet meer past (`_herzien_subtype`).
+  - **Wat een afleidingsregel afleidt** (besluit gebruiker 18 dec 2026): een element van klasse Afleidingsregel draagt
+    `afleidt`, de uitvoer in woorden ("aantal termijnen"); leeg is nog niet benoemd. Alleen die klasse
+    (`jas_klassen.afleidt_past`): een voorstel met een uitvoer bij een andere klasse verliest haar stil, een `edit` geeft
+    422 `afleidt_past_niet`, en wisselt de klasse weg van Afleidingsregel, dan vervalt de uitvoer (`_herzien_afleidt`).
+    Een ronde van Lex mag het verversen (`VERVERS`); de lijstvorm en de inventaris dragen het mee. Zo is een
+    afleidingsregel binnen een andere met dezelfde uitvoer als dubbeling te herkennen; met een andere uitvoer mag zij.
   - **Een volgordeplek** (invoer, operand) is uniek per type en eindpunt, en alleen een geldende relatie bezet haar
     (`plek_bezet`, voor de jurist, de keten en heropenen): een afgewezen of vervangen relatie is historie. Een afgewezen
     relatie heropenen op een intussen bezette plek is 409 `volgorde_bezet`.
@@ -1369,10 +1375,12 @@ komt uit de skill (`references/afleidingsregels.md`, *Wat open blijft*):
 
 ## Validatiegevallen
 
-`validatiegevallen.py` (G16, stap 1): `GET /v1/werkgebieden/{id}/validatiegevallen?formaat=json|csv[&download=true]`. De
-voorbeelden waarover de jurist oordeelde, als gevallen om een uitvoeringssysteem mee te toetsen: bij een regel `juist`,
-`onjuist` of `kan_niet`, bij een begrip `wel` of `niet`. Een afgewezen of vervangen regel en een vervangen begrip doen niet
-mee. Elk geval draagt de status van zijn object; `goedgekeurd` is geaccordeerd. Een regelgeval draagt `berekend` en
+`validatiegevallen.py` (G16, stap 1): `GET /v1/werkgebieden/{id}/validatiegevallen?formaat=json|csv[&download=true]`
+(schema `validatiegevallen-v2`). De voorbeeldreeksen van de afleidingsregels waarover de jurist oordeelde (`juist`,
+`onjuist` of `kan_niet`), als gevallen om een uitvoeringssysteem mee te toetsen. Een afgewezen of vervangen regel doet niet
+mee. **Alleen regels** (besluit gebruiker 17 dec 2026, na Handleiding §3.6.2 en §3.9c): de concrete voorbeelden bij een
+begrip toetsen de definitie (activiteit 3) en horen bij het begrip; ze zijn geen validatiegeval. De werkplek toont de
+verzameling niet: de voorbeelden staan bij de regel zelf en in het rapport van het werkgebied. Elk geval draagt de status van zijn regel; `goedgekeurd` is geaccordeerd. Een regelgeval draagt `berekend` en
 `berekend_wijkt_af` van de evaluator (§*Afleidingsregels*; in de CSV de kolom `berekend` achteraan, als tekst). CSV met de formuleverdediging van de
 exports (`annotatie_export.cel`). Alleen lezen; niet in `agent_toegang.TOEGESTAAN`. Tests: `tests/test_methode_gaten_fase1.py`.
 

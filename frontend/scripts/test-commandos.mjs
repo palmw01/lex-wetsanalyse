@@ -26,6 +26,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { sessieCookies } from "./sessie.mjs";
 import { enkel, totDat, voerCommandoUit } from "./wacht.mjs";
+import { zichtbareTekst } from "./zichtbareTekst.mjs";
 import { SCHIL, controleerOnbekend, onbekend, sse } from "./nepApi.mjs";
 
 /** Paden die de werkplek hier aanroept en deze test bewust niet nabootst (`nepApi.mjs`); al het andere is een fout. */
@@ -183,8 +184,8 @@ try {
   assert.equal(runs.length, 2, "/help is geen beurt");
   const hier = await overzicht.locator("section [data-commando]").evaluateAll((rs) => rs.map((r) => r.getAttribute("data-commando")));
   assert.ok(hier.includes("/deelvragen") && hier.includes("/help") && hier.includes("/nieuw"), `hier: ${hier.join(" ")}`);
-  assert.match(await overzicht.locator('section [data-commando="/deelvragen"]').innerText(), /start een beurt van Lex/);
-  assert.match(await overzicht.locator('section [data-commando="/nieuw"]').innerText(), /geen beurt/);
+  assert.match(await zichtbareTekst(overzicht.locator('section [data-commando="/deelvragen"]')), /start een beurt van Lex/);
+  assert.match(await zichtbareTekst(overzicht.locator('section [data-commando="/nieuw"]')), /geen beurt/);
   // Wat hier niet kan: ingeklapt per context, met de reden – ook /bron zonder bron om om te zetten.
   const deelvraagGroep = overzicht.locator('[data-commando-groep="deelvraag"]');
   assert.equal(await deelvraagGroep.getAttribute("open"), null, "ingeklapt");
@@ -276,7 +277,7 @@ try {
   assert.equal(runs[4].werkgebied_id, undefined, "een lijst hoort bij geen werkgebied");
   assert.equal(runs[4].modus, undefined);
   await lp.getByTestId("lijst-kaartje").waitFor();
-  assert.match(await lp.getByTestId("lijst-kaartje").innerText(), /Bekijk de 2 regelingen/);
+  assert.match(await zichtbareTekst(lp.getByTestId("lijst-kaartje")), /Bekijk de 2 regelingen/);
   // Een lijst uit code beweert niets: geen melding van de brongetrouwheid (acceptatie 3 dec 2026).
   assert.equal(await lp.locator('[data-tour="grounding"]').count(), 0, "geen controlemelding onder een lijst uit code");
   const paneel = lp.locator('[data-context-paneel="lijst"]');
@@ -292,7 +293,7 @@ try {
   await voerCommandoUit(lVeld, "/help");
   const lOverzicht = lp.locator("[data-commando-overzicht]");
   await lOverzicht.waitFor();
-  assert.match(await lOverzicht.locator('section [data-commando="/regelingen"]').innerText(), /zonder model/);
+  assert.match(await zichtbareTekst(lOverzicht.locator('section [data-commando="/regelingen"]')), /zonder model/);
   assert.equal(runs.length, 5, "/help is geen beurt");
   if (beelden) {
     await lp.setViewportSize({ width: 1440, height: 1000 });

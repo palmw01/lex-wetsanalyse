@@ -86,6 +86,13 @@ describe("kenmerk van", () => {
     await waitFor(() => expect(s.api.wijzig).toHaveBeenCalledWith(4, expect.objectContaining({ kenmerk_van: "c2" })));
   });
 
+  it("Overnemen en Afwijzen staan uit zolang een mutatie loopt (FC6)", () => {
+    const b = begrip({ kenmerk_van_voorstellen: [{ begrip_id: "c2", naam: "kind", element_id: "e2", via_element_id: "e1" }] });
+    render(h(KenmerkenBlok, props(stand({ bezig: true }), b)));
+    expect((screen.getByText("Overnemen") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByText("Afwijzen") as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("een andere klasse kan zonder reden; het veld zegt dat de reden optioneel is", async () => {
     const s = stand();
     render(h(KenmerkenBlok, props(s, begrip())));
@@ -200,14 +207,18 @@ describe("valideren en heropenen naast elkaar (vraag gebruiker 17 dec 2026)", ()
     const heropen = h("button", { type: "button" }, "Heropenen");
     const { unmount } = render(h(ValiderenBlok, { stand: stand(), begrip: begrip(), naast: heropen }));
     const rij = screen.getByText("Valideren").parentElement!;
-    expect(rij.className).toMatch(/grid-cols-2/);
+    expect(rij.className).toMatch(/flex-wrap/);
     expect(rij.textContent).toBe("ValiderenHeropenen");
     fireEvent.click(screen.getByText("Valideren"));
+    // Zolang het formulier open is: alleen Annuleren · Valideren, als gelijke helften; Heropenen staat er niet los onder.
+    expect(screen.queryByText("Heropenen")).toBeNull();
+    expect(screen.getByText("Annuleren").parentElement!.className).toMatch(/flex-wrap/);
+    fireEvent.click(screen.getByText("Annuleren"));
     expect(screen.getByText("Heropenen")).toBeTruthy();
     unmount();
     const validatie = { door: "jurist", wanneer: "2026-12-08T10:00:00+00:00", revisie: 5,
       waarmee: { soort: "review" as const, discipline: "uitvoering", toelichting: "ok" } };
     render(h(ValiderenBlok, { stand: stand(), begrip: begrip({ validatie } as Partial<Begrip>), naast: heropen }));
-    expect(screen.getByText("Heropenen").parentElement!.className).toMatch(/grid-cols-2/);
+    expect(screen.getByText("Heropenen").parentElement!.className).toMatch(/flex-wrap/);
   });
 });

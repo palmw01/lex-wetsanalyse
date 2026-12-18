@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -775,6 +776,12 @@ async def revisies(werkgebied_id: str, regel_id: str, limit: int = 100, kort: bo
 
 # --- toetsen -----------------------------------------------------------------------------------------
 
+async def in_vaste_vorm(conn, werkgebied_id: str, inhoud: dict) -> dict:
+    """Waar en onwaar in één vorm waar het waardebereik waar/onwaar is (`regel_rekenen.in_vaste_vorm`); vóór het
+    vergelijken met de bewaarde inhoud, zodat "ja" voor een bewaard "waar" geen wijziging is."""
+    return regel_rekenen.in_vaste_vorm(inhoud, await _begrippen(conn, werkgebied_id, set(genoemde_begrippen(inhoud))))
+
+
 async def _toets_begrippen(conn, werkgebied_id: str, inhoud: dict) -> dict[str, dict]:
     """Elk begrip dat de regel noemt, bestaat in dit werkgebied (422 `begrip_onbekend`) en is niet vervangen (409); een
     voorbeeld geeft alleen waarden voor invoer en parameters (422 `waarde_geen_invoer`)."""
@@ -901,7 +908,7 @@ async def maak(werkgebied: dict, invoer: RegelAanmaak, actor: str, resolve: Reso
     wid, rid, nu = werkgebied["id"], str(uuid.uuid4()), db.utcnow()
     async with db.get_engine().begin() as conn:
         await werkgebied_rij(conn, wid, slot=True)
-        await _toets_begrippen(conn, wid, inhoud)
+        regel_rekenen.in_vaste_vorm(inhoud, await _toets_begrippen(conn, wid, inhoud))
         await conn.execute(insert(db.regels).values(
             id=rid, werkgebied_id=wid, status="concept", revisie=1, inhoud=inhoud, herkomst=invoer.herkomst,
             aangemaakt_door=actor, aangemaakt=nu, gewijzigd=nu))
@@ -971,11 +978,18 @@ async def _regelbegrip(conn, werkgebied: dict, naam: str, bewijs: dict[str, dict
 
 
 async def maak_leeg(werkgebied: dict, uitvoer_begrip_id: str, soort: str | None, element_ids: list[str], actor: str,
-                    resolve: Resolver, *, naam: str | None = None, herkomst: str = "jurist") -> dict:
+                    resolve: Resolver, *, naam: str | None = None, herkomst: str = "jurist",
+                    in_transactie: Callable[[object, str], Awaitable[None]] | None = None) -> dict:
     """*Regel maken* (ADR-021 §7, bijlage A): het regelbegrip "bepalen ‹uitvoer›" (of `naam`), gemaakt of hergebruikt,
     en een regel met één leeg geval die op de elementen rust. Alles in één transactie: een fout laat geen half
     regelbegrip achter. Lex komt hier via het overnemen van een voorstel (PR 6), met herkomst `lex`. Zonder `soort` stelt code
-    haar voor uit de uitvoer (`voorgestelde_soort`); lukt dat niet, dan 422 `soort_ontbreekt`."""
+    haar voor uit de uitvoer (`voorgestelde_soort`); lukt dat niet, dan 422 `soort_ontbreekt`. Zonder markeringen 422
+    `geen_markering`: een regel rust op minstens één passage, en het regelbegrip ook (geen begrip zonder grondslag).
+    `in_transactie(conn, regel_id)` draait aan het eind in dezelfde transactie, onder het werkgebiedslot: daar besluit
+    het overnemen van een voorstel, zodat twee gelijktijdige overnames niet twee regels maken."""
+    if not element_ids:
+        raise HTTPException(422, {"fout": "geen_markering", "melding": "Een regel rust op minstens één markering: kies "
+                                  "de passages waarop de regel rust."})
     bewijs = await begrip_store.bewijzen(werkgebied, element_ids, resolve)
     wid, rid, nu = werkgebied["id"], str(uuid.uuid4()), db.utcnow()
     async with db.get_engine().begin() as conn:
@@ -1007,6 +1021,8 @@ async def maak_leeg(werkgebied: dict, uitvoer_begrip_id: str, soort: str | None,
                   **({"soort_voorgesteld": soort} if voorgesteld else {})}
         await _revisieregel(conn, rid, 1, "regel-aangemaakt", detail, "concept", inhoud, actor, nu)
         await werkgebied_audit(conn, wid, actor, "regel-aangemaakt", {**detail, "regel_id": rid, "regel_revisie": 1})
+        if in_transactie is not None:
+            await in_transactie(conn, rid)
     return await haal(wid, rid)
 
 
@@ -1044,6 +1060,7 @@ async def wijzig(werkgebied: dict, regel_id: str, verwachte_revisie: int, deel: 
                 nieuw = inhoud_van(RegelInhoud.model_validate({**row.inhoud, **deel}))
             except ValidationError as fout:
                 raise _contractfout(fout) from fout
+            await in_vaste_vorm(conn, werkgebied_id, nieuw)
             nieuw["voorbeelden"] = voorbeelden_na(row.inhoud.get("voorbeelden") or [], nieuw.get("voorbeelden") or [],
                                                   actor)
             if (heropend := heropen_oordelen(row.inhoud, nieuw)):
@@ -1065,7 +1082,12 @@ async def wijzig(werkgebied: dict, regel_id: str, verwachte_revisie: int, deel: 
 
 async def beoordeel_voorbeeld(werkgebied_id: str, regel_id: str, nr: int, w: VoorbeeldBeoordeling, actor: str) -> dict:
     """Het oordeel over één voorbeeld (`nr` telt vanaf 1): open, ja of nee. Wie het oordeel gaf, staat bij het
-    voorbeeld; is dat de maker, dan noemt de regel dat als signaal."""
+    voorbeeld; is dat de maker, dan noemt de regel dat als signaal.
+
+    Een oordeel verandert de regel niet (ADR-021 §5): *ja* of *open* laat een geaccordeerde regel geaccordeerd, zodat
+    hij met een voorbeeld op ja per geval Gevalideerd wordt. Wie en wanneer accordeerde blijft staan;
+    `geaccordeerd_revisie` schuift mee naar de nieuwe revisie, want de geaccordeerde inhoud is dezelfde (zoals de
+    validatie van een begrip). Alleen *nee* zet hem terug naar concept: de poort zou hem dan ook weigeren."""
     detail: dict = {"nr": nr, "oordeel": w.oordeel.value}
     async with db.get_engine().begin() as conn:
         async with _gewijzigd_in(conn, werkgebied_id, regel_id, w.verwachte_revisie, actor, "voorbeeld-beoordeeld",
@@ -1086,6 +1108,9 @@ async def beoordeel_voorbeeld(werkgebied_id: str, regel_id: str, nr: int, w: Voo
                              beoordeeld_op=db.utcnow().isoformat() if beoordeeld else "")
                 detail["door_maker"] = beoordeeld and bool(v.get("door")) and v.get("door") == actor
                 stand["inhoud"] = {**row.inhoud, "voorbeelden": voorbeelden}
+                if row.status in GEACCORDEERD and w.oordeel.value != "nee":
+                    stand["status"] = row.status
+                    stand["waarden"] = {"geaccordeerd_revisie": row.revisie + 1}
     return await haal(werkgebied_id, regel_id)
 
 

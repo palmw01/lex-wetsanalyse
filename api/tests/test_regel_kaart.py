@@ -287,4 +287,5 @@ def test_het_contract_per_blok():
         VoorstelInvoer(blok="voorbeelden", voorbeeld={"waarden": [{"begrip_id": "a", "waarde": "1"}] * 2, "uitvoer": "x"})
     v = VoorstelInvoer(blok="voorbeelden", voorbeeld={"waarden": [{"begrip_id": "a", "waarde": "ja"}], "uitvoer": "nee",
                                                        "toelichting": " een  twee "})
-    assert (v.voorbeeld.uitvoer, v.voorbeeld.waarden[0].waarde, v.voorbeeld.toelichting) == ("ONWAAR", "WAAR", "een twee")
+    # Ja/nee zet het contract niet om (review R5): dat doet de store bij het overnemen, alleen bij waar/onwaar.
+    assert (v.voorbeeld.uitvoer, v.voorbeeld.waarden[0].waarde, v.voorbeeld.toelichting) == ("nee", "ja", "een twee")

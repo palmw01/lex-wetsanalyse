@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import insert
+from sqlalchemy import func, insert, select, update
 
 from app import db, regel_store, regel_voorstellen_store as store
 from app.auth import huidige_client
@@ -37,8 +37,12 @@ def maakfuncties(monkeypatch):
     """De maak- en wijzigfunctie van PR 3, nagebootst: wat overnemen ermee doet."""
     aanroepen: list[tuple] = []
 
-    async def maak_leeg(wg, uitvoer, soort, element_ids, actor, resolve, *, naam=None, herkomst="jurist"):
+    async def maak_leeg(wg, uitvoer, soort, element_ids, actor, resolve, *, naam=None, herkomst="jurist",
+                        in_transactie=None):
         aanroepen.append(("maak", uitvoer, soort, element_ids, actor, naam, herkomst))
+        if in_transactie is not None:
+            async with db.get_engine().begin() as conn:
+                await in_transactie(conn, "r1")
         return {"id": "r1", "revisie": 1, "inhoud": {"soort": soort, "uitvoer_begrip_id": uitvoer}}
 
     async def wijzig(wg, regel_id, revisie, deel, actor, *, naam=None):
@@ -205,3 +209,47 @@ def test_concept_deel():
     assert store.concept_deel(c, "rekenregel") == {"gevallen": [1], "lidwoord": "het"}
     assert store.concept_deel(c, "beslisregel") == {"lidwoord": "het"}
     assert store.concept_deel({}, "rekenregel") == {}
+
+
+async def _tel(tabel, werkgebied_id) -> int:
+    async with db.get_engine().connect() as conn:
+        return (await conn.execute(select(func.count()).select_from(tabel).where(
+            tabel.c.werkgebied_id == werkgebied_id))).scalar()
+
+
+async def test_a2_regel_maken_zonder_markeringen_is_een_422_zonder_regel_of_begrip(client):
+    """Review A2: een kaartje zonder markeringen (of `element_ids: []` bij *Regel maken*) gaf een 500 of een regel
+    zonder passage. `maak_leeg` weigert het zelf, met een eigen code; het kaartje blijft open."""
+    from test_regels import _opzet
+    wg, ids, b = await _opzet(client)
+    begrippen = await _tel(db.begrippen, wg["id"])
+    v = await _leg(client, wg, begrip_id=b["uit"]["id"], sleutel="b:termijnbedrag", element_ids=[], ontbreekt=[])
+    assert v["element_ids"] == []
+    for body in ({}, {"element_ids": [], "naam": "bepalen iets nieuws"}):
+        r = await client.post(f"{_pad(wg)}/{v['id']}/overnemen", json=body)
+        assert r.status_code == 422 and r.json()["detail"]["fout"] == "geen_markering", r.text
+    assert (await _tel(db.regels, wg["id"]), await _tel(db.begrippen, wg["id"])) == (0, begrippen)
+    assert [x["status"] for x in (await client.get(_pad(wg))).json()["voorstellen"]] == ["open"]
+    with pytest.raises(HTTPException) as f:
+        await regel_store.maak_leeg(wg, b["uit"]["id"], "rekenregel", [], "jurist-a", None)
+    assert f.value.detail["fout"] == "geen_markering"
+
+
+async def test_a3_het_besluit_valt_in_de_transactie_die_de_regel_maakt(client, monkeypatch):
+    """Review A3: een overname die het kaartje open zag maar het besloten aantreft als ze de regel maakt (een
+    gelijktijdige overname of *Niet nu*), maakt geen regel en geen regelbegrip: 409 `voorstel_besloten`."""
+    from test_regels import _opzet
+    wg, ids, b = await _opzet(client)
+    v = await _leg(client, wg, begrip_id=b["uit"]["id"], sleutel="b:termijnbedrag", element_ids=[ids["ar"]],
+                   ontbreekt=[])
+    begrippen = await _tel(db.begrippen, wg["id"])
+
+    async def intussen_besloten(conn, werkgebied_id, uitvoer_begrip_id):
+        async with db.get_engine().begin() as c:
+            await c.execute(update(db.regel_voorstellen).where(db.regel_voorstellen.c.id == v["id"]).values(
+                status="overgenomen", regel_id="r-ander"))
+        return None
+    monkeypatch.setattr(store, "_regel_met_uitvoer", intussen_besloten)
+    r = await client.post(f"{_pad(wg)}/{v['id']}/overnemen", json={"naam": "bepalen termijnbedrag nieuw"})
+    assert r.status_code == 409 and r.json()["detail"]["fout"] == "voorstel_besloten", r.text
+    assert (await _tel(db.regels, wg["id"]), await _tel(db.begrippen, wg["id"])) == (0, begrippen)

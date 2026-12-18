@@ -123,15 +123,20 @@ async def _open(conn, werkgebied_id: str, voorstel_id: str):
 async def _besluit(werkgebied_id: str, voorstel_id: str, status: str, actor: str, *, reden: str = "",
                    regel_id: str | None = None) -> dict:
     """Het besluit, alleen op een open voorstel (een gelijktijdig besluit geeft 409)."""
-    t = db.regel_voorstellen
     async with db.get_engine().begin() as conn:
-        row = await _open(conn, werkgebied_id, voorstel_id)
-        nu = db.utcnow()
-        await conn.execute(update(t).where(t.c.id == voorstel_id, t.c.status == "open").values(
-            status=status, reden=reden, regel_id=regel_id, besloten_door=actor, besloten_op=nu, gewijzigd=nu))
-        await werkgebied_audit(conn, werkgebied_id, actor, f"regelvoorstel-{status.replace('_', '-')}",
-                               {"voorstel_id": voorstel_id, "uitvoer": row.uitvoer, "regel_id": regel_id})
-        return _voorstel((await conn.execute(select(t).where(t.c.id == voorstel_id))).one())
+        return await _besluit_in(conn, werkgebied_id, voorstel_id, status, actor, reden=reden, regel_id=regel_id)
+
+
+async def _besluit_in(conn, werkgebied_id: str, voorstel_id: str, status: str, actor: str, *, reden: str = "",
+                      regel_id: str | None = None) -> dict:
+    t = db.regel_voorstellen
+    row = await _open(conn, werkgebied_id, voorstel_id)
+    nu = db.utcnow()
+    await conn.execute(update(t).where(t.c.id == voorstel_id, t.c.status == "open").values(
+        status=status, reden=reden, regel_id=regel_id, besloten_door=actor, besloten_op=nu, gewijzigd=nu))
+    await werkgebied_audit(conn, werkgebied_id, actor, f"regelvoorstel-{status.replace('_', '-')}",
+                           {"voorstel_id": voorstel_id, "uitvoer": row.uitvoer, "regel_id": regel_id})
+    return _voorstel((await conn.execute(select(t).where(t.c.id == voorstel_id))).one())
 
 
 async def afwijzen(werkgebied_id: str, voorstel_id: str, req: Afwijzing, actor: str) -> dict:
@@ -142,9 +147,9 @@ async def afwijzen(werkgebied_id: str, voorstel_id: str, req: Afwijzing, actor: 
 # --- overnemen: de maakfuncties van PR 3 (`regel_store.maak_leeg`, `regel_store.wijzig`) -----------------------------
 
 async def _maak(wg: dict, uitvoer_begrip_id: str, soort: str, element_ids: list[str], actor: str, resolve: Resolver,
-                naam: str | None) -> dict:
+                naam: str | None, in_transactie=None) -> dict:
     return await regel_store.maak_leeg(wg, uitvoer_begrip_id, soort, element_ids, actor, resolve, naam=naam,
-                                       herkomst="lex")
+                                       herkomst="lex", in_transactie=in_transactie)
 
 
 async def _vul(wg: dict, regel: dict, deel: dict, actor: str) -> dict:
@@ -154,7 +159,8 @@ async def _vul(wg: dict, regel: dict, deel: dict, actor: str) -> dict:
 async def overnemen(wg: dict, voorstel_id: str, req: Overname, actor: str, resolve: Resolver) -> dict:
     """*Regel maken* met het voorstel: de handmatige stap (§7), met de uitvoer, de soort en de markeringen van het
     kaartje (of wat de jurist anders koos), en daarna het concept als inhoud. `{voorstel, regel, concept_overgenomen,
-    melding}`."""
+    melding}`. Het besluit over het voorstel valt in de transactie die de regel maakt (onder het werkgebiedslot): van
+    twee gelijktijdige overnames maakt de tweede geen regel maar krijgt 409 `voorstel_besloten`."""
     async with db.get_engine().connect() as conn:
         row = await _open(conn, wg["id"], voorstel_id)
         bestaand = await _regel_met_uitvoer(conn, wg["id"], row.uitvoer_begrip_id)
@@ -167,7 +173,12 @@ async def overnemen(wg: dict, voorstel_id: str, req: Overname, actor: str, resol
                                   "melding": "Deze uitvoer heeft al een regel."})
     soort = req.soort or row.soort
     element_ids = req.element_ids if req.element_ids is not None else list(row.element_ids or [])
-    regel = await _maak(wg, row.uitvoer_begrip_id, soort, element_ids, actor, resolve, req.naam)
+    besloten: dict = {}
+
+    async def besluit(conn, regel_id: str) -> None:
+        besloten.update(await _besluit_in(conn, wg["id"], voorstel_id, "overgenomen", actor, regel_id=regel_id))
+
+    regel = await _maak(wg, row.uitvoer_begrip_id, soort, element_ids, actor, resolve, req.naam, besluit)
     concept_overgenomen, melding = False, ""
     deel = concept_deel(row.concept or {}, soort)
     if deel:
@@ -180,8 +191,7 @@ async def overnemen(wg: dict, voorstel_id: str, req: Overname, actor: str, resol
             melding = ("De regel is gemaakt, maar het concept van Lex paste niet; vul de regel zelf in."
                        if f.status_code == 422 else "De regel is gemaakt; het concept kwam er niet in, want hij "
                        "veranderde intussen.")
-    voorstel = await _besluit(wg["id"], voorstel_id, "overgenomen", actor, regel_id=regel.get("id"))
-    return {"voorstel": voorstel, "regel": regel, "concept_overgenomen": concept_overgenomen, "melding": melding}
+    return {"voorstel": besloten, "regel": regel, "concept_overgenomen": concept_overgenomen, "melding": melding}
 
 
 #: Wat het concept aan de regel geeft: de gevallen en het lidwoord. Uitvoer en soort zet de maakfunctie al.

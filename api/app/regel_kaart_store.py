@@ -447,6 +447,7 @@ async def overnemen(werkgebied: dict, regel_id: str, voorstel_id: str, o: Voorst
                 nieuw = regel_store.inhoud_van(RegelInhoud.model_validate(nieuw))
             except ValidationError as fout:
                 raise regel_store._contractfout(fout) from fout
+            await regel_store.in_vaste_vorm(conn, wid, nieuw)
             oud_vb = rij.inhoud.get("voorbeelden") or []
             nieuw["voorbeelden"] = regel_store.voorbeelden_na(oud_vb, nieuw.get("voorbeelden") or [], actor)
             if row.blok == "voorbeelden" and len(nieuw["voorbeelden"]) > len(oud_vb):

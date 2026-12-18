@@ -639,6 +639,37 @@ def _vaste_waarden(termen: list[dict], begrippen: dict) -> list[tuple[dict, dict
     return []
 
 
+def _waar_onwaar_vorm(tekst: str, waar: str, onwaar: str) -> str:
+    j = waardebereik.waar_onwaar(tekst)
+    return tekst if j is None else waar if j else onwaar
+
+
+def in_vaste_vorm(inhoud: dict, begrippen: dict) -> dict:
+    """Waar of onwaar in één vorm (besluit 18 dec 2026), alleen waar het waardebereik waar/onwaar is: een vaste waarde
+    in een vergelijking met zo'n begrip en een uitkomst die één vaste waarde is bij zo'n uitvoer worden "waar"/"onwaar",
+    een voorbeeldwaarde van zo'n begrip en de uitvoer van een voorbeeld bij een waar/onwaar-uitvoer WAAR/ONWAAR. Bij een
+    opsomming blijven "ja" en "nee" gewone waarden. Wijzigt `inhoud` en geeft haar terug."""
+    def wo(b: dict | None) -> bool:
+        return soort_van_begrip(b or {}) == "waar_onwaar"
+    uitvoer = begrippen.get(inhoud.get("uitvoer_begrip_id") or "")
+    for g in inhoud.get("gevallen") or []:
+        u = g.get("uitkomst") or []
+        if len(u) == 1 and u[0].get("soort") == "waarde" and wo(uitvoer):
+            u[0]["waarde"] = _waar_onwaar_vorm(u[0]["waarde"], "waar", "onwaar")
+        for v in _voorwaarden(g.get("voorwaarden")):
+            for t, b in _vaste_waarden(v.get("termen") or [], begrippen):
+                if wo(b):
+                    t["waarde"] = _waar_onwaar_vorm(t["waarde"], "waar", "onwaar")
+    waaronwaar = waar_onwaar_uitvoer(inhoud, begrippen)
+    for vb in inhoud.get("voorbeelden") or []:
+        for x in vb.get("waarden") or []:
+            if wo(begrippen.get(x.get("begrip_id", ""))):
+                x["waarde"] = _waar_onwaar_vorm(x["waarde"], WAAR, ONWAAR)
+        if waaronwaar and vb.get("uitvoer"):
+            vb["uitvoer"] = _waar_onwaar_vorm(vb["uitvoer"], WAAR, ONWAAR)
+    return inhoud
+
+
 def soortfouten(inhoud: dict, begrippen: dict, past_in) -> dict[str, list[str]]:
     """Wat aan de soorten van de regel niet klopt (poortredenen): `soort_past_niet` (een bewerking of vergelijking
     tussen soorten die niet samengaan, een voorwaarde die geen waar of onwaar geeft, een uitkomst van een andere soort

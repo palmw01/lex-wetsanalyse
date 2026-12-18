@@ -176,14 +176,26 @@ def test_een_afwijkende_voorspelling():
 
 def test_waar_onwaar_en_geen_geval_staan_in_een_vaste_vorm():
     """Besluit 18 dec 2026: ja/nee en true/false worden aangenomen, bewaard wordt "waar"/"onwaar" in een term en
-    WAAR/ONWAAR in een voorbeeld; "Geen geval van toepassing" als uitvoer in één schrijfwijze."""
+    WAAR/ONWAAR in een voorbeeld; "Geen geval van toepassing" als uitvoer in één schrijfwijze. Het contract zet ja/nee
+    niet om (R5: bij een opsomming zijn het gewone waarden); dat doet `in_vaste_vorm`, alleen bij waar/onwaar."""
     from app.regel_contracts import RegelVoorbeeld, Term
-    assert Term(soort="waarde", waarde="Ja").waarde == "waar"
-    assert Term(soort="waarde", waarde="FALSE").waarde == "onwaar"
-    assert Term(soort="waarde", waarde="hoog").waarde == "hoog"
+    from app.regel_rekenen import in_vaste_vorm
+    assert Term(soort="waarde", waarde=" Ja ").waarde == "Ja"
     vb_ = RegelVoorbeeld(waarden=[{"begrip_id": "x", "waarde": "nee"}], uitvoer="geen geval van toepassing.")
-    assert (vb_.waarden[0].waarde, vb_.uitvoer) == ("ONWAAR", "Geen geval van toepassing")
-    assert RegelVoorbeeld(uitvoer="true").uitvoer == "WAAR"
+    assert (vb_.waarden[0].waarde, vb_.uitvoer) == ("nee", "Geen geval van toepassing")
+    bg = {"recht": {"naam": "recht", "waardebereik": {"soort": "waar_onwaar"}},
+          "keuze": {"naam": "keuze", "waardebereik": {"soort": "opsomming", "waarden": ["ja", "nee"]}}}
+    inhoud = {"soort": "beslisregel", "uitvoer_begrip_id": "recht",
+              "gevallen": [{"uitkomst": [v("ja")], "voorwaarden": {"delen": [
+                  _vw(b("keuze"), w("gelijk_aan"), v("nee")), _vw(v("FALSE"), w("gelijk_aan"), b("recht"))]}}],
+              "voorbeelden": [{"waarden": [{"begrip_id": "keuze", "waarde": "ja"}, {"begrip_id": "recht", "waarde": "true"}],
+                               "uitvoer": "nee"}]}
+    in_vaste_vorm(inhoud, bg)
+    g = inhoud["gevallen"][0]
+    assert g["uitkomst"][0]["waarde"] == "waar"
+    assert [vw_["termen"][i]["waarde"] for vw_, i in zip(g["voorwaarden"]["delen"], (2, 0))] == ["nee", "onwaar"]
+    assert inhoud["voorbeelden"][0] == {"waarden": [{"begrip_id": "keuze", "waarde": "ja"},
+                                                    {"begrip_id": "recht", "waarde": "WAAR"}], "uitvoer": "ONWAAR"}
 
 
 SOORTEN = {

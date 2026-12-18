@@ -51,7 +51,7 @@ export function ComboLijst<T>({ id, label, opties, actief, sleutel, onKies, onAc
             </ul>
           </li>
         ))
-        : opties.map(optie)}
+        : opties.map((o, i) => optie(o, i))}
     </ul>
   );
 }

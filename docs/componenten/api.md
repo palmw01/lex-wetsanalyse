@@ -1164,7 +1164,9 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   weer een concept; een vervangen regel is alleen-lezen (409).
 - **De smalle poort** (ADR-021 §6; `poort: {mag, redenen: [{code, melding}], vraagt: []}`): wat accorderen tegenhoudt,
   is alleen een genoemd begrip dat niet bestaat (`begrip_onbekend`) of niet geaccordeerd is (`begrip_niet_geaccordeerd`),
-  een regelbegrip zonder naam (`naam_ontbreekt`), geen passage die niet is afgewezen (`geen_passage`), een open punt op
+  een regelbegrip zonder naam (`naam_ontbreekt`), een geval zonder uitkomst waar de soort er een vraagt
+  (`uitkomst_ontbreekt`; bij een uitvoer waar/onwaar of een beslisregel met onderwerp betekent een lege uitkomst WAAR),
+  een specialisatie zonder onderwerp (`onderwerp_ontbreekt`: anders is "Een … is …" niet af), geen passage die niet is afgewezen (`geen_passage`), een open punt op
   de regel of op een regel die hij vervangt (`open_punt`, `open_punt_voorganger`) en een voorbeeld op `nee`
   (`voorbeeld_nee`). Daarbij de vier redenen van het waardebereik (besluiten 18 dec 2026, `regel_store._soortredenen`):
   een variabele of parameter in de regel zonder waardebereik (`waardebereik_ontbreekt`: de uitvoer, behalve bij een
@@ -1175,10 +1177,8 @@ is dat van de begrippen, met dezelfde bouwstenen (`begrip_store.bewijzen`, `actu
   (`waarde_buiten_bereik`) en een soort van de regel die niet bij de uitvoer past (`soort_regel_past_niet`, met
   `voorgestelde_soort`; een specialisatie met een uitvoer waar/onwaar past). Een begrip zonder waardebereik zegt over
   soorten niets: daar is `waardebereik_ontbreekt` voor. De reden bij accorderen is optioneel.
-- **Signalen** (`signalen: [{code, melding}]`) houden niets tegen: de gaten uit de skill, een geval zonder uitkomst waar
-  de soort er een vraagt (`uitkomst_ontbreekt`; een beslisregel met onderwerp of een uitvoer waar/onwaar mag zonder:
-  dan is de uitkomst WAAR), een opsomming met de waarden ja en nee (`opsomming_waar_onwaar`), een passage die open of niet
-  actueel is, een specialisatie zonder onderwerp, een gesignaleerde keuze of ontbrekend beleid, een waarde buiten het
+- **Signalen** (`signalen: [{code, melding}]`) houden niets tegen: de gaten uit de skill, een opsomming met de waarden ja en nee (`opsomming_waar_onwaar`), een passage die open of niet
+  actueel is, een gesignaleerde keuze of ontbrekend beleid, een waarde buiten het
   waardebereik in een voorbeeld (`waarde_buiten_bereik`, "Voorbeeld N: …": tabel 3.4 toetst bewust met onmogelijke
   invoer), een voorspelling die afwijkt en een voorbeeld dat zijn maker zelf beoordeelde.
 - **Voorbeelden** (ADR-021 §5): per invoerbegrip een waarde (`onbekend` mag; waar/onwaar bewaard als WAAR/ONWAAR), de

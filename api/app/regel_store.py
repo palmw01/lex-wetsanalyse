@@ -170,6 +170,20 @@ def _begripredenen(inhoud: dict, begrippen: dict[str, dict]) -> list[dict]:
     return redenen
 
 
+def _vormredenen(inhoud: dict, begrippen: dict[str, dict]) -> list[dict]:
+    """Een regel moet kloppen voordat hij geaccordeerd wordt: elk geval heeft een uitkomst waar de soort er een vraagt
+    (`uitkomst_ontbreekt`; bij een uitvoer waar/onwaar of een beslisregel met onderwerp betekent leeg WAAR), en een
+    specialisatie noemt haar onderwerp (`onderwerp_ontbreekt`: anders is "Een … is …" niet af)."""
+    redenen = []
+    if (zonder := uitkomst_ontbreekt(inhoud, begrippen)):
+        redenen.append(_melding("uitkomst_ontbreekt", ("Het geval heeft nog geen uitkomst." if len(inhoud["gevallen"]) == 1
+                                                       else "Nog geen uitkomst bij geval " + ", ".join(zonder) + ".")))
+    if inhoud["soort"] == "specialisatie" and not inhoud.get("onderwerp_begrip_id"):
+        redenen.append(_melding("onderwerp_ontbreekt", "Een specialisatie zegt wie of wat tot de groep hoort: kies het "
+                                                       "onderwerp."))
+    return redenen
+
+
 def _soortredenen(inhoud: dict, begrippen: dict[str, dict]) -> list[dict]:
     """De poortredenen van het waardebereik (ADR-021 bijlage A, besluiten 18 dec 2026): een variabele of parameter
     zonder waardebereik, een soortfout, een vaste waarde buiten het bereik, en een soort die niet bij de uitvoer past."""
@@ -226,7 +240,7 @@ def poort(inhoud: dict, dragers: list[dict], begrippen: dict[str, dict], open_pu
           geerfd: list[dict] | None = None) -> dict:
     """Mag deze regel geaccordeerd worden (ADR-021 §6), en wat er nog openstaat. `open_punten`: de punten die aan de
     regel of een van zijn gevallen hangen; `geerfd`: die nog aan een regel hangen die door deze is vervangen."""
-    redenen = _begripredenen(inhoud, begrippen) + _soortredenen(inhoud, begrippen)
+    redenen = _begripredenen(inhoud, begrippen) + _vormredenen(inhoud, begrippen) + _soortredenen(inhoud, begrippen)
     if not any(d["beoordeling"] != "afgewezen" for d in dragers):
         redenen.append(_melding("geen_passage", "De regel rust nog op geen passage die niet is afgewezen."))
     redenen += _puntredenen(open_punten, geerfd)
@@ -281,12 +295,6 @@ def signalen(inhoud: dict, dragers: list[dict], open_punten: list[dict] | None =
     if weg:
         uit.append(_melding("passage_niet_actueel", _meervoud(
             weg, "1 passage is gewijzigd, verworpen of verdwenen.", "{n} passages zijn gewijzigd, verworpen of verdwenen.")))
-    if (zonder := uitkomst_ontbreekt(inhoud, begrippen)):
-        uit.append(_melding("uitkomst_ontbreekt", ("Het geval heeft nog geen uitkomst." if len(inhoud["gevallen"]) == 1
-                                                   else "Nog geen uitkomst bij geval " + ", ".join(zonder) + ".")))
-    if inhoud["soort"] == "specialisatie" and not inhoud.get("onderwerp_begrip_id"):
-        uit.append(_melding("onderwerp_ontbreekt", "Een specialisatie zegt wie of wat tot de groep hoort: kies het "
-                                                   "onderwerp."))
     voorgelegd = sum(p["status"] == "gesignaleerd" and p.get("soort") == "interpretatiekeuze" for p in open_punten or [])
     beleid = sum(p["status"] == "gesignaleerd" and p.get("soort") != "interpretatiekeuze" for p in open_punten or [])
     if voorgelegd:

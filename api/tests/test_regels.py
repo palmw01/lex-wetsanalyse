@@ -205,14 +205,13 @@ async def test_een_voorbeeld_op_nee_houdt_tegen(client):
 async def test_een_lege_uitkomst_en_een_beslisregel(client):
     wg, ids, b = await _opzet(client)
     leeg = await _maak(client, wg, _inhoud(b, gevallen=[{"label": "a"}, {"label": "b"}]), [ids["ar"]])
-    # Een lege uitkomst is een signaal, geen reden van de poort (ADR-021 §6: de poort is smal).
-    assert "uitkomst_ontbreekt" not in _codes(leeg)
-    assert next(x for x in leeg["signalen"] if x["code"] == "uitkomst_ontbreekt")["melding"] == \
+    # Een lege uitkomst houdt het accorderen tegen: een regel moet kloppen.
+    assert next(x for x in leeg["poort"]["redenen"] if x["code"] == "uitkomst_ontbreekt")["melding"] == \
         "Nog geen uitkomst bij geval a, b."
     # Een beslisregel met onderwerp mag zonder uitkomst: dan heeft het onderwerp de uitvoer.
     besl = await _maak(client, wg, _inhoud(b, soort="beslisregel", onderwerp_begrip_id=b["in"]["id"],
                                            gevallen=[{}]), [ids["ar"]])
-    assert "uitkomst_ontbreekt" not in [x["code"] for x in besl["signalen"]]
+    assert "uitkomst_ontbreekt" not in _codes(besl)
     assert besl["regeltekst"]["tekst"] == "Een aantal termijnen heeft termijnbedrag."
 
 
@@ -430,6 +429,9 @@ def test_de_poortredenen_van_het_waardebereik():
     spec = {"soort": "specialisatie", "regelbegrip_id": "r", "uitvoer_begrip_id": "d", "onderwerp_begrip_id": "i",
             "gevallen": [{"uitkomst": []}]}
     assert poort(spec, [{"beoordeling": "akkoord"}], bg)["mag"]
+    # Zonder onderwerp is "Een … is …" niet af: dat houdt tegen.
+    zonder = poort({**spec, "onderwerp_begrip_id": None}, [{"beoordeling": "akkoord"}], bg)
+    assert [r["code"] for r in zonder["redenen"]] == ["onderwerp_ontbreekt"]
     assert [voorgestelde_soort(bg[x]) for x in ("u", "p", "d", "r")] == ["beslisregel", "rekenregel", "specialisatie",
                                                                        None]
     assert voorgestelde_soort({"waardebereik": {"soort": "opsomming", "waarden": ["a"]}}) == "beslisregel"
@@ -439,4 +441,4 @@ def test_een_opsomming_ja_nee_is_een_signaal():
     from app.regel_store import signalen
     bg = {"u": {"naam": "keuze", "waardebereik": {"soort": "opsomming", "waarden": ["Ja", "Nee"]}}}
     inhoud = {"soort": "beslisregel", "regelbegrip_id": "r", "uitvoer_begrip_id": "u", "gevallen": [{"uitkomst": []}]}
-    assert [s["code"] for s in signalen(inhoud, [], begrippen=bg)] == ["uitkomst_ontbreekt", "opsomming_waar_onwaar"]
+    assert [s["code"] for s in signalen(inhoud, [], begrippen=bg)] == ["opsomming_waar_onwaar"]

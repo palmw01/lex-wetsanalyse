@@ -4,7 +4,7 @@ import { begripBeeld, openPerBlok, verouderdUit } from "./kaartVoorstel";
 import {
   ACTIE_VAN_BLOK, REGEL_KAART_BLOKKEN, alsBron, alsGevallen, alsTekst, alsVoorbeeld, blokTekst, gevallenTekst, isAanpasbaar,
   nuTekst, openPerRegelBlok, opVoorstelId, regelBeeld, regelRustOp, regelVerouderdReden, runZin, runsPerActie, vervangt,
-  voorbeeldVergelijking,
+  toenTekst, verouderdTekst, voorbeeldVergelijking,
 } from "./regelKaartVoorstel";
 import type { Geval, Regel, TermKeuze } from "./regels";
 import type { KaartVoorstel, RegelKaartVoorstel } from "./types";
@@ -28,7 +28,7 @@ const regel = (over: Partial<Regel["inhoud"]> = {}) => ({
 }) as unknown as Regel;
 const voorstel = (over: Partial<RegelKaartVoorstel> = {}): RegelKaartVoorstel => ({
   id: "v1", regel_id: "r1", run_id: "run1", actie: "uitleg", blok: "uitleg", volgorde: 0,
-  basis: { revisie: 2, waarde: { tekst: "oude uitleg" } }, waarde: { tekst: "Nieuwe uitleg." }, motivatie: "omdat",
+  basis: { revisie: 2, gevallen: [], tekst: "oude uitleg" }, waarde: { tekst: "Nieuwe uitleg." }, motivatie: "omdat",
   aandacht: "geel", aandachtspunten: ["ONBEKEND_PUNT"], status: "open", reden: "", besloten_door: null, besloten_op: null,
   regel_revisie: null, gemaakt: "2026-12-18T10:00:00Z", ...over,
 });
@@ -129,6 +129,26 @@ describe("waarop het rust en wanneer het verouderd is", () => {
       voorstel: { gevallen: [{ label: "A", uitkomst: [], voorwaarden: null }] } } };
     expect(verouderdUit(e, "v1", (x) => blokTekst("gevallen", x, keuzes))).toEqual({
       voorstelId: "v1", toen: "", nu: gevallenTekst([geval], keuzes), voorstel: "A: (geen uitkomst)" });
+  });
+
+  it("de 409 van 7a: toen en nu zijn gevallen (ook bij een voorbeeld op voorgestelde gevallen) of een tekst", () => {
+    const vb = { voorbeeld: { waarden: [], uitvoer: "WAAR", toelichting: "" } };
+    const e = { status: 409, data: { fout: "voorstel_verouderd", toen: [geval], nu: [], voorstel: vb } };
+    expect(verouderdUit(e, "v2", (x) => verouderdTekst("voorbeelden", x, keuzes))).toEqual({
+      voorstelId: "v2", toen: gevallenTekst([geval], keuzes), nu: "", voorstel: "(geen invoer) → WAAR" });
+    const t = { status: 409, data: { fout: "voorstel_verouderd", toen: "oud", nu: "nieuw", voorstel: { tekst: "voorstel" } } };
+    expect(verouderdUit(t, "v3", (x) => verouderdTekst("uitleg", x, keuzes))).toEqual({
+      voorstelId: "v3", toen: "oud", nu: "nieuw", voorstel: "voorstel" });
+  });
+
+  it("toen uit basis: de tekst, de gevallen, of de voorgestelde gevallen waarop het rust", () => {
+    expect(toenTekst(voorstel(), keuzes)).toBe("oude uitleg");
+    expect(toenTekst(voorstel({ blok: "gevallen", actie: "regel", basis: { revisie: 1, gevallen: [geval] } }), keuzes))
+      .toBe(gevallenTekst([geval], keuzes));
+    const op = voorstel({ blok: "voorbeelden", actie: "voorbeelden", op_voorstel: { id: "g1", status: "aangepast" },
+      basis: { revisie: 1, gevallen: [], op_gevallen: [geval] } });
+    expect(toenTekst(op, keuzes)).toBe(gevallenTekst([geval], keuzes));
+    expect(regelBeeld({ ...op, verouderd: true }, regel(), keuzes).nu).toBe(nuTekst(regel(), "gevallen", keuzes));
   });
 });
 

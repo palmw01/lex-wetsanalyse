@@ -139,12 +139,12 @@ let botsing = false;
 /** De voorstellen van Lex per blok (ADR-021 bijlage B, de wire van 7a); alleen in het scenario *Lex werkt uit*. */
 let lexAan = false;
 const kaartVoorstellen = [{
-  id: "kv1", regel_id: "r4", run_id: "run1", actie: "uitleg", blok: "uitleg", volgorde: 0, basis: { revisie: 1, waarde: { tekst: "" } },
+  id: "kv1", regel_id: "r4", run_id: "run1", actie: "uitleg", blok: "uitleg", volgorde: 0, basis: { revisie: 1, gevallen: [], tekst: "" },
   waarde: { tekst: "Het termijnbedrag is het bedrag van de aanslag, verdeeld over de termijnen." }, motivatie: "",
   aandacht: "groen", aandachtspunten: [], status: "open", reden: "", besloten_door: null, besloten_op: null, regel_revisie: null,
   gemaakt: nu,
 }, {
-  id: "kv2", regel_id: "r4", run_id: "run1", actie: "voorbeelden", blok: "voorbeelden", volgorde: 1, basis: { revisie: 1 },
+  id: "kv2", regel_id: "r4", run_id: "run1", actie: "voorbeelden", blok: "voorbeelden", volgorde: 1, basis: { revisie: 1, gevallen: [] },
   waarde: { voorbeeld: { waarden: waarden("600", "12"), uitvoer: "60", toelichting: "Een kleine aanslag." } },
   voorspelling: { uitvoer: "50", kan: true, reden: "" }, motivatie: "", aandacht: "geel", aandachtspunten: [], status: "open",
   reden: "", besloten_door: null, besloten_op: null, regel_revisie: null, gemaakt: nu,

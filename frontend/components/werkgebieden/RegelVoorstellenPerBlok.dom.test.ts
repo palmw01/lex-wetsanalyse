@@ -23,7 +23,7 @@ const regel = (over: Partial<Regel> = {}) => ({
   relaties: { uitvoer: null, invoer: [], parameters: [], afgeleid_door: [], invoer_van: [] }, ...over,
 }) as unknown as Regel;
 const voorstel = (over: Partial<RegelKaartVoorstel> = {}): RegelKaartVoorstel => ({
-  id: "v1", regel_id: "r1", run_id: "run1", actie: "uitleg", blok: "uitleg", volgorde: 0, basis: { revisie: 3, waarde: { tekst: "Wat er nu staat." } },
+  id: "v1", regel_id: "r1", run_id: "run1", actie: "uitleg", blok: "uitleg", volgorde: 0, basis: { revisie: 3, gevallen: [], tekst: "Wat er nu staat." },
   waarde: { tekst: "De regel bepaalt de toeslag." }, motivatie: "", aandacht: "groen", aandachtspunten: [], status: "open",
   reden: "", besloten_door: null, besloten_op: null, regel_revisie: null, gemaakt: "2026-12-18T10:00:00Z", ...over,
 });

@@ -1991,7 +1991,8 @@ export interface RegelVoorbeeldVoorstel {
 
 /** Een voorstel van Lex voor één blok van een regel (bijlage B, `Voorstel (GET)`). `waarde` draagt het veld van het blok:
  *  `{gevallen}`, `{tekst}` bij uitleg en toelichting, `{bron, passage}` bij `interpretatie`, `{voorbeeld}` bij
- *  `voorbeelden` (`lib/regelKaartVoorstel.ts` leest ook de kale vorm). `basis.waarde` is wat er toen stond. */
+ *  `voorbeelden` (`lib/regelKaartVoorstel.ts` leest ook de kale vorm). `basis` is wat er toen stond: de gevallen van de
+ *  regel, de tekst (alleen uitleg en toelichting) en bij een voorstel op voorgestelde gevallen die gevallen (`op_gevallen`). */
 export interface RegelKaartVoorstel {
   id: string;
   regel_id: string;
@@ -1999,7 +2000,7 @@ export interface RegelKaartVoorstel {
   actie: RegelKaartActie;
   blok: RegelKaartBlok;
   volgorde: number;
-  basis: { revisie: number; waarde?: unknown; voorstel_id?: string | null };
+  basis: { revisie: number; gevallen?: unknown[]; tekst?: string; voorstel_id?: string | null; op_gevallen?: unknown[] };
   waarde: unknown;
   motivatie: string;
   aandacht: "groen" | "geel";

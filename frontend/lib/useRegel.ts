@@ -7,7 +7,7 @@ import {
   wijsRegelKaartVoorstelAf, wijzigRegel,
 } from "@/lib/api";
 import { verouderdUit, type Verouderd } from "@/lib/kaartVoorstel";
-import { blokTekst } from "@/lib/regelKaartVoorstel";
+import { verouderdTekst } from "@/lib/regelKaartVoorstel";
 import { begrippenVan, termKeuzes, type Regel, type RegelInhoudDeel, type RegelKeten, type TermKeuze } from "@/lib/regels";
 import type { BegripSamenvatting, RegelKaartVoorstel, RegelKaartVoorstellenAntwoord } from "@/lib/types";
 import { isRevisieConflict } from "@/lib/werkgebied";
@@ -107,7 +107,7 @@ export function useRegel({ werkgebiedId, regelId, opname }: { werkgebiedId: stri
       if (!nu) laad();
       return nu ?? undefined;
     }, "Overgenomen van Lex; dat is een nieuwe revisie.", (e) => {
-      const oud = verouderdUit(e, v.id, (x) => blokTekst(v.blok, x, keuzes));
+      const oud = verouderdUit(e, v.id, (x) => verouderdTekst(v.blok, x, keuzes));
       if (oud) setVerouderd(oud);
       return !!oud;
     });

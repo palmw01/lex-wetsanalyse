@@ -1544,7 +1544,9 @@ jurist maakt, wijzigt en accordeert.
     kaartje het.
   - Een voorstel dat rust op voorgestelde gevallen (`op_voorstel`, `wacht_op_regel`) zegt dat en neemt niets over tot die
     gevallen er staan. Een verouderd voorstel (de vlag, of de 409 `voorstel_verouderd`) toont toen, nu en voorstel als
-    tekst (`blokTekst`, gevallen via `gevallenTekst`); *Toch overnemen* stuurt `nu_gezien: true` mee.
+    tekst: wat er toen stond komt uit `basis` (de tekst, de gevallen, of bij een voorstel op voorgestelde gevallen
+    `op_gevallen`; `toenTekst`), en in de 409 zijn `toen` en `nu` gevallen of een tekst (`verouderdTekst`). *Toch overnemen*
+    stuurt `nu_gezien: true` mee.
   - Loopt er een kaartrun voor het blok, dan staat er *Lex werkt dit uit…*; een mislukte run zegt waarom (`runZin`).
   - `useRegel` laadt de voorstellen bij elke revisie (`haalRegelKaartVoorstellen`, `GET …/regels/{r}/kaart-voorstellen`),
     en `overnemen`/`afwijzen` gaan langs `muteer`: de nieuwe regel staat meteen in beeld (geeft de api geen regel terug,

@@ -143,10 +143,27 @@ export function blokTekst(blok: RegelKaartBlok, x: unknown, keuzes: readonly Ter
   return alsTekst(x);
 }
 
-/** Wat er nu in het blok van de regel staat, als leestekst (de vergelijking bij een verouderd voorstel). */
-export function nuTekst(regel: Regel, blok: RegelKaartBlok, keuzes: readonly TermKeuze[]): string {
+/** `toen` of `nu` uit een 409 `voorstel_verouderd` als leestekst: gevallen (een lijst; ook bij een voorstel op
+ *  voorgestelde gevallen, welk blok het ook is) of een tekst (uitleg, toelichting). */
+export function verouderdTekst(blok: RegelKaartBlok, x: unknown, keuzes: readonly TermKeuze[]): string {
+  if (Array.isArray(x)) return gevallenTekst(x as Geval[], keuzes);
+  if (typeof x === "string") return x;
+  return blokTekst(blok, x, keuzes);
+}
+
+/** Wat er toen stond, uit `basis`: bij een voorstel op voorgestelde gevallen die gevallen, anders het blok zelf. */
+export function toenTekst(v: RegelKaartVoorstel, keuzes: readonly TermKeuze[]): string {
+  const b = v.basis ?? { revisie: 0 };
+  if (opVoorstelId(v)) return gevallenTekst((b.op_gevallen ?? []) as Geval[], keuzes);
+  if (v.blok === "gevallen") return gevallenTekst((b.gevallen ?? []) as Geval[], keuzes);
+  return b.tekst ?? "";
+}
+
+/** Wat er nu in het blok van de regel staat, als leestekst (de vergelijking bij een verouderd voorstel). Rust het voorstel op
+ *  voorgestelde gevallen, dan zijn dat de gevallen van de regel. */
+export function nuTekst(regel: Regel, blok: RegelKaartBlok, keuzes: readonly TermKeuze[], opGevallen = false): string {
   const i = regel.inhoud;
-  if (blok === "gevallen") return gevallenTekst(i.gevallen ?? [], keuzes);
+  if (blok === "gevallen" || opGevallen) return gevallenTekst(i.gevallen ?? [], keuzes);
   if (blok === "uitleg") return i.uitleg ?? "";
   if (blok === "toelichting") return i.toelichting ?? "";
   return "";
@@ -208,7 +225,7 @@ export function regelBeeld(v: RegelKaartVoorstel, regel: Regel, keuzes: readonly
     wacht: !!v.wacht_op_regel, verouderd: !!v.verouderd,
     rustOp: rust ? { zin: rust, tekst: "", id: opVoorstelId(v) } : null,
     verouderdReden: regelVerouderdReden(v),
-    toen: blokTekst(v.blok, v.basis?.waarde, keuzes), nu: nuTekst(regel, v.blok, keuzes), leeg: `geen ${b.naam.slice(3)}`,
+    toen: toenTekst(v, keuzes), nu: nuTekst(regel, v.blok, keuzes, !!opVoorstelId(v)), leeg: `geen ${b.naam.slice(3)}`,
     tochZin: b.vervangt
       ? `“Toch overnemen” vervangt ${b.naam} die er nu ${b.meervoud ? "staan" : "staat"} door het voorstel.`
       : `“Toch overnemen” voegt het voorstel toe aan ${b.naam}.`,

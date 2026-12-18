@@ -14,6 +14,11 @@ set -uo pipefail
 
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
+# De contracttests draaien buiten een project (`--no-project`), dus zonder lock: pytest staat vast op de versie die de
+# onderdelen in hun lock hebben (api/uv.lock), zodat hier en in de poort dezelfde pytest draait.
+pytest_versie=$(sed -n '/^name = "pytest"$/{n;s/^version = "\(.*\)"$/\1/p;}' api/uv.lock)
+PYTEST="pytest${pytest_versie:+==$pytest_versie}"
+
 LEEST='(parents\[[0-9]\]|WORTEL|PROJECT_ROOT|ROOT)[^#]*/ *"(frontend|api|deploy|tools|docs|packages|tests)"'
 mislukt=""
 
@@ -39,7 +44,7 @@ if [[ -n "${KRUIS_DEKKING:-}" ]]; then
 else
   dekking=(pytest -q)
 fi
-draai "contract" . uv run --no-project --with pytest "${dekking[@]}" tests/poort --rootdir tests/poort -p no:cacheprovider
+draai "contract" . uv run --no-project --with "$PYTEST" "${dekking[@]}" tests/poort --rootdir tests/poort -p no:cacheprovider
 unset COVERAGE_FILE
 
 # shellcheck disable=SC2046

@@ -68,6 +68,18 @@ FRONTEND = "frontend"
 BRON = re.compile(r"\.(py|ts|tsx|mjs)$")
 #: Dezelfde versie als de poort.
 PYTEST_COV = "pytest-cov==7.1.0"
+
+
+def pytest_versie(lock: Path = WORTEL / "api" / "uv.lock") -> str:
+    """pytest op de versie uit de lock van de api, zoals `scripts/kruistests.sh` en `scripts/snelle_poort.sh` hem
+    pinnen; zonder lock of zonder pytest erin onvast."""
+    try:
+        m = re.search(r'^name = "pytest"\nversion = "(\d+(?:\.\d+){0,3})"$', lock.read_text(encoding="utf-8"), re.MULTILINE)
+    except OSError:
+        m = None
+    # Alleen cijfers: de versie gaat een opdracht in, dus opnieuw opgebouwd uit getallen en niet als tekst uit het bestand.
+    return "pytest==" + ".".join(str(int(d)) for d in m.group(1).split(".")) if m else "pytest"
+
 #: Zoveel testbestanden mogen een module bij naam noemen voordat we ze niet meer allemaal draaien.
 MAX_NOEMERS = 8
 
@@ -180,7 +192,7 @@ def meet_python(naam: str, map_: str, tests: list[str], tmp: Path) -> tuple[dict
 def meet_scripts(tmp: Path) -> tuple[dict | None, str]:
     """De scripts in de projectroot: de kruistests (`tests/poort`, ±15 s), zoals `scripts/kruistests.sh` met
     `KRUIS_DEKKING` in de poort."""
-    opdracht = ["uv", "run", "--no-project", "--with", "pytest", "--with", PYTEST_COV, "pytest", "-q",
+    opdracht = ["uv", "run", "--no-project", "--with", pytest_versie(), "--with", PYTEST_COV, "pytest", "-q",
                 "-p", "no:cacheprovider", "--cov", "--cov-config=scripts/dekking.coveragerc", "--cov-report=",
                 "tests/poort", "--rootdir", "tests/poort"]
     return _meet("scripts", ".", opdracht, tmp, "tests/poort")

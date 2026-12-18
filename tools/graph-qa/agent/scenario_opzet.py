@@ -355,26 +355,108 @@ def deelvragen_bij_stappen(llm: Any, model: str, werkgebied: dict[str, Any], sta
 
 # --- Naar de api en naar de samenvatting -------------------------------------------------------------------------------
 
+#: Hoe sterk twee formuleringen van een gebeurtenis moeten lijken om dezelfde stap te zijn (`difflib`, 0–1).
+GELIJKENIS = 0.6
+
+
+def _norm(tekst: str) -> str:
+    return " ".join(re.sub(r"[^\w\s]", " ", (tekst or "").casefold()).split())
+
+
+def _gelijkenis(a: str, b: str) -> float:
+    from difflib import SequenceMatcher
+    x, y = _norm(a), _norm(b)
+    if not x or not y:
+        return 0.0
+    # De inhoudswoorden (vier letters of meer): "de aanslag wordt opgelegd" bevat "aanslag" helemaal.
+    woorden_x = {w for w in x.split() if len(w) >= 4}
+    woorden_y = {w for w in y.split() if len(w) >= 4}
+    overlap = len(woorden_x & woorden_y) / min(len(woorden_x), len(woorden_y)) if woorden_x and woorden_y else 0.0
+    return max(SequenceMatcher(None, x, y).ratio(), overlap)
+
+
+def koppel_stappen(nieuw: list[dict[str, Any]], oud: list[dict[str, Any]]) -> dict[int, tuple[int, str]]:
+    """Welke stap van de nieuwe opzet welke bestaande stap is (index → (index, hoe)), in code: eerst gelijk na
+    normaliseren (`gelijk`), dan de sterkste gelijkenis boven `GELIJKENIS` (`lijkt`), en blijven er aan beide kanten
+    evenveel over, dan op volgorde (`positie`: de opzet herschreef de stappen één op één). Wat overblijft aan de oude
+    kant, vervalt; dat zegt de samenvatting (`vervallen`)."""
+    paren: dict[int, tuple[int, str]] = {}
+    vrij = list(range(len(oud)))
+    for i, s in enumerate(nieuw):
+        j = next((j for j in vrij if _norm(oud[j].get("gebeurtenis") or "") == _norm(s.get("gebeurtenis") or "")), None)
+        if j is not None:
+            paren[i] = (j, "gelijk")
+            vrij.remove(j)
+    kandidaten = sorted(((_gelijkenis(s.get("gebeurtenis") or "", oud[j].get("gebeurtenis") or ""), i, j)
+                         for i, s in enumerate(nieuw) if i not in paren for j in vrij), key=lambda x: (-x[0], x[1], x[2]))
+    for score, i, j in kandidaten:
+        if score >= GELIJKENIS and i not in paren and j in vrij:
+            paren[i] = (j, "lijkt")
+            vrij.remove(j)
+    rest = [i for i in range(len(nieuw)) if i not in paren]
+    if rest and len(rest) == len(vrij):
+        for i, j in zip(rest, vrij, strict=True):
+            paren[i] = (j, "positie")
+        vrij = []
+    return paren
+
+
+def _werk_van_jurist(stap: dict[str, Any]) -> list[str]:
+    """Wat er op een stap staat buiten wat Lex opstelt (gebeurtenis, moment, soort), in woorden."""
+    def n(aantal: int, een: str, meer: str) -> str:
+        return f"{aantal} {een if aantal == 1 else meer}"
+    rf = stap.get("rechtsfeit") if isinstance(stap.get("rechtsfeit"), dict) else {}
+    toestanden = len(stap.get("toestand_voor") or []) + len(stap.get("toestand_na") or [])
+    delen = [("rechtsfeit" if rf.get("markering_id") or rf.get("begrip_id") else ""),
+             (n(toestanden, "toestand", "toestanden") if toestanden else ""),
+             (n(len(stap["rechtsgevolgen"]), "rechtsgevolg", "rechtsgevolgen") if stap.get("rechtsgevolgen") else ""),
+             (n(len(stap["bronnen"]), "bron", "bronnen") if stap.get("bronnen") else ""),
+             ("toelichting" if (stap.get("toelichting") or "").strip() else ""),
+             ("buiten het werkgebied" if stap.get("buiten_werkgebied") else ""),
+             (f"de koppeling met {n(len(stap['deelvragen']), 'deelvraag', 'deelvragen')}" if stap.get("deelvragen")
+              else "")]
+    return [d for d in delen if d]
+
+
+def vervallen(opzet: dict[str, Any], basis: dict[str, Any] | None) -> list[str]:
+    """Per bestaande stap die in de nieuwe opzet geen plek vindt en werk van de jurist draagt: wat er verloren gaat, als
+    regel voor de samenvatting (toen → nu). Uit code, zodat de jurist het ziet vóór hij opslaat."""
+    oud = (basis or {}).get("stappen") or []
+    behouden = {j for j, _ in koppel_stappen(opzet.get("stappen") or [], oud).values()}
+    uit = []
+    for j, stap in enumerate(oud):
+        if j not in behouden and (werk := _werk_van_jurist(stap)):
+            lijst = werk[0] if len(werk) == 1 else ", ".join(werk[:-1]) + " en " + werk[-1]
+            uit.append(f"Vervalt: stap {j + 1} “{stap.get('gebeurtenis', '')}”, met {lijst}.")
+    return uit
+
+
 def inhoud(opzet: dict[str, Any], *, naam: str, praktijkvoorbeeld_id: str = "", happy: bool = True,
            variant_van: str = "", afwijking: str = "", basis: dict[str, Any] | None = None) -> dict[str, Any]:
     """De opzet in de vorm van `ScenarioInhoud`. Met `basis` (een bestaand scenario) blijft alles wat Lex niet opstelt
-    staan: een stap met dezelfde gebeurtenis houdt zijn id, rechtsfeit, toestanden, gevolgen en bronnen. `basis` is de
-    leesvorm van de api; die gaat eerst terug naar de vorm van het contract, dat leesvelden weigert (422)."""
+    staan: een stap die de code als dezelfde herkent (`koppel_stappen`) houdt zijn id, rechtsfeit, toestanden, gevolgen
+    en bronnen, en daarmee zijn koppelingen met deelvragen (die hangen bij de api aan het id van de stap). Een moment
+    dat de opzet leeg laat, blijft dat van de stap; het rechtssubject van de jurist blijft staan als de opzet geen andere
+    rol noemt. `basis` is de leesvorm van de api; die gaat eerst terug naar de vorm van het contract, dat leesvelden
+    weigert (422)."""
     from .scenario_aanvullen import schoon_inhoud
     basis = schoon_inhoud(basis) if basis else None
-    oud = {(s.get("gebeurtenis") or "").casefold(): s for s in (basis or {}).get("stappen") or []}
+    oud = (basis or {}).get("stappen") or []
+    nieuw = opzet.get("stappen") or []
+    paren = koppel_stappen(nieuw, oud)
     stappen = []
-    for s in opzet.get("stappen") or []:
-        eerder = oud.pop(s["gebeurtenis"].casefold(), None)
-        stap = dict(eerder or {})
-        stappen.append({**stap, "gebeurtenis": s["gebeurtenis"], "moment": s.get("moment", ""),
+    for i, s in enumerate(nieuw):
+        eerder = oud[paren[i][0]] if i in paren else {}
+        stappen.append({**eerder, "gebeurtenis": s["gebeurtenis"], "moment": s.get("moment") or eerder.get("moment", ""),
                         "soort": s.get("soort", "gebeurtenis")})
+    rs = {"rol": (opzet.get("rechtssubject") or {}).get("rol", ""), "naam": (opzet.get("rechtssubject") or {}).get("naam", "")}
+    rs_oud = (basis or {}).get("rechtssubject") or {}
+    if rs_oud.get("rol") or rs_oud.get("naam"):
+        if not rs["rol"].strip() or _norm(rs["rol"]) == _norm(rs_oud.get("rol") or ""):
+            rs = {"rol": rs_oud.get("rol") or rs["rol"], "naam": rs_oud.get("naam") or rs["naam"]}
     uit = {**{k: v for k, v in (basis or {}).items() if k in ("toelichting",)},
            "naam": naam[:200] or "Happy scenario", "praktijkvoorbeeld_id": praktijkvoorbeeld_id, "happy": happy,
-           "variant_van": variant_van, "afwijking": afwijking[:2000],
-           "rechtssubject": {"rol": (opzet.get("rechtssubject") or {}).get("rol", ""),
-                             "naam": (opzet.get("rechtssubject") or {}).get("naam", "")},
-           "stappen": stappen}
+           "variant_van": variant_van, "afwijking": afwijking[:2000], "rechtssubject": rs, "stappen": stappen}
     return uit
 
 

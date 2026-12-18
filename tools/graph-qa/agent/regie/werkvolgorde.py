@@ -243,6 +243,12 @@ def standen(voortgang: list[dict[str, Any]]) -> dict[str, str]:
             if (x.get("soort") or SOORT) == SOORT}
 
 
+def revisies(voortgang: list[dict[str, Any]]) -> dict[str, int]:
+    """De revisie per onderwerp, uit dezelfde lezing als `standen`: een stap op een bestaande rij vraagt haar."""
+    return {str(x.get("onderwerp") or ""): int(x["revisie"]) for x in voortgang
+            if (x.get("soort") or SOORT) == SOORT and isinstance(x.get("revisie"), int) and x["revisie"] > 0}
+
+
 def gedaan(eenheid: Eenheid, fase: str, stand: dict[str, str]) -> bool:
     return stand.get(onderwerp(fase, eenheid.id), "") in GEDAAN
 

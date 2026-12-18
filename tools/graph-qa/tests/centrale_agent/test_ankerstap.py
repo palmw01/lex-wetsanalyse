@@ -313,3 +313,24 @@ def test_geen_beleid_zonder_bepaling_of_buiten_de_graaf_en_een_storing_kost_alle
         return _graaf(query)
     [a] = anker.herken("Wat regelt artikel 25 van de Invorderingswet 1990?", FakeGraph(results=kapot))
     assert a.soort == "bepaling"
+
+
+# ── review dec 2026 ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def test_de_begrippenquery_filtert_op_de_vraag_en_heeft_een_volgorde():
+    """GT11: `LIMIT` zonder volgorde en zonder filter las een willekeurige deelverzameling van een groot werkgebied."""
+    graaf = FakeGraph(results=_graaf)
+    anker.herken('Wat is "uitstel" van betaling?', graaf, werkgebied_id="wg-1")
+    [q] = [q for q in graaf.queries if "skos:Concept" in q]
+    assert 'CONTAINS(LCASE("Wat is \\"uitstel\\" van betaling?"), LCASE(STR(?term)))' in q
+    assert "ORDER BY ?c ?term LIMIT" in q
+
+
+def test_een_bepaling_met_een_id_iri_haalt_de_regeling_weg(monkeypatch):
+    """GT13: de regeling bleef naast een bepaling met een wet-lokale `:id:`-IRI staan (split op ':artikel:')."""
+    bijlage = anker.Anker(f"urn:bwb:{IW}:id:bijlage-1", "Bijlage 1", "bepaling", "")
+    regeling = anker.Anker(f"urn:bwb:{IW}", "Invorderingswet 1990", "regeling", "")
+    monkeypatch.setattr(anker, "bepalingen", lambda *a, **k: [bijlage, regeling])
+    monkeypatch.setattr(anker, "kandidaten", lambda *a, **k: [])
+    monkeypatch.setattr(anker, "beleid", lambda *a, **k: [])
+    assert [a.id for a in anker.herken("Wat zegt bijlage 1 Iw?", FakeGraph(results=_graaf))] == [bijlage.id]

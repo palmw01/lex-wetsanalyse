@@ -1,151 +1,131 @@
-// Afleidingsregels (activiteit 3b, ADR-018): de vorm uit de api (`api/app/regel_contracts.py`, `regel_store._regel`),
-// de namen die overal gelijk zijn, en de export. De regeltekst maakt de api (`regeltekst.py`): de frontend typt hem
-// nooit na, zodat kaart, paneel en export dezelfde tekst tonen.
+// Afleidingsregels (activiteit 3b, ADR-021 bijlage A, contract v2): de vorm uit de api (`api/app/regel_contracts.py`),
+// de namen die overal gelijk zijn, en de pure hulpjes van de regelpagina. Een regel bestaat uit termen (begrip, woord,
+// waarde), niet uit vrije tekst; de voorwaarden zijn hooguit twee lagen. De regeltekst maakt de api (`regeltekst.py`):
+// de frontend typt hem nooit na, zodat kaart, paneel en export dezelfde tekst tonen.
 
-import { bronHref } from "@/lib/url";
+import type { RegelVoorbeeld, RegelVoorbeeldOordeel } from "@/lib/regelVoorbeelden";
+import { REGEL_WOORDEN as WOORDEN } from "@/lib/regelWoorden";
 import type { Stand } from "@/lib/status";
+import type { Term, TermKeuze } from "@/lib/termen";
+import type { Interpretatiebron, Waardebereik } from "@/lib/types";
 
-/** Dezelfde tonen als `StatusLabel` (`components/ui/Lijst`); `lib/` importeert geen componenten. */
-
-export type RegelStatus = "concept" | "geaccordeerd" | "geaccordeerd_als_beleidsregel" | "afgewezen" | "vervangen";
+export type RegelStatus = "concept" | "geaccordeerd" | "afgewezen" | "vervangen";
 export type RegelSoort = "rekenregel" | "beslisregel" | "specialisatie";
-export type DragerRol = "grondslag" | "voorwaarde" | "invoer" | "uitvoer" | "tijd" | "context";
-export type DragerBeoordeling = "open" | "akkoord" | "afgewezen";
-export type VoorbeeldOordeel = "open" | "juist" | "onjuist" | "kan_niet";
+export type Verband = "alle" | "een_van";
+export type PassageBeoordeling = "open" | "akkoord" | "afgewezen";
 
-interface Term { soort: "begrip" | "operator" | "tekst"; begrip_id?: string; tekst?: string }
-/** Een voorwaarde over een geval van een andere regel ("bepaald volgens geval lid 5 van de regel aantal termijnen"). */
-interface GevalVerwijzing { regel_id: string; geval: string }
-interface Voorwaarde { tekst: string; element_ids?: string[]; niet?: boolean; geval_van?: GevalVerwijzing }
-interface Voorwaarden { verband: "alle" | "een_van"; delen: (Voorwaarden | Voorwaarde)[] }
-interface Geval { label: string; voorwaarden: Voorwaarden | null; uitkomst: Term[]; voorrang: number }
-/** Een voorbeeld. Het oordeel, de maker en de beoordelaar zet de api: een nieuw voorbeeld is open, en een oordeel gaat via
- *  `beoordeelVoorbeeld` (maken en beoordelen zijn twee handelingen, e2e-run 20 nov 2026). */
-export interface RegelVoorbeeld {
-  geval: string; invoer: string; uitkomst: string; oordeel: VoorbeeldOordeel; toelichting: string;
-  door?: string; beoordeeld_door?: string; beoordeeld_op?: string;
-  /** Narekenbaar: de invoer per invoerbegrip en het geval van de regels eronder; een oudere api stuurt het niet. */
-  waarden?: { begrip_id: string; waarde: string }[];
-  van_geval?: GevalVerwijzing[];
-}
+// --- Termen -------------------------------------------------------------------------------------------------------------
+// Een term en een keuze van de terminvoer staan in `lib/termen.ts` (ADR-021 PR 2); hier alleen opnieuw uitgevoerd, zodat
+// de regelcode één bron heeft.
 
-/** De voorbeelden van één geval als tabel (V3, de vorm van de praktijk): een kolom per voorbeeld, een rij per
- *  invoerbegrip met zijn waarde. Alleen als minstens één voorbeeld zijn invoer per begrip noemt; anders `null`. */
-export function voorbeeldTabel(regel: Regel, voorbeelden: RegelVoorbeeld[]):
-  { kolommen: number[]; rijen: { begrip: string; waarden: string[] }[] } | null {
-  if (!voorbeelden.some((v) => (v.waarden?.length ?? 0) > 0)) return null;
-  const begrippen: string[] = [];
-  for (const v of voorbeelden) for (const w of v.waarden ?? []) if (!begrippen.includes(w.begrip_id)) begrippen.push(w.begrip_id);
-  return {
-    kolommen: voorbeelden.map((v) => voorbeeldNr(regel, v)),
-    rijen: begrippen.map((b) => ({
-      begrip: begripNaam(regel, b),
-      waarden: voorbeelden.map((v) => v.waarden?.find((w) => w.begrip_id === b)?.waarde ?? ""),
-    })),
-  };
-}
+export type { Term, TermKeuze };
 
-interface RegelInhoud {
+/** De vaste taal van een regel (ADR-021 §3), met het label dat de regel toont: uit het gegenereerde register
+ *  `lib/regelWoorden.ts` (`operatoren.json`). */
+export const REGEL_WOORDEN: Readonly<Record<string, string>> =
+  Object.fromEntries(WOORDEN.map((w) => [w.code, w.label]));
+
+// --- De inhoud ----------------------------------------------------------------------------------------------------------
+
+export interface Voorwaarde { termen: Term[]; niet?: boolean }
+/** De tweede laag: een groep voorwaarden binnen de lijst. */
+export interface Groep { verband: Verband; voorwaarden: Voorwaarde[] }
+/** De eerste laag. */
+export interface Voorwaarden { verband: Verband; delen: (Voorwaarde | Groep)[] }
+export interface Geval { label: string; uitkomst: Term[]; voorwaarden: Voorwaarden | null }
+
+/** Een voorbeeld en zijn oordeel: het type van het contract staat bij de voorbeeldtabel (`lib/regelVoorbeelden.ts`). */
+export type { RegelVoorbeeld };
+export type VoorbeeldOordeel = RegelVoorbeeldOordeel;
+
+export interface RegelInhoud {
   soort: RegelSoort;
   regelbegrip_id: string;
   uitvoer_begrip_id: string;
   onderwerp_begrip_id: string;
-  invoer: { begrip_id: string; rol: "invoer" | "parameter" }[];
+  tijd_begrip_id: string;
+  lidwoord: "de" | "het" | "";
   gevallen: Geval[];
   voorbeelden: RegelVoorbeeld[];
+  uitleg: string;
   toelichting: string;
-  brontype: "wet" | "beleid";
-  lidwoord: "de" | "het" | "";
-  /** Wie de regel beheert (V4). Een regel zonder eigenaar draagt het veld niet. */
-  eigenaar?: string;
+  eigenaar: string;
+  geldig_vanaf: string;
+  geldig_tot: string;
+  interpretatiebronnen: Interpretatiebron[];
 }
 
-export interface RegelDrager {
-  id: string;
+/** Wat `PATCH …/regels/{r}` aanneemt: alleen de meegestuurde delen wijzigen. */
+export type RegelInhoudDeel = Partial<RegelInhoud>;
+
+/** Een gekoppelde passage: de markering waarop de regel rust, met de klasse die zegt wat zij draagt. */
+export interface RegelPassage {
+  koppeling_id: string;
   element_id: string;
-  rol: DragerRol;
-  geval: string;
-  bewijs: Record<string, unknown> | null;
-  beoordeling: DragerBeoordeling;
-  beoordeeld_door: string | null;
-  /** De grond van het oordeel; een oudere api stuurt hem niet. */
-  motivering?: string;
-  /** Van `begrip_store.actualiteit`: is de dragende passage nog dezelfde? */
-  actualiteit?: "actueel" | "gewijzigd" | "verworpen" | "verdwenen" | string;
-  /** Bij `verdwenen`: de annotatie van de markering werd verwijderd (`bronVerwijderdZin`). */
-  bron_verwijderd?: import("./annotatiePrullenbak").BronVerwijderd;
-  /** De bronnode van de markering met de weg naar de wettekst (`annotatie_v2_store.bronreferentie`): de jci waar de BWB er
-   *  een toekent, anders het anker op de toestandspagina. Een oudere api stuurt het niet. */
-  bron?: RegelBron;
+  klasse: string;
+  tekst: string;
+  vindplaats: string;
+  bronreferentie: string;
+  beoordeling: PassageBeoordeling;
+  actueel: boolean;
 }
 
-export interface RegelBron {
-  bron_iri: string; jci: string; url: string; bron_url: string; vindplaats: string; label: string; bwb_id: string;
-  soort: "jci" | "anker" | "geen";
+/** Een begrip in de relaties van een regel: met de klasse en het waardebereik (bijlage A, 18 dec 2026), zodat de
+ *  terminvoer kan filteren zonder extra aanroep. */
+export interface BegripKort { id: string; naam: string; status: string; klasse?: string; waardebereik?: Waardebereik | null }
+export interface RegelKort { id: string; naam: string }
+
+/** De relaties die de api uit de regel afleidt (ADR-021 §4): naar invoer-, uitvoer-, onderwerp- en tijdbegrip, en naar
+ *  de regels eromheen. */
+export interface RegelRelaties {
+  uitvoer: BegripKort | null;
+  onderwerp?: BegripKort | null;
+  tijd?: BegripKort | null;
+  invoer: BegripKort[];
+  parameters: BegripKort[];
+  afgeleid_door: RegelKort[];
+  invoer_van: RegelKort[];
 }
 
-/** De link naar de wettekst van een drager: de jci (met de toestand), anders het anker; zonder beide niets (geen
- *  verzonnen link). Via `bronHref`, dezelfde poort als elke andere bronlink. */
-export function bronLink(b: RegelBron | undefined): string {
-  if (!b) return "";
-  return bronHref(b.jci || b.url || b.bron_url) ?? "";
-}
-
-/** De tekst en vindplaats van een drager, uit het bewijs (de stand bij het vastleggen). */
-export function dragerTekst(d: RegelDrager): { tekst: string; vindplaats: string } {
-  const b = (d.bewijs ?? {}) as { tekst?: string; vindplaats?: string };
-  return { tekst: b.tekst ?? "", vindplaats: b.vindplaats || d.bron?.vindplaats || d.bron?.label || "" };
-}
+export interface RegelMeldingCode { code: string; melding: string }
 
 export interface Regel {
   id: string;
   werkgebied_id: string;
+  revisie: number;
   status: RegelStatus;
   /** De ene status op het scherm met de reden van *Te doen* (`lib/status.ts`); de api bepaalt hem. */
   stand?: Stand;
-  revisie: number;
-  herkomst: "lex" | "jurist" | "import" | "regelspecialist";
-  opvolger_van: string | null;
-  /** De regel die deze verving (status `vervangen`); een oudere api stuurt het niet. */
-  vervangen_door?: string | null;
-  /** De opvolging met namen: wie deze regel verving en welke regels hij verving. Een oudere api stuurt het niet. */
-  opvolging?: { vervangen_door: { id: string; naam: string } | null; vervangt: { id: string; naam: string }[] };
-  inhoud: RegelInhoud;
-  /** De naam van het regelbegrip ("bepalen termijnbedrag") en van de uitvoer. */
+  /** De naam van het regelbegrip ("bepalen termijnbedrag"): de titel van de regelpagina. */
   naam: string;
-  uitvoer: string;
+  inhoud: RegelInhoud;
   regeltekst: { tekst: string; markdown: string; gevallen: { label: string; tekst: string }[] };
-  begrippen: Record<string, { id: string; naam: string; status: string }>;
-  dragers: RegelDrager[];
-  /** De poort. `vraagt`: wat accorderen daarna nog vraagt (de reden); een oudere api stuurt het niet. */
-  accorderen: { mag: boolean; redenen: string[]; vraagt?: string[] };
-  signalen: string[];
-  /** Hoeveel open punten aan de regel of een geval hangen, en hoeveel daarvan nog open zijn (R3). Een oudere api stuurt
-   *  het niet. */
-  open_punten?: { open: number; totaal: number; bij_voorganger?: number };
-  /** Wat Lex bij de voorbeelden narekent (G16 stap 2, api `regel_rekenen`): een voorspelling, nooit een oordeel. Een
-   *  oudere api stuurt het niet. */
-  rekenen?: RegelRekenen;
+  passages: RegelPassage[];
+  relaties: RegelRelaties;
+  /** Wat code bij de voorbeelden meerekent: een voorspelling, nooit een oordeel. */
+  voorspellingen: { nr: number; uitvoer: string; kan: boolean; reden: string }[];
+  /** De smalle poort (ADR-021 §6). */
+  poort: { mag: boolean; redenen: RegelMeldingCode[] };
+  signalen: RegelMeldingCode[];
+  herkomst: "lex" | "jurist" | "import";
+  opvolger_van: string | null;
+  vervangen_door: string | null;
   aangemaakt_door: string;
   aangemaakt: string | null;
   gewijzigd: string | null;
   geaccordeerd_door: string | null;
   geaccordeerd_op: string | null;
-  geaccordeerd_revisie: number | null;
 }
 
 /** De signalen van de keten (api `regel_store.keten`). De werkplek toont `melding`; een soort die ze niet kent, telt gewoon mee. */
 interface KetenSignaal {
-  soort: "zelfde_uitvoer" | "regelbegrip_meer_uitvoeren" | "voorwaarde_herhaald" | "kring";
-  code?: string; regel_ids: string[]; begrip_id?: string; element_ids?: string[]; melding: string;
+  soort: string; code?: string; regel_ids: string[]; begrip_id?: string; element_ids?: string[]; melding: string;
 }
 export interface RegelKeten {
-  regels: { id: string; naam: string; uitvoer: string; status: RegelStatus; soort: RegelSoort; gevallen: number; brontype: "wet" | "beleid" }[];
+  regels: { id: string; naam: string; uitvoer: string; status: RegelStatus; soort: RegelSoort; gevallen: number }[];
   /** Van onder naar boven: een regel staat na alles waarvan hij de uitkomst gebruikt. */
   volgorde: string[];
-  /** `via`: de invoer, of een voorwaarde over een geval van de andere regel (`gevallen`: welk geval, in welk geval). */
-  pijlen: { van: string; naar: string; begrip_id: string; via?: "invoer" | "voorwaarde";
-    gevallen?: { van_geval: string; in_geval: string }[] }[];
+  pijlen: { van: string; naar: string; begrip_id: string; via?: "invoer" | "voorwaarde" }[];
   basisgegevens: { begrip_id: string; naam: string }[];
   signalen: KetenSignaal[];
 }
@@ -154,112 +134,97 @@ export interface RegelRevisie {
   revisie: number; actie: string; detail: string | null; status: RegelStatus; actor: string; tijdstip: string | null;
 }
 
+// --- Labels -------------------------------------------------------------------------------------------------------------
+
 export const REGEL_STATUS_LABEL: Record<RegelStatus, string> = {
-  concept: "Concept",
-  geaccordeerd: "Geaccordeerd",
-  geaccordeerd_als_beleidsregel: "Geaccordeerd als beleidsregel",
-  afgewezen: "Afgewezen",
-  vervangen: "Vervangen",
+  concept: "Concept", geaccordeerd: "Geaccordeerd", afgewezen: "Afgewezen", vervangen: "Vervangen",
 };
 
 export const REGEL_SOORT_LABEL: Record<RegelSoort, string> = {
   rekenregel: "Rekenregel", beslisregel: "Beslisregel", specialisatie: "Specialisatie",
 };
 
-export const DRAGER_ROL_LABEL: Record<DragerRol, string> = {
-  grondslag: "Grondslag", voorwaarde: "Voorwaarde", invoer: "Invoer", uitvoer: "Uitvoer", tijd: "Tijd", context: "Context",
+/** Wat de soort zegt, in de zin van de handleiding (de api maakt de echte zin). */
+export const REGEL_SOORT_UITLEG: Record<RegelSoort, string> = {
+  rekenregel: "De uitvoer moet berekend worden als …",
+  beslisregel: "Het onderwerp heeft de uitvoer indien …",
+  specialisatie: "Een onderwerp is de uitvoer indien …",
 };
 
-export const DRAGER_BEOORDELING_LABEL: Record<DragerBeoordeling, string> = {
+export const VERBAND_LABEL: Record<Verband, string> = {
+  alle: "aan alle volgende voorwaarden", een_van: "aan één van de volgende voorwaarden",
+};
+
+export const PASSAGE_BEOORDELING_LABEL: Record<PassageBeoordeling, string> = {
   open: "Te beoordelen", akkoord: "Akkoord", afgewezen: "Afgewezen",
 };
 
-export const VOORBEELD_OORDEEL_LABEL: Record<VoorbeeldOordeel, string> = {
-  open: "Nog niet beoordeeld", juist: "Juist", onjuist: "Niet juist", kan_niet: "Kan zich niet voordoen",
-};
-
 export const HERKOMST_LABEL: Record<Regel["herkomst"], string> = {
-  lex: "Voorstel van Lex", jurist: "Opgesteld door de jurist", import: "Geïmporteerd",
-  regelspecialist: "Opgesteld door de regelspecialist",
+  lex: "Voorstel van Lex", jurist: "Gemaakt door de jurist", import: "Geïmporteerd",
 };
 
-/** Wat de evaluator per voorbeeld uitrekent (api `regel_rekenen.reken`). `stand` `berekend`: `uitkomst` is wat Lex
- *  uitrekent (`null` als geen geval geldt); anders zegt `reden` waarom niet. Nooit een gok. */
-export interface RegelBerekend {
-  stand: "berekend" | "niet_te_rekenen" | "geen_invoer";
-  geval: string | null;
-  uitkomst: string | null;
-  stappen: string[];
-  reden?: string;
-}
-interface RegelRekenen {
-  /** Kan de evaluator deze regel narekenen? Zo niet, dan zeggen `redenen` waarom (één keer, bovenaan). */
-  kan: boolean;
-  redenen: string[];
-  voorbeelden: { nr: number; berekend: RegelBerekend; berekend_wijkt_af: string | null }[];
+const ACTIE_ZIN: Record<string, string> = {
+  "regel-aangemaakt": "Aangemaakt", "regel-gewijzigd": "Gewijzigd", "regel-geaccordeerd": "Geaccordeerd",
+  "regel-heropend": "Heropend", "regel-afgewezen": "Afgewezen", "regel-vervangen": "Vervangen",
+  "voorbeeld-beoordeeld": "Voorbeeld beoordeeld", "passage-gekoppeld": "Passages gekoppeld",
+  "passage-beoordeeld": "Passage beoordeeld", "passage-ontkoppeld": "Passage ontkoppeld",
+};
+
+/** Een revisie in woorden; een actie die de webapp niet kent, staat er letterlijk. */
+export function revisieZin(r: Pick<RegelRevisie, "actie">): string {
+  return ACTIE_ZIN[r.actie] ?? r.actie;
 }
 
-/** De regel "Lex rekent: …" bij een voorbeeld, of null als er niets te zeggen is. Is de regel niet rekenbaar, dan staat
- *  de reden één keer boven de voorbeelden (`rekenenNiet`), niet bij elk voorbeeld. */
-export function lexRekent(r: Pick<Regel, "rekenen" | "inhoud">, nr: number):
-  { tekst: string; wijktAf: string | null; stappen: string[] } | null {
-  const rek = r.rekenen;
-  if (!rek?.kan) return null;
-  const v = rek.voorbeelden.find((x) => x.nr === nr);
-  if (!v) return null;
-  const b = v.berekend;
-  const geval = b.geval && r.inhoud.gevallen.length > 1 ? ` (geval ${b.geval})` : "";
-  const tekst = b.stand !== "berekend" ? `Lex rekent niet: ${b.reden ?? "onbekend waarom"}`
-    : b.uitkomst === null ? "Lex rekent: geen geval geldt" : `Lex rekent: ${b.uitkomst}${geval}`;
-  return { tekst, wijktAf: v.berekend_wijkt_af, stappen: b.stappen };
-}
+// --- Lezen --------------------------------------------------------------------------------------------------------------
 
-/** De reden waarom Lex de voorbeelden van deze regel niet narekent, of null als hij dat wel doet (of de api het niet
- *  zegt). */
-export function rekenenNiet(r: Pick<Regel, "rekenen">): string | null {
-  if (!r.rekenen || r.rekenen.kan) return null;
-  return `Lex rekent niet mee: ${r.rekenen.redenen.join(" ") || "deze regel is niet na te rekenen."}`;
-}
-
-/** Het nummer van een voorbeeld voor de api (`…/voorbeelden/{nr}/oordeel`): de plek in de lijst, vanaf 1. */
-export function voorbeeldNr(r: Pick<Regel, "inhoud">, v: RegelVoorbeeld): number {
-  return r.inhoud.voorbeelden.indexOf(v) + 1;
-}
-
-/** De labels van de gevallen, voor een keuzelijst ("" = de hele regel). */
-export function gevalLabels(r: Pick<Regel, "inhoud">): string[] {
-  return r.inhoud.gevallen.map((g) => g.label).filter(Boolean);
-}
-
-/** Is de regel nog te beoordelen (niet afgewezen of vervangen, niet geaccordeerd)? */
 export function isOpen(r: Pick<Regel, "status">): boolean {
   return r.status === "concept";
 }
 
 export function isGeaccordeerd(r: Pick<Regel, "status">): boolean {
-  return r.status === "geaccordeerd" || r.status === "geaccordeerd_als_beleidsregel";
+  return r.status === "geaccordeerd";
+}
+
+/** De naam van de uitvoer, uit de relaties. */
+export function uitvoerNaam(r: Pick<Regel, "relaties">): string {
+  return r.relaties?.uitvoer?.naam ?? "";
+}
+
+/** Alle begrippen die de regel kent (uit de relaties), op id. */
+export function begrippenVan(r: Pick<Regel, "relaties">): Map<string, BegripKort> {
+  const rel = r.relaties;
+  const alle = [rel?.uitvoer, rel?.onderwerp, rel?.tijd, ...(rel?.invoer ?? []), ...(rel?.parameters ?? [])];
+  return new Map(alle.filter((b): b is BegripKort => !!b).map((b) => [b.id, b]));
 }
 
 /** De naam van een begrip zoals de regel hem kent, of het id als het begrip er (nog) niet is. */
-export function begripNaam(r: Pick<Regel, "begrippen">, id: string): string {
-  return r.begrippen[id]?.naam || id;
+export function begripNaam(r: Pick<Regel, "relaties">, id: string): string {
+  return begrippenVan(r).get(id)?.naam || id;
 }
 
-/** De voorbeelden van één geval (leeg label bij een regel met één geval). */
-export function voorbeeldenBij(r: Pick<Regel, "inhoud">, geval: string): RegelVoorbeeld[] {
-  const enkel = r.inhoud.gevallen.length === 1;
-  return r.inhoud.voorbeelden.filter((v) => enkel || (v.geval || "") === geval);
+/** De labels van de gevallen, voor een keuzelijst. */
+export function gevalLabels(r: Pick<Regel, "inhoud">): string[] {
+  return r.inhoud.gevallen.map((g) => g.label).filter(Boolean);
 }
 
-/** De regels die een begrip afleiden (de uitvoer) en die het gebruiken (invoer of in een uitkomst), voor de begripskaart
- *  (U4). Afgewezen en vervangen regels tellen niet mee. */
+export const isGroep = (d: Voorwaarde | Groep): d is Groep => "voorwaarden" in d;
+
+/** Elk begrip-id dat in een geval staat: in de uitkomst en in elke voorwaarde. */
+export function begripIdsInGeval(g: Geval): string[] {
+  const termen = [...g.uitkomst, ...(g.voorwaarden?.delen ?? []).flatMap((d) =>
+    isGroep(d) ? d.voorwaarden.flatMap((v) => v.termen) : d.termen)];
+  return [...new Set(termen.flatMap((t) => (t.soort === "begrip" ? [t.begrip_id] : [])))];
+}
+
+/** De regels die een begrip afleiden (de uitvoer) en die het gebruiken (een term in een geval, of een relatie), voor de
+ *  begripskaart. Afgewezen en vervangen regels tellen niet mee. */
 export function regelsBijBegrip(regels: Regel[], begripId: string): { afgeleidDoor: Regel[]; gebruiktIn: Regel[] } {
   const actief = regels.filter((r) => r.status !== "afgewezen" && r.status !== "vervangen");
+  const gebruikt = (r: Regel) => r.inhoud.gevallen.some((g) => begripIdsInGeval(g).includes(begripId))
+    || [...(r.relaties?.invoer ?? []), ...(r.relaties?.parameters ?? [])].some((b) => b.id === begripId);
   return {
     afgeleidDoor: actief.filter((r) => r.inhoud.uitvoer_begrip_id === begripId),
-    gebruiktIn: actief.filter((r) => r.inhoud.uitvoer_begrip_id !== begripId && (
-      r.inhoud.invoer.some((i) => i.begrip_id === begripId)
-      || r.inhoud.gevallen.some((g) => g.uitkomst.some((t) => t.begrip_id === begripId)))),
+    gebruiktIn: actief.filter((r) => r.inhoud.uitvoer_begrip_id !== begripId && gebruikt(r)),
   };
 }
 
@@ -278,17 +243,212 @@ export function buren(keten: RegelKeten, regelId: string): { volgtOp: string[]; 
   };
 }
 
+// --- De terminvoer ------------------------------------------------------------------------------------------------------
 
-
-/** Een regelbegrip heet "bepalen <uitvoer>" (handleiding 3b; skill `afleidingsregels.md`), niet "bepalen van de …"
- *  (gat `regelbegrip_bepalen_van`): de vorm die de regels-agent herkent (`regels_kern.regelbegrip_kern`). */
-export function isRegelbegripNaam(naam: string): boolean {
-  return /^bepalen\s+\S/i.test(naam.trim()) && !/^bepalen\s+van\s/i.test(naam.trim());
+/** De keuzes van de terminvoer (ADR-021 §7): de begrippen van het werkgebied (niet vervangen), de woorden uit het
+ *  register en de vaste waarde *onbekend*. Een getal, datum of duur typt de jurist zelf. */
+export function termKeuzes(begrippen: readonly { id: string; status: string; inhoud: { naam: string; definitie?: string } }[]): TermKeuze[] {
+  return [
+    ...begrippen.filter((b) => b.status !== "vervangen")
+      .map((b): TermKeuze => ({ soort: "begrip", begrip_id: b.id, naam: b.inhoud.naam, hulp: b.inhoud.definitie || undefined })),
+    ...Object.entries(REGEL_WOORDEN).map(([woord, label]): TermKeuze => ({ soort: "woord", woord, label })),
+    { soort: "waarde", waarde: "onbekend" },
+  ];
 }
 
-/** De voorgestelde naam van het regelbegrip bij een term: "bepalen gelijke termijnen". Een lange term is een zin uit de
- *  wet en geen uitvoer; dan alleen "bepalen ", en de jurist vult de uitvoer in. */
-export function regelbegripVoorstel(term: string): string {
-  const t = term.trim().replace(/^(de|het|een)\s+/i, "");
-  return t && t.length <= 40 && !/\s(is|zijn|wordt|worden|vervalt|bedraagt|geldt)\s/i.test(` ${t} `) ? `bepalen ${t}` : "bepalen ";
+// --- Het waardebereik in de regel ------------------------------------------------------------------------------------
+// Bijlage A (besluiten gebruiker 18 dec 2026): elk begrip in een regel heeft een waardebereik, de woorden verbinden
+// alleen soorten die passen, en de soort van de regel volgt uit de uitvoer. De api toetst het (de poortredenen
+// `waardebereik_ontbreekt`, `soort_past_niet`, `waarde_buiten_bereik`, `soort_regel_past_niet`); hier helpt het alleen
+// bij het kiezen: de terminvoer biedt op elke plek wat past. Een begrip zonder waardebereik valt nooit weg (het
+// ontbreken zegt de poort), en een soort die de frontend niet kent ook niet.
+
+
+/** Welke soorten een woord verbindt en wat eruit komt (`zelfde`: de soort van de linkerterm), uit het register. */
+export const WOORD_SOORTEN: Readonly<Record<string, { soorten_in: readonly string[]; soort_uit: string }>> =
+  Object.fromEntries(WOORDEN.map((w) => [w.code, { soorten_in: w.soorten_in, soort_uit: w.soort_uit }]));
+
+/** Soorten die je met elkaar vergelijkt: getallen onderling, een datum met een tijdstip. */
+const familie = (soort: string) =>
+  ["getal", "bedrag", "aantal", "percentage"].includes(soort) ? "getal" : soort === "tijdstip" ? "datum" : soort;
+
+/** De vaste waarden van een bereik: WAAR/ONWAAR, of de waarden van een opsomming. */
+export function bereikWaarden(b: Waardebereik | null | undefined): string[] {
+  if (b?.soort === "waar_onwaar") return ["waar", "onwaar"];
+  if (b?.soort === "opsomming") return b.waarden ?? [];
+  return [];
+}
+
+/** De soort van een getypte waarde, als die vastligt: waar/onwaar, een tijdstip, een datum of een getal. */
+export function soortVanWaarde(w: string): string | null {
+  if (/^(waar|onwaar)$/i.test(w)) return "waar_onwaar";
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(w)) return "tijdstip";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(w)) return "datum";
+  if (/^-?\d+([.,]\d+)?$/.test(w)) return "getal";
+  return null;
+}
+
+/** Wat de terminvoer over een begrip weet: uit de relaties van de regel en uit de begrippen van het werkgebied. */
+export type BegripBereiken = ReadonlyMap<string, { klasse?: string; waardebereik?: Waardebereik | null }>;
+
+export function begripBereiken(
+  regel: Pick<Regel, "relaties"> | null,
+  begrippen: readonly { id: string; klasse?: { klasse?: string; gekozen?: string } | null; inhoud: { waardebereik?: unknown } }[],
+): BegripBereiken {
+  const uit = new Map<string, { klasse?: string; waardebereik?: Waardebereik | null }>();
+  for (const b of begrippen) {
+    uit.set(b.id, { klasse: b.klasse?.gekozen || b.klasse?.klasse, waardebereik: (b.inhoud.waardebereik as Waardebereik | null) ?? null });
+  }
+  if (regel) for (const [id, b] of begrippenVan(regel)) uit.set(id, { klasse: b.klasse ?? uit.get(id)?.klasse, waardebereik: b.waardebereik ?? uit.get(id)?.waardebereik ?? null });
+  return uit;
+}
+
+function soortVanTerm(t: Term, bereiken: BegripBereiken): string | null {
+  if (t.soort === "begrip") return bereiken.get(t.begrip_id)?.waardebereik?.soort ?? null;
+  if (t.soort === "waarde") return soortVanWaarde(t.waarde);
+  return null;
+}
+
+/** De soort van een reeks termen, van links naar rechts: een woord maakt van de linkerterm en de rechterterm zijn
+ *  `soort_uit`. `null` als ze niet vastligt. */
+export function soortVanReeks(termen: readonly Term[], bereiken: BegripBereiken): string | null {
+  let soort: string | null = null;
+  let woord: string | null = null;
+  for (const t of termen) {
+    if (t.soort === "woord") { woord = t.woord; continue; }
+    if (woord) {
+      const uit = WOORD_SOORTEN[woord]?.soort_uit;
+      soort = uit === "zelfde" ? soort : (uit ?? null);
+      woord = null;
+    } else soort = soortVanTerm(t, bereiken);
+  }
+  return woord ? null : soort;
+}
+
+/** Waar een reeks staat: de uitkomst van een geval (met het waardebereik van de uitvoer) of een voorwaarde. */
+export type TermPlek = { rol: "uitkomst"; uitvoer: Waardebereik | null } | { rol: "voorwaarde" };
+
+/** De keuzes die passen na de termen `ervoor` (de cursorplek), uit alle keuzes van de terminvoer.
+ *  - Aan het begin: in een voorwaarde de begrippen; in een uitkomst de begrippen van de soort van de uitvoer en de vaste
+ *    waarden van haar bereik (WAAR/ONWAAR, de opsomming).
+ *  - Na een begrip of waarde: de woorden die die soort verbinden. Een begrip waar/onwaar is in een voorwaarde op zichzelf
+ *    een hele voorwaarde (met *niet*): daarna komt niets.
+ *  - Na een woord: de begrippen van een soort die het woord aanneemt (bij een vergelijking: die bij de linkerterm past),
+ *    de vaste waarden van de linkerterm, en *onbekend*. */
+export function keuzesNa(ervoor: readonly Term[], alle: readonly TermKeuze[], bereiken: BegripBereiken, plek: TermPlek): TermKeuze[] {
+  const soortVan = (k: TermKeuze) => (k.soort === "begrip" ? bereiken.get(k.begrip_id)?.waardebereik?.soort ?? null : null);
+  const begrippen = (past: (soort: string) => boolean) =>
+    alle.filter((k) => k.soort === "begrip" && (soortVan(k) === null || past(soortVan(k)!)));
+  const waarden = (b: Waardebereik | null | undefined, onbekend: boolean): TermKeuze[] => [
+    ...bereikWaarden(b).map((waarde): TermKeuze => ({ soort: "waarde", waarde, hulp: b?.soort === "waar_onwaar" ? "waar of onwaar" : "uit de opsomming" })),
+    ...(onbekend ? alle.filter((k) => k.soort === "waarde") : []),
+  ];
+  const laatste = ervoor.at(-1);
+
+  if (!laatste) {
+    if (plek.rol === "voorwaarde" || !plek.uitvoer) return begrippen(() => true);
+    const doel = familie(plek.uitvoer.soort);
+    return [...begrippen((s) => familie(s) === doel), ...waarden(plek.uitvoer, false)];
+  }
+  if (laatste.soort === "woord") {
+    const w = WOORD_SOORTEN[laatste.woord];
+    if (!w) return [...alle];
+    const links = soortVanReeks(ervoor.slice(0, -1), bereiken);
+    const vergelijkt = w.soort_uit === "waar_onwaar";
+    const past = (s: string) => w.soorten_in.includes(s) && (!vergelijkt || links === null || familie(s) === familie(links));
+    const linkerTerm = ervoor.at(-2);
+    const bereik = linkerTerm?.soort === "begrip" ? bereiken.get(linkerTerm.begrip_id)?.waardebereik : null;
+    return [...begrippen(past), ...waarden(vergelijkt ? bereik : null, true)];
+  }
+  const soort = soortVanReeks(ervoor, bereiken);
+  if (plek.rol === "voorwaarde" && ervoor.length === 1 && soort === "waar_onwaar") return [];
+  return alle.filter((k) => k.soort === "woord" && (soort === null || (WOORD_SOORTEN[k.woord]?.soorten_in.includes(soort) ?? true)));
+}
+
+/** De soort die code voor een regel voorstelt uit haar uitvoer (bijlage A): waar/onwaar of een opsomming maakt een
+ *  beslisregel, een getal, bedrag, aantal, percentage, datum, tijdstip of duur een rekenregel, en een rechtssubject of
+ *  rechtsobject (zonder waardebereik) een specialisatie. De jurist mag het wijzigen. */
+export function soortVoorUitvoer(b: { klasse?: string; waardebereik?: Waardebereik | null } | null | undefined): RegelSoort | null {
+  const soort = b?.waardebereik?.soort;
+  if (soort === "waar_onwaar" || soort === "opsomming") return "beslisregel";
+  if (soort && ["getal", "bedrag", "aantal", "percentage", "datum", "tijdstip", "duur"].includes(soort)) return "rekenregel";
+  if (!soort && (b?.klasse === "Rechtssubject" || b?.klasse === "Rechtsobject")) return "specialisatie";
+  return null;
+}
+
+// --- Een geval bewerken -------------------------------------------------------------------------------------------------
+// Een plek in de voorwaarden is `[deel]` (een voorwaarde of groep in de eerste laag) of `[deel, voorwaarde]` (een
+// voorwaarde in een groep). Elke functie geeft een nieuw geval terug; niets wordt ter plekke veranderd.
+
+export type Plek = readonly [number] | readonly [number, number];
+
+export const leegGeval = (label = ""): Geval => ({ label, uitkomst: [], voorwaarden: null });
+
+const leegVoorwaarde = (): Voorwaarde => ({ termen: [], niet: false });
+
+function metDelen(g: Geval, delen: (Voorwaarde | Groep)[]): Geval {
+  return { ...g, voorwaarden: delen.length ? { verband: g.voorwaarden?.verband ?? "alle", delen } : null };
+}
+
+/** Een lege voorwaarde achteraan de eerste laag. */
+export function voegVoorwaardeToe(g: Geval): Geval {
+  return metDelen(g, [...(g.voorwaarden?.delen ?? []), leegVoorwaarde()]);
+}
+
+/** Een groep (de tweede laag) achteraan, met één lege voorwaarde erin. */
+export function voegGroepToe(g: Geval, verband: Verband = "een_van"): Geval {
+  return metDelen(g, [...(g.voorwaarden?.delen ?? []), { verband, voorwaarden: [leegVoorwaarde()] }]);
+}
+
+/** Een lege voorwaarde achteraan een groep. */
+export function voegVoorwaardeInGroepToe(g: Geval, deel: number): Geval {
+  return metDelen(g, (g.voorwaarden?.delen ?? []).map((d, i) =>
+    (i === deel && isGroep(d) ? { ...d, voorwaarden: [...d.voorwaarden, leegVoorwaarde()] } : d)));
+}
+
+/** Het verband van de eerste laag (`plek` leeg) of van een groep. */
+export function zetVerband(g: Geval, verband: Verband, deel?: number): Geval {
+  if (!g.voorwaarden) return g;
+  if (deel === undefined) return { ...g, voorwaarden: { ...g.voorwaarden, verband } };
+  return metDelen(g, g.voorwaarden.delen.map((d, i) => (i === deel && isGroep(d) ? { ...d, verband } : d)));
+}
+
+function wijzigVoorwaarde(g: Geval, plek: Plek, f: (v: Voorwaarde) => Voorwaarde): Geval {
+  return metDelen(g, (g.voorwaarden?.delen ?? []).map((d, i) => {
+    if (i !== plek[0]) return d;
+    if (plek.length === 1) return isGroep(d) ? d : f(d);
+    return isGroep(d) ? { ...d, voorwaarden: d.voorwaarden.map((v, j) => (j === plek[1] ? f(v) : v)) } : d;
+  }));
+}
+
+export function zetTermen(g: Geval, plek: Plek, termen: Term[]): Geval {
+  return wijzigVoorwaarde(g, plek, (v) => ({ ...v, termen }));
+}
+
+/** *niet* aan of uit bij één voorwaarde. */
+export function wisselNiet(g: Geval, plek: Plek): Geval {
+  return wijzigVoorwaarde(g, plek, (v) => ({ ...v, niet: !v.niet }));
+}
+
+/** Een voorwaarde of groep weghalen. Een groep die leeg raakt, gaat mee; zonder delen zijn er geen voorwaarden. */
+export function verwijderPlek(g: Geval, plek: Plek): Geval {
+  const delen = g.voorwaarden?.delen ?? [];
+  if (plek.length === 1) return metDelen(g, delen.filter((_, i) => i !== plek[0]));
+  return metDelen(g, delen.flatMap((d, i) => {
+    if (i !== plek[0] || !isGroep(d)) return [d];
+    const rest = d.voorwaarden.filter((_, j) => j !== plek[1]);
+    return rest.length ? [{ ...d, voorwaarden: rest }] : [];
+  }));
+}
+
+/** Wat bewaard wordt: zonder voorwaarden die leeg zijn gebleven, en zonder lege groepen. Een lege uitkomst mag in een
+ *  concept (de poort vraagt hem). */
+export function gevalOmTeBewaren(g: Geval): Geval {
+  const vol = (v: Voorwaarde) => v.termen.length > 0;
+  const delen = (g.voorwaarden?.delen ?? []).flatMap((d): (Voorwaarde | Groep)[] => {
+    if (!isGroep(d)) return vol(d) ? [d] : [];
+    const vs = d.voorwaarden.filter(vol);
+    return vs.length ? [{ ...d, voorwaarden: vs }] : [];
+  });
+  return { label: g.label.trim(), uitkomst: g.uitkomst, voorwaarden: delen.length ? { verband: g.voorwaarden!.verband, delen } : null };
 }

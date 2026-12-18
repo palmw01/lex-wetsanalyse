@@ -130,7 +130,7 @@ describe("termenZonderRegel", () => {
       el("c", "regel c", "Afleidingsregel", { beoordeeld: false }), el("d", "regel d", "Afleidingsregel", { stand: "buiten_behandeling" }),
       el("e", "gedelegeerd", "Delegatiebevoegdheid en delegatie-invulling"), el("f", "termijn", "Tijdsaanduiding"),
     ];
-    const regels = [{ status: "concept", dragers: [{ element_id: "a" }] }, { status: "vervangen", dragers: [{ element_id: "b" }] }];
+    const regels = [{ status: "concept", passages: [{ element_id: "a" }] }, { status: "vervangen", passages: [{ element_id: "b" }] }];
     expect(termenZonderRegel(dekking(elementen), regels).flatMap((r) => r.elementen.map((e) => e.element_id)).sort())
       .toEqual(["b", "e"]);
     expect(termenZonderRegel(null, regels)).toEqual([]);

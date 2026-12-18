@@ -1,5 +1,4 @@
-// Klasse, waardebereik en eigenaar van een begrip, en de voorbeeldtabel van een regel (plan lessen
-// Termijnen-bibliotheek, V2–V4).
+// Klasse, waardebereik en eigenaar van een begrip (plan lessen Termijnen-bibliotheek, V2–V4).
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -8,7 +7,6 @@ import { describe, expect, it } from "vitest";
 import {
   geldigheidZin, KLASSEN_MET_WAARDEBEREIK, klasseZin, vraagtWaardebereik, waardebereikUit, waardebereikZin,
 } from "./begrippen";
-import { voorbeeldTabel, type Regel } from "./regels";
 
 const leeg = { soort: "", eenheid: "", decimalen: "", minimum: "", maximum: "", waarden: "", toelichting: "" };
 
@@ -66,29 +64,6 @@ describe("klasse", () => {
     expect(klasseZin({ klasse: "Tijdsaanduiding", afgeleid: "Tijdsaanduiding", uit_passages: { Tijdsaanduiding: 1 },
       subtype: "verbijzondert parameter", gekozen: "", reden: "" }))
       .toEqual({ klasse: "Tijdsaanduiding (verbijzondert parameter)", herkomst: "" });
-  });
-});
-
-describe("voorbeeldtabel", () => {
-  const regel = {
-    inhoud: {
-      voorbeelden: [
-        { geval: "", invoer: "a", uitkomst: "8", oordeel: "juist", waarden: [{ begrip_id: "m", waarde: "april" }] },
-        { geval: "", invoer: "b", uitkomst: "1", oordeel: "open", waarden: [{ begrip_id: "m", waarde: "december" }, { begrip_id: "j", waarde: "ja" }] },
-      ],
-    },
-    begrippen: { m: { id: "m", naam: "maand", status: "geaccordeerd", definitie: "" }, j: { id: "j", naam: "in het jaar", status: "concept", definitie: "" } },
-  } as unknown as Regel;
-
-  it("zet een kolom per voorbeeld en een rij per invoerbegrip", () => {
-    expect(voorbeeldTabel(regel, regel.inhoud.voorbeelden)).toEqual({
-      kolommen: [1, 2],
-      rijen: [{ begrip: "maand", waarden: ["april", "december"] }, { begrip: "in het jaar", waarden: ["", "ja"] }],
-    });
-  });
-
-  it("is er niet zonder waarden per begrip", () => {
-    expect(voorbeeldTabel(regel, [{ ...regel.inhoud.voorbeelden[0], waarden: [] }])).toBeNull();
   });
 });
 

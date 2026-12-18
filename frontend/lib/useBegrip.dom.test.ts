@@ -29,6 +29,7 @@ beforeEach(() => {
   for (const f of Object.values(api)) f.mockReset();
   api.haalBegrip.mockResolvedValue(begrip(3));
   api.lijstBegrippen.mockResolvedValue({ begrippen: [] });
+  api.haalRegelKeten.mockResolvedValue({ regels: [], volgorde: [], pijlen: [], basisgegevens: [], signalen: [] });
   api.haalKaartVoorstellen.mockResolvedValue({ voorstellen: [] });
   api.haalHerbeoordelingen.mockResolvedValue({ begrippen: [] });
 });

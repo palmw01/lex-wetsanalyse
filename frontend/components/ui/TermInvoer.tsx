@@ -31,12 +31,16 @@ const HINT = "Typ / om een begrip, woord of waarde te kiezen; vrije tekst wordt 
  *  `onbekend`) mag de gebruiker ook zelf typen en met Enter bevestigen; vrije tekst wordt nooit een term. Backspace in een
  *  leeg veld verwijdert de laatste chip, het kruisje op een chip die chip. De logica staat in `lib/termen.ts`, de toetsen
  *  en de lijst in `useComboKeuze` en `ComboLijst`. */
-export function TermInvoer({ waarde, onWijzig, keuzes, label, plaatshouder = "Typ / om te kiezen", uitgeschakeld = false }: {
+export function TermInvoer({ waarde, onWijzig, keuzes, keuzesNa, label, plaatshouder = "Typ / om te kiezen", uitgeschakeld = false }: {
   waarde: readonly Term[];
   onWijzig: (termen: Term[]) => void;
   /** Wat er te kiezen is: de begrippen van het werkgebied, de woorden uit het register (`lib/regelWoorden.ts`, met code en
    *  label) en de waarden van een bereik. De aanroeper maakt ze; deze component kent het register niet. */
   keuzes: readonly TermKeuze[];
+  /** Optioneel: wat er past na de termen die er al staan (een gekozen term komt altijd achteraan), zoals het
+   *  waardebereik van een afleidingsregel dat bepaalt (ADR-021 bijlage A). Het menu toont dan alleen die; `keuzes`
+   *  blijft de hele lijst, want daaruit komen de namen van de chips. */
+  keuzesNa?: (ervoor: readonly Term[]) => readonly TermKeuze[];
   /** De naam van het veld, voor een schermlezer ("Uitkomst", "Voorwaarde 2"). */
   label: string;
   plaatshouder?: string;
@@ -47,7 +51,7 @@ export function TermInvoer({ waarde, onWijzig, keuzes, label, plaatshouder = "Ty
   const combo = useComboKeuze();
 
   const zoek = uitgeschakeld || combo.dicht ? null : zoekVan(tekst);
-  const { opties, beste } = zoek ? termOpties(zoek.zoek, keuzes) : { opties: null, beste: -1 };
+  const { opties, beste } = zoek ? termOpties(zoek.zoek, keuzesNa ? keuzesNa(waarde) : keuzes) : { opties: null, beste: -1 };
   const actief = combo.actief(opties?.length ?? 0, beste);
 
   function kies(o: TermOptie) {

@@ -720,6 +720,47 @@ regel_voorstellen = Table("regel_voorstellen", metadata,
     Column("gewijzigd", _DT, nullable=False),
     UniqueConstraint("werkgebied_id", "sleutel", name="uq_regel_voorstel_sleutel"))
 
+# --- Lex werkt een regel uit (ADR-021 bijlage B, PR 7) -------------------------
+# Zoals de kaartruns en kaartvoorstellen bij een begrip: een kaartrun is één actie van Lex op één regel, en wat hij
+# oplevert zijn voorstellen per blok (gevallen, uitleg, toelichting, interpretatie, voorbeelden). Een voorstel wijzigt
+# niets; pas *Overnemen* door de jurist raakt de regel (`regel_kaart_store.overnemen`).
+regel_kaartruns = Table("regel_kaartruns", metadata,
+    Column("id", String(64), primary_key=True),
+    Column("werkgebied_id", String(64), nullable=False, index=True),
+    Column("regel_id", String(64), nullable=False, index=True),
+    Column("actie", String(24), nullable=False),
+    Column("invoer_id", String(32), nullable=False),
+    Column("invoer", _JSON, nullable=False),
+    Column("status", String(16), nullable=False, default="wacht"),
+    Column("melding", Text, nullable=False, default=""),
+    Column("meting", _JSON, nullable=True),
+    Column("uitkomst_hash", String(64), nullable=True),
+    Column("reden", Text, nullable=False, default=""),
+    Column("gestart_door", String(64), nullable=False),
+    Column("gestart", _DT, nullable=False),
+    Column("gewijzigd", _DT, nullable=False),
+    Index("ix_regel_kaartruns_invoer", "regel_id", "actie", "invoer_id"))
+regel_kaartvoorstellen = Table("regel_kaartvoorstellen", metadata,
+    Column("id", String(64), primary_key=True),
+    Column("werkgebied_id", String(64), nullable=False, index=True),
+    Column("regel_id", String(64), nullable=False, index=True),
+    Column("run_id", String(64), nullable=False, index=True),
+    Column("actie", String(24), nullable=False),
+    Column("blok", String(16), nullable=False),           # gevallen | uitleg | toelichting | interpretatie | voorbeelden
+    Column("volgorde", Integer, nullable=False, default=0),
+    Column("basis", _JSON, nullable=False),               # {revisie, gevallen, tekst?, voorstel_id?}
+    Column("waarde", _JSON, nullable=False),
+    Column("motivatie", Text, nullable=False, default=""),
+    Column("aandacht", String(8), nullable=False, default="geel"),
+    Column("aandachtspunten", _JSON, nullable=False),
+    Column("door", _JSON, nullable=False),                # {bron: model, model, promptversie}
+    Column("status", String(16), nullable=False, default="open"),   # open | overgenomen | aangepast | afgewezen
+    Column("reden", Text, nullable=False, default=""),
+    Column("besloten_door", String(64), nullable=True),
+    Column("besloten_op", _DT, nullable=True),
+    Column("regel_revisie", Integer, nullable=True),      # de revisie die het overnemen opleverde
+    Column("gemaakt", _DT, nullable=False))
+
 # --- Afleidingsregels (activiteit 3b, ADR-018, ADR-021) ----------------------
 # Een regel hoort bij één werkgebied en volgt het patroon van een begrip: de inhoud als JSON (`RegelInhoud` v2: soort,
 # regelbegrip, uitvoer, gevallen met termen, voorbeelden), een volledige kopie per revisie in `regel_revisies`, en de

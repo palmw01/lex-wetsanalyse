@@ -43,6 +43,13 @@ TOEGESTAAN: frozenset[tuple[str, str]] = frozenset({
     ("GET", "/v1/werkgebieden/{}/regels"),
     ("GET", "/v1/werkgebieden/{}/regels/hierarchie"),
     ("POST", "/v1/werkgebieden/{}/regels/voorstellen"),
+    # Lex werkt een regel uit (ADR-021 bijlage B): een kaartrun starten en lezen, de levensloop en de uitkomst. Overnemen
+    # en afwijzen (`…/kaart-voorstellen/{}/overnemen`, `/afwijzen`) zijn van de jurist en staan hier nooit in.
+    ("POST", "/v1/werkgebieden/{}/regels/{}/kaart-runs"),
+    ("GET", "/v1/werkgebieden/{}/regels/{}/kaart-runs/{}"),
+    ("POST", "/v1/werkgebieden/{}/regels/{}/kaart-runs/{}/loopt"),
+    ("POST", "/v1/werkgebieden/{}/regels/{}/kaart-runs/{}/mislukt"),
+    ("PUT", "/v1/werkgebieden/{}/regels/{}/kaart-runs/{}/uitkomst"),
     # De stand van het werk (bijlage A §5.4): lezen, en in behandeling of voorlopig afgerond zetten. De besluitroute
     # (`…/besluit`: beoordelen, heropenen) is van de jurist en staat hier nooit in.
     ("GET", "/v1/werkgebieden/{}/werkvoortgang"),

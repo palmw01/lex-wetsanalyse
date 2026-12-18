@@ -47,6 +47,9 @@ BESLISSINGEN = {
     ("POST", "/v1/werkgebieden/{}/regels/{}/heropenen"),
     ("POST", "/v1/werkgebieden/{}/regels/{}/afwijzen"),
     ("DELETE", "/v1/werkgebieden/{}/regels/{}"),
+    # Een voorstel van Lex bij een regel overnemen of afwijzen (ADR-021 bijlage B): alleen de jurist.
+    ("POST", "/v1/werkgebieden/{}/regels/{}/kaart-voorstellen/{}/overnemen"),
+    ("POST", "/v1/werkgebieden/{}/regels/{}/kaart-voorstellen/{}/afwijzen"),
     ("POST", "/v1/werkgebieden/{}/werkvoortgang/{}/{}/besluit"),
     # Een juridisch scenario accorderen of heropenen (G10b): Lex stelt op, de jurist beslist (G10c).
     ("POST", "/v1/werkgebieden/{}/scenarios/{}/accorderen"),

@@ -1303,6 +1303,56 @@ maakt de regel of zegt *Niet nu* – de blauwdruk van de begripvoorstellen. Stij
 - `POST …/regels/voorstellen/{v}/afwijzen` – *Niet nu*, met een optionele reden. Beide besluiten staan in de audit van het
   werkgebied (`regelvoorstel-overgenomen`, `regelvoorstel-niet-nu`) en nooit in `agent_toegang.TOEGESTAAN`.
 
+## Lex werkt een regel uit
+
+ADR-021 bijlage B, PR 7 (`regel_kaart.py`, `regel_kaart_store.py`, `regel_kaart_contracts.py`, tabellen
+`regel_kaartruns` en `regel_kaartvoorstellen`). De blauwdruk van *Lex naast de kaart* bij een begrip: een **kaartrun** is
+één actie van Lex op één regel, en wat hij oplevert zijn **voorstellen per blok**. Een voorstel wijzigt niets; pas
+*Overnemen* door de jurist raakt de regel. Stijl C. Alles onder `/v1/werkgebieden/{id}/regels/{r}`.
+
+| Actie | Blok | `waarde` van het voorstel | Overnemen |
+|---|---|---|---|
+| `regel` | `gevallen` | `{gevallen}` (compact, zoals bewaard) | vervangt de gevallen; rust op `basis` |
+| `uitleg` | `uitleg` | `{tekst}` | vervangt; rust op `basis`; `aanpassing` mag |
+| `toelichting` | `toelichting` | `{tekst}` | vervangt; rust op `basis`; `aanpassing` mag |
+| `interpretatie` | `interpretatie` | `{bron, passage}` | voegt de bron toe aan `interpretatiebronnen` (dezelfde soort en vindplaats: niets) |
+| `voorbeelden` | `voorbeelden` | `{voorbeeld: {waarden, uitvoer, toelichting}}` | voegt de rij toe, oordeel `open`, `door: lex` |
+
+- `POST …/kaart-runs` `{actie, op_voorstel_id?}` – legt de invoer vast (201) of geeft de lopende run terug, of de klare
+  zolang er open voorstellen aan hangen (200; `nieuw`). Idempotent op de invoer: actie, regel-id en revisie, de termen
+  (als hash) en het voorstel waarop de run rust. De invoer (`GET …/kaart-runs/{run}?invoer=true`) is `{actie, werkgebied,
+  regel, termen, op_voorstel?}`: de regel zoals `GET …/regels/{r}` (regeltekst, passages, relaties), en de gesloten lijst
+  waaruit het model kiest – de begrippen van het werkgebied die niet afgewezen of vervangen zijn, zonder regelbegrip en
+  uitvoer, met klasse en waardebereik, en de woorden van het register (`jas_operatoren.WOORDEN`).
+- **Op gevallen.** `uitleg`, `toelichting` en `voorbeelden` vragen een regel met minstens één term in een uitkomst of
+  voorwaarde (409 `geen_regel`), tenzij de run rust op een open voorstel `gevallen` van dezelfde regel dat nog op de
+  huidige gevallen rust (`op_voorstel_id`; anders 409 `basis_ongeldig` of `voorstel_verouderd`).
+- `POST …/loopt`, `…/mislukt` en `PUT …/uitkomst` – de levensloop (`runs.py`). De api **toetst de uitkomst opnieuw**: het
+  blok hoort bij de actie, elk begrip in voorgestelde gevallen staat in de lijst van de invoer, de inhoud met die
+  gevallen valideert als `RegelInhoud`, en een voorbeeld noemt alleen invoer of parameters van de regel. Wat dat niet
+  haalt, valt weg met "Voorstel <n> viel weg: …" in de `melding` van de run; de rest blijft. Bij een voorbeeld rekent
+  `regel_rekenen.voorspel`; wijkt dat af van de uitvoer van Lex (`wijkt_af`), dan wordt het voorstel geel met die zin als
+  aandachtspunt. Dezelfde uitkomst nog eens geeft hetzelfde; een andere op een klare run 409.
+- `GET …/kaart-voorstellen?status=open|alle` – de voorstellen (standaard open, nieuwste eerst), per actie de laatste run
+  (`runs`) en het budget. Elk voorstel draagt `basis`, `status`, `verouderd` en `wacht_op_regel` (alleen bij een open
+  voorstel), en `op_voorstel: {id, status}` als het op voorgestelde gevallen rust. Bij gevallen: `regeltekst` (`{tekst,
+  markdown}`, zoals de api de zin maakt) en bij een open voorstel `poort` (`{mag, redenen}`, de poort als het voorstel
+  was overgenomen; via `regel_store._lees` zonder te schrijven). Bij een voorbeeld: `voorspelling` (`{uitvoer, kan,
+  reden}`), op de gevallen waarop het wacht of anders op de huidige.
+- `POST …/kaart-voorstellen/{v}/overnemen` `{verwachte_revisie, aanpassing?, nu_gezien?}` – via
+  `regel_store._gewijzigd_in` (revisie, revisiekopie en audit `regel-voorstel-overgenomen`; een geaccordeerde regel
+  wordt weer een concept), met dezelfde toetsen als een wijziging (`RegelInhoud`, `_toets_begrippen`, `voorbeelden_na`,
+  `heropen_oordelen`), in één transactie met het besluit. Rust het voorstel op een open voorstel `gevallen`: 409
+  `wacht_op_regel`. Verouderd (gevallen of tekst anders dan `basis`, of de gevallen waarop het rustte afgewezen of anders
+  overgenomen): 409 `voorstel_verouderd` met `{toen, nu, voorstel}`, tenzij `nu_gezien: true`. `aanpassing` buiten
+  uitleg en toelichting: 422 `aanpassing`. Draagt de regel het al, dan geen revisie maar wel het besluit. Geeft de regel.
+- `POST …/kaart-voorstellen/{v}/afwijzen` `{reden?}` – het voorstel blijft bewaard (audit `regel-voorstel-afgewezen`).
+  Een tweede besluit: 409 `al_besloten`.
+- **Het agent-token** mag starten, lezen, `loopt`, `mislukt` en `uitkomst` (`agent_toegang.TOEGESTAAN`); overnemen,
+  afwijzen en de lijst zijn van de jurist (403). Een regel wissen wist zijn runs en voorstellen; een werkgebied wissen ook
+  (`WERKGEBIED_TABELLEN`).
+- Tests: `tests/test_regel_kaart.py`.
+
 ## Open punten
 
 `/v1/werkgebieden/{id}/open-punten` (L-X-1 uit de lessen van Termijnen; ADR-018 §6), in `open_punten.py`,
